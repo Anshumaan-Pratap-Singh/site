@@ -114,8 +114,8 @@ var TIP_FIRMINFO = (function () {
     },
 
     imc: {
-      checked: "24 Nov 2026",
-      programmes: [
+      checked: "29 Nov 2026",
+      programmes: [{ id: "chess27", name: "2027 EU Chess Academy (Amsterdam finals)", who: "Students at UK or EU universities, any subject and any chess rating; a Chess.com username is needed", when: "Finals in Amsterdam; dates not given yet", apply: "Register interest now; applications open in January 2027.", url: "https://job-boards.eu.greenhouse.io/imc/jobs/4981180101" }, 
         { id: "launchpad", name: "Launchpad – Trading (Amsterdam)", who: "STEM students at UK or European universities in their pre-penultimate year (the 2026 edition was for students graduating in 2028)",
           when: "20–22 April 2027 in Amsterdam.",
           apply: "Applications not open yet; join IMC's 2027 EU campus talent community to hear first. Standout participants are fast-tracked to final-round internship interviews. No visa support for these short events.",

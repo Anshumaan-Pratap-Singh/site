@@ -10015,8 +10015,8 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
       ]
     },
     imc: {
-      checked: "24 Nov 2026",
-      programmes: [
+      checked: "29 Nov 2026",
+      programmes: [{ id: "chess27", name: "2027 EU Chess Academy (Amsterdam finals)", who: "Students at UK or EU universities, any subject and any chess rating; a Chess.com username is needed", when: "Finals in Amsterdam; dates not given yet", apply: "Register interest now; applications open in January 2027.", url: "https://job-boards.eu.greenhouse.io/imc/jobs/4981180101" }, 
         {
           id: "launchpad",
           name: "Launchpad – Trading (Amsterdam)",
@@ -10354,8 +10354,8 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
       ]
     },
     maven: {
-      checked: "27 Nov 2026",
-      programmes: [{ id: "wit27", name: "Women in Trading Spring Week 2027 (London)", who: "Women students; see the posting", when: "12–16 April 2027 in London", apply: "Open; no deadline posted when checked (from a student tracker site).", url: "https://www.mavensecurities.com/careers/" }, 
+      checked: "29 Nov 2026",
+      programmes: [{ id: "wtech27", name: "Women in Technology Spring Week 2027 (London)", who: "Women students; see the posting", when: "12–16 April 2027 in London", apply: "Open since 9 Oct 2026; no deadline posted (from a student tracker site).", url: "https://www.mavensecurities.com/careers/" }, { id: "wit27", name: "Women in Trading Spring Week 2027 (London)", who: "Women students; see the posting", when: "12–16 April 2027 in London", apply: "Open; no deadline posted when checked (from a student tracker site).", url: "https://www.mavensecurities.com/careers/" }, 
         {
           id: "ams27",
           name: "Amsterdam Trader Summer Internship 2027",
@@ -10837,8 +10837,8 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
   TIP_FIRMINFO.HAVE.push("citadel", "capula", "goldman", "jpmorgan", "morganstanley", "bofa", "citi", "wellsfargo", "barclays", "deutsche", "ubs", "bnp", "socgen", "hsbc", "nomura", "natwest", "lloyds", "rbc", "macquarie", "stanchart", "jefferies");
   Object.assign(TIP_FIRMINFO.INFO, {
     citadel: {
-      checked: C,
-      programmes: [{ "id": "p0", "name": "Discover Citadel – EMEA", "who": "See the posting", "when": "Two days, end of March 2027; first- and second-years.", "apply": "Closes 29 Jan 2027.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{ "l": "Applications", "at": "2027-01-29T23:59:00+00:00" }] }],
+      checked: "29 Nov 2026",
+      programmes: [{ "id": "p0", "name": "Discover Citadel – EMEA", "who": "See the posting", "when": "Two days, end of March 2027; first- and second-years.", "apply": "Closes 29 Jan 2027. Citadel tells applicants the outcome by 5 Feb 2027.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{ "l": "Applications", "at": "2027-01-29T23:59:00+00:00" }] }],
       stages: [
         { name: "Discover Citadel – EMEA", detail: "A two-day London event for first- and second-years; the application deadline is 29 Jan 2027.", links: [BANK] },
         { name: "First interview", detail: "Candidates for London internships describe a mainly behavioural first round about motivation and fit.", links: [BANK] },
@@ -10989,8 +10989,8 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
       sources: [S("Glassdoor: UBS summer intern", "https://www.glassdoor.com/Interview/UBS-Interview-E3419-RVW101703340.htm"), S("Glassdoor: UBS Global Markets intern", "https://www.glassdoor.co.uk/Interview/UBS-Interview-E3419-RVW95762620.htm")]
     },
     bnp: {
-      checked: C,
-      programmes: [{ "id": "p0", "name": "London 2027 Summer Internship – Global Markets", "who": "See the posting", "when": "One summer application per year.", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://group.bnpparibas/en/careers/job-offer/london-2027-summer-internship-global-markets" }, { "id": "p1", "name": "London 2027 Summer Internship – M&A", "who": "See the posting", "when": "Summer 2027", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://group.bnpparibas/en/careers/job-offer/london-2027-summer-internship-m-a-global-banking" }],
+      checked: "29 Nov 2026",
+      programmes: [{ id: "p2", name: "London 2027 Spring Insight – Global Markets", who: "First-years, or second-years on a four-year degree", when: "STEM and non-finance: 5–8 Apr 2027. Economics and finance: 12–15 Apr 2027.", apply: "Closed: the posting says the position is filled.", url: "https://group.bnpparibas/en/careers/job-offer/london-2027-spring-insight-global-markets" }, { "id": "p0", "name": "London 2027 Summer Internship – Global Markets", "who": "See the posting", "when": "One summer application per year.", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://group.bnpparibas/en/careers/job-offer/london-2027-summer-internship-global-markets" }, { "id": "p1", "name": "London 2027 Summer Internship – M&A", "who": "See the posting", "when": "Summer 2027", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://group.bnpparibas/en/careers/job-offer/london-2027-summer-internship-m-a-global-banking" }],
       stages: [
         { name: "Online tests", detail: "BNP Paribas says the Global Markets summer process includes online psychometric tests.", links: [T("numreason", "Numerical Reasoning"), T("diagram", "Diagrammatic Reasoning")] },
         { name: "Video interview", detail: "A video interview with the business.", links: [BANK] },
@@ -11018,8 +11018,8 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
       sources: [S("Targetjobs: SocGen Global Markets 2027 Summer Internship", "https://targetjobs.co.uk/jobs/global-markets-2027-summer-internship-rotational-programme-8-weeks-241479"), S("Société Générale: UK early careers", "https://careers.societegenerale.com/en/ukearlycareers")]
     },
     hsbc: {
-      checked: C,
-      programmes: [{ "id": "p0", "name": "Business Analyst – Finance & Treasury Internship", "who": "See the posting", "when": "Starts 21 Jun 2027.", "apply": "Closes 9 Nov 2026.", "url": "https://www.hsbc.com/careers/students-and-graduates/graduate-opportunities/global-banking" }, { "id": "p1", "name": "Investment Banking Internship 2027", "who": "See the posting", "when": "Rolling; may close early.", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://www.brightnetwork.co.uk/graduate-jobs/hsbc/investment-banking-internship-2027" }],
+      checked: "29 Nov 2026",
+      programmes: [{ id: "p2", name: "Women in Banking Insight Programme 2027 (Birmingham)", who: "Women first-years graduating 2029 (or 2030 with a placement year)", when: "5–8 April 2027 in Birmingham; retail and commercial banking, not markets.", apply: "Rolling review; no closing date (from a student tracker site).", url: "https://www.brightnetwork.co.uk/graduate-jobs/hsbc/women-in-banking-insight-programme-2027" }, { "id": "p0", "name": "Business Analyst – Finance & Treasury Internship", "who": "See the posting", "when": "Starts 21 Jun 2027.", "apply": "Closes 9 Nov 2026.", "url": "https://www.hsbc.com/careers/students-and-graduates/graduate-opportunities/global-banking" }, { "id": "p1", "name": "Investment Banking Internship 2027", "who": "See the posting", "when": "Rolling; may close early.", "apply": "No deadline listed; many banks recruit on a rolling basis, so apply early.", "url": "https://www.brightnetwork.co.uk/graduate-jobs/hsbc/investment-banking-internship-2027" }],
       stages: [
         { name: "Online assessment", detail: "Situational judgement plus basic numerical questions.", links: [T("numreason", "Numerical Reasoning"), T("diagram", "Diagrammatic Reasoning")] },
         { name: "Job simulation", detail: "Recorded video answers to scenarios and a written email summarising data.", links: [BANK] },
