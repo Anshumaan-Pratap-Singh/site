@@ -215,10 +215,18 @@ const { chromium } = require('playwright');
 
       // Firms retain real names and animations, with the banner and cards sharing one scrollport.
       await page.locator('.top .tabs .tab').filter({hasText:'Firms'}).click();
+      await page.locator('.orb-firms-home .firm-home-topics').waitFor();
+      if(await page.locator('.orb-firms-home .orb-lesson-topic').count()!==5)throw Error('Missing Firms categories');
+      if(await page.locator('.orb-firms-home .orb-lesson-hub,.orb-firms-home .firm-orbit-tabs').count())throw Error('Unexpected Firms orbit');
+      await page.getByRole('button',{name:/Market makers/}).click();
+      await page.locator('.firm-category-library .rd-card').first().waitFor();
+      if(await page.locator('.firm-category-library .rd-card .tbody p').evaluateAll(rows=>rows.some(p=>!p.textContent.startsWith('Market maker'))))throw Error('Wrong firm category');
+      await page.locator('.firm-category-library .orb-lesson-back').click();
+      await page.getByRole('button',{name:'Search all firms',exact:true}).click();
       await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
       await page.waitForTimeout(400);
       const firmsFit=await page.evaluate(()=>{
-        const view=document.querySelector('.rd-view:has(>.rd-head)'),grid=view.querySelector('.rd-cards'),header=view.querySelector('.rd-head'),filters=view.querySelector('.fbar'),seg=view.querySelector('.trk-seg'),cards=[...grid.querySelectorAll('.rd-card')],nav=document.querySelector('.top .tabs'),toolbar=document.querySelector('.app>.stats-top');
+        const view=document.querySelector('.rd-view:has(>.rd-head)'),grid=view.querySelector('.rd-cards'),header=view.querySelector('.rd-head'),filters=view.querySelector('.fbar'),seg=view.querySelector('.orb-lesson-breadcrumb'),cards=[...grid.querySelectorAll('.rd-card')],nav=document.querySelector('.top .tabs'),toolbar=document.querySelector('.app>.stats-top');
         view.scrollTop=0;
         const moving=[header,filters,seg,grid],fixed=[nav,toolbar],before=moving.map(el=>el.getBoundingClientRect().top),fixedBefore=fixed.map(el=>el.getBoundingClientRect().top);
         view.scrollTop=240;const distance=view.scrollTop;
@@ -263,7 +271,8 @@ const { chromium } = require('playwright');
       await page.locator('.rd-view .tm-titlebar .tm-gname').waitFor();
       await page.locator('.rd-view .tm-titlebar button').first().click();
       await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
-      await page.getByRole('tab',{name:'Tracker',exact:true}).click();
+      await page.locator('.firm-category-library .orb-lesson-back').click();
+      await page.getByRole('button',{name:/Tracker Applications/}).click();
       const typeBar=page.locator('.trk2-sec>.trk2-h').first();
       await typeBar.waitFor();
       const initial=await typeBar.getAttribute('aria-expanded');
@@ -286,8 +295,8 @@ const { chromium } = require('playwright');
       }
       await page.evaluate(t=>{if(t===null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)},originalTrackerTheme);
       await page.screenshot({path:'smoke-'+width+'-tracker-accordion.png'});
-      await page.getByRole('tab',{name:'Trading firms',exact:true}).click();
-      await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
+      await page.locator('.firm-tracker-library .orb-lesson-back').click();
+      await page.locator('.orb-firms-home .firm-home-topics').waitFor();
       await context.close();
     }
     // Phone and small-tablet layouts: all eight nodes on the curved bottom rail.
