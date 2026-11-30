@@ -42,6 +42,7 @@ const { chromium } = require('playwright');
         await page.screenshot({path:'smoke-'+width+'-dashboard-'+theme+'.png'});
       }
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
+      const libraryHubs={};
       for(const tab of ['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms','Glossary']){
         await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
         await page.waitForTimeout(100);
@@ -51,6 +52,7 @@ const { chromium } = require('playwright');
         }
         await page.waitForTimeout(600);
         await checkBrand(tab);
+        if(['Trading Questions','Coding Bank','Lessons'].includes(tab)){libraryHubs[tab]=await page.locator('.orb-lesson-hub').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});if(tab==='Lessons'){for(const other of ['Trading Questions','Coding Bank']){if(libraryHubs[other].some((v,i)=>Math.abs(v-libraryHubs.Lessons[i])>3))throw Error('Library hub geometry differs '+JSON.stringify(libraryHubs));}}}
         const clearance=await page.evaluate(()=>{const t=document.querySelector('.top .tabs').getBoundingClientRect(),v=document.querySelector('.app>.view'),r=v.getBoundingClientRect();return r.left+parseFloat(getComputedStyle(v).paddingLeft)-t.left-t.width*.72});
         if(clearance<10)throw Error(tab+' navigation arc intersects content gutter');
         const nextNav=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));

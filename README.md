@@ -187,3 +187,5 @@ The landing and free game demo share the same dashboard-derived orbital navigato
 The free Fermi demo uses 23 representative production questions, not the full 211-question bank; its seen-question state is isolated from Premium. Game interfaces and Easy settings are otherwise unchanged.
 
 All website visits and new native app launches begin on the landing page. The Home Screen manifest starts at `/landing/`; sign-in has a Back link (returns to Demo when entered there). Shared cross-document view transitions retain the public orbital rail on compatible browsers; older browsers have a short entry animation. Navigator labels appear only for the selected tab; accessible labels remain available.
+
+Trading Questions, Coding Bank and Lessons share the same library hub diameter, column geometry and toolbar spacing. Expanded runner settings may increase content height to preserve access to controls.

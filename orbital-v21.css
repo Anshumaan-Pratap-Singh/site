@@ -2947,3 +2947,31 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* Selected tab alone reveals its label; accessible names and hit targets remain. */
 #root .app>.top .tabs .tab:not(.on)::after{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
 #root .app>.top .tabs .tab.on::after{opacity:1!important;visibility:visible!important}
+
+/* Common library geometry. Match Lessons rather than fitting each hub to its
+   category count. Toolbar rows share a minimum height; expanded runner settings
+   and wrapped controls may grow naturally without clipping the content. */
+#root .app>.view.orb-lessons-home{gap:12px!important;scrollbar-gutter:auto!important}
+#root .app>.view.orb-lessons-home>.orb-lessons-tools{min-height:42px;align-items:center}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit{grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);gap:clamp(20px,5vw,80px)!important;padding:8px 5px 12px!important;min-height:0!important}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{width:100%!important;max-width:380px!important;height:auto!important;aspect-ratio:1!important;justify-self:center!important;align-self:center!important}
+#root .app>.view.orb-lessons-home .orb-lesson-hub-text{width:73%!important;gap:12px!important}
+#root .app>.view.orb-lessons-home .orb-lesson-hub-text h1{font-size:clamp(23px,2.65vw,38px)!important;line-height:1.1}
+#root .app>.view.orb-lessons-home .orb-lesson-hub-text p{font-size:clamp(12px,1.18vw,17px)!important}
+@media(min-width:1000px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{flex:1 1 0!important;grid-template-rows:minmax(0,1fr);align-content:stretch!important;align-items:center!important}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{max-width:min(380px,calc(100dvh - 210px))!important}
+ #root .app>.view.orb-lessons-home:has(.orb-runner-settings input)>.orb-lesson-orbit{flex:1 0 auto!important;min-height:380px!important}
+}
+@media(min-width:700px) and (max-width:999px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr)!important;gap:34px!important;min-height:330px!important;align-items:start!important}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{max-width:330px!important;align-self:start!important}
+}
+@media(max-width:699px){
+ #root .app>.view.orb-lessons-home>.orb-lessons-tools{min-height:84px;align-content:start;align-items:center}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:max-content max-content!important;gap:26px!important;padding:12px 2px 16px!important}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{width:min(76vw,270px)!important;max-width:100%!important;align-self:start!important}
+ #root .app>.view.orb-lessons-home .orb-lesson-hub-text{width:76%!important;gap:9px!important}
+ #root .app>.view.orb-lessons-home .orb-lesson-hub-text h1{font-size:clamp(21px,6vw,27px)!important}
+ #root .app>.view.orb-lessons-home .orb-lesson-hub-text p{font-size:13px!important;line-height:1.4}
+}
