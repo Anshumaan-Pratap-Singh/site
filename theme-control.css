@@ -10,3 +10,6 @@
 @keyframes orbi-menu-pop{from{opacity:0;transform:translateY(-4px) scale(.97)}to{opacity:1;transform:none}}
 @media(max-width:600px){.orbi-theme-control .theme-btn{width:36px;height:36px;border-radius:9px}.au .au-top{gap:8px}.au .au-brand-copy{flex:1;min-width:0}}
 @media(prefers-reduced-motion:reduce){.orbi-theme-control .theme-menu{animation:none}}
+/* SVGElement.hidden is not a reflected HTML property. The selected radio state is the authoritative checkmark visibility. */
+.orbi-theme-control .theme-opt[aria-checked="false"] .theme-check{display:none!important}
+.orbi-theme-control .theme-opt[aria-checked="true"] .theme-check{display:block!important}
