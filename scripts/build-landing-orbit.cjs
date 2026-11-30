@@ -55,7 +55,7 @@ module.exports=function(root,out){
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
- const js=read("orbital-v21.js"),a=js.indexOf("const navArt="),b=js.indexOf(" function iconCurrent",a),c=js.indexOf("const navMotionStates="),d=js.indexOf("function hookOrbitalMotion()",c);
+ const js=read("orbital-v21.js"),a=js.indexOf("const navArt="),b=js.indexOf(" function iconCurrent",a),c=js.indexOf("const navMotionStates="),d=js.indexOf("function hookOrbitalMotion(",c);
  if([a,b,c,d].some(i=>i<0)||b<=a||d<=c)throw Error("Dashboard navigator JS changed; review public adapter");
  write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+js.slice(c,d)+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
 };
