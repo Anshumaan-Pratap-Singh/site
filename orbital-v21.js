@@ -289,9 +289,9 @@ const OrbiOrbitMotion=(()=>{
  const TAU=Math.PI*2,duration=64000,samples=256;
  const frames=fn=>Array.from({length:samples+1},(_,i)=>fn(i/samples));
  function orientation(t,compact){
-  const pitch=compact?.48+.32*Math.sin(t*TAU):.64+.58*Math.sin(t*TAU);
+  const pitch=compact?.48+.32*Math.sin(t*TAU*3):.64+.58*Math.sin(t*TAU*3);
   const yaw=(compact?.43:.70)*Math.sin(t*TAU*2+.4);
-  const roll=(compact?.20:.24)*Math.sin(t*TAU);
+  const roll=(compact?.20:.24)*Math.sin(t*TAU*2);
   return {pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
  }
  function project(theta,o,focal){
@@ -327,12 +327,12 @@ const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
 const button=(cls,txt,label)=>{const b=make("button",cls,txt);b.type="button";if(label)b.setAttribute("aria-label",label);return b};
 function stopMotion(){if(animations[0])orbitClock=Number(animations[0].currentTime)||0;for(const a of animations)a.cancel();animations=[];geometry=null;clearTimeout(holdTimer)}
-function syncMotion(){OrbiOrbitMotion.running(animations,!paused&&!reduced()&&!document.hidden&&onscreen&&!hovering&&!focused&&performance.now()>=holdUntil)}
+function syncMotion(){if(stage)stage.toggleAttribute("data-orbit-inactive",!onscreen||document.hidden);OrbiOrbitMotion.running(animations,!paused&&!reduced()&&!document.hidden&&onscreen&&!hovering&&!focused&&performance.now()>=holdUntil)}
 function hold(ms){holdUntil=performance.now()+ms;clearTimeout(holdTimer);syncMotion();holdTimer=setTimeout(syncMotion,ms+20)}
 function clearCards(grid){
  stopMotion();
  if(!grid)return;
- grid.removeAttribute("data-firm-orbit");
+ grid.removeAttribute("data-firm-orbit");grid.removeAttribute("data-orbit-inactive");
  grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w");c.style.removeProperty("--firm-scale");c.style.removeProperty("--firm-depth");c.style.removeProperty("--firm-alpha");c.style.removeProperty("--firm-rx");c.style.removeProperty("--firm-ry");c.style.removeProperty("--firm-rz")});
  grid.style.removeProperty("--firm-stage-height");
 }
@@ -421,7 +421,7 @@ function refresh(){
  controls.children[1].setAttribute("aria-pressed",String(enabled));
  if(stage!==grid){clearCards(stage);stage?.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;signature=""}
  if(!grid)return;
- if(!enabled){intersection.disconnect();clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;return}
+ if(!enabled){if(stage||grid.hasAttribute("data-firm-orbit")){intersection.disconnect();clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null}return}
  if(!grid.querySelector(cardSelector)){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();signature="";return}
  if(!grid.querySelector(":scope > .firm-orbit-decor"))install(grid);
  layout();
@@ -434,7 +434,7 @@ root.addEventListener("focusin",e=>{focused=!!cardAt(e.target);syncMotion()});
 root.addEventListener("focusout",e=>{focused=!!cardAt(e.relatedTarget);syncMotion()});
 document.addEventListener("visibilitychange",syncMotion);
 motionMedia.addEventListener?.("change",syncMotion);
-new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
+new MutationObserver(records=>{if(host?.isConnected&&controls?.isConnected&&!records.some(m=>m.target===host||m.target===stage||(enabled&&stage?.contains(m.target))))return;if(!host&&!root.querySelector(".app > .view.rd-view:has(> .rd-head)"))return;schedule()}).observe(root,{childList:true,subtree:true});
 window.addEventListener("resize",()=>{signature="";schedule()});
 schedule();
 })();
@@ -486,7 +486,7 @@ function detach(){
 }
 function sync(){
  const next=root.querySelector(selector);
- if(next===grid&&(!grid||track?.isConnected)){if(grid&&nodes.some(n=>!grid.contains(n)))measure();return}
+ if(next===grid&&(!grid||track?.isConnected)){if(grid&&(nodes.length!==4||nodes.some(n=>!grid.contains(n))))measure();return}
  detach();if(!next||media.matches)return;
  grid=next;onscreen=true;focused=false;
  track=document.createElement("div");track.className="dash-orbit-track";track.setAttribute("aria-hidden","true");
