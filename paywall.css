@@ -37,3 +37,10 @@
 @media(max-width:420px){.pw-screen{padding-inline:14px}.pw-card{padding:23px 20px;border-radius:24px}.pw-brand{margin-bottom:20px}.pw-features{font-size:13px;gap:8px;margin-bottom:20px}.pw-card .pw-sub{margin-bottom:16px}.pw-price{margin-bottom:16px}.pw-test{margin-bottom:15px}.pw-actions{gap:8px}}
 @media(max-height:650px) and (min-width:801px){.pw-screen{padding-block:18px}.pw-card{padding:23px 30px}.pw-brand{margin-bottom:16px}.pw-card .pw-title{font-size:30px;margin-bottom:8px}.pw-card .pw-sub{font-size:14px;margin-bottom:12px}.pw-test{margin-bottom:12px}.pw-price{margin-bottom:12px}.pw-price strong{font-size:38px}.pw-features{gap:6px;margin-bottom:16px}.pw-screen .pw-button{min-height:42px}.pw-screen .pw-text{min-height:30px}}
 @media(prefers-reduced-motion:reduce){.pw-screen *{transition:none!important}}
+
+/* Inline Stripe checkout uses the same orbital card and scroll-safe layout. */
+.pw-payment-form{display:grid;gap:13px;margin-top:7px;min-width:0}
+.pw-payment-element{min-height:140px;min-width:0;width:100%}
+.pw-renewal,.pw-secure-note{margin:0;color:var(--pw-muted);font-size:12px;line-height:1.5}
+.pw-secure-note{text-align:center;font-size:11px;opacity:.9}
+.pw-payment-form .pw-button{min-height:48px}

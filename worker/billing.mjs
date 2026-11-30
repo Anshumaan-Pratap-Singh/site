@@ -33,7 +33,7 @@ export async function verifyFirebase(token,fetcher=fetch){
 }
 async function identity(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer "))deny(401,"Sign in first");return verifyFirebase(value.slice(7));}
 async function stripe(env,path,fields,idem){
-  const headers={authorization:"Bearer "+env.STRIPE_SECRET_KEY,"stripe-version":"2025-06-30.basil"};
+  const headers={authorization:"Bearer "+env.STRIPE_SECRET_KEY,"stripe-version":path.startsWith("checkout/sessions")?"2025-09-30.clover":"2025-06-30.basil"};
   if(idem)headers["idempotency-key"]=idem;
   let options={headers};
   if(fields){options.method="POST";headers["content-type"]="application/x-www-form-urlencoded";options.body=new URLSearchParams(fields);}
@@ -105,24 +105,41 @@ async function plan(env){
   return {currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count};
 }
 function checkoutURL(req){return new URL(req.url).origin+"/";}
+export function publishableKey(env){
+  const key=env.STRIPE_PUBLISHABLE_KEY||"";
+  const prefix=env.STRIPE_MODE==="test"?"pk_test_":env.STRIPE_MODE==="live"?"pk_live_":"";
+  return prefix&&key.startsWith(prefix)&&/^pk_(test|live)_[A-Za-z0-9]+$/.test(key)?key:null;
+}
+export function elementCheckoutFields(env,user,id,origin){
+  return {mode:"subscription",ui_mode:"custom",customer:id,
+    "line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1",
+    "payment_method_types[0]":"card",client_reference_id:user.uid,
+    "metadata[firebase_uid]":user.uid,"metadata[orbi_price]":env.STRIPE_PRICE_ID,
+    "subscription_data[metadata][firebase_uid]":user.uid,
+    "subscription_data[billing_mode][type]":"flexible",
+    return_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}"};
+}
 async function checkout(req,env,user){
+  const key=publishableKey(env);
+  if(!key)deny(503,"Payment form is not configured. Add the matching Stripe publishable key.");
   await plan(env);
   const id=await getCustomer(env,user),state=await sync(env,user.uid,id);
   if(state.existing)deny(409,"A subscription already exists. Manage it instead.");
   const lock=await stmt(env,"INSERT INTO checkout_locks(uid,expires_at) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET expires_at=excluded.expires_at WHERE checkout_locks.expires_at<?",user.uid,now()+60000,now()).run();
   if(!lock.meta?.changes)deny(409,"Checkout is already being created. Try again shortly.");
   try{
-    const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"10"}));
-    const existing=open.data.find(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid&&s.url);
-    if(existing)return json({url:existing.url});
-    // Recheck after acquiring lock to prevent two concurrent completed checkouts.
+    const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
+    if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
+    const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
+    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.client_secret);
+    // Never leave two payable sessions for the same subscription after migration.
+    for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id)).existing)deny(409,"A subscription already exists.");
-    const url=checkoutURL(req),s=await stripe(env,"checkout/sessions",{
-      mode:"subscription",customer:id,"line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1",
-      client_reference_id:user.uid,"metadata[firebase_uid]":user.uid,"subscription_data[metadata][firebase_uid]":user.uid,
-      "subscription_data[billing_mode][type]":"flexible",success_url:url+"?billing=success",cancel_url:url+"?billing=cancel"
-    },"orbi-checkout-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+Math.floor(now()/1800000)));
-    if(!s.url)deny(503,"Checkout unavailable");return json({url:s.url});
+    if(existing)return json({clientSecret:existing.client_secret,publishableKey:key});
+    const s=await stripe(env,"checkout/sessions",elementCheckoutFields(env,user,id,checkoutURL(req)),
+      "orbi-elements-v1-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+Math.floor(now()/1800000)));
+    if(!s.client_secret||s.status!=="open")deny(503,"Payment form unavailable. Refresh access and try again.");
+    return json({clientSecret:s.client_secret,publishableKey:key});
   }finally{await stmt(env,"DELETE FROM checkout_locks WHERE uid=?",user.uid).run();}
 }
 async function portal(req,env,user){
@@ -174,7 +191,7 @@ async function api(req,env,p){
   if(p==="/api/billing/session"){
     const id=await customer(env,user.uid),state=await sync(env,user.uid,id);
     const price=await plan(env);
-    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE},200,{"set-cookie":await session(req,env,user,state)});
+    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)},200,{"set-cookie":await session(req,env,user,state)});
   }
   if(p==="/api/billing/checkout")return checkout(req,env,user);
   if(p==="/api/billing/portal")return portal(req,env,user);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{verifyFirebase,verifyWebhook,subscriptionState} from "../worker/billing.mjs";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields} from "../worker/billing.mjs";
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
@@ -54,3 +54,9 @@ test("sandbox health reports safe billing failures without exposing Stripe respo
 
 
 test("paywall stylesheet is publicly accessible without exposing protected assets",async()=>{assert.equal((await worker.fetch(request("/paywall.css"),env)).status,200);});
+
+
+test("inline checkout uses trusted price, customer and custom UI without hosted checkout redirects",()=>{
+ const e={...env,STRIPE_PUBLISHABLE_KEY:"pk_test_example"};assert.equal(publishableKey(e),"pk_test_example");assert.equal(publishableKey({...e,STRIPE_PUBLISHABLE_KEY:"pk_live_example"}),null);
+ const f=elementCheckoutFields(e,{uid:"firebase_test"},"cus_example","https://example.com/");assert.equal(f.ui_mode,"custom");assert.equal(f.mode,"subscription");assert.equal(f["line_items[0][price]"],e.STRIPE_PRICE_ID);assert.equal(f.customer,"cus_example");assert.equal(f.return_url,"https://example.com/?billing=success&session_id={CHECKOUT_SESSION_ID}");assert.equal(f.success_url,undefined);assert.equal(f.cancel_url,undefined);assert.equal(f["payment_method_types[0]"],"card");
+});
