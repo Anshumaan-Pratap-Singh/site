@@ -402,7 +402,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   opacity:.65;transform:none;
 }
 #root .app .hero .grid4>.stat:nth-child(n){
-  transform:translate(-50%,-50%)!important;bottom:auto!important;right:auto!important;
+  transform:translate(-50%,-50%);bottom:auto!important;right:auto!important;
   margin:0!important;min-width:0;min-height:0!important;box-sizing:border-box;
   padding:1.2cqw!important;gap:.6cqw!important;
 }
@@ -1860,10 +1860,10 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  height:calc(var(--orb-main) + var(--orb-side) + 28px)!important;
  width:100%;max-width:430px;position:relative;margin:0 auto!important
  }
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){top:0!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(2){left:0!important;top:auto!important;bottom:7px!important;right:auto!important;transform:none!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(3){left:50%!important;top:auto!important;bottom:7px!important;right:auto!important;transform:translateX(-50%)!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(4){right:0!important;top:auto!important;bottom:7px!important;left:auto!important;transform:none!important}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){top:0!important;left:50%!important;right:auto!important;bottom:auto!important;transform:translateX(-50%)}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(2){left:0!important;top:auto!important;bottom:7px!important;right:auto!important;transform:none}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(3){left:50%!important;top:auto!important;bottom:7px!important;right:auto!important;transform:translateX(-50%)}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(4){right:0!important;top:auto!important;bottom:7px!important;left:auto!important;transform:none}
  #root .app .hero .grid4::before{display:none!important}
  #root .app .hero .tip-key{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
  #root .app .view:has(>.hero)>.tip-weakcard:not(.rd-mist)>.grid2{grid-template-columns:1fr}
@@ -1923,9 +1923,9 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  }
  #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n){width:var(--orb-side)!important;height:var(--orb-side)!important;gap:3px!important;padding:5px!important;border-radius:50%!important;scale:1}
  #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){width:var(--orb-main)!important;height:var(--orb-main)!important;padding:15px!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(2){left:0!important;right:auto!important;top:auto!important;bottom:7px!important;transform:none!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(3){left:50%!important;right:auto!important;top:auto!important;bottom:7px!important;transform:translateX(-50%)!important}
- #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(4){right:0!important;left:auto!important;top:auto!important;bottom:7px!important;transform:none!important}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(2){left:0!important;right:auto!important;top:auto!important;bottom:7px!important;transform:none}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(3){left:50%!important;right:auto!important;top:auto!important;bottom:7px!important;transform:translateX(-50%)}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(4){right:0!important;left:auto!important;top:auto!important;bottom:7px!important;transform:none}
  #root .app .hero .grid4>.stat:nth-child(n) .stat-lbl{font-size:11px!important}
  #root .app .hero .grid4>.stat:nth-child(n) .stat-big{font-size:20px!important}
  #root .app .hero .grid4>.stat:nth-child(1) .stat-big{font-size:29px!important}
@@ -2134,7 +2134,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n){
   position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
   width:var(--orb-side)!important;height:var(--orb-side)!important;min-height:0!important;max-width:none!important;
-  transform:translate(-50%,-50%)!important;scale:1!important;box-sizing:border-box;overflow:visible!important;
+  transform:translate(-50%,-50%);scale:1!important;box-sizing:border-box;overflow:visible!important;
   padding:5px!important;gap:2px!important;border-radius:50%!important;z-index:2
  }
  #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){width:var(--orb-main)!important;height:var(--orb-main)!important;translate:none;animation:none!important;padding:10px!important;z-index:3}
@@ -2260,7 +2260,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n){
  position:absolute!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
  width:var(--orb-side)!important;height:var(--orb-side)!important;min-width:0!important;min-height:0!important;max-width:none!important;
- transform:translate(-50%,-50%)!important;scale:1!important;margin:0!important;padding:calc(.015 * var(--orb-d))!important;
+ transform:translate(-50%,-50%);scale:1!important;margin:0!important;padding:calc(.015 * var(--orb-d))!important;
  gap:2px!important;box-sizing:border-box;overflow:visible!important;z-index:2;border-radius:50%!important
 }
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){width:var(--orb-main)!important;height:var(--orb-main)!important;translate:none;animation:none!important;z-index:3;padding:calc(.025 * var(--orb-d))!important}
@@ -2984,4 +2984,29 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view.orb-lessons-home .orb-lesson-hub-text{width:76%!important;gap:9px!important}
  #root .app>.view.orb-lessons-home .orb-lesson-hub-text h1{font-size:clamp(21px,6vw,27px)!important}
  #root .app>.view.orb-lessons-home .orb-lesson-hub-text p{font-size:13px!important;line-height:1.4}
+}
+
+/* Browser-composited dashboard orbit; the motion runtime supplies transforms.
+   Disable legacy translate animation, and retain the original centre and size. */
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]{
+ isolation:isolate;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]::before{
+ display:none!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2){
+ animation:none!important;
+ translate:none!important;
+ transform:translate(-50%,-50%);
+ transition:none!important;
+ will-change:transform;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(1){
+ z-index:4;
+}
+#root .app .dash-orbit-track{
+ position:absolute;left:50%;top:50%;box-sizing:border-box;
+ border:1px solid color-mix(in srgb,var(--orb-purple) 55%,var(--line));
+ border-radius:50%;opacity:.75;pointer-events:none;z-index:0;
+ transform:translate(-50%,-50%);will-change:transform;
 }
