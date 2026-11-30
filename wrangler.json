@@ -26,7 +26,6 @@
       "name": "orbitrading-paywall-test",
       "main": "worker/billing.mjs",
       "workers_dev": true,
-      "keep_vars": true,
       "assets": {
         "directory": "./_site",
         "html_handling": "force-trailing-slash",
@@ -37,7 +36,8 @@
       "vars": {
         "PAYWALL_MODE": "enforced",
         "STRIPE_MODE": "test",
-        "STRIPE_PRICE_ID": "price_1UhNQW37vDDIhHvRJbLQcCpf"
+        "STRIPE_PRICE_ID": "price_1UhNQW37vDDIhHvRJbLQcCpf",
+        "STRIPE_PUBLISHABLE_KEY": "pk_test_51UhD5t37vDDIhHvRA8fJYvgYpgxpgvbPqjG4QiLdBQGoGZ77kTizqLBLLswv72UwVL26jiCeJiUOwwslYhhXPD4500H4uCdkmK"
       },
       "d1_databases": [
         {
