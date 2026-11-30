@@ -86,7 +86,7 @@ html[data-theme="light"] .pw-check{background:#dce8f9;color:#426cab}
 html[data-theme="light"] .pw-test,html[data-theme="light"] .pw-status{color:#41608e;background:#e7effa}
 html[data-theme="light"] .pw-error{color:var(--orbi-dark-danger);background:#fff1f4;border-color:#e9b0c0}
 html[data-theme="light"] .pw-screen .pw-primary,html[data-theme="light"] .pw-billing-button.primary{color:#fff}
-html[data-theme="light"] .pw-screen .pw-primary:hover{background:#3b64a1}
+html[data-theme="light"] .pw-screen .pw-primary:hover{background:color-mix(in srgb,var(--pw-accent) 90%,#171820)}
 html[data-theme="light"] .pw-screen .pw-text:hover{color:var(--pw-ink)}
 html[data-theme="light"] .pw-screen .pw-button:focus-visible{outline-color:var(--pw-accent)}
 html[data-theme="light"] .pw-art-svg{filter:saturate(.9)}

@@ -32,15 +32,15 @@
     let candles='',volumes='',mid=[],upper=[],lower=[];
     for(let i=0;i<prices.length;i++){
       const close=prices[i],open=i?prices[i-1]:close+9,x=43+i*10.8,y=Math.min(open,close),h=Math.max(2.6,Math.abs(open-close)),up=close<open;
-      candles+='<g opacity="'+(up?.94:.70)+'"><path d="M'+f(x)+' '+f(y-4-rand()*11)+'V'+f(y+h+4+rand()*12)+'" stroke="'+(up?'#b8d4ff':'#8098bc')+'" stroke-width=".85"/><rect x="'+f(x-3.1)+'" y="'+f(y)+'" width="6.2" height="'+f(h)+'" rx=".65" fill="'+(up?'url(#au-candle)':'#42526a')+'" stroke="'+(up?'#c5dcff':'#94accf')+'" stroke-width=".65"/></g>';
+      candles+='<g opacity="'+(up?.94:.70)+'"><path d="M'+f(x)+' '+f(y-4-rand()*11)+'V'+f(y+h+4+rand()*12)+'" stroke="'+(up?'var(--au-art-highlight)':'var(--au-art-mid)')+'" stroke-width=".85"/><rect x="'+f(x-3.1)+'" y="'+f(y)+'" width="6.2" height="'+f(h)+'" rx=".65" fill="'+(up?'url(#au-candle)':'var(--au-art-shade)')+'" stroke="'+(up?'var(--au-art-highlight)':'var(--au-art-mid)')+'" stroke-width=".65"/></g>';
       const v=7+Math.abs(open-close)*1.8+rand()*12;
-      volumes+='<rect x="'+f(x-3.1)+'" y="'+f(405-v)+'" width="6.2" height="'+f(v)+'" rx=".8" fill="#94b9f1" opacity="'+(up?.31:.13)+'"/>';
+      volumes+='<rect x="'+f(x-3.1)+'" y="'+f(405-v)+'" width="6.2" height="'+f(v)+'" rx=".8" fill="var(--au-art-highlight)" opacity="'+(up?.31:.13)+'"/>';
       const mean=prices.slice(Math.max(0,i-7),i+1).reduce((a,b)=>a+b,0)/Math.min(i+1,8);
       mid.push([x,mean+4]);upper.push([x,mean-25-6*Math.sin(i*.25)]);lower.push([x,mean+27+9*Math.sin(i*.22)]);
     }
     let grid='';
-    for(let i=0;i<7;i++){let y=84+i*45;grid+='<path d="M32 '+y+'H585" stroke="#899ebd" stroke-opacity=".13" stroke-dasharray="2 5"/>';}
-    for(let i=0;i<8;i++){let x=43+i*72;grid+='<path d="M'+x+' 62V410" stroke="#899ebd" stroke-opacity=".10"/>';}
+    for(let i=0;i<7;i++){let y=84+i*45;grid+='<path d="M32 '+y+'H585" stroke="var(--au-art-mid)" stroke-opacity=".13" stroke-dasharray="2 5"/>';}
+    for(let i=0;i<8;i++){let x=43+i*72;grid+='<path d="M'+x+' 62V410" stroke="var(--au-art-mid)" stroke-opacity=".10"/>';}
     const band=path(upper)+'L'+lower.slice().reverse().map(p=>p.map(f).join(' ')).join('L')+'Z';
     // Isometric volatility surface: perspective lattice, shaded facets, dense point lights.
     const R=34,C=65,vertices=[];
@@ -62,36 +62,36 @@
         const a=line[col],b=line[col+2],c=vertices[row+1][col+2],d=vertices[row+1][col];
         if(!b||!c)continue;
         const z=(a[2]+b[2]+c[2]+d[2])/4;
-        facets+='<path d="'+path([a.slice(0,2),b.slice(0,2),c.slice(0,2),d.slice(0,2)])+'Z" fill="#759fdf" opacity="'+(.018+Math.max(0,z)*.0009).toFixed(3)+'"/>';
+        facets+='<path d="'+path([a.slice(0,2),b.slice(0,2),c.slice(0,2),d.slice(0,2)])+'Z" fill="var(--au-art-mid)" opacity="'+(.018+Math.max(0,z)*.0009).toFixed(3)+'"/>';
       }
-      if(row%2===0)wires+='<path d="'+path(line.map(p=>p.slice(0,2)))+'" fill="none" stroke="#83a8df" stroke-width=".65" opacity="'+(.14+t*.10).toFixed(2)+'"/>';
-      if(row===9||row===19)highlights+='<path d="'+path(line.map(p=>p.slice(0,2)))+'" fill="none" stroke="#bad6ff" stroke-width="1.25" opacity=".55"/>';
+      if(row%2===0)wires+='<path d="'+path(line.map(p=>p.slice(0,2)))+'" fill="none" stroke="var(--au-art-mid)" stroke-width=".65" opacity="'+(.14+t*.10).toFixed(2)+'"/>';
+      if(row===9||row===19)highlights+='<path d="'+path(line.map(p=>p.slice(0,2)))+'" fill="none" stroke="var(--au-art-highlight)" stroke-width="1.25" opacity=".55"/>';
       for(let col=0;col<C;col++){
         const v=line[col],op=(.17+.40*t+Math.max(0,v[2])*.003)*(.60+.4*Math.sin(col/(C-1)*Math.PI));
-        mesh+='<circle cx="'+f(v[0])+'" cy="'+f(v[1])+'" r="'+(.56+t*.82+(col%8===0?.25:0)).toFixed(2)+'" fill="#c0d9ff" opacity="'+Math.min(.92,op).toFixed(2)+'"/>';
+        mesh+='<circle cx="'+f(v[0])+'" cy="'+f(v[1])+'" r="'+(.56+t*.82+(col%8===0?.25:0)).toFixed(2)+'" fill="var(--au-art-highlight)" opacity="'+Math.min(.92,op).toFixed(2)+'"/>';
       }
     }
-    for(let col=0;col<C;col+=4)wires+='<path d="'+path(vertices.map(r=>r[col].slice(0,2)))+'" fill="none" stroke="#8aafe7" stroke-width=".65" opacity=".17"/>';
+    for(let col=0;col<C;col+=4)wires+='<path d="'+path(vertices.map(r=>r[col].slice(0,2)))+'" fill="none" stroke="var(--au-art-highlight)" stroke-width=".65" opacity=".17"/>';
     let orbits='';
-    for(let i=0;i<7;i++)orbits+='<ellipse cx="316" cy="618" rx="'+(230+i*23)+'" ry="'+(95+i*12)+'" transform="rotate(-17 316 618)" fill="none" stroke="#9bbbec" stroke-width=".65" opacity="'+(.10-i*.009).toFixed(3)+'"/>';
+    for(let i=0;i<7;i++)orbits+='<ellipse cx="316" cy="618" rx="'+(230+i*23)+'" ry="'+(95+i*12)+'" transform="rotate(-17 316 618)" fill="none" stroke="var(--au-art-highlight)" stroke-width=".65" opacity="'+(.10-i*.009).toFixed(3)+'"/>';
     return '<svg class="au-terminal-art" viewBox="0 0 720 900" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+
       '<defs><clipPath id="au-terminal-clip"><path d="'+edge+'H0V-12Z"/></clipPath>'+
-      '<linearGradient id="au-terminal-wash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#222034"/><stop offset=".48" stop-color="#161720"/><stop offset="1" stop-color="#232e3e"/></linearGradient>'+
-      '<radialGradient id="au-mesh-wash" cx=".55" cy=".63" r=".65"><stop stop-color="#6596df" stop-opacity=".25"/><stop offset="1" stop-color="#6596df" stop-opacity="0"/></radialGradient>'+
-      '<linearGradient id="au-candle"><stop stop-color="#6183b5"/><stop offset=".6" stop-color="#a1c3f6"/><stop offset="1" stop-color="#d2e4ff"/></linearGradient>'+
-      '<linearGradient id="au-rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#85a8dd" stop-opacity=".48"/><stop offset=".45" stop-color="#d5e6ff"/><stop offset=".75" stop-color="#a5c9ff"/><stop offset="1" stop-color="#75a0e1" stop-opacity=".65"/></linearGradient>'+
-      '<linearGradient id="au-chart-area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#9ac0f8" stop-opacity=".16"/><stop offset="1" stop-color="#9ac0f8" stop-opacity="0"/></linearGradient></defs>'+
+      '<linearGradient id="au-terminal-wash" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--au-art-bg-start)"/><stop offset=".48" stop-color="var(--au-art-bg-mid)"/><stop offset="1" stop-color="var(--au-art-bg-end)"/></linearGradient>'+
+      '<radialGradient id="au-mesh-wash" cx=".55" cy=".63" r=".65"><stop stop-color="var(--au-art-mid)" stop-opacity=".25"/><stop offset="1" stop-color="var(--au-art-mid)" stop-opacity="0"/></radialGradient>'+
+      '<linearGradient id="au-candle"><stop stop-color="var(--au-art-mid)"/><stop offset=".6" stop-color="var(--au-art-highlight)"/><stop offset="1" stop-color="var(--au-art-highlight)"/></linearGradient>'+
+      '<linearGradient id="au-rim" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--au-art-mid)" stop-opacity=".48"/><stop offset=".45" stop-color="var(--au-art-highlight)"/><stop offset=".75" stop-color="var(--au-art-highlight)"/><stop offset="1" stop-color="var(--au-art-mid)" stop-opacity=".65"/></linearGradient>'+
+      '<linearGradient id="au-chart-area" x1="0" y1="0" x2="0" y2="1"><stop stop-color="var(--au-art-highlight)" stop-opacity=".16"/><stop offset="1" stop-color="var(--au-art-highlight)" stop-opacity="0"/></linearGradient></defs>'+
       '<g clip-path="url(#au-terminal-clip)"><rect width="720" height="900" fill="url(#au-terminal-wash)"/>'+
-      '<path d="M-60 170C80 30 150 -30 355 -20" fill="none" stroke="#9abaea" stroke-width="65" opacity=".035"/>'+
+      '<path d="M-60 170C80 30 150 -30 355 -20" fill="none" stroke="var(--au-art-highlight)" stroke-width="65" opacity=".035"/>'+
       '<g font-family="Inter, sans-serif" class="au-market-chart"><g transform="translate(0 37)">'+
       grid+'<path d="'+path(mid)+'L561 405H43Z" fill="url(#au-chart-area)"/>'+
-      '<path d="'+band+'" fill="#95b9f0" opacity=".07"/><path d="'+path(upper)+'" fill="none" stroke="#88a9da" stroke-width=".8" stroke-dasharray="4 5" opacity=".38"/><path d="'+path(lower)+'" fill="none" stroke="#88a9da" stroke-width=".8" stroke-dasharray="4 5" opacity=".38"/>'+
-      volumes+candles+'<path d="'+path(mid)+'" fill="none" stroke="#b6d3ff" stroke-width="1.5" opacity=".82"/>'+
-      '<path d="M35 405H581" stroke="#8091aa" opacity=".34"/><circle cx="'+f(mid.at(-1)[0])+'" cy="'+f(mid.at(-1)[1])+'" r="3.4" fill="#d4e5ff"/>'+
+      '<path d="'+band+'" fill="var(--au-art-highlight)" opacity=".07"/><path d="'+path(upper)+'" fill="none" stroke="var(--au-art-mid)" stroke-width=".8" stroke-dasharray="4 5" opacity=".38"/><path d="'+path(lower)+'" fill="none" stroke="var(--au-art-mid)" stroke-width=".8" stroke-dasharray="4 5" opacity=".38"/>'+
+      volumes+candles+'<path d="'+path(mid)+'" fill="none" stroke="var(--au-art-highlight)" stroke-width="1.5" opacity=".82"/>'+
+      '<path d="M35 405H581" stroke="var(--au-art-mid)" opacity=".34"/><circle cx="'+f(mid.at(-1)[0])+'" cy="'+f(mid.at(-1)[1])+'" r="3.4" fill="var(--au-art-highlight)"/>'+
       '</g></g>'+
       '<rect y="460" width="720" height="440" fill="url(#au-mesh-wash)"/>'+orbits+
       '<g class="au-terminal-mesh">'+facets+wires+highlights+mesh+'</g>'+
-      '</g><path class="au-terminal-rim-halo" d="'+edge+'" fill="none" stroke="#91bdff" stroke-width="16" opacity=".20"/><path class="au-terminal-rim" d="'+edge+'" fill="none" stroke="url(#au-rim)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>'+
+      '</g><path class="au-terminal-rim-halo" d="'+edge+'" fill="none" stroke="var(--au-art-highlight)" stroke-width="16" opacity=".20"/><path class="au-terminal-rim" d="'+edge+'" fill="none" stroke="url(#au-rim)" stroke-width="1.8" vector-effect="non-scaling-stroke"/>'+
       '</svg>';
   }
   function brand() {

@@ -176,4 +176,6 @@ The public support, complaints and privacy contact is `support@orbitrading.org`.
 
 The build generates `/demo/games.js` from the live React, math, shared game UI, card art and market game components in `app-orbital-v21.js`. The public demo exposes ten standalone games using only their Easy presets; Superday and the paid application, banks, lessons and trainers remain protected. The demo is not a second implementation of game mechanics. Public game assets are explicitly allowlisted; no subscription session is created. Source markers fail the build if the compiled app changes structure. Game setup shell is adapted to lock the difficulty. Actual browser smoke tests run all ten game components.
 
-The primary dark-mode brand accent is `#6AA5FF`, sampled from the market-game timer ring. Light mode uses a deeper accessible blue (`#245EAE`); game-specific semantic colours remain distinct.
+The primary dark-mode brand accent is `#6AA5FF`, sampled from the market-game timer ring. Light mode uses a consistent deeper blue (`#4C75B2`); game-specific semantic colours remain distinct.
+
+Authentication chart and mesh use theme-aware accent-derived colours; light mode no longer inverts the dark artwork. All primary light-mode controls share the same accent.

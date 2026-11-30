@@ -271,10 +271,15 @@ html[data-theme="light"] :is(.au,.au-splash,.pw-screen,.pw-billing-dialog){
 .orbi-theme-toggle svg{width:18px;height:18px;display:block}
 html[data-theme="dark"] .orbi-theme-toggle .orbi-moon,html[data-theme="light"] .orbi-theme-toggle .orbi-sun{display:none}
 .au .au-top{align-items:center;justify-content:flex-start;gap:10px}.au .au-brand-copy{min-width:0;flex:1}.au .au-brand-sub{overflow-wrap:normal;line-height:1.4}
-html[data-theme="light"] .au{--on-accent:#fff;--orb-purple:#567fbc;--orb-green:#247c4d;--orb-pink:#ad3154;background:radial-gradient(ellipse at 38% 52%,#e4ebf6 0%,#f5f6fa 65%)}
+html[data-theme="light"] .au{--on-accent:#fff;--orb-purple:var(--orbi-dark-accent);--orb-green:#247c4d;--orb-pink:#ad3154;background:radial-gradient(ellipse at 38% 52%,#e4ebf6 0%,#f5f6fa 65%)}
 html[data-theme="light"] .au .au-sso,html[data-theme="light"] .au .au-sec{background:linear-gradient(105deg,#fff,#eff3f9);border-color:var(--orbi-dark-field-line)}
 html[data-theme="light"] .au .au-sso:hover,html[data-theme="light"] .au .au-sec:hover{background:var(--orbi-dark-surface-2)}
-html[data-theme="light"] .au .au-bg .au-terminal-art{filter:invert(.88) hue-rotate(185deg) saturate(.85)}
+html[data-theme="light"] .au .au-bg .au-terminal-art{filter:none}
 html[data-theme="light"] .au .au-pri{box-shadow:0 0 14px #4c75b21a}
 @media(max-width:760px){html[data-theme="light"] .au .au-card,html[data-theme="light"] .au .au-card.au-compact{background:#f5f6faf5}}
 @media(max-width:390px){.au .au-top{gap:7px}.au .au-brand-copy b{font-size:19px}.au .au-brand-sub{letter-spacing:.09em;font-size:8px}.au .orbi-theme-toggle{width:32px;height:32px;flex-basis:32px}}
+
+/* The illustration uses theme-aware blue tokens, never inverted RGB colours. */
+.au .au-terminal-art{--au-art-bg-start:color-mix(in srgb,var(--accent) 9%,var(--bg));--au-art-bg-mid:var(--bg);--au-art-bg-end:color-mix(in srgb,var(--accent) 12%,var(--bg));--au-art-highlight:color-mix(in srgb,var(--accent) 65%,white);--au-art-mid:var(--accent);--au-art-shade:color-mix(in srgb,var(--accent) 45%,var(--bg))}
+html[data-theme="light"] .au .au-terminal-art{--au-art-bg-start:color-mix(in srgb,var(--accent) 8%,var(--bg));--au-art-bg-mid:var(--bg);--au-art-bg-end:color-mix(in srgb,var(--accent) 12%,var(--bg));--au-art-highlight:var(--accent);--au-art-mid:color-mix(in srgb,var(--accent) 80%,var(--bg));--au-art-shade:color-mix(in srgb,var(--accent) 38%,var(--bg))}
+html[data-theme="light"] .au .au-brand-mark{color:var(--accent)}
