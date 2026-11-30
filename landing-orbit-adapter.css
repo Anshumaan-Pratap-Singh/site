@@ -50,3 +50,7 @@ body.orbi-public{width:100%;min-width:0;max-width:100%;overflow-x:clip;overflow-
 }
 
 .orbi-public .site-header,.orbi-public .demo-app-header{margin-top:max(env(safe-area-inset-top,0px),var(--sat,0px))}
+
+/* The same-document public shell retains its actual rail; only the new
+   content receives the dashboard-style entrance. Do not replay page-wide fallback. */
+html[data-orbi-route-fallback] body.orbi-public[data-orbi-shared-shell]{animation:none}
