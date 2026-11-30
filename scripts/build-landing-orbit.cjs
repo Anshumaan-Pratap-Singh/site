@@ -19,7 +19,7 @@ module.exports=function(root,out){
  const landingPath=path.join(out,"landing/index.html"),landing=fs.readFileSync(landingPath,"utf8");
  const bootstrap='<style>html{background:#171820;color-scheme:dark}html[data-theme="light"]{background:#f5f6fa;color-scheme:light}body.orbi-public{background:#171820}html[data-theme="light"] body.orbi-public{background:#f5f6fa}</style><script>(function(){var t;try{t=localStorage.getItem("tradermath-theme")}catch(e){}document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";})();</script>';
  const element=(page,tag)=>{const m=page.match(new RegExp("<"+tag+"\\b[^>]*>[\\s\\S]*?<\\/"+tag+">"));if(!m)throw Error("Public "+tag+" missing");return m[0]};
- const withView=(markup,view,active)=>markup.replace(/^<([a-z]+)\b/,"<$1 data-public-view-part=\""+view+"\""+(active?"":" hidden"));
+ const pane=(view,active,markup)=>'<div class="orbi-public-pane" data-public-view-pane="'+view+'" aria-hidden="'+String(!active)+'"'+(active?"":" inert")+'>'+markup+'</div>';
  const landingHeader=element(landing,"header");
  const header=landingHeader.replace('<div class="header-actions">','<span class="demo-label" data-public-view-part="demo" hidden>Free demo · Easy</span><div class="header-actions">');
  const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
@@ -33,9 +33,9 @@ module.exports=function(root,out){
   const sharedHeader=active==="demo"?header.replace('data-public-view-part="demo" hidden','data-public-view-part="demo"').replace('href="/dashboard/"','href="/dashboard/?from=demo"'):header;
   return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
    (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
-   withView(element(landing,"main"),"landing",active==="landing")+withView(element(landing,"footer"),"landing",active==="landing")+
-   withView(element(finalDemo,"main"),"demo",active==="demo")+withView(element(finalDemo,"footer"),"demo",active==="demo")+
-   '</div></body></html>';
+   '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+element(landing,"footer"))+
+   pane("demo",active==="demo",element(finalDemo,"main")+element(finalDemo,"footer"))+
+   '</div></div></body></html>';
  }
  fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));
  fs.writeFileSync(landingPath,workspace(landing,"landing"));

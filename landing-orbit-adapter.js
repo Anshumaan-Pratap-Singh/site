@@ -8,8 +8,9 @@ const demoLink=links.find(a=>/\/demo(?:\/index\.html|\/)?$/.test(new URL(a.href)
 const landingURL=new URL("../landing/",demoLink.href);
 const sectionNames=new Map(links.filter(a=>a!==demoLink).map(a=>[a,new URL(a.href).hash]));
 const kind=u=>/\/(?:assets\/)?demo(?:\/index\.html|\/)?$/.test(u.pathname)?"demo":((u.pathname==="/"&&!u.search)||/\/(?:assets\/)?landing(?:\/index\.html|\/)?$/.test(u.pathname))?"landing":null;
-const scrollport=document.querySelector(".orbi-public-scroll");
-const views={landing:[...document.querySelectorAll('[data-public-view-part="landing"]')],demo:[...document.querySelectorAll('[data-public-view-part="demo"]')]};
+const panes={landing:document.querySelector('[data-public-view-pane="landing"]'),demo:document.querySelector('[data-public-view-pane="demo"]')};
+const demoLabel=document.querySelector(".site-header .demo-label");
+const scrollport=panes.landing;
 let current=document.body.dataset.publicView||"landing";
 let switching=false,serial=0,pending=false,scrollLock=null;
 function select(link){
@@ -47,7 +48,12 @@ function waitForDemo(){
  });
 }
 let demoReady=waitForDemo();
-demoReady.catch(()=>{});
+demoReady.then(()=>requestAnimationFrame(()=>{
+ // Both panes already have their real viewport dimensions while inactive.
+ // Force the first demo layout before the user requests the route.
+ panes.demo.getBoundingClientRect();
+ for(const tile of panes.demo.querySelectorAll(".demo-game-tile"))tile.getBoundingClientRect();
+})).catch(()=>{});
 function setLinks(){
  const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
  for(const [a,hash] of sectionNames)a.setAttribute("href",base.href+hash);
@@ -56,7 +62,9 @@ function scrollToSection(url){
  const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
  scrollLock=current==="landing"?([...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]):null;
  if(scrollLock)select(scrollLock);
- if(target)target.scrollIntoView({behavior:"instant",block:"start"});else scrollport.scrollTo({top:0,behavior:"instant"});
+ const pane=panes[current];
+ if(target){const top=target.getBoundingClientRect().top-pane.getBoundingClientRect().top+pane.scrollTop-20;pane.scrollTop=Math.max(0,top);}
+ else pane.scrollTop=0;
 }
 async function navigate(url,push=true,selected=null){
  const type=kind(url);if(!type)return;
@@ -69,8 +77,11 @@ async function navigate(url,push=true,selected=null){
   const previous=current;
   // Same state switch as a dashboard tab: one live shell, no HTML import,
   // no stylesheet change, no remount, no browser snapshot or document scroll.
-  for(const el of views[previous]){el.__publicEntrance?.cancel();el.hidden=true}
-  for(const el of views[type])el.hidden=false;
+  const oldPane=panes[previous],newPane=panes[type];
+  oldPane.__publicEntrance?.cancel();
+  oldPane.setAttribute("aria-hidden","true");oldPane.inert=true;
+  newPane.setAttribute("aria-hidden","false");newPane.inert=false;
+  if(demoLabel)demoLabel.hidden=type!=="demo";
   current=type;document.body.dataset.publicView=type;
   document.title=type==="demo"?"Free Market Games | OrbiTrading":"Trading & Quant Interview Preparation | OrbiTrading";
   if(push)history.pushState(null,"",url.href);
@@ -80,7 +91,7 @@ async function navigate(url,push=true,selected=null){
   scrollToSection(url);
   select(destination);
   // Exactly the dashboard's whole-view entrance, applied before first paint.
-  for(const el of views[type])if(el.matches("main,footer")&&!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
+  if(!reduced()&&newPane.animate)newPane.__publicEntrance=newPane.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
   switching=false;queue();
   if(previous==="demo"&&!document.querySelector("#demo-root .demo-game-list")){
    // Dispose a running game when leaving, while retaining the persistent root.

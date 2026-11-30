@@ -119,3 +119,14 @@ body.orbi-public[data-orbi-shared-shell]{position:fixed;inset:0;width:100%;heigh
 .orbi-public .site-header .demo-label{margin-inline:auto}
 .orbi-public .site-header .header-actions{margin-left:auto}
 @media(max-width:999px){.orbi-public .orbi-public-scroll{bottom:calc(var(--orb-arc-height,112px) + var(--orb-mobile-bottom) + 8px);scrollbar-gutter:auto}.orbi-public .site-header{height:64px;min-height:64px}.orbi-public .site-header .demo-label{display:none}}
+
+/* Two already-laid-out views inside the same fixed workspace. Only the
+   visible view's single compositor layer animates; the shared header, rail,
+   background and both scrollports never reflow or change identity. */
+.orbi-public .orbi-public-scroll{display:flex;flex-direction:column;overflow:hidden!important;padding:0;scrollbar-gutter:auto}
+.orbi-public .orbi-public-scroll>.site-header{flex:none}
+.orbi-public .orbi-public-view-stack{position:relative;flex:1;min-height:0;min-width:0}
+.orbi-public .orbi-public-pane{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding-bottom:24px;opacity:1;visibility:visible;will-change:opacity}
+.orbi-public .orbi-public-pane[aria-hidden="true"]{opacity:0;visibility:hidden;pointer-events:none}
+.orbi-public .orbi-public-pane[aria-hidden="true"] *{animation-play-state:paused!important}
+@media(max-width:999px){.orbi-public .orbi-public-pane{scrollbar-gutter:auto}}

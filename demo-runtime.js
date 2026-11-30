@@ -2,8 +2,8 @@ const defs=TIP_GAMES.defs.concat(window.OrbiDemoExtra||[]).filter(g=>g.presets?.
 
 function DemoApp(){
  const [game,setGame]=R.useState(null),[run,setRun]=R.useState(0),[count,setCount]=R.useState(0),[playing,setPlaying]=R.useState(false);
- const choose=g=>{setGame(g);setPlaying(false);setCount(0);(document.querySelector(".orbi-public-scroll")||window).scrollTo(0,0)};
- const start=()=>{setRun(k=>k+1);setCount(3);setPlaying(true);(document.querySelector(".orbi-public-scroll")||window).scrollTo(0,0)};
+ const choose=g=>{setGame(g);setPlaying(false);setCount(0);(document.querySelector('[data-public-view-pane="demo"]')||window).scrollTo(0,0)};
+ const start=()=>{setRun(k=>k+1);setCount(3);setPlaying(true);(document.querySelector('[data-public-view-pane="demo"]')||window).scrollTo(0,0)};
  const cancel=()=>{setCount(0);setPlaying(false)};
  R.useEffect(()=>{if(!playing||count<=0)return;const t=setTimeout(()=>setCount(c=>c-1),1000);return()=>clearTimeout(t)},[playing,count,run]);
  R.useEffect(()=>{const h=e=>{if(e.key==="Escape"&&count>0){e.preventDefault();cancel()}};window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[count]);
