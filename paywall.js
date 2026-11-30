@@ -43,7 +43,6 @@
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
    const msg=el("p",error||"","pw-error");msg.dataset.billingMessage="";msg.setAttribute("role","alert");msg.hidden=!error;card.append(msg);
    if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
-   const redirect=()=>manageSubscription();
    const actions=el("div","","pw-actions");
    if(state?.launchPending)card.append(el("p","Premium access is gated. New subscriptions are not yet available.","pw-status"));
    if(state&&!state.existing&&!state.launchPending){
@@ -54,7 +53,7 @@
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
      const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v2",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
-     const subscribe=button("Subscribe",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
+     const subscribe=button("Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
      checks.addEventListener("change",update);
@@ -62,7 +61,7 @@
      actions.append(subscribe);
    }
    if(state?.hasCustomer)actions.append(button("Contract confirmations",()=>showConfirmations(),"secondary"));
-   if(state?.existing)actions.append(button("Manage existing subscription",redirect,"primary","Opening billing details…"));
+   if(state?.existing&&!state.active){const recovery=el("p","Your existing subscription requires attention. ","pw-status");const link=el("a","Resolve billing");link.href="#billing";link.onclick=e=>{e.preventDefault();manageSubscription();};recovery.append(link);card.append(recovery);}
    actions.append(button("Refresh access",refresh,"secondary","Checking access…"),button("Sign out",signout,"text","Signing out…"));
    const legal=el("nav","","orbi-legal-links");legal.setAttribute("aria-label","Legal information");for(const [label,path] of [["Terms","terms"],["Privacy","privacy"],["Subscriptions & refunds","subscriptions"]]){const link=el("a",label);link.href=new URL("legal/"+path+"/",document.baseURI).href;legal.append(link);}card.append(actions,legal);main.append(card);wrap.append(main);root.append(wrap);
  }

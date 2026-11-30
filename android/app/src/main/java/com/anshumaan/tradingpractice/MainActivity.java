@@ -69,6 +69,8 @@ public class MainActivity extends Activity {
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
+        // The payment screen is server-controlled; never reuse stale cached UI after a release.
+        if (BuildConfig.REMOTE_PAYWALL) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         if (BuildConfig.REMOTE_PAYWALL && WebViewFeature.isFeatureSupported(WebViewFeature.PAYMENT_REQUEST)) {
             WebSettingsCompat.setPaymentRequestEnabled(s, true);
         }

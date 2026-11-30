@@ -112,3 +112,6 @@ test("live checkout requires explicit owner launch switch and enforced paywall",
 
 
 test("hosted wallet checkout retains subscription price and customer, and only trusts Stripe checkout URLs",()=>{const f=hostedCheckoutFields({STRIPE_PRICE_ID:"price_Test"},{uid:"u"},"cus_test","https://example.com/");assert.equal(f.ui_mode,"hosted");assert.equal(f.mode,"subscription");assert.equal(f.customer,"cus_test");assert.equal(f["line_items[0][price]"],"price_Test");assert.equal(f.return_url,undefined);assert.equal(f.success_url,"https://example.com/?billing=success&session_id={CHECKOUT_SESSION_ID}");assert.equal(safeCheckoutUrl("https://checkout.stripe.com/c/pay/cs_test_abc"),"https://checkout.stripe.com/c/pay/cs_test_abc");for(const bad of ["https://checkout.stripe.com.evil.test/c/pay/x","http://checkout.stripe.com/c/pay/x","https://checkout.stripe.com/other","https://evil@checkout.stripe.com/c/pay/x"])assert.equal(safeCheckoutUrl(bad),null);});
+
+
+test("payment UI and authentication scripts are not cached by the browser or APK",async()=>{for(const p of ["/paywall.js","/paywall.css","/auth.js","/cloud.js"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);}});
