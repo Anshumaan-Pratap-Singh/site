@@ -9,8 +9,8 @@ fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const html=read("index.html");
 const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
 const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
-for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.js"])){
- if(file.endsWith(".js")&&file!=="routing.js"){
+for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.js","paywall.js"])){
+ if(file.endsWith(".js")&&file!=="routing.js"&&file!=="paywall.js"){
    let s=read(file);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
    if(file==="app-orbital-v21.js"&&n<2)throw Error("App routing changed; review adapter");
    write(file,s.replace(re,"window.OrbiRoute.hash"));execFileSync(process.execPath,["--check",path.join(out,file)]);
@@ -18,6 +18,7 @@ for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.
  }else fs.copyFileSync(path.join(root,file),path.join(out,file));
 }
 execFileSync(process.execPath,["--check",path.join(out,"routing.js")]);
+execFileSync(process.execPath,["--check",path.join(out,"paywall.js")]);
 for(const dir of ["data","cards","icons","logos","clang","pyodide"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
 function entry(tab,folder){
  let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")

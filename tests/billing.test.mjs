@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState} from "../worker/billing.mjs";
+const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
+const request=(p,opts)=>new Request("https://example.com"+p,opts);
+test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
+ for(const p of ["/data/trading.json","/app-orbital-v21.js","/app.js","/pyodide/pyodide.asm.wasm","/data%2ftrading.json","/sw.js","/src/tip_core.jsx.txt"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,403,p);}
+});
+test("public shell does not disclose protected script tags",async()=>{
+ const r=await worker.fetch(request("/coding/"),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);const s=await r.text();assert.match(s,/paywall\.js/);assert.doesNotMatch(s,/app-orbital-v21\.js|dice3d\.js/);
+});
+test("API denies cross-origin and unauthenticated requests; disabled billing cannot initiate a checkout",async()=>{
+ const opt={method:"POST",headers:{origin:"https://example.com"}};
+ assert.equal((await worker.fetch(request("/api/billing/checkout",opt),env)).status,401);
+ assert.equal((await worker.fetch(request("/api/billing/checkout",{method:"POST",headers:{origin:"https://evil.example"}}),env)).status,403);
+ assert.equal((await worker.fetch(request("/api/billing/checkout",opt),{...env,PAYWALL_MODE:"off"})).status,503);
+ assert.equal((await worker.fetch(request("/api/billing/checkout",opt),{...env,STRIPE_SECRET_KEY:"sk_live_bad"})).status,503);
+});
+test("only eligible subscription on configured price grants access",()=>{
+ const sub=(status,price="price_Test",pause=null)=>({status,pause_collection:pause,items:{data:[{price:{id:price}}]}});
+ for(const status of ["canceled","unpaid","past_due","incomplete","incomplete_expired","paused"])assert.equal(subscriptionState([sub(status)],"price_Test").active,false);
+ assert.equal(subscriptionState([sub("active","price_other")],"price_Test").active,false);
+ assert.equal(subscriptionState([sub("active","price_Test",{})],"price_Test").active,false);
+ assert.equal(subscriptionState([sub("active")],"price_Test").active,true);
+ assert.equal(subscriptionState([sub("trialing")],"price_Test").active,true);
+});
+test("webhook rejects forged and stale signatures",async()=>{
+ const secret="whsec_example",raw='{"hello":"world"}',t=Math.floor(Date.now()/1000),enc=new TextEncoder();
+ const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const sig=Buffer.from(await crypto.subtle.sign("HMAC",key,enc.encode(t+"."+raw))).toString("hex");
+ assert.equal(await verifyWebhook(raw,"t="+t+",v1="+sig,secret),true);
+ assert.equal(await verifyWebhook(raw+"!","t="+t+",v1="+sig,secret),false);
+ assert.equal(await verifyWebhook(raw,"t="+t+",v1="+sig,secret,(t+301)*1000),false);
+});
+test("rejects malformed and unsigned Firebase tokens",async()=>{
+ for(const t of ["","bad","eyJhbGciOiJub25lIn0.e30."])await assert.rejects(verifyFirebase(t),e=>e.status===401);
+});
+test("existing app is not locked out while billing remains disabled",async()=>{
+ const r=await worker.fetch(request("/app-orbital-v21.js"),{...env,PAYWALL_MODE:"off"});assert.equal(r.status,200);
+});

@@ -4,6 +4,21 @@
   "assets": {
     "directory": "./_site",
     "html_handling": "force-trailing-slash",
-    "not_found_handling": "404-page"
-  }
+    "not_found_handling": "404-page",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "main": "worker/billing.mjs",
+  "vars": {
+    "PAYWALL_MODE": "off",
+    "STRIPE_MODE": "test"
+  },
+  "d1_databases": [
+    {
+      "binding": "BILLING_DB",
+      "database_name": "orbitrading-billing",
+      "database_id": "d8ac834c-815f-45b9-924f-21e35df4f0cc"
+    }
+  ],
+  "keep_vars": true
 }
