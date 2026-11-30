@@ -92,5 +92,52 @@ module.exports=function optimiseGames(s){
  s=s.slice(0,interceptStart)+q+s.slice(interceptEnd);
  // Memoise deterministic ETF valuation; price changes, not the clock, invalidate it.
  section("var TIP_GAMES =","id: \"boxsearch\"",g=>change(g,'const nav = px.reduce((a, p, i) => a + W[i] * p, 0);','const nav = useMemo(()=>px.reduce((a,p,i)=>a+W[i]*p,0),[px,W]);'));
+ return (function further(s){
+ const change=(region,old,replacement)=>{const at=region.indexOf(old);if(at<0||region.indexOf(old,at+old.length)>=0)throw Error("Further optimisation marker missing/ambiguous: "+old.slice(0,100));return region.slice(0,at)+replacement+region.slice(at+old.length)};
+ const section=(start,end,fn)=>{const a=s.indexOf(start),b=s.indexOf(end,a+start.length);if(a<0||b<0)throw Error(start);s=s.slice(0,a)+fn(s.slice(a,b))+s.slice(b)};
+ section("var TIP_KIT =","var TIP_ART =",k=>{
+  const start=k.indexOf("  function Shape("),end=k.indexOf("  function Art(",start);
+  let shape=k.slice(start,end);
+  shape=shape.replace(/(circle|square|triangle|diamond|hexagon|star|arrow|cross): \/\* @__PURE__ \*\//g,"$1: () => /* @__PURE__ */");
+  if((shape.match(/: \(\) => \/\* @__PURE__ \*\//g)||[]).length!==8)throw Error("Shape count");
+  shape=change(shape,"P[kind] || P.circle","(P[kind] || P.circle)()");
+  return k.slice(0,start)+shape+k.slice(end);
+ });
+ const targetStart=s.lastIndexOf("(function() {",s.indexOf('id: "target"')),targetEnd=s.indexOf("})();",s.indexOf('id: "target"'))+5;
+ let target=s.slice(targetStart,targetEnd);
+ target=change(target,"  function solve(nums, target) {\n    const go = (items) => {","  function solve(nums, target) {\n    const failed=new Set();\n    const go = (items) => {");
+ target=change(target,"      for (let i = 0; i < items.length; i++) for (let j = 0; j < items.length; j++) {","      const key=items.map(x=>x.v).sort((a,b)=>a-b).join(',');\n      if(failed.has(key))return null;\n      for (let i = 0; i < items.length; i++) for (let j = 0; j < items.length; j++) {");
+ target=change(target,"      return null;\n    };\n    return go(nums.map", "      failed.add(key);return null;\n    };\n    return go(nums.map");
+ s=s.slice(0,targetStart)+target+s.slice(targetEnd);
+ const sweetStart=s.lastIndexOf("(function() {",s.indexOf('id: "sweet"')),sweetEnd=s.indexOf("})();",s.indexOf('id: "sweet"'))+5;
+ let sweet=s.slice(sweetStart,sweetEnd);
+ sweet=change(sweet,"  const K = TIP_KIT;\n  function Game", "  const K = TIP_KIT;\n  const keep=(a,fn)=>{let w=0;for(let i=0;i<a.length;i++)if(fn(a[i]))a[w++]=a[i];a.length=w};\n  const arcCache=new WeakMap();\n  function arcPath(d){let p=arcCache.get(d);if(!p){const a0=(d.arc-d.w/2-90)*Math.PI/180,a1=(d.arc+d.w/2-90)*Math.PI/180,C=30,Rr=23;p='M'+(C+Rr*Math.cos(a0))+','+(C+Rr*Math.sin(a0))+'A'+Rr+','+Rr+' 0 0,1 '+(C+Rr*Math.cos(a1))+','+(C+Rr*Math.sin(a1));arcCache.set(d,p)}return p}\n  const Face=TH('circle',{cx:30,cy:30,r:'27',className:'sw-face'}),Hub=TH('circle',{cx:30,cy:30,r:'3',className:'sw-hub'});\n  function Game");
+ sweet=change(sweet,"G2.dials = G2.dials.filter((d) => {","keep(G2.dials,(d) => {");
+ sweet=change(sweet,"G2.fx = G2.fx.filter((f) => G2.t - f.t < 0.5);","keep(G2.fx,f=>G2.t-f.t<0.5);");
+ sweet=change(sweet,"G2.dials = G2.dials.filter((x) => x.id !== id);","keep(G2.dials,x=>x.id!==id);");
+ sweet=change(sweet,"const life = 1 - d.age / d.life, a0 = (d.arc - d.w / 2 - 90) * Math.PI / 180, a1 = (d.arc + d.w / 2 - 90) * Math.PI / 180, na = (d.a - 90) * Math.PI / 180, C = 30, Rr = 23;","const life = 1 - d.age / d.life, na = (d.a - 90) * Math.PI / 180, C = 30;");
+ const arcBegin=sweet.indexOf('TH("path", { d: `M${C + Rr * Math.cos(a0)}');
+ const arcEnd=sweet.indexOf('className: "sw-arc"',arcBegin);
+ if(arcBegin<0||arcEnd<0)throw Error("Sweet arc marker");
+ sweet=sweet.slice(0,arcBegin)+'TH("path", { d: arcPath(d), '+sweet.slice(arcEnd);
+ sweet=change(sweet,'TH("circle", { cx: C, cy: C, r: "27", className: "sw-face" })','Face');
+ sweet=change(sweet,'TH("circle", { cx: C, cy: C, r: "3", className: "sw-hub" })','Hub');
+ s=s.slice(0,sweetStart)+sweet+s.slice(sweetEnd);
+ const istart=s.lastIndexOf("(function() {",s.indexOf('id: "intercept"')),iend=s.indexOf("})();",s.indexOf('id: "intercept"'))+5;
+ let ic=s.slice(istart,iend);
+ const lanesStart=ic.indexOf('Array.from({ length: LANES - 1 }'),lanesEnd=ic.indexOf(', g.balls.map',lanesStart);
+ if(lanesStart<0||lanesEnd<0)throw Error("Intercept static field markers");
+ const lanes=ic.slice(lanesStart,lanesEnd);
+ ic=ic.slice(0,lanesStart)+"FieldLanes"+ic.slice(lanesEnd);
+ // retain the boundary path key, since it is now in a list.
+ ic=change(ic,"  const LANES = 4, H = 300, W = 280, LW = W / LANES;","  const LANES = 4, H = 300, W = 280, LW = W / LANES;\n  const FieldLanes=[..."+lanes.replace('TH("path", { d: `M0,','TH("path", { key: "boundary", d: `M0,')+"];");
+ s=s.slice(0,istart)+ic+s.slice(iend);
+ section("function Setup({ game, go, back, backLabel })","var TIP_KIT =",k=>{
+  k=change(k,'const all = progress.games[game.id] && progress.games[game.id].plays || [];\n    const plays = all.filter((p) => (!game.playFilter || game.playFilter(p)) && (!game.splitBy || (p[game.splitBy] || game.presets.Easy[game.splitBy]) === part));','const all = progress.games[game.id] && progress.games[game.id].plays;\n    const plays = useMemo(()=>(all||[]).filter(p=>(!game.playFilter||game.playFilter(p))&&(!game.splitBy||(p[game.splitBy]||game.presets.Easy[game.splitBy])===part)),[all,game,part]);');
+  k=change(k,'const vals = plays.map(valOf).filter((v) => typeof v === "number");','const vals = useMemo(()=>plays.map(valOf).filter(v=>typeof v==="number"),[plays,metric]);');
+  k=change(k,'const top = plays.filter((p) => typeof valOf(p) === "number").slice().sort((a, b) => valOf(b) - valOf(a)).slice(0, 5);','const top = useMemo(()=>plays.filter(p=>typeof valOf(p)==="number").sort((a,b)=>valOf(b)-valOf(a)).slice(0,5),[plays,metric]);');
+  return k;
+ });
  return s;
+})(s);
 };
