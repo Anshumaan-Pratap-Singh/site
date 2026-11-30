@@ -1598,16 +1598,16 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 }
 
 
-/* 21.12 — Brighter dark-mode Tracker bars, with high-contrast white labels.
+/* 21.12 — Theme-matched dark-mode Tracker bars, with restrained blue accents.
    Keep the existing curve masks, state transitions and light theme intact. */
 :root[data-theme=dark] #root .app .rd-view .trk2-sec{
- border-color:#69788e;
+ border-color:color-mix(in srgb,var(--accent) 22%,var(--line));
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec:not(.shut){
- border-color:#8aa3c9;
+ border-color:color-mix(in srgb,var(--accent) 48%,var(--line));
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h{
- background:#34445f;color:#fff!important;
+ background:color-mix(in srgb,var(--accent) 6%,var(--surface));color:#fff!important;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>b,
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>.trk-chev,
@@ -1615,19 +1615,19 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  color:#fff!important;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h::before{
- background:linear-gradient(110deg,transparent 15%,#89a3cb 78%,#97b4e0);
+ background:linear-gradient(110deg,transparent 15%,color-mix(in srgb,var(--accent) 65%,transparent) 78%,var(--accent));
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h::after{
- background:linear-gradient(100deg,transparent,color-mix(in srgb,#6aa5ff 7%,transparent) 76%,transparent);
+ background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--accent) 8%,transparent) 76%,transparent);
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h[aria-expanded="true"]{
- background:#54657f;
+ background:color-mix(in srgb,var(--accent) 14%,var(--surface));
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>.small.muted{
- background:#374457;border-color:#73849e;
+ background:var(--surface-2);border-color:var(--line);
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h[aria-expanded="true"]>.small.muted{
- background:#404f66;border-color:#95a7c2;
+ background:color-mix(in srgb,var(--accent) 13%,var(--surface-2));border-color:color-mix(in srgb,var(--accent) 32%,var(--line));
 }
 
 /* 21.13 — bespoke orbital glyphs and continuous selected labels. */
