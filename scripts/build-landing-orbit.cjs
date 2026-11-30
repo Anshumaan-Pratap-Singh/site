@@ -12,7 +12,9 @@ module.exports=function(root,out){
  const demoPath=path.join(out,"demo/index.html"),demo=fs.readFileSync(demoPath,"utf8");
  if(!demo.includes("<!-- PUBLIC_ORBIT_NAV -->"))throw Error("Demo navigator placeholder missing");
  const demoNav=nav.replace(/href="#([^"]+)"/g,'href="/landing/#$1"').replace('class="tab on"','class="tab"').replace(' aria-current="location"','').replace('href="/demo/" class="tab"','href="/demo/" class="tab on" aria-current="page"');
- fs.writeFileSync(demoPath,demo.replace("<!-- PUBLIC_ORBIT_NAV -->",demoNav));
+ const finalDemo=demo.replace("<!-- PUBLIC_ORBIT_NAV -->",demoNav);
+ if(!/<main\s+id="demo-root"\s+aria-label="Market games">/.test(finalDemo))throw Error("Demo game mount element missing or malformed");
+ fs.writeFileSync(demoPath,finalDemo);
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
