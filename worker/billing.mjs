@@ -142,6 +142,66 @@ async function checkout(req,env,user){
     return json({clientSecret:s.client_secret,publishableKey:key});
   }finally{await stmt(env,"DELETE FROM checkout_locks WHERE uid=?",user.uid).run();}
 }
+// All billing mutations resolve the customer and subscription server-side from the verified UID.
+export function ownedPlan(subs,id,price){
+  const relevant=subs.filter(s=>s.customer===id&&s.items?.data?.some(i=>i.price?.id===price));
+  const current=relevant.filter(s=>!["canceled","incomplete_expired"].includes(s.status));
+  return {subscription:current.length===1?current[0]:null,ambiguous:current.length>1,relevant};
+}
+export function validSetup(intent,method,uid,id,sub,mode,time=now()){
+  return intent?.status==="succeeded"&&intent.customer===id&&intent.payment_method===method?.id&&method?.customer===id&&method?.type==="card"&&intent.livemode===(mode==="live")&&intent.metadata?.purpose==="orbi_card_update"&&intent.metadata?.firebase_uid===uid&&intent.metadata?.subscription===sub&&Number.isFinite(intent.created)&&intent.created*1000<=time+30000&&intent.created*1000>time-3600000;
+}
+function safeInvoiceUrl(url){try{const u=new URL(url);return u.protocol==="https:"&&u.hostname==="pay.stripe.com"?u.href:null;}catch{return null;}}
+async function managementContext(env,user){
+  const id=await customer(env,user.uid);if(!id)deny(404,"No billing account yet");
+  const plans=ownedPlan(await allSubscriptions(env,id),id,env.STRIPE_PRICE_ID);
+  return {id,...plans};
+}
+function mutableSubscription(ctx){
+  if(ctx.ambiguous||!ctx.subscription)deny(409,"No single current subscription to manage.");
+  return ctx.subscription;
+}
+async function managementOverview(env,user){
+  const ctx=await managementContext(env,user),s=ctx.subscription||ctx.relevant[0],price=await plan(env);
+  const invoiceResult=await stripe(env,"invoices?"+new URLSearchParams({customer:ctx.id,limit:"20"}));
+  const ids=new Set(ctx.relevant.map(x=>x.id));
+  const invoices=invoiceResult.data.filter(i=>i.customer===ctx.id&&ids.has(i.parent?.subscription_details?.subscription||i.subscription)&&i.status!=="draft").map(i=>({number:i.number||"Invoice",date:i.created,total:i.total,currency:i.currency,status:i.status,url:safeInvoiceUrl(i.hosted_invoice_url),pdf:safeInvoiceUrl(i.invoice_pdf)}));
+  let card=null;
+  if(s&&ctx.subscription){
+    let pm=s.default_payment_method;
+    if(!pm){const c=await stripe(env,"customers/"+encodeURIComponent(ctx.id));pm=c.invoice_settings?.default_payment_method;}
+    if(typeof pm==="string"){const p=await stripe(env,"payment_methods/"+encodeURIComponent(pm));if(p.customer===ctx.id&&p.type==="card")card={brand:p.card.brand,last4:p.card.last4,expMonth:p.card.exp_month,expYear:p.card.exp_year};}
+  }
+  const item=s?.items?.data?.find(i=>i.price?.id===env.STRIPE_PRICE_ID);
+  const canRenew=!!ctx.subscription&&!ctx.ambiguous&&["active","trialing","past_due","unpaid"].includes(s.status);
+  return json({mode:env.STRIPE_MODE,price,status:s?.status||"none",periodEnd:s?.cancel_at||item?.current_period_end||s?.current_period_end||null,cancelAtPeriodEnd:!!s?.cancel_at_period_end,canCancel:canRenew&&!s.cancel_at_period_end,canResume:canRenew&&s.cancel_at_period_end,canUpdate:!!ctx.subscription&&!ctx.ambiguous&&!!publishableKey(env),ambiguous:ctx.ambiguous,card,invoices,moreInvoices:!!invoiceResult.has_more});
+}
+async function managementMutation(req,env,user,action){
+  const ctx=await managementContext(env,user),s=mutableSubscription(ctx);
+  if(action==="cancel"||action==="resume"){
+    if(!["active","trialing","past_due","unpaid"].includes(s.status))deny(409,"This subscription cannot be changed.");
+    await stripe(env,"subscriptions/"+encodeURIComponent(s.id),{cancel_at_period_end:action==="cancel"?"true":"false",proration_behavior:"none"});
+    await sync(env,user.uid,ctx.id);return json({ok:true});
+  }
+  if(action==="card-setup"){
+    const key=publishableKey(env);if(!key)deny(503,"Payment form is not configured");
+    const intent=await stripe(env,"setup_intents",{customer:ctx.id,usage:"off_session","payment_method_types[0]":"card","metadata[purpose]":"orbi_card_update","metadata[firebase_uid]":user.uid,"metadata[subscription]":s.id});
+    if(!intent.client_secret)deny(503,"Card setup unavailable");
+    return json({clientSecret:intent.client_secret,publishableKey:key});
+  }
+  if(action==="card-save"){
+    const raw=await req.text();if(raw.length>1024)deny(400,"Invalid request");
+    let body;try{body=JSON.parse(raw);}catch{deny(400,"Invalid request");}
+    if(typeof body?.setupIntent!=="string"||!/^seti_[A-Za-z0-9]+$/.test(body.setupIntent))deny(400,"Invalid card setup");
+    const intent=await stripe(env,"setup_intents/"+encodeURIComponent(body.setupIntent));
+    if(intent.customer!==ctx.id||typeof intent.payment_method!=="string"||!/^pm_[A-Za-z0-9]+$/.test(intent.payment_method))deny(403,"Card setup does not belong to this account");
+    const method=await stripe(env,"payment_methods/"+encodeURIComponent(intent.payment_method));
+    if(!validSetup(intent,method,user.uid,ctx.id,s.id,env.STRIPE_MODE))deny(403,"Card setup could not be verified");
+    await stripe(env,"subscriptions/"+encodeURIComponent(s.id),{default_payment_method:method.id,proration_behavior:"none"},"orbi-card-"+intent.id);
+    return json({ok:true});
+  }
+  deny(404,"Not found");
+}
 async function portal(req,env,user){
   const id=await customer(env,user.uid);if(!id)deny(404,"No billing account yet");
   const s=await stripe(env,"billing_portal/sessions",{customer:id,return_url:checkoutURL(req)});
@@ -194,6 +254,8 @@ async function api(req,env,p){
     return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)},200,{"set-cookie":await session(req,env,user,state)});
   }
   if(p==="/api/billing/checkout")return checkout(req,env,user);
+  if(p==="/api/billing/overview")return managementOverview(env,user);
+  if(["/api/billing/cancel","/api/billing/resume","/api/billing/card-setup","/api/billing/card-save"].includes(p))return managementMutation(req,env,user,p.split("/").at(-1));
   if(p==="/api/billing/portal")return portal(req,env,user);
   deny(404,"Not found");
 }

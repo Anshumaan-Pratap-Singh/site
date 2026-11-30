@@ -5,10 +5,10 @@
  const files=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,confirming=false;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
- async function call(action){
+ async function call(action,body){
    const u=C()?.user;if(!u)throw Error("Sign in first.");
    const token=await u.getIdToken(true);
-   const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token},credentials:"same-origin",cache:"no-store"});
+   const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token,...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store"});
    const d=await r.json();if(!r.ok)throw Error(d.error||"Billing is unavailable.");return d;
  }
  function button(label,fn,kind="secondary",pending){const b=el("button",label,"pw-button pw-"+kind);b.type="button";b.onclick=async()=>{b.disabled=true;b.setAttribute("aria-busy","true");if(pending)b.textContent=pending;message("");try{await fn();}catch(e){message(e.message);}finally{b.disabled=false;b.removeAttribute("aria-busy");b.textContent=label;}};return b;}
@@ -30,7 +30,7 @@
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
    const msg=el("p",error||"","pw-error");msg.dataset.billingMessage="";msg.setAttribute("role","alert");msg.hidden=!error;card.append(msg);
    if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
-   const redirect=async action=>{const d=await call(action);const u=new URL(d.url);if(u.protocol!=="https:"||u.hostname!=="billing.stripe.com")throw Error("Invalid billing link.");location.assign(u.href);};
+   const redirect=()=>manageSubscription();
    const actions=el("div","","pw-actions");
    if(state&&!state.existing){
      const subscribe=button("Subscribe",()=>showPayment(state,card),"primary","Loading secure payment…");
@@ -97,6 +97,80 @@
      };
    }catch(e){panel(state,e.message);}
  }
+ function money(amount,currency){return new Intl.NumberFormat("en-GB",{style:"currency",currency:currency.toUpperCase()}).format(amount/100);}
+ function date(value){return value?new Date(value*1000).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric"}):"Not available";}
+ let billingDialog=null;
+ async function manageSubscription(){
+   if(billingDialog?.open)return;
+   const dialog=el("dialog","","pw-billing-dialog");billingDialog=dialog;
+   const shell=el("div","","pw-billing-content"),header=el("header","","pw-billing-head"),title=el("h2","Manage subscription");title.id="pw-manage-title";
+   const close=el("button","×","pw-billing-close");close.type="button";close.setAttribute("aria-label","Close subscription settings");close.onclick=()=>dialog.close();
+   header.append(title,close);const body=el("div","","pw-billing-body"),status=el("p","","pw-billing-feedback");status.setAttribute("role","status");status.hidden=true;
+   shell.append(header,status,body);dialog.append(shell);dialog.setAttribute("aria-labelledby",title.id);document.body.append(dialog);
+   let cardElement=null,locked=false;
+   function report(text,error=false){status.hidden=!text;status.textContent=text||"";status.classList.toggle("is-error",error);}
+   dialog.addEventListener("cancel",e=>{if(locked)e.preventDefault();});
+   dialog.addEventListener("close",()=>{cardElement?.destroy();dialog.remove();if(billingDialog===dialog)billingDialog=null;});
+   function lock(value){locked=value;close.disabled=value;}
+   function action(label,fn,kind="secondary"){
+     const b=el("button",label,"pw-billing-button "+kind);b.type="button";b.onclick=async()=>{if(locked)return;lock(true);b.disabled=true;report("");try{await fn();}catch(e){report(e.message,true);}finally{b.disabled=false;lock(false);}};return b;
+   }
+   function section(name){const s=el("section","","pw-billing-section");s.append(el("h3",name));body.append(s);return s;}
+   function row(parent,label,value){const r=el("div","","pw-billing-row");r.append(el("span",label),el("strong",value));parent.append(r);}
+   function render(data){
+     if(!dialog.open)return;cardElement?.destroy();cardElement=null;body.replaceChildren();
+     if(data.mode==="test")body.append(el("p","Test mode — no real payments.","pw-test"));
+     const plan=section("Current plan"),p=data.price;
+     row(plan,"Plan","OrbiTrading Premium");
+     if(p?.amount!=null)row(plan,"Price",money(p.amount,p.currency)+" / "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval);
+     const statusLabel=data.cancelAtPeriodEnd?"Cancels at period end":String(data.status||"none").replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
+     row(plan,"Status",statusLabel);row(plan,data.cancelAtPeriodEnd?"Access ends":"Current period ends",date(data.periodEnd));
+     if(data.ambiguous)plan.append(el("p","Multiple subscriptions detected. Contact support before changing billing.","pw-billing-note"));
+     if(data.canCancel||data.canResume){
+       const controls=el("div","","pw-billing-actions");plan.append(controls);
+       if(data.canResume)controls.append(action("Resume subscription",async()=>{await call("resume");await reload("Subscription will renew automatically.");},"primary"));
+       else controls.append(action("Cancel subscription",async()=>{
+         controls.replaceChildren(el("p","Cancel renewal? Access continues until "+date(data.periodEnd)+". No immediate refund is issued.","pw-billing-note"));
+         controls.append(action("Confirm cancellation",async()=>{await call("cancel");await reload("Renewal cancelled. Access continues until the end of your billing period.");},"danger"),action("Keep subscription",()=>{render(data);}));
+       }));
+     }
+     const payment=section("Payment method");
+     row(payment,"Card",data.card?data.card.brand.toUpperCase()+" •••• "+data.card.last4:"No card on file");
+     if(data.card)row(payment,"Expires",String(data.card.expMonth).padStart(2,"0")+"/"+data.card.expYear);
+     if(data.canUpdate)payment.append(action("Update card",async()=>{
+       const [Stripe,d]=await Promise.all([stripeScript(),call("card-setup")]);
+       if(!dialog.open)return;
+       const stripe=Stripe(d.publishableKey,{developerTools:{assistant:{enabled:false}}});
+       const st=getComputedStyle(dialog),color=name=>st.getPropertyValue("--orbi-dark-"+name).trim();
+       const elements=stripe.elements({clientSecret:d.clientSecret});
+       const mount=el("div","","pw-billing-card-field");
+       const form=el("form","","pw-billing-card-form"),label=el("p","New card","pw-billing-note");
+       cardElement=elements.create("card",{style:{base:{color:color("text"),fontSize:"16px",fontFamily:"Inter, system-ui, sans-serif","::placeholder":{color:color("muted")},iconColor:color("accent")},invalid:{color:color("danger")}}});
+       const consent=el("p","By saving this card, you authorise OrbiTrading to use it for future subscription payments. No new subscription is created.","pw-billing-note");
+       const save=el("button","Save payment method","pw-billing-button primary");save.type="submit";
+       form.append(label,mount,consent,save,action("Back",()=>{render(data);}));
+       payment.replaceChildren(el("h3","Update payment method"),form);cardElement.mount(mount);
+       form.onsubmit=async e=>{e.preventDefault();if(locked)return;lock(true);save.disabled=true;report("");
+         try{const result=await stripe.confirmCardSetup(d.clientSecret,{payment_method:{card:cardElement}});
+           if(result.error)throw Error(result.error.message||"Card could not be saved.");
+           if(result.setupIntent?.status!=="succeeded")throw Error("Card verification did not complete.");
+           await call("card-save",{setupIntent:result.setupIntent.id});await reload("Payment method updated.");
+         }catch(e){report(e.message,true);}finally{save.disabled=false;lock(false);}
+       };
+     }));
+     const invoices=section("Billing history");
+     if(!data.invoices?.length)invoices.append(el("p","No invoices yet.","pw-billing-note"));
+     for(const invoice of data.invoices||[]){
+       const r=el("div","","pw-billing-invoice"),info=el("div");info.append(el("strong",invoice.number),el("p",date(invoice.date)+" · "+invoice.status,"pw-billing-note"));r.append(info,el("strong",money(invoice.total,invoice.currency)));
+       for(const [label,url] of [["PDF",invoice.pdf],["View",invoice.url]])if(url){const link=el("a",label);link.href=url;link.target="_blank";link.rel="noopener noreferrer";r.append(link);break;}
+       invoices.append(r);
+     }
+     if(data.moreInvoices)invoices.append(el("p","Showing recent invoices.","pw-billing-note"));
+   }
+   async function reload(note){const d=await call("overview");render(d);report(note);}
+   dialog.showModal();body.append(el("p","Loading billing details…","pw-billing-note"));
+   try{await reload();}catch(e){body.replaceChildren();report(e.message,true);body.append(action("Try again",()=>reload()));}
+ }
  function load(file){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=file;s.onload=res;s.onerror=()=>rej(Error("Protected content could not be loaded."));document.body.append(s);});}
  async function refresh(){
    if(busy||paymentOpen||!C()?.on)return;busy=true;
@@ -104,7 +178,7 @@
      const state=await call("session");
      if(!state.active){if(opened){location.reload();return;}panel(state);return;}
      if(!opened){
-       window.OrbiBilling=Object.freeze({manage:async()=>{const d=await call("portal");const u=new URL(d.url);if(u.protocol!=="https:"||u.hostname!=="billing.stripe.com")throw Error("Invalid billing link.");location.assign(u.href);}});
+       window.OrbiBilling=Object.freeze({manage:manageSubscription});
        root.replaceChildren();for(const file of files)await load(file);opened=true;
      }
    }catch(e){if(opened)location.reload();else panel(null,e.message);}

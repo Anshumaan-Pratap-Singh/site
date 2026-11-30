@@ -196,7 +196,7 @@
         const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
-          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>window.OrbiBilling.manage()) : null,
+          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : null,
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,()=>{close();return C().signOut();}),inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");

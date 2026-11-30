@@ -73,3 +73,7 @@ Use the same base colours throughout OrbiTrading's dashboard, question banks, le
 ### Checkout confirmation and sandbox presentation
 
 The server creates the Stripe Customer with the verified Firebase email. Do not pass `email` again to `actions.confirm()` for that Checkout Session. The Stripe.js testing assistant is disabled through `developerTools.assistant.enabled: false` in the Stripe constructor. This hides only the development overlay, not payment consent, validation or bank authentication. Regression tests exercise both settings.
+
+### Native subscription management
+
+The account menu opens an in-site billing dialog. It shows the configured plan, status, period end, masked card details and recent invoices. Cancellation is at period end, with explicit confirmation; resuming removes that scheduled cancellation. New card setup uses a Stripe Card Element and off-session SetupIntent, then the authenticated server verifies the succeeded SetupIntent, customer, subscription metadata, payment method ownership, mode and age before changing the subscription default. Only the signed-in user's configured subscription is mutable. Invoice links may open Stripe-hosted documents; bank authentication may still require an external verification step. The legacy portal endpoint remains available as a backend fallback, but the account menu no longer redirects to it. No real payments are enabled. Verify live sandbox cancellation, renewal and card replacement before production enforcement.

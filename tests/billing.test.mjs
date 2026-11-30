@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields} from "../worker/billing.mjs";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup} from "../worker/billing.mjs";
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
@@ -59,4 +59,27 @@ test("paywall stylesheet is publicly accessible without exposing protected asset
 test("inline checkout uses trusted price, customer and custom UI without hosted checkout redirects",()=>{
  const e={...env,STRIPE_PUBLISHABLE_KEY:"pk_test_example"};assert.equal(publishableKey(e),"pk_test_example");assert.equal(publishableKey({...e,STRIPE_PUBLISHABLE_KEY:"pk_live_example"}),null);
  const f=elementCheckoutFields(e,{uid:"firebase_test"},"cus_example","https://example.com/");assert.equal(f.ui_mode,"custom");assert.equal(f.mode,"subscription");assert.equal(f["line_items[0][price]"],e.STRIPE_PRICE_ID);assert.equal(f.customer,"cus_example");assert.equal(f.return_url,"https://example.com/?billing=success&session_id={CHECKOUT_SESSION_ID}");assert.equal(f.success_url,undefined);assert.equal(f.cancel_url,undefined);assert.equal(f["payment_method_types[0]"],"card");
+});
+
+
+test("management scopes subscriptions to the authenticated customer and configured plan",()=>{
+ const sub=(id,customer,price,status="active")=>({id,customer,status,items:{data:[{price:{id:price}}]}});
+ const list=[sub("other","cus_other","price_Test"),sub("wrong","cus_me","price_other"),sub("mine","cus_me","price_Test"),sub("old","cus_me","price_Test","canceled")];
+ assert.equal(ownedPlan(list,"cus_me","price_Test").subscription.id,"mine");
+ assert.equal(ownedPlan([...list,sub("duplicate","cus_me","price_Test")],"cus_me","price_Test").ambiguous,true);
+ assert.equal(ownedPlan(list,"cus_unknown","price_Test").subscription,null);
+});
+test("new card must be verified, fresh and owned by the authenticated subscription",()=>{
+ const time=Date.now(),intent={status:"succeeded",customer:"cus_me",payment_method:"pm_me",livemode:false,created:Math.floor(time/1000),metadata:{purpose:"orbi_card_update",firebase_uid:"me",subscription:"sub_me"}},method={id:"pm_me",customer:"cus_me",type:"card"};
+ const valid=(i,m)=>validSetup(i,m,"me","cus_me","sub_me","test",time);
+ assert.equal(valid(intent,method),true);
+ for(const i of [{...intent,status:"requires_action"},{...intent,customer:"cus_other"},{...intent,livemode:true},{...intent,metadata:{...intent.metadata,subscription:"sub_other"}},{...intent,created:Math.floor(time/1000)-3601}])assert.equal(valid(i,method),false);
+ assert.equal(valid(intent,{...method,customer:"cus_other"}),false);
+ assert.equal(valid(intent,{...method,id:"pm_other"}),false);
+});
+test("native billing endpoints require verified identity and same origin",async()=>{
+ for(const action of ["overview","cancel","resume","card-setup","card-save"]){
+  assert.equal((await worker.fetch(request("/api/billing/"+action,{method:"POST",headers:{origin:"https://example.com"}}),env)).status,401);
+  assert.equal((await worker.fetch(request("/api/billing/"+action,{method:"POST",headers:{origin:"https://evil.example"}}),env)).status,403);
+ }
 });

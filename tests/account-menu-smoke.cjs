@@ -8,21 +8,25 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
  await context.route(origin+"/api/billing/session",r=>r.fulfill({json:{active:true,existing:true,hasCustomer:true,mode:"test"}}));
- let portalCalls=0;
- await context.route(origin+"/api/billing/portal",r=>{portalCalls++;return r.fulfill({status:503,json:{error:"Portal test error"}});});
+ let overviewCalls=0,cancelled=false;
+ await context.route(origin+"/api/billing/overview",r=>{overviewCalls++;return r.fulfill({json:{mode:"test",price:{amount:999,currency:"gbp",interval:"month",intervalCount:1},status:"active",periodEnd:1800000000,cancelAtPeriodEnd:cancelled,canCancel:!cancelled,canResume:cancelled,canUpdate:false,card:{brand:"visa",last4:"4242",expMonth:12,expYear:2029},invoices:[]}});});
+ await context.route(origin+"/api/billing/cancel",r=>{cancelled=true;return r.fulfill({json:{ok:true}});});
+ await context.route(origin+"/api/billing/resume",r=>{cancelled=false;return r.fulfill({json:{ok:true}});});
  const page=await context.newPage();
  for(const [width,height] of [[1440,900],[1180,820],[390,844],[320,568]]){
    await page.setViewportSize({width,height});await page.goto(origin+"/");await page.waitForFunction(()=>typeof window.OrbiBilling?.manage==="function"&&!!document.querySelector(".au-acc"));
-   await page.getByRole("button",{name:"Account",exact:true}).click();
+   await page.locator(".au-acc .au-av").click();
    const menu=page.getByRole("menu",{name:"Account options"});await menu.waitFor();
    assert.equal(await page.getByText("Manage subscription",{exact:true}).count(),1);
    assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
    assert.equal(await menu.locator(".au-minfo").isVisible(),false);
    const bounds=await menu.boundingBox();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
-   await menu.getByRole("menuitem",{name:"Manage subscription"}).click();await menu.getByRole("status").filter({hasText:"Portal test error"}).waitFor();
+   await menu.getByRole("menuitem",{name:"Manage subscription"}).click();const dialog=page.getByRole("dialog",{name:"Manage subscription"});await dialog.getByText("Current plan").waitFor();
+   await dialog.getByRole("button",{name:"Cancel subscription",exact:true}).click();await dialog.getByRole("button",{name:"Confirm cancellation"}).click();await dialog.getByRole("button",{name:"Resume subscription"}).click();await dialog.getByRole("button",{name:"Cancel subscription",exact:true}).waitFor();
+   assert.equal(page.url(),origin+"/");await dialog.getByRole("button",{name:"Close subscription settings"}).click();await page.locator(".au-acc .au-av").click();
    await menu.getByRole("menuitem",{name:"Change password"}).click();await menu.getByRole("status").filter({hasText:"Password reset link sent"}).waitFor();
    await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
  }
- assert.equal(portalCalls,4);console.log("Account menu: one billing action, aligned viewport-safe layout and portal/password feedback passed at four viewports");
+ assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

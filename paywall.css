@@ -44,3 +44,34 @@
 .pw-renewal,.pw-secure-note{margin:0;color:var(--pw-muted);font-size:12px;line-height:1.5}
 .pw-secure-note{text-align:center;font-size:11px;opacity:.9}
 .pw-payment-form .pw-button{min-height:48px}
+
+
+/* Native account billing settings: shared neutral borders and semantic accent. */
+.pw-billing-dialog{color-scheme:dark;box-sizing:border-box;background:var(--orbi-dark-bg);color:var(--orbi-dark-text);border:1px solid var(--orbi-dark-line);border-radius:20px;width:min(620px,calc(100% - 28px));max-height:calc(100dvh - 32px);padding:0;overflow:auto;box-shadow:0 24px 80px #0008;font:400 14px/1.5 Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.pw-billing-dialog::backdrop{background:#090910b0;backdrop-filter:blur(5px)}
+.pw-billing-dialog *{box-sizing:border-box}
+.pw-billing-content{padding:clamp(16px,4vw,28px);display:grid;gap:16px}
+.pw-billing-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pw-billing-head h2{font-size:clamp(20px,4vw,25px);letter-spacing:-.04em;margin:0;color:var(--orbi-dark-text)}
+.pw-billing-close{border:1px solid var(--orbi-dark-field-line);background:var(--orbi-dark-field);color:var(--orbi-dark-text);border-radius:50%;width:36px;height:36px;flex:none;cursor:pointer;font-size:22px;line-height:1}
+.pw-billing-body{display:grid;gap:13px;min-width:0}
+.pw-billing-body .pw-test{justify-self:start;margin:0}
+.pw-billing-section{border:1px solid var(--orbi-dark-line);background:var(--orbi-dark-surface);border-radius:14px;padding:16px;display:grid;gap:12px;min-width:0}
+.pw-billing-section h3{font-size:15px;font-weight:650;margin:0;letter-spacing:-.02em;color:var(--orbi-dark-text)}
+.pw-billing-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;color:var(--orbi-dark-text-2);font-size:13px}
+.pw-billing-row strong{font-weight:550;text-align:right;color:var(--orbi-dark-text);overflow-wrap:anywhere}
+.pw-billing-actions,.pw-billing-card-form{display:grid;gap:9px;margin:0}
+.pw-billing-button{appearance:none;border:1px solid var(--orbi-dark-field-line);background:var(--orbi-dark-field);color:var(--orbi-dark-text);min-height:42px;border-radius:999px;font:600 13px/1.4 Inter,system-ui,sans-serif;padding:9px 15px;cursor:pointer;width:100%;white-space:normal}
+.pw-billing-button.primary{background:var(--orbi-dark-accent);border-color:var(--orbi-dark-accent);color:var(--orbi-dark-bg)}
+.pw-billing-button.danger{color:var(--orbi-dark-danger);border-color:var(--orbi-dark-danger);background:transparent}
+.pw-billing-button:disabled,.pw-billing-close:disabled{opacity:.55;cursor:wait}
+.pw-billing-button:focus-visible,.pw-billing-close:focus-visible,.pw-billing-invoice a:focus-visible{outline:2px solid var(--orbi-dark-accent);outline-offset:2px}
+.pw-billing-note{font-size:12px;color:var(--orbi-dark-text-2);margin:0;line-height:1.5;overflow-wrap:anywhere}
+.pw-billing-feedback{border:1px solid var(--orbi-dark-line);padding:10px 12px;border-radius:10px;margin:0;color:var(--orbi-dark-text-2);font-size:13px}
+.pw-billing-feedback.is-error{color:var(--orbi-dark-danger)}
+.pw-billing-feedback[hidden]{display:none!important}
+.pw-billing-card-field{background:var(--orbi-dark-field);border:1px solid var(--orbi-dark-field-line);border-radius:12px;padding:13px 10px;min-width:0}
+.pw-billing-card-field:focus-within{border-color:var(--orbi-dark-accent);box-shadow:0 0 0 3px #b9a6f624}
+.pw-billing-invoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:11px;border-top:1px solid var(--orbi-dark-line);font-size:13px}
+.pw-billing-invoice>div{flex:1;min-width:110px;overflow-wrap:anywhere}
+.pw-billing-invoice a{color:var(--orbi-dark-accent);font-weight:600;text-decoration:underline}
