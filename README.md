@@ -40,3 +40,33 @@ The login screen now reports popup errors. Sandbox offers an explicit full-page 
 ### Inline Stripe Payment Element
 
 Checkout uses custom UI mode on the Clover API for Checkout Sessions, with Stripe.js loaded directly from js.stripe.com. The authenticated checkout endpoint returns only its own customer session's client secret and the matching publishable key. Add STRIPE_PUBLISHABLE_KEY to the sandbox Worker's Variables and Secrets (pk_test_ for the Mercurial sandbox); do not put a secret key in this variable. No live payment setup is changed. Existing hosted sessions for this user's subscription are expired before creating a new inline checkout, and open custom sessions are reused. Only card payment is enabled for initial sandbox verification; additional methods can be enabled once tested. The server still checks Stripe's actual subscription status before granting access. Test the real Stripe iframe with an actual sandbox purchase, declined card and 3DS challenge before enabling production. Customer Portal remains Stripe-hosted.
+
+## UI design standard — shared dark palette
+
+Use the same base colours throughout OrbiTrading's dashboard, question banks, lessons, trainers, games, account menu, authentication, subscription paywall and embedded Stripe payment form. The canonical dark-theme tokens are defined at the top of `auth.css`. Reuse these tokens instead of introducing slightly different hard-coded colours for new components.
+
+| Role | CSS token | Hex |
+| --- | --- | --- |
+| Page background | `--orbi-dark-bg` | `#171820` |
+| Card / panel surface | `--orbi-dark-surface` | `#20222D` |
+| Input background | `--orbi-dark-field` | `#20212C` |
+| Raised / hover surface | `--orbi-dark-surface-2` | `#292B38` |
+| Standard card border / divider | `--orbi-dark-line` | `#414353` |
+| Standard input border | `--orbi-dark-field-line` | `#464257` |
+| Primary text | `--orbi-dark-text` | `#F0F0F7` |
+| Secondary text | `--orbi-dark-text-2` | `#C5C7D7` |
+| Muted text / placeholder | `--orbi-dark-muted` | `#A6A8BB` |
+| Primary accent / focused control | `--orbi-dark-accent` | `#B9A6F6` |
+| Error / danger | `--orbi-dark-danger` | `#EF849E` |
+
+### Rules for future UI updates
+
+- Use subtle, consistent 1px neutral borders for ordinary cards and text fields; do not make checkout inputs brighter than equivalent login or app inputs.
+- Reserve lavender accent borders and subtle focus rings for focused or selected controls, and lavender fills for primary actions. Keep secondary actions visually quieter.
+- Preserve clear keyboard focus, readable labels and error states. Do not use decorative colour as a substitute for status text.
+- Keep intentional orbital artwork, firm-specific animation colours and semantic chart colours; the shared palette governs the ordinary interface, not every decorative element.
+- In `orbital-v21.css`, the dark theme maps its existing semantic variables to these shared tokens. In `auth.css` and `paywall.css`, consume the same tokens. Preserve the separate light theme.
+- Stripe's Payment Element lives in an iframe, so `paywall.js` resolves the CSS token values with `getComputedStyle` and passes them into Stripe's Appearance API. Update the shared palette first rather than overriding Stripe with independent hex values.
+- Check new screens on desktop, tablet and mobile for matching colours, consistent typography and spacing, and no clipping. `tests/paywall-smoke.cjs` includes a regression check for the Stripe input border, field background and accent.
+- For future visual changes, retain the established layout unless a redesign is specifically requested.
+
