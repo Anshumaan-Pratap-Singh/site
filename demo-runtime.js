@@ -1,5 +1,5 @@
 const defs=TIP_GAMES.defs.concat(window.OrbiDemoExtra||[]).filter(g=>g.presets?.Easy);
-document.getElementById("demo-theme").append(window.OrbiTheme.button());
+
 function DemoApp(){
  const [game,setGame]=R.useState(null),[run,setRun]=R.useState(0),[count,setCount]=R.useState(0),[playing,setPlaying]=R.useState(false);
  const choose=g=>{setGame(g);setPlaying(false);setCount(0);window.scrollTo(0,0)};
@@ -11,4 +11,14 @@ function DemoApp(){
  if(!playing)return TH("div",{className:"view game-view demo-setup"},TH("button",{className:"ghost sm",onClick:()=>choose(null)},"← Back to games"),TH("div",{className:"card demo-setup-card"},TH("div",{className:"sec-h"},TH("h2",null,game.name),TH("span",{className:"tag"},"Easy · Free demo")),TH("p",{className:"muted"},game.blurb),TH("div",{className:"tip-settings-grid demo-settings"},game.fields.filter(f=>!f.hidden&&(!f.showIf||f.showIf(game.presets.Easy))).map(f=>{const v=game.presets.Easy[f.key];const label=f.type==="bool"?(v?"On":"Off"):f.type==="sel"?(f.choices.find(x=>x.value===v)?.label??v):String(v??"—")+(f.unit||"");return TH("div",{key:f.key,className:"tip-tile"},TH("span",null,f.label),TH("b",null,label))})),TH("p",{className:"small muted"},game.note),TH("button",{className:"start",onClick:start},"Start Game"),TH("p",{className:"small muted"},"Easy settings are fixed in the free demo.")));
  const G=game.component;return TH("div",{className:"view game-view playing-view tip-play"},TH("div",{className:"hud"},TH("div",{className:"hud-l"},TH("button",{className:"ghost sm",onClick:cancel},"← Settings"),TH("span",{className:"tag"},game.name),TH("span",{className:"tag dim"},"Easy")),TH("div",{className:"tm-clock clock"}),TH("div",{className:"hud-r"},TH("button",{className:"link",onClick:start},"Restart"))),TH("div",{className:"bar tm-bar",key:"bar"+run}),count>0?TH("div",{className:"card tip-cd-stage","aria-hidden":"true"}):TH(G,{key:run,settings:{...game.presets.Easy},diff:"Easy",onRestart:start,onFinish:()=>{}}),count>0?TH("div",{className:"tip-cd",role:"status","aria-live":"assertive"},TH("div",{className:"tip-cd-lbl"},"Get ready"),TH("div",{className:"tip-cd-n",key:count},count),TH("button",{className:"ghost tip-cd-q",onClick:cancel},"Cancel")):null);
 }
-oe(a5()).createRoot(document.getElementById("demo-root")).render(TH(DemoApp));
+let publicDemoRoot=null;
+function mountPublicDemo(){
+ const host=document.getElementById("demo-root");
+ if(!host||publicDemoRoot)return;
+ const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
+ publicDemoRoot=oe(a5()).createRoot(host);
+ publicDemoRoot.render(TH(DemoApp));
+}
+function unmountPublicDemo(){if(publicDemoRoot){publicDemoRoot.unmount();publicDemoRoot=null}}
+window.OrbiDemo=Object.freeze({mount:mountPublicDemo,unmount:unmountPublicDemo});
+mountPublicDemo();
