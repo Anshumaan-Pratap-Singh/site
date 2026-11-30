@@ -64,173 +64,29 @@ html { scrollbar-gutter: stable; }
 }
 @media(prefers-reduced-motion:reduce){#root .app .tip-gloss-sec dt::after{transition:none}}
 
-/* Firms Orbit Test — original live cards, fixed orbit coordinates, shared palette. */
-#root .app>.view.rd-view>.firm-orbit-tabs{
- display:flex;align-items:center;gap:6px;flex:0 0 auto;flex-wrap:wrap;
- border-bottom:1px solid var(--line);padding:0 0 8px;position:relative;z-index:1
-}
-#root .app .firm-orbit-tab{
- display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 15px;
- border:1px solid transparent;border-radius:12px;background:transparent;
- color:var(--text-2);font:inherit;font-weight:600;cursor:pointer;
- touch-action:manipulation;-webkit-tap-highlight-color:transparent
-}
-#root .app .firm-orbit-tab[aria-pressed=true]{
- background:color-mix(in srgb,var(--accent) 13%,var(--surface));
- border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--accent)
-}
-#root .app .firm-orbit-tab small{font-size:10px;font-weight:500;color:var(--muted)}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]{
- display:block!important;position:relative;isolation:isolate;box-sizing:border-box;
- height:var(--firm-stage-height,680px);padding:0!important;
- min-width:0;max-width:100%;overflow:clip;flex:0 0 auto!important
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
- position:absolute!important;left:var(--firm-x,50%);top:var(--firm-y,50%);
- width:var(--firm-w,30%);max-width:100%;height:auto;min-width:0;
- transform:translate(-50%,-50%);margin:0!important;z-index:2;
- transition:left .42s cubic-bezier(.3,.7,.3,1),top .42s cubic-bezier(.3,.7,.3,1),opacity .24s ease,border-color .2s;
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false]{
- visibility:hidden;pointer-events:none;opacity:0
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=true]{visibility:visible;opacity:1}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card .rd-art{
- height:clamp(75px,10dvh,110px)
-}
-#root .app .firm-orbit-decor{position:absolute;inset:0;pointer-events:none;z-index:0;color:var(--accent)}
-#root .app .firm-orbit-decor>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#root .app .firm-orbit-hub{
- position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
- width:var(--firm-hub-size,150px);aspect-ratio:1;border-radius:50%;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
- border:1px solid color-mix(in srgb,var(--accent) 65%,var(--line));
- background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--accent) 27%,var(--surface)),var(--surface) 75%);
- box-shadow:0 0 24px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 0 16px color-mix(in srgb,var(--accent) 11%,transparent);
- text-align:center;color:var(--text);padding:8px;box-sizing:border-box
-}
-#root .app .firm-orbit-mark{color:var(--accent);font-size:clamp(20px,3vw,32px);letter-spacing:2px;line-height:1}
-#root .app .firm-orbit-hub>b{font-size:clamp(12px,1.45vw,18px);line-height:1.2}
-#root .app .firm-orbit-controls{
- position:absolute;left:50%;top:calc(50% + var(--firm-hub-size,150px)/2 + 10px);
- transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;
- pointer-events:auto;white-space:nowrap;z-index:3;color:var(--text-2)
-}
-#root .app .firm-orbit-arrow{
- width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
- background:var(--surface);color:var(--text);font-size:25px;line-height:1;cursor:pointer;
- touch-action:manipulation;-webkit-tap-highlight-color:transparent
-}
-#root .app .firm-orbit-arrow:disabled{opacity:.35;cursor:default}
-#root .app .firm-orbit-status{font-size:11px}
-@media(prefers-reduced-motion:reduce){
- #root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{transition:none!important}
-}
 
-/* Firm orbit depth projection: billboard cards remain readable in motion. */
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
- transform:translate(-50%,-50%) scale(var(--firm-scale,1));
- z-index:var(--firm-depth,2);
- transition:opacity .24s ease,border-color .2s;
- will-change:transform,left,top;
+/* Firms: reuse the Lessons category buttons, without a hub or orbit. */
+#root .app>.view.orb-firms-home{
+ display:flex!important;flex-direction:column;align-items:stretch;gap:clamp(12px,2dvh,24px)!important;overflow-y:auto!important;overflow-x:hidden!important;
 }
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=true]{
- opacity:var(--firm-alpha,1)
+#root .app>.view.orb-firms-home>.firm-home-head{
+ display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;flex:none;
+ padding:clamp(14px,2vw,26px);border-radius:20px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));
+ background:radial-gradient(ellipse at 95% 130%,color-mix(in srgb,var(--accent) 12%,var(--surface)),transparent 58%),var(--surface);
 }
-#root .app .firm-orbit-decor{z-index:auto}
-#root .app .firm-orbit-decor>svg{z-index:0}
-#root .app .firm-orbit-hub{
- z-index:4;isolation:isolate;
- border:1px solid color-mix(in srgb,var(--orb-purple,var(--accent)) 24%,var(--line));
- background:radial-gradient(ellipse at 55% 5%,color-mix(in srgb,var(--orb-purple,var(--accent)) 9%,var(--bg)),var(--bg) 62%);
- box-shadow:inset 0 7px 23px color-mix(in srgb,var(--orb-purple,var(--accent)) 8%,transparent),0 -3px 18px color-mix(in srgb,var(--orb-purple,var(--accent)) 7%,transparent);
+#root .app .firm-home-head h2{margin:0;font-size:clamp(22px,2.45vw,34px);line-height:1.15;letter-spacing:-.035em}
+#root .app .firm-home-head p{margin:6px 0 0;line-height:1.4;color:var(--text-2)}
+#root .app .firm-home-head .ghost{border-radius:999px;flex:none}
+#root .app>.view.orb-firms-home>.firm-home-topics{
+ display:grid;grid-template-rows:none!important;grid-auto-rows:minmax(56px,auto);height:auto!important;max-height:none!important;flex:none;gap:clamp(10px,1.7dvh,18px)!important;width:100%;max-width:850px;align-self:center;
 }
-#root .app .firm-orbit-hub::before{
- content:"";position:absolute;inset:5px;border-radius:50%;
- border:3px solid color-mix(in srgb,var(--orb-purple,var(--accent)) 16%,var(--line));
- border-top-color:var(--orb-purple,var(--accent));border-right-color:var(--orb-purple,var(--accent));
- pointer-events:none
+#root .app .firm-home-topics>.orb-lesson-topic{min-height:64px;padding-block:14px}
+#root .app>.view.rd-view>.orb-lesson-breadcrumb{position:relative;flex:none;min-height:38px}
+#root .app>.view.rd-view>.orb-lesson-breadcrumb>.small{color:var(--accent);font-weight:600}
+#root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-of-type(2)):not(:has(>.tf-row:nth-of-type(3))){grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.45fr)}
+#root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-of-type(2)):not(:has(>.tf-row:nth-of-type(3)))>.search{grid-column:3;grid-row:1}
+@media(max-width:999px){
+ #root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-of-type(2)):not(:has(>.tf-row:nth-of-type(3))){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-of-type(2)):not(:has(>.tf-row:nth-of-type(3)))>.search{grid-column:1/-1!important;grid-row:auto!important}
 }
-#root .app .firm-orbit-mark{
- display:block;width:23px;height:25px;flex:none;
- background:linear-gradient(var(--orb-purple,var(--accent)),var(--orb-purple,var(--accent))) 0 100%/4px 11px no-repeat,
- linear-gradient(var(--orb-purple,var(--accent)),var(--orb-purple,var(--accent))) 9px 100%/4px 18px no-repeat,
- linear-gradient(var(--orb-purple,var(--accent)),var(--orb-purple,var(--accent))) 18px 100%/4px 25px no-repeat;
- border-radius:2px;opacity:.82
-}
-#root .app .firm-orbit-hub>.firm-orbit-count{font-size:clamp(24px,3vw,40px);line-height:1.05;letter-spacing:-.045em}
-#root .app .firm-orbit-label{color:var(--text-2);font-size:clamp(10px,1.2vw,14px);line-height:1.2}
-#root .app .firm-orbit-controls{
- top:auto;bottom:4px;z-index:20;padding:4px 8px;border-radius:999px;background:var(--surface);
- border:1px solid var(--line);gap:6px
-}
-#root .app .firm-orbit-pause{font-size:16px}
-@media(max-width:560px){
- #root .app .firm-orbit-mark{transform:scale(.75);margin:-4px 0}
- #root .app .firm-orbit-hub{gap:3px}
-}
-
-#root .app .firm-orbit-hub{top:var(--firm-hub-y,50%)}
-
-/* Real multi-axis firm card banking, synchronized with the projected orbit.
-   Perspective is local to each card; the renderer computes the shared
-   camera projection and depth order so the hub remains stationary. */
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
- transform:translate(-50%,-50%) perspective(900px) scale(var(--firm-scale,1))
- rotateZ(var(--firm-rz,0deg)) rotateY(var(--firm-ry,0deg)) rotateX(var(--firm-rx,0deg));
- transform-origin:center center;
- backface-visibility:hidden;
- transition:border-color .2s ease;
-}
-#root .app .firm-orbit-hub{z-index:8}
-#root .app .firm-orbit-controls{z-index:24}
-@media(prefers-reduced-motion:reduce){
- #root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
- transform:translate(-50%,-50%) scale(var(--firm-scale,1));will-change:auto;
- }
-}
-
-/* Optimized 3D orbit: only transform/opacity animate continuously. Static
-   anchors eliminate layout invalidations, hidden cards stop their artwork. */
-#root .app .firm-orbit-ring{
- position:absolute;box-sizing:border-box;border:1px solid currentColor;
- border-radius:50%;opacity:.42;pointer-events:none;z-index:0;
- transform:translate(-50%,-50%);will-change:transform;
-}
-#root .app .firm-orbit-ring::after{
- content:"";position:absolute;inset:9%;border:1px dashed currentColor;
- border-radius:50%;opacity:.48;pointer-events:none;
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
- will-change:auto;transition:border-color .2s ease;
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=true]{
- will-change:transform,opacity;
-}
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false],
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *,
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *::before,
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *::after{
- animation-play-state:paused!important;
-}
-@media(prefers-reduced-motion:reduce){
- #root .app .firm-orbit-ring,#root .app .dash-orbit-track{will-change:auto}
-}
-
-/* Off-screen artwork is not visible, so suspend it until the orbit returns. */
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card,
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *,
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *::before,
-#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *::after{
- animation-play-state:paused!important;
-}
-
-/* Only suspend completely offscreen artwork; no visual simplification. */
-#root .app .rd-cards[data-orbit-offscreen] *,
-#root .app .rd-cards[data-orbit-offscreen] *::before,
-#root .app .rd-cards[data-orbit-offscreen] *::after,
-#root .app .grid4[data-orbit-offscreen] *,
-#root .app .grid4[data-orbit-offscreen] *::before,
-#root .app .grid4[data-orbit-offscreen] *::after{
- animation-play-state:paused!important;
-}
+#root .app .grid4[data-orbit-offscreen] *,#root .app .grid4[data-orbit-offscreen] *::before,#root .app .grid4[data-orbit-offscreen] *::after{animation-play-state:paused!important}
