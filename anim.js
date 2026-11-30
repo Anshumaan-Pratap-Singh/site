@@ -59,6 +59,7 @@
     if (f == null || f === t.v) return;
     cancelAnimationFrame(ticking.get(node));
     var start = performance.now();
+    written.set(node,node.nodeValue);
     function step(now) {
       if (!node.isConnected || (written.has(node) && written.get(node) !== node.nodeValue)) return;
       var p = Math.min(1, (now - start) / dur);

@@ -51,6 +51,8 @@
     document.querySelectorAll('.top .tabs').forEach(function (tabs) {
       if (tabsSeen.has(tabs)) return;
       tabsSeen.add(tabs);
+      // The orbital shell uses the visible halo, never the hidden legacy pill.
+      if(tabs.matches('#root .app>.top .tabs')){tabs.classList.add('has-pill','has-pill2');return;}
       var pill = document.createElement('span');
       pill.className = 'mo-pill';
       pill.setAttribute('aria-hidden', 'true');

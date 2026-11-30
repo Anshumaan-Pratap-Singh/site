@@ -102,9 +102,10 @@ function prepareDashboard(){
 /* Follow the same ellipse used by the guide, rather than jumping between
    icon centres in a straight line. Existing mobile tab motion is untouched. */
 const navMotionStates=new WeakMap();
-function animateNavigation(tabs){
+function animateNavigation(tabs,force=false){
  const state=navMotionStates.get(tabs),active=tabs.querySelector('.tab.on');
  if(!state||!active)return;
+ if(!force&&state.active===active&&state.halo.isConnected)return;
  const halo=state.halo;
  if(!halo.isConnected)tabs.appendChild(halo);
  const tr=tabs.getBoundingClientRect(),ar=active.getBoundingClientRect();
@@ -128,15 +129,15 @@ function animateNavigation(tabs){
  const frames=Array.from({length:25},(_,i)=>{
    const q=i/24,xx=startX+(x-startX)*q,yy=startY+(y-startY)*q;
    const opacity=i===24?0:i===0?.45:Math.min(1,(1-q)*5);
-   if(mobile){const correction=(startY-curveY(startX))*(1-q)+(y-curveY(x))*q;return {left:xx+'%',top:(curveY(xx)+correction)+'%',opacity};}
+   if(mobile){const correction=(startY-curveY(startX))*(1-q)+(y-curveY(x))*q;return {transform:'translate(-50%,-50%) translate3d('+((xx-x)*tr.width/100)+'px,'+((curveY(xx)+correction-y)*tr.height/100)+'px,0)',opacity};}
    const correction=(startX-ellipseX(startY))*(1-q)+(x-ellipseX(y))*q;
-   return {left:(ellipseX(yy)+correction)+'%',top:yy+'%',opacity};
+   return {transform:'translate(-50%,-50%) translate3d('+((ellipseX(yy)+correction-x)*tr.width/100)+'px,'+((yy-y)*tr.height/100)+'px,0)',opacity};
  });
  const animation=halo.animate(frames,{duration:Math.min(620,320+Math.abs(y-startY)*4),easing:'cubic-bezier(.25,.75,.25,1)'});
  state.animation=animation;
  animation.onfinish=()=>{if(state.animation===animation)state.animation=null;};
 }
-function hookOrbitalMotion(){
+function hookOrbitalMotion(force=false){
  const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
  if(!navMotionStates.has(tabs)){
    const halo=document.createElement('span');halo.className='orb-nav-halo';halo.setAttribute('aria-hidden','true');tabs.appendChild(halo);
@@ -144,9 +145,9 @@ function hookOrbitalMotion(){
    state.observer=new MutationObserver(()=>animateNavigation(tabs));
    state.observer.observe(tabs,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
  }
- animateNavigation(tabs);
+ animateNavigation(tabs,force);
 }
-window.addEventListener('resize',hookOrbitalMotion);
+window.addEventListener('resize',()=>hookOrbitalMotion(true));
 
 function libraryInset(){
  const view=document.querySelector('#root .app>.view:not(:has(>.hero))');
@@ -370,7 +371,7 @@ function sync(){
  grid.append(track);grid.setAttribute("data-dashboard-3d","");
  observer.observe(grid);intersection.observe(grid);measure();
 }
-new MutationObserver(sync).observe(root,{childList:true,subtree:true});
+new MutationObserver(records=>{if(grid&&!grid.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(".app,.view,.hero,.grid4,.stat")||n.querySelector(".hero .grid4")))))sync()}).observe(root,{childList:true,subtree:true});
 media.addEventListener?.("change",()=>{detach();sync()});
 document.addEventListener("visibilitychange",running);
 root.addEventListener("focusin",e=>{focused=!!grid?.contains(e.target);running()});
