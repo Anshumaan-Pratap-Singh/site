@@ -6,7 +6,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
 (async()=>{
  const browser=await browserType.launch({headless:true});
  try{
- const context=await browser.newContext({serviceWorkers:"block",viewport:{width:1024,height:768}});
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width:1024,height:660}});
  for(const file of ["auth.js","cloud.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  // Local-only test hook exposes the registries, never present in the deployed bundle.
  const bundle=fs.readFileSync("_site/app-orbital-v21.js","utf8");
@@ -43,7 +43,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
-   await p.waitForTimeout(180);
+   await p.waitForTimeout(250);
    assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
    assert.deepEqual(errors,[],type+"/"+id);
    const layout=await p.evaluate(()=>{
@@ -57,7 +57,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    if(layout){
      console.log("Viewport",type,id,JSON.stringify(layout));
      assert.ok(layout.stageOverflow<=3,type+"/"+id+" clips its own stage");
-     if(id==="dice"||id==="mmt")assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the tablet viewport");
+     assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
      if(id==="mmt")assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
    if(id==="dial"){
