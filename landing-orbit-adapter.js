@@ -83,11 +83,6 @@ function setLinks(){
  const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
  for(const [a,hash] of sectionNames)a.setAttribute("href",base.href+hash);
 }
-function enter(page){
- if(reduced())return;
- // Same whole-view entrance as Trading Questions / Coding Bank.
- for(const el of page.parts)if(el.animate)el.animate([{opacity:0},{opacity:1}],{duration:240,easing:"cubic-bezier(.3,.7,.3,1)"});
-}
 function scrollToSection(url){
  const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
  scrollLock=current==="landing"?([...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]):null;
@@ -103,35 +98,40 @@ async function navigate(url,push=true,selected=null){
   const page=await preparePage(type,url);
   if(type==="demo")await prepareDemo();
   if(token!==serial)return;
-  if(!reduced()){
-   const outgoing=activePage.parts.filter(el=>el.animate).map(el=>el.animate([{opacity:1},{opacity:0}],{duration:140,easing:"ease-in",fill:"forwards"}));
-   await Promise.all(outgoing.map(a=>a.finished.catch(()=>{})));
-   outgoing.forEach(a=>a.cancel());
+  const swap=()=>{
    if(token!==serial)return;
+   const leavingDemo=current==="demo";
+   if(leavingDemo)window.OrbiDemo?.unmount();
+   for(const el of activePage.parts)el.remove();
+   if(leavingDemo)window.OrbiDemo?.mount(activePage.parts.find(el=>el.id==="demo-root"));
+   for(const {el,media} of page.styles)el.media=media;
+   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
+   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
+   document.title=page.title;
+   for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
+   current=type;activePage=page;
+   if(push)history.pushState(null,"",url.href);
+   setLinks();
+   if(current==="demo"){
+    window.OrbiDemo.mount();
+    const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
+   }
+   else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
+   scrollToSection(url);
+   };
+  // Snapshot the existing styled view before changing the DOM. The browser
+  // composites both frames together rather than fading through an empty canvas.
+  if(!reduced()&&typeof document.startViewTransition==="function"){
+   document.documentElement.setAttribute("data-orbi-public-transition","");
+   const transition=document.startViewTransition(swap);
+   try{await transition.updateCallbackDone;await transition.finished;}
+   finally{document.documentElement.removeAttribute("data-orbi-public-transition");}
+  }else{
+   swap();
+   if(token===serial&&!reduced())for(const el of page.parts)el.animate?.([{opacity:.85},{opacity:1}],{duration:160,easing:"ease-out"});
   }
-  const leavingDemo=current==="demo";
-  if(leavingDemo)window.OrbiDemo?.unmount();
-  for(const el of activePage.parts)el.remove();
-  if(leavingDemo)window.OrbiDemo?.mount(activePage.parts.find(el=>el.id==="demo-root"));
-  for(const {el,media} of page.styles)el.media=media;
-  for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
-  document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
-  document.title=page.title;
-  for(const el of page.parts){el.style.visibility="hidden";if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
-  current=type;activePage=page;
-  if(push)history.pushState(null,"",url.href);
-  setLinks();
-  if(current==="demo"){
-   window.OrbiDemo.mount();
-   const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
-  }
-  else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
-  scrollToSection(url);
-  // Allow stylesheet media changes and the React demo mount to settle before revealing markup.
-  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-  for(const el of page.parts)el.style.removeProperty("visibility");
   if(token!==serial)return;
-  enter(page);switching=false;queue();
+  switching=false;queue();
  }catch(e){
   if(token!==serial)return;
   switching=false;
