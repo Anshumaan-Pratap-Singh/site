@@ -63,3 +63,66 @@ html { scrollbar-gutter: stable; }
  content:"\25BE";transform:translateY(calc(-50% - 1px)) rotate(0deg);
 }
 @media(prefers-reduced-motion:reduce){#root .app .tip-gloss-sec dt::after{transition:none}}
+
+/* Firms Orbit Test — original live cards, fixed orbit coordinates, shared palette. */
+#root .app>.view.rd-view>.firm-orbit-tabs{
+ display:flex;align-items:center;gap:6px;flex:0 0 auto;flex-wrap:wrap;
+ border-bottom:1px solid var(--line);padding:0 0 8px;position:relative;z-index:1
+}
+#root .app .firm-orbit-tab{
+ display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 15px;
+ border:1px solid transparent;border-radius:12px;background:transparent;
+ color:var(--text-2);font:inherit;font-weight:600;cursor:pointer;
+ touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+#root .app .firm-orbit-tab[aria-pressed=true]{
+ background:color-mix(in srgb,var(--accent) 13%,var(--surface));
+ border-color:color-mix(in srgb,var(--accent) 50%,var(--line));color:var(--accent)
+}
+#root .app .firm-orbit-tab small{font-size:10px;font-weight:500;color:var(--muted)}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]{
+ display:block!important;position:relative;isolation:isolate;box-sizing:border-box;
+ height:var(--firm-stage-height,680px);padding:0!important;
+ min-width:0;max-width:100%;overflow:clip;flex:0 0 auto!important
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
+ position:absolute!important;left:var(--firm-x,50%);top:var(--firm-y,50%);
+ width:var(--firm-w,30%);max-width:100%;height:auto;min-width:0;
+ transform:translate(-50%,-50%);margin:0!important;z-index:2;
+ transition:left .42s cubic-bezier(.3,.7,.3,1),top .42s cubic-bezier(.3,.7,.3,1),opacity .24s ease,border-color .2s;
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false]{
+ visibility:hidden;pointer-events:none;opacity:0
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=true]{visibility:visible;opacity:1}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card .rd-art{
+ height:clamp(75px,10dvh,110px)
+}
+#root .app .firm-orbit-decor{position:absolute;inset:0;pointer-events:none;z-index:0;color:var(--accent)}
+#root .app .firm-orbit-decor>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#root .app .firm-orbit-hub{
+ position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:var(--firm-hub-size,150px);aspect-ratio:1;border-radius:50%;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+ border:1px solid color-mix(in srgb,var(--accent) 65%,var(--line));
+ background:radial-gradient(circle at 30% 20%,color-mix(in srgb,var(--accent) 27%,var(--surface)),var(--surface) 75%);
+ box-shadow:0 0 24px color-mix(in srgb,var(--accent) 18%,transparent),inset 0 0 16px color-mix(in srgb,var(--accent) 11%,transparent);
+ text-align:center;color:var(--text);padding:8px;box-sizing:border-box
+}
+#root .app .firm-orbit-mark{color:var(--accent);font-size:clamp(20px,3vw,32px);letter-spacing:2px;line-height:1}
+#root .app .firm-orbit-hub>b{font-size:clamp(12px,1.45vw,18px);line-height:1.2}
+#root .app .firm-orbit-controls{
+ position:absolute;left:50%;top:calc(50% + var(--firm-hub-size,150px)/2 + 10px);
+ transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:8px;
+ pointer-events:auto;white-space:nowrap;z-index:3;color:var(--text-2)
+}
+#root .app .firm-orbit-arrow{
+ width:38px;height:38px;border-radius:50%;border:1px solid var(--line);
+ background:var(--surface);color:var(--text);font-size:25px;line-height:1;cursor:pointer;
+ touch-action:manipulation;-webkit-tap-highlight-color:transparent
+}
+#root .app .firm-orbit-arrow:disabled{opacity:.35;cursor:default}
+#root .app .firm-orbit-status{font-size:11px}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{transition:none!important}
+}
