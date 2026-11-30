@@ -52,11 +52,11 @@ Use the same base colours throughout OrbiTrading's dashboard, question banks, le
 | Input background | `--orbi-dark-field` | `#20212C` |
 | Raised / hover surface | `--orbi-dark-surface-2` | `#292B38` |
 | Standard card border / divider | `--orbi-dark-line` | `#414353` |
-| Standard input border | `--orbi-dark-field-line` | `#464257` |
+| Standard input border | `--orbi-dark-field-line` | `#40516a` |
 | Primary text | `--orbi-dark-text` | `#F0F0F7` |
 | Secondary text | `--orbi-dark-text-2` | `#C5C7D7` |
 | Muted text / placeholder | `--orbi-dark-muted` | `#A6A8BB` |
-| Primary accent / focused control | `--orbi-dark-accent` | `#B9A6F6` |
+| Primary accent / focused control | `--orbi-dark-accent` | `#6aa5ff` |
 | Error / danger | `--orbi-dark-danger` | `#EF849E` |
 
 ### Rules for future UI updates
@@ -175,3 +175,5 @@ The public support, complaints and privacy contact is `support@orbitrading.org`.
 ### Actual market-game demo
 
 The build generates `/demo/games.js` from the live React, math, shared game UI, card art and market game components in `app-orbital-v21.js`. The public demo exposes ten standalone games using only their Easy presets; Superday and the paid application, banks, lessons and trainers remain protected. The demo is not a second implementation of game mechanics. Public game assets are explicitly allowlisted; no subscription session is created. Source markers fail the build if the compiled app changes structure. Game setup shell is adapted to lock the difficulty. Actual browser smoke tests run all ten game components.
+
+The primary dark-mode brand accent is `#6AA5FF`, sampled from the market-game timer ring. Light mode uses a deeper accessible blue (`#245EAE`); game-specific semantic colours remain distinct.
