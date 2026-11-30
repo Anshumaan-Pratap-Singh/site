@@ -1,6 +1,6 @@
 /* Orbital UI. Keep the existing app, card artwork, game engines and motion system. */
-:root{--bg:#f6f7fb;--surface:#fff;--surface-2:#eeeff5;--line:#d9dbe5;--text:#222438;--text-2:#50556a;--muted:#666b80;--accent:#245eae;--accent-soft:#e4edf9;--on-accent:#fff;--empty:#e0e2ec;--radius:20px;--shadow:none;--orbit-nav:224px}
-:root[data-theme=dark]{--bg:var(--orbi-dark-bg);--surface:var(--orbi-dark-surface);--surface-2:var(--orbi-dark-surface-2);--line:var(--orbi-dark-line);--text:var(--orbi-dark-text);--text-2:var(--orbi-dark-text-2);--muted:var(--orbi-dark-muted);--accent:var(--orbi-dark-accent);--accent-soft:#283c59;--on-accent:#171820;--empty:#373946;--shadow:none}
+:root{--bg:#f6f7fb;--surface:#fff;--surface-2:#eeeff5;--line:#d9dbe5;--text:#222438;--text-2:#50556a;--muted:#666b80;--accent:#5784c7;--accent-soft:#e5edfa;--on-accent:#fff;--empty:#e0e2ec;--radius:20px;--shadow:none;--orbit-nav:224px}
+:root[data-theme=dark]{--bg:var(--orbi-dark-bg);--surface:var(--orbi-dark-surface);--surface-2:var(--orbi-dark-surface-2);--line:var(--orbi-dark-line);--text:var(--orbi-dark-text);--text-2:var(--orbi-dark-text-2);--muted:var(--orbi-dark-muted);--accent:var(--orbi-dark-accent);--accent-soft:#34304b;--on-accent:#171820;--empty:#373946;--shadow:none}
 body{background:var(--bg);color:var(--text)}
 .app{max-width:1480px!important;margin-inline:auto;padding:26px 32px 56px!important}
 .app .card,.app .btn.primary,.app .start{box-shadow:none}
@@ -485,7 +485,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* 07 — reference finishing: independently anchored right-hand stack,
    subtle luminous orbital rims, consistent controls and typography. */
 #root .app>.top .brand .logo::after{content:"ORBITAL · 07"}
-:root{--orb-purple:#6996d5;--orb-green:#3b9a70;--orb-gold:#c38d35;--orb-pink:#cf6887}
+:root{--orb-purple:#97b8e9;--orb-green:#3b9a70;--orb-gold:#c38d35;--orb-pink:#cf6887}
 :root[data-theme=dark]{--orb-purple:#6aa5ff;--orb-green:#77d6a2;--orb-gold:#f0c36d;--orb-pink:#ef849e}
 #root .app .hero .grid4>.stat:nth-child(1){--orb-rim:var(--orb-purple)}
 #root .app .hero .grid4>.stat:nth-child(2){--orb-rim:var(--orb-green)}
@@ -703,8 +703,8 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
     transition:background .22s,color .22s,box-shadow .22s,transform .22s;
   }
   #root .app>.top .tabs .tab.on svg{
-    transform:scale(1.12);background:linear-gradient(150deg,#d0c5ff,var(--orb-purple));
-    color:#211d37;border-color:#c6baff;
+    transform:scale(1.12);background:linear-gradient(150deg,#c5dcff,var(--orb-purple));
+    color:#211d37;border-color:#bad6ff;
     box-shadow:0 0 16px color-mix(in srgb,var(--orb-purple) 36%,transparent);
   }
   #root .app>.top .tabs .tab::after{
@@ -813,8 +813,8 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   #root .app>.view:has(>.hero) .rd-daily .tip-act-h .small{font-size:clamp(10px,1.12cqw,14px)}
 }
 :root:not([data-theme=dark]) #root .app .view:has(>.hero) .rd-daily .btn.primary{
-  color:#fff;background:linear-gradient(150deg,#9275eb,#7759d4);
-  box-shadow:0 3px 14px #8565e52b;
+  color:#fff;background:linear-gradient(150deg,#75a4eb,#598ad4);
+  box-shadow:0 3px 14px #6598e52b;
 }
 @media(max-width:999px){
  #root .app .hero .grid4>.stat:nth-child(3)>div::before{width:24px;height:24px}
@@ -831,7 +831,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .hero .tip-key-i{font-weight:500;color:var(--text)}
 #root .app .hero .tip-key-i b{font-family:inherit;font-weight:500;color:var(--text)}
 #root .app .hero .tip-key-i.off span,#root .app .hero .tip-key-i.off b{color:var(--muted)}
-:root{--tip-c1:#559ce8;--tip-c2:#ed9067;--tip-c3:#58b981;--tip-c4:#efbd54;--tip-c5:#eb7898;--tip-c6:#9375df}
+:root{--tip-c1:#559ce8;--tip-c2:#ed9067;--tip-c3:#58b981;--tip-c4:#efbd54;--tip-c5:#eb7898;--tip-c6:#759fdf}
 #root .app .view:has(>.hero) .rd-daily .btn.primary::after{content:" →";font-size:1.2em;font-weight:500;margin-left:6px}
 #root .app .view:has(>.hero) .rd-daily .rd-day.today i{border-color:var(--orb-purple)!important;outline-color:var(--orb-purple)!important}
 #root .app .view:has(>.hero) .tip-weakcard:not(.rd-mist) .tip-lbl{
@@ -882,7 +882,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  }
  #root .app>.top .tabs .tab.on::after{background:color-mix(in srgb,var(--orb-purple) 22%,var(--surface));font-weight:650;padding-left:12px;border-radius:0 999px 999px 0}
  #root .app>.top .tabs .tab.on svg{transform:scale(1.14);position:relative;z-index:1}
- :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on svg{color:#361b85;background:linear-gradient(145deg,#fff,#e4d9ff);border:2px solid #2862b5}
+ :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on svg{color:#1b4585;background:linear-gradient(145deg,#fff,#d9e8ff);border:2px solid #5282ca}
  /* Extend the dashboard scrollport into the navigation gutter only on the dashboard.
     Keep the upper content in its two original columns and span the weak panel across all three. */
  #root .app>.view:has(>.hero){
@@ -1601,10 +1601,10 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* 21.12 — Brighter dark-mode Tracker bars, with high-contrast white labels.
    Keep the existing curve masks, state transitions and light theme intact. */
 :root[data-theme=dark] #root .app .rd-view .trk2-sec{
- border-color:#71698e;
+ border-color:#69788e;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec:not(.shut){
- border-color:#9b8ac9;
+ border-color:#8aa3c9;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h{
  background:#4e4968;color:#fff!important;
@@ -1615,19 +1615,19 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  color:#fff!important;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h::before{
- background:linear-gradient(110deg,transparent 15%,#9889cb 78%,#a697e0);
+ background:linear-gradient(110deg,transparent 15%,#89a3cb 78%,#97b4e0);
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h::after{
  background:linear-gradient(100deg,transparent,color-mix(in srgb,#6aa5ff 7%,transparent) 76%,transparent);
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h[aria-expanded="true"]{
- background:#60547f;
+ background:#54657f;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>.small.muted{
- background:#3e3757;border-color:#81739e;
+ background:#374457;border-color:#73849e;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h[aria-expanded="true"]>.small.muted{
- background:#4b4066;border-color:#a195c2;
+ background:#404f66;border-color:#95a7c2;
 }
 
 /* 21.13 — bespoke orbital glyphs and continuous selected labels. */
@@ -1667,7 +1667,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.top .tabs .tab.on::before{
   background:var(--orb-purple);border-color:var(--orb-purple);transform:scale(1.14);
  }
- :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on::before{background:#e4d9ff;border:2px solid #2862b5}
+ :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on::before{background:#d9e8ff;border:2px solid #5282ca}
  #root .app>.top .tabs .tab:not(.on):hover::before{transform:scale(1.07);border-color:var(--orb-purple)}
  #root .app>.top .tabs .tab svg[data-orb-art="aero-32-v8"],
  #root .app>.top .tabs .tab.on svg[data-orb-art="aero-32-v8"],
@@ -1689,7 +1689,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   box-shadow:0 0 0 1px color-mix(in srgb,var(--orb-purple) 70%,transparent),0 0 12px 2px color-mix(in srgb,var(--orb-purple) 58%,transparent),0 0 25px 3px color-mix(in srgb,var(--orb-purple) 22%,transparent);
  }
  :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on::before{
-  box-shadow:0 0 0 1px #2862b570,0 0 14px 2px #2862b540,0 0 24px #2862b520;
+  box-shadow:0 0 0 1px #5282ca70,0 0 14px 2px #5282ca40,0 0 24px #5282ca20;
  }
 }
 @media(prefers-reduced-motion:reduce){#root .app>.top .tabs .tab::before{transition:none!important}}
@@ -2000,7 +2000,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  background-color:var(--orb-purple);background-image:var(--orb-glyph-selected);border-color:var(--orb-purple);transform:translate(-50%,-50%) scale(1.12);
  box-shadow:0 0 12px 2px color-mix(in srgb,var(--orb-purple) 50%,transparent),0 0 22px color-mix(in srgb,var(--orb-purple) 23%,transparent)
  }
- :root:not([data-theme=dark]) #root .app>.top .tabs>.tab.on::before{background-color:#e4d9ff;border:1.5px solid #2862b5;box-shadow:0 0 12px #2862b566}
+ :root:not([data-theme=dark]) #root .app>.top .tabs>.tab.on::before{background-color:#d9e8ff;border:1.5px solid #5282ca;box-shadow:0 0 12px #5282ca66}
  #root .app>.top .tabs>.tab::after{
  display:block!important;content:attr(data-mobile-label)!important;position:absolute!important;left:50%;top:auto;bottom:calc(50% + var(--orb-node)/2 + 4px);
  transform:translateX(-50%);font-size:clamp(8px,2.45vw,11px);line-height:1;white-space:nowrap;font-weight:550;color:inherit;

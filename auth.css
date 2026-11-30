@@ -1,7 +1,7 @@
 /* Shared dark interface palette: application, authentication and Stripe checkout. */
 :root{
  --orbi-dark-bg:#171820;--orbi-dark-surface:#20222d;--orbi-dark-field:#20212c;--orbi-dark-surface-2:#292b38;
- --orbi-dark-line:#414353;--orbi-dark-field-line:#40516a;--orbi-dark-text:#f0f0f7;--orbi-dark-text-2:#c5c7d7;
+ --orbi-dark-line:#414353;--orbi-dark-field-line:#424a57;--orbi-dark-text:#f0f0f7;--orbi-dark-text-2:#c5c7d7;
  --orbi-dark-muted:#a6a8bb;--orbi-dark-accent:#6aa5ff;--orbi-dark-danger:#ef849e;
 }
 /* sign-in screens and account menu (27 Nov), copied from the Maths Workbook (ma.css) + backdrop C */
@@ -261,9 +261,9 @@ html.au-gate #root{display:none}
 
 /* Shared light/dark preference for the public shell and subscription UI. */
 html[data-theme="light"] :is(.au,.au-splash,.pw-screen,.pw-billing-dialog){
- --orbi-dark-bg:#f5f6fa;--orbi-dark-surface:#ffffff;--orbi-dark-field:#ffffff;--orbi-dark-surface-2:#e7edf6;
- --orbi-dark-line:#d4dce9;--orbi-dark-field-line:#bac8db;--orbi-dark-text:#222438;--orbi-dark-text-2:#50556a;
- --orbi-dark-muted:#596980;--orbi-dark-accent:#245eae;--orbi-dark-danger:#ad3154;color-scheme:light;
+ --orbi-dark-bg:#f5f6fa;--orbi-dark-surface:#ffffff;--orbi-dark-field:#ffffff;--orbi-dark-surface-2:#e7edf5;
+ --orbi-dark-line:#d2d9e3;--orbi-dark-field-line:#b9c3d2;--orbi-dark-text:#232137;--orbi-dark-text-2:#4c5665;
+ --orbi-dark-muted:#5e6979;--orbi-dark-accent:#4c75b2;--orbi-dark-danger:#ad3154;color-scheme:light;
 }
 .orbi-theme-toggle{appearance:none;display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;padding:0;margin:0 0 0 auto;border-radius:50%;border:1px solid var(--orbi-dark-field-line);background:var(--orbi-dark-field);color:var(--orbi-dark-text);cursor:pointer}
 .orbi-theme-toggle:hover{border-color:var(--orbi-dark-accent);background:var(--orbi-dark-surface-2)}
@@ -271,10 +271,10 @@ html[data-theme="light"] :is(.au,.au-splash,.pw-screen,.pw-billing-dialog){
 .orbi-theme-toggle svg{width:18px;height:18px;display:block}
 html[data-theme="dark"] .orbi-theme-toggle .orbi-moon,html[data-theme="light"] .orbi-theme-toggle .orbi-sun{display:none}
 .au .au-top{align-items:center;justify-content:flex-start;gap:10px}.au .au-brand-copy{min-width:0;flex:1}.au .au-brand-sub{overflow-wrap:normal;line-height:1.4}
-html[data-theme="light"] .au{--on-accent:#fff;--orb-purple:#3067b1;--orb-green:#247c4d;--orb-pink:#ad3154;background:radial-gradient(ellipse at 38% 52%,#e3ebf8 0%,#f5f6fa 65%)}
-html[data-theme="light"] .au .au-sso,html[data-theme="light"] .au .au-sec{background:linear-gradient(105deg,#fff,#eef3fa);border-color:var(--orbi-dark-field-line)}
+html[data-theme="light"] .au{--on-accent:#fff;--orb-purple:#567fbc;--orb-green:#247c4d;--orb-pink:#ad3154;background:radial-gradient(ellipse at 38% 52%,#e4ebf6 0%,#f5f6fa 65%)}
+html[data-theme="light"] .au .au-sso,html[data-theme="light"] .au .au-sec{background:linear-gradient(105deg,#fff,#eff3f9);border-color:var(--orbi-dark-field-line)}
 html[data-theme="light"] .au .au-sso:hover,html[data-theme="light"] .au .au-sec:hover{background:var(--orbi-dark-surface-2)}
 html[data-theme="light"] .au .au-bg .au-terminal-art{filter:invert(.88) hue-rotate(185deg) saturate(.85)}
-html[data-theme="light"] .au .au-pri{box-shadow:0 0 14px #245eae1a}
+html[data-theme="light"] .au .au-pri{box-shadow:0 0 14px #4c75b21a}
 @media(max-width:760px){html[data-theme="light"] .au .au-card,html[data-theme="light"] .au .au-card.au-compact{background:#f5f6faf5}}
 @media(max-width:390px){.au .au-top{gap:7px}.au .au-brand-copy b{font-size:19px}.au .au-brand-sub{letter-spacing:.09em;font-size:8px}.au .orbi-theme-toggle{width:32px;height:32px;flex-basis:32px}}
