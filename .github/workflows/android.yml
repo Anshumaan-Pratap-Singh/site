@@ -166,7 +166,7 @@ jobs:
           arch: x86_64
           target: default
           disable-animations: true
-          script: adb install "$APK_FILE" && adb shell pm path com.anshumaan.tradingpractice
+          script: adb install "$APK_FILE" && adb shell pm path com.anshumaan.tradingpractice && adb shell am start -W -n com.anshumaan.tradingpractice/.MainActivity && adb shell pidof com.anshumaan.tradingpractice
 
       - uses: actions/upload-artifact@v4
         with:
