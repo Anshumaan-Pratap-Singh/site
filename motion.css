@@ -224,3 +224,13 @@ html { scrollbar-gutter: stable; }
 #root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *::after{
  animation-play-state:paused!important;
 }
+
+/* Only suspend completely offscreen artwork; no visual simplification. */
+#root .app .rd-cards[data-orbit-offscreen] *,
+#root .app .rd-cards[data-orbit-offscreen] *::before,
+#root .app .rd-cards[data-orbit-offscreen] *::after,
+#root .app .grid4[data-orbit-offscreen] *,
+#root .app .grid4[data-orbit-offscreen] *::before,
+#root .app .grid4[data-orbit-offscreen] *::after{
+ animation-play-state:paused!important;
+}
