@@ -341,7 +341,11 @@ export default {async fetch(req,env){
     if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(env.PAYWALL_MODE!=="enforced")deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
-    if(isPage(p))return await shell(req,env);
+    const u=new URL(req.url);
+    if(p==="/healthz")return json({ok:true});
+    if(u.hostname==="orbitrading.org"&&(p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return await env.ASSETS.fetch(new Request(landing,req));}
+    if(/^\/(?:landing|demo|study)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/robots.txt","/sitemap.xml"].includes(p))return await env.ASSETS.fetch(req);
+    if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p))return await env.ASSETS.fetch(req);
     if(!config(env)||!await entitled(req,env))deny(403,"Subscription required");

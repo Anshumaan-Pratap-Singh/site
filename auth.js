@@ -218,6 +218,7 @@
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : null,
+          action("Study planner",billingIcon,()=>{close();location.assign(new URL("study/",doc.baseURI).href);}),
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,()=>{close();return C().signOut();}),inf);

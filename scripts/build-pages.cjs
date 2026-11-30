@@ -28,6 +28,8 @@ function entry(tab,folder){
  return page;
 }
 write("index.html",entry("dashboard",false));
+for(const file of ["landing/index.html","demo/index.html","study/index.html","public-site.css","public-site.js","robots.txt","sitemap.xml"])write(file,read(file));
+execFileSync(process.execPath,["--check",path.join(out,"public-site.js")]);
 for(const tab of Object.keys(pages))write(tab+"/index.html",entry(tab,true));
 write("404.html",'<!doctype html><meta charset=utf-8><title>Page not found | OrbiTrading</title><h1>Page not found</h1><a href="/">Back to OrbiTrading</a>');
 write(".nojekyll","");

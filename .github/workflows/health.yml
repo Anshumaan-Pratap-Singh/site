@@ -1,0 +1,19 @@
+name: Public website health
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify public site and protected data
+        run: |
+          set -eu
+          curl -fsS --retry 2 --max-time 20 https://orbitrading.org/healthz | grep -q '"ok":true'
+          curl -fsS --max-time 20 https://orbitrading.org/ | grep -q 'Think in probabilities'
+          curl -fsS --max-time 20 https://orbitrading.org/demo/ | grep -q 'FREE PRACTICE'
+          test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/data/trading.json)" = 403

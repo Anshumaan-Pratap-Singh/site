@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /data/
+Disallow: /__/
+Sitemap: https://orbitrading.org/sitemap.xml

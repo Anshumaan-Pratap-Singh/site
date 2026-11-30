@@ -17,7 +17,7 @@
  }
  const key=r=>"#"+r.tab+(r.sub?"-"+r.sub:"");
  function address(r){
-   const u=new URL(r.tab==="dashboard"?"":r.tab+"/",root);
+   const u=new URL(r.tab==="dashboard"?(location.hostname==="orbitrading.org"?"dashboard/":""):r.tab+"/",root);
    u.search=location.search;
    if(r.sub)u.searchParams.set("view",r.sub);else u.searchParams.delete("view");
    return u;

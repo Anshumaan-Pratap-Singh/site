@@ -49,6 +49,7 @@ jobs:
         run: |
           node scripts/build-pages.cjs _site
           python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
+          node tests/public-site-smoke.cjs
           node tests/paywall-smoke.cjs
           node tests/account-menu-smoke.cjs
           node tests/routes-smoke.cjs

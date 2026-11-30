@@ -163,3 +163,7 @@ Web sign-in now uses the exact same local `.au-sso` button styling as Microsoft,
 ### Unified public-screen appearance
 
 Login, registration, paywall, inline checkout and billing dialogs use the same `tradermath-theme` preference as the application. Switching theme updates the mounted Stripe appearance in place without reinitializing checkout or clearing payment fields. Provider-controlled account choosers and wallet sheets keep their native styling. Verify on actual Safari and Android devices before launch.
+
+### Public launch
+
+Custom-domain homepage serves a public landing page. /dashboard/ enters the existing app; the legacy Worker host remains unchanged for Android and webhooks. /demo/ and /study/ provide original practice, adaptive difficulty, local spaced review, configurable study plans and weekly CSV export. Premium numeric questions load only through the existing entitlement gate. History is browser-local, separate from synced app progress. No new tracking cookies, marketing email or referral discounts. Scheduled health checks verify public pages and denial of unauthenticated premium data. Actual device tests and recovery drill remain needed.
