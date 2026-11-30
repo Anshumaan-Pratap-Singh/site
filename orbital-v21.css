@@ -3132,3 +3132,6 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* Prevent intrinsic topic widths and per-library margins from shifting the shared hub. */
 #root .app>.view.orb-lessons-home>.orb-lesson-orbit{width:100%!important;max-width:none!important;margin:0!important;align-self:stretch!important;min-width:0!important}
 #root .app>.view.orb-lessons-home>.orb-lessons-tools{box-sizing:border-box!important;flex-shrink:0!important;margin-block:0!important}
+
+/* Firm breadcrumb labels are not necessarily spans; place the separator on the back control's adjacent sibling. */
+#root .app .orb-lesson-breadcrumb>.orb-lesson-back+*::before{content:"›"!important;display:inline-block!important;color:var(--muted)!important;font-weight:400!important;margin-right:8px!important;visibility:visible!important;opacity:1!important}
