@@ -1535,7 +1535,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.view.rd-view:has(>.rd-head) .rd-card{--firm-glow:var(--tc,var(--orb-purple))}
 
 
-/* 21.11 — Tracker firm-type bars: animated lavender background, no changes to
+/* 21.11 — Tracker firm-type bars: animated blue background, no changes to
    the existing accordion content, expansion or chevron animation. */
 #root .app .rd-view .trk2-sec{
  padding:0!important;overflow:hidden;border-radius:16px;
@@ -1607,7 +1607,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  border-color:#8aa3c9;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h{
- background:#4e4968;color:#fff!important;
+ background:#34445f;color:#fff!important;
 }
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>b,
 :root[data-theme=dark] #root .app .rd-view .trk2-sec>.trk2-h>.trk-chev,
