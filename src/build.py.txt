@@ -81,7 +81,7 @@ P('qg={trading:Kf,etf:Vf,cards:jf,dice:Xf,fermi:Zf,events:If,hilo:Pf,board:_f};'
   'qg={trading:Kf,etf:Vf,cards:jf,dice:Xf,fermi:Zf,events:If,hilo:Pf,board:_f};TIP.adaptGames(_n,qg);')
 # route tip games through the shared screen
 P('return l?(0,te.jsx)(Bg,{game:l,go:t},l.id):',
-  'return l?(l.tip?TIP.TH(TIP.Setup,{key:l.id,game:l,go:t,back:"games",backLabel:"All games"}):(0,te.jsx)(Bg,{game:l,go:t},l.id)):')
+  'return l?(()=>{const sec=TIP_TRAINERS.GAME_SECTIONS.find(s=>s.ids.includes(l.id));const back=(tab,next)=>t(tab,tab==="games"&&!next&&sec?"group"+sec.id:next);return l.tip?TIP.TH(TIP.Setup,{key:l.id,game:l,go:back,back:"games",backLabel:"Back to games"}):(0,te.jsx)(Bg,{game:l,go:back},l.id)})():')
 # stats on cards/dashboard only count plays of the current version
 P('function Er(e,t){let a=Vc(t),l=e.games[t]&&e.games[t].plays||[],',
   'function Er(e,t){let a=Vc(t),l=(e.games[t]&&e.games[t].plays||[]).filter(a&&a.playFilter||(()=>!0)),')
@@ -91,7 +91,7 @@ i = s.find(':(0,te.jsxs)("div",{className:"view",children:[(0,te.jsxs)("div",{cl
 j = s.find('function Bg(', i)
 if not (i > 0 and j > i):
     sys.exit('Market Games list not found')
-P.s = s[:i] + ':TIP.TH(TIP_TRAINERS.GamesView,{go:t})}' + s[j:]
+P.s = s[:i] + ':TIP.TH(TIP_TRAINERS.GamesView,{sub:e,go:t})}' + s[j:]
 # Trainers tab
 P('{id:"games",label:"Market Games",icon:"chart"},',
   '{id:"games",label:"Market Games",icon:"chart"},{id:"trainers",label:"Trainers",icon:"zap"},')

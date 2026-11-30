@@ -1,0 +1,58 @@
+name: Build OrbiTrading (private)
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: orbitrading-private-build
+  cancel-in-progress: true
+jobs:
+  web-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate and stage website
+        run: |
+          node --check orbital-v21.js
+          node --check auth.js
+          node --check motion-orbital-v21.js
+          node --check app-orbital-v21.js
+          node --check sw.js
+          grep -q '<title>OrbiTrading</title>' index.html
+          mkdir -p _site
+          cp *.html *.css *.js *.webmanifest _site/
+          cp -r data cards icons logos clang pyodide _site/
+          touch _site/.nojekyll
+      - name: Upload private web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: orbitrading-web
+          path: _site/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Test desktop and tablet viewports
+        run: |
+          python3 -m http.server 8765 >/tmp/orbital-server.log 2>&1 &
+          node tests/orbital-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: orbital-browser-screenshots
+          path: smoke-*.png
+          if-no-files-found: ignore

@@ -1,0 +1,257 @@
+/* Orbital UI. Keep the existing app, card artwork, game engines and motion system. */
+:root{--bg:#f6f7fb;--surface:#fff;--surface-2:#eeeff5;--line:#d9dbe5;--text:#222438;--text-2:#50556a;--muted:#666b80;--accent:#7057c7;--accent-soft:#eae5fa;--on-accent:#fff;--empty:#e0e2ec;--radius:20px;--shadow:none;--orbit-nav:224px}
+:root[data-theme=dark]{--bg:#171820;--surface:#20222d;--surface-2:#292b38;--line:#414353;--text:#f0f0f7;--text-2:#c5c7d7;--muted:#a6a8bb;--accent:#b9a6f6;--accent-soft:#34304b;--on-accent:#171820;--empty:#373946;--shadow:none}
+body{background:var(--bg);color:var(--text)}
+.app{max-width:1480px!important;margin-inline:auto;padding:26px 32px 56px!important}
+.app .card,.app .btn.primary,.app .start{box-shadow:none}
+.app .btn,.app .ghost,.app .start,.app .inp{border-radius:14px}
+.app .view{width:100%;max-width:1140px;margin-inline:auto;min-width:0;gap:18px}
+.app .sec-h h2,.app .rd-head h2,.orb-heading{font-size:25px;color:var(--text);letter-spacing:-.035em}
+.orb-heading{font-weight:650;margin:0 0 8px}
+.app .fbar,.app .rd-head{background:var(--bg);border:0;box-shadow:none;padding:12px 0}
+.app .fbar{position:sticky;top:0;z-index:5}
+.app .fbar .inp,.app .pills button,.app .tf-btn{border-radius:999px}
+.app .tgrid{grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));gap:16px}
+.app .tcard{border-radius:24px;min-height:254px;background:var(--surface)}
+.app .tcard .tart{height:134px;background:var(--surface-2)}
+.app .tcard .tart::before{background:none}
+.app .tcard .tbody{padding:16px;flex:1}
+.app .tcard h3{font-size:16px;line-height:1.35}
+.app .tcard:hover{border-color:var(--accent);box-shadow:none}
+.app .tcard .start{border-radius:999px}
+.app .tsec-h h2,.app .tip-lgroup-h h3{font-size:18px;color:var(--text)}
+.app .qlist{background:transparent;border:0;box-shadow:none;padding:0}
+.app .qrow{border-radius:0;background:transparent;min-height:64px}
+.app .qrow:hover{background:var(--surface-2)}
+.app .tip-gloss-sec{background:transparent;border:0;padding:0;scroll-margin-top:170px}
+.app .tip-gloss-L{font-size:22px;margin:14px 0 6px}
+.app .tip-gloss-sec dl{display:block}
+.app .tip-gloss-sec dt{position:relative;padding:16px 42px 16px 16px;border-top:1px solid var(--line);cursor:pointer;font-size:15px}
+.app .tip-gloss-sec dt::after{content:'+';position:absolute;right:16px;top:13px;color:var(--accent);font-size:22px;font-weight:400}
+.app .tip-gloss-sec dt[aria-expanded=true]::after{content:'−'}
+.app .tip-gloss-sec dt:hover,.app .tip-gloss-sec dt[aria-expanded=true]{color:var(--accent)}
+.app .tip-gloss-sec dd{padding:0 16px 18px;margin:0;overflow-wrap:anywhere;line-height:1.7;white-space:normal;max-width:100%}
+.app .tip-gloss-sec dt[aria-expanded=false]+dd{display:none}
+.app .tip-gloss-sec dt[aria-expanded=true]+dd{display:block;animation:orb-open .2s ease-out}
+@keyframes orb-open{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.app .tip-gloss-sec dd .katex-display{overflow-x:auto;max-width:100%}
+.app .orb-letterbar{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;width:100%}
+.app .orb-letterbar button{border:1px solid var(--line);color:var(--text-2);background:var(--surface);min-width:30px;height:30px;border-radius:50%;cursor:pointer}
+.app .orb-letterbar button:disabled{opacity:.35;cursor:default}
+.app .orb-letterbar button:first-child{border-radius:999px;padding:0 12px}
+.app .orb-letterbar button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.app .tip-az-row:has(.orb-letterbar) .tip-az,.app .tip-az-row:has(.orb-letterbar) .flbl{display:none!important}
+.app .view:has(>.hero){display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);align-items:start;gap:18px}
+.app .view:has(>.hero)>.hero{grid-column:1;grid-row:1 / span 2;background:transparent;border:0;padding:10px 0;min-width:0}
+.app .hero .grid4{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto auto;align-items:center;gap:12px;border:0;position:relative}
+.app .hero .grid4::before{content:'';position:absolute;inset:8% 10%;border:1px solid var(--line);border-radius:50%;pointer-events:none}
+.app .hero .stat{border:1px solid var(--line)!important;border-radius:50%;aspect-ratio:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8px!important;gap:6px;background:var(--surface);position:relative}
+.app .hero .stat:nth-child(1){grid-column:2;grid-row:1 / span 2;scale:1.12;z-index:1;border-color:var(--accent)!important}
+.app .hero .stat:nth-child(2){grid-column:1;grid-row:1;border-color:var(--ok)!important}
+.app .hero .stat:nth-child(3){grid-column:3;grid-row:1;border-color:var(--warn)!important}
+.app .hero .stat:nth-child(4){grid-column:3;grid-row:2;border-color:var(--err)!important}
+.app .hero .stat-lbl{font-size:11px;text-transform:none;letter-spacing:0;line-height:1.2}
+.app .hero .stat-big{font-size:clamp(17px,1.65vw,27px);line-height:1.2}
+.app .hero .stat .small{font-size:10px;line-height:1.2}
+.app .hero .stat .gicon{border-radius:50%;width:32px!important;height:32px!important}
+.app .hero .tip-ring{width:52px!important;height:52px!important}
+.app .hero .tip-ring svg{width:100%;height:100%}
+.app .hero .tip-key{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;border:0;margin-top:20px;padding:0}
+.app .hero .tip-key-i{justify-content:flex-start;border:0;background:transparent;padding:6px 0;font-size:11px;white-space:normal}
+.app .hero .tip-key-i b{margin-left:auto;white-space:nowrap}
+.app .view:has(>.hero)>.rd-dash{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.app .view:has(>.hero)>.card:has(.rd-mrows){grid-column:2;grid-row:1}
+.app .view:has(>.hero)>.tip-dash2:not(.rd-dash){grid-column:2;grid-row:2;display:flex;flex-direction:column;gap:12px}
+.app .view:has(>.hero)>.tip-weakcard{grid-column:1/-1}
+.app .view:has(>.hero) .rd-daily{border-radius:28px;border-color:var(--accent);align-items:center;text-align:center;padding:24px}
+.app .view:has(>.hero) .rd-daily .btn{align-self:center}
+.app .view:has(>.hero) .rd-week{width:100%}
+.app .view:has(>.hero) .tip-act:not(.rd-daily){border-radius:26px}
+.app .view:has(>.hero) .tip-dash2:not(.rd-dash) .tip-act:first-child{background:var(--ok-soft)}
+.app .view:has(>.hero) .tip-dash2:not(.rd-dash) .tip-act:last-child{background:var(--accent-soft)}
+/* Dedicated question presentation; the original list state stays mounted. */
+body:has(.scrim>.modal .prob) .app>.view{visibility:hidden}
+body:has(.scrim>.modal .prob) .scrim:has(>.modal .prob){visibility:visible;background:var(--bg);padding:24px;align-items:flex-start;overflow:auto}
+body:has(.scrim>.modal .prob) .scrim>.modal:has(.prob){width:min(100%,1000px);max-width:1000px;max-height:none;box-shadow:none;border:0;background:var(--bg);margin:0 auto;visibility:visible;overflow:visible}
+.orb-back{width:auto!important;gap:8px;white-space:nowrap}
+.orb-back::after{content:'Back to questions';font-size:13px}
+@media(min-width:1000px){
+.app{padding-left:calc(var(--orbit-nav) + 36px)!important}
+.app>.top{position:fixed!important;top:0;bottom:0;left:0;width:var(--orbit-nav);height:100dvh;display:flex!important;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:12px;padding:24px 12px 16px 20px!important;background:var(--bg);border:0;z-index:12;margin:0!important;overflow-y:auto}
+.app>.top .brand{flex:0 0 auto!important;width:100%;min-width:0!important;margin-bottom:14px}
+.app>.top .brand .logo{font-size:18px;line-height:1.2;white-space:normal!important;letter-spacing:-.04em}
+.app>.top .tabs{flex:0 0 auto!important;display:flex!important;flex-direction:column;align-items:flex-start;gap:9px;position:relative!important;width:100%!important;min-width:0!important;overflow:visible!important;background:transparent;padding:8px 0!important;isolation:isolate}
+.app>.top .tabs::after{content:'';position:absolute;left:9px;top:-4px;bottom:-4px;width:145px;border:1px solid var(--line);border-right:0;border-radius:110px 0 0 110px;pointer-events:none;z-index:-1}
+.app>.top .tabs .tab{display:flex;align-items:center;gap:8px;min-height:40px;max-width:100%;padding:4px 10px!important;border-radius:999px;font-size:12px!important;color:var(--text-2);white-space:normal;text-align:left;box-shadow:none}
+.app>.top .tabs .tab:nth-of-type(1),.app>.top .tabs .tab:nth-of-type(8){margin-left:30px}
+.app>.top .tabs .tab:nth-of-type(2),.app>.top .tabs .tab:nth-of-type(7){margin-left:15px}
+.app>.top .tabs .tab:nth-of-type(3),.app>.top .tabs .tab:nth-of-type(6){margin-left:5px}
+.app>.top .tabs .tab.on{color:var(--text)!important;background:var(--accent-soft)!important;font-weight:600}
+.app>.top .tabs .tab svg{width:26px;height:26px;padding:5px;border-radius:50%;border:1px solid var(--line);background:var(--surface);flex:none}
+.app>.top .tabs .tab.on svg{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.app>.top .tabs .mo-pill{background:var(--accent-soft)!important;border-radius:999px;box-shadow:none}
+.app>.top .tabs.has-pill2 .tab.on{background:transparent!important}
+.app>.stats-top{margin-bottom:14px}}
+@media(max-width:999px){.app{padding:16px 16px 36px!important}.app .view:has(>.hero){display:flex;flex-direction:column}.app .view:has(>.hero)>*{width:100%}.app .hero .grid4{max-width:620px;margin:auto}.app .top .tabs .tab svg{display:none}}
+@media(max-width:600px){.app .hero .grid4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto auto}.app .hero .stat:nth-child(n){grid-column:auto;grid-row:auto;scale:1;aspect-ratio:auto;min-height:140px;border-radius:24px}.app .hero .stat:nth-child(1){border-radius:50%;aspect-ratio:1}.app .view:has(>.hero)>.rd-dash{grid-template-columns:1fr}.app .tgrid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.app .tip-gloss-sec dd{animation:none}}
+
+
+/* v2: deliberate dashboard composition, not a restyled four-column stats grid. */
+:root{--orbit-nav:206px;--orb-side:clamp(100px,10vw,144px);--orb-main:clamp(164px,15.8vw,232px)}
+.app{max-width:1600px!important}
+.app .view:has(>.hero){max-width:1240px;display:grid;grid-template-columns:minmax(0,1.48fr) minmax(0,1fr);grid-template-rows:auto auto auto auto;grid-template-areas:"orbit mistakes" "daily actions" "weak weak" "firms firms";align-items:start;gap:20px 24px}
+.app .view:has(>.hero)>.hero{grid-area:orbit;align-self:start;padding:0;position:relative;min-height:0}
+.app .view:has(>.hero)>.rd-dash{display:contents!important}
+.app .view:has(>.hero) .rd-dash>.rd-daily{grid-area:daily;align-self:start;min-width:0}
+.app .view:has(>.hero) .rd-dash>.rd-dcard{grid-area:firms}
+.app .view:has(>.hero)>.rd-mist{grid-area:mistakes;align-self:start}
+.app .view:has(>.hero)>.tip-dash2:not(.rd-dash){grid-area:actions;align-self:start}
+.app .view:has(>.hero)>.tip-weakcard:not(.rd-mist){grid-area:weak}
+.app .view:has(>.hero):not(:has(>.rd-mist))::before{content:"No mistakes recorded yet. Missed drill questions will appear here.";grid-area:mistakes;align-self:start;display:block;padding:22px 20px;border:1px solid var(--line);border-radius:22px;color:var(--muted);background:var(--surface);font-size:13px;line-height:1.6}
+.app .view:has(>.hero):not(:has(>.rd-mist))>.tip-dash2:not(.rd-dash){grid-area:mistakes;align-self:start;margin-top:90px}
+.app .hero .grid4{display:block!important;position:relative;height:clamp(282px,25vw,360px);max-width:650px;margin:0 auto;gap:0!important;overflow:visible}
+.app .hero .grid4::before{inset:7% 7% 5% 16%;border-radius:50%;border:1px solid var(--line)}
+.app .hero .grid4>.stat:nth-child(n){position:absolute!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;text-align:center!important;gap:5px!important;width:var(--orb-side)!important;height:var(--orb-side)!important;min-height:0!important;max-width:none!important;padding:10px!important;aspect-ratio:1;scale:1;border-radius:50%;background:var(--surface);overflow:visible;box-sizing:border-box}
+.app .hero .grid4>.stat:nth-child(1){width:var(--orb-main)!important;height:var(--orb-main)!important;left:49%;top:53%;transform:translate(-50%,-50%);border:0!important;background:var(--bg);z-index:2;padding:20px!important}
+.app .hero .grid4>.stat:nth-child(2){left:4%;top:0}
+.app .hero .grid4>.stat:nth-child(3){right:4%;top:0}
+.app .hero .grid4>.stat:nth-child(4){right:0;bottom:0}
+.app .hero .grid4>.stat:nth-child(n)>span.gicon.streak-ic{width:30px!important;height:30px!important;min-width:30px!important;border-radius:50%!important;background:transparent!important;position:static!important;order:0!important}
+.app .hero .grid4>.stat:nth-child(n)>span.gicon.streak-ic svg{width:21px!important;height:21px!important}
+.app .hero .grid4>.stat:nth-child(n)>div{min-width:0;text-align:center}
+.app .hero .grid4>.stat .stat-lbl{font-size:12px;font-weight:500;color:var(--text-2);line-height:1.2}
+.app .hero .grid4>.stat .stat-big{font-size:clamp(19px,1.65vw,26px);font-weight:650;letter-spacing:-.045em;line-height:1.2;white-space:nowrap}
+.app .hero .grid4>.stat .stat-big span{font-size:.66em!important}
+.app .hero .grid4>.stat .small{font-size:10px;line-height:1.25;margin-top:2px}
+.app .hero .grid4>.stat:nth-child(1)>.tip-ring{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;pointer-events:none;overflow:visible}
+.app .hero .grid4>.stat:nth-child(1)>.tip-ring svg{width:100%!important;height:100%!important;overflow:visible;display:block}
+.app .hero .grid4>.stat:nth-child(1)>.tip-ring>div{inset:auto 0 18%!important;display:block!important;text-align:center;font-size:14px!important;font-weight:600;color:var(--text-2)}
+.app .hero .grid4>.stat:nth-child(1)>div:not(.tip-ring){position:relative;z-index:1;transform:translateY(-8px)}
+.app .hero .grid4>.stat:nth-child(1) .stat-lbl{font-size:14px}
+.app .hero .grid4>.stat:nth-child(1) .stat-big{font-size:clamp(25px,2.65vw,38px)}
+.app .hero .grid4>.stat:nth-child(3)>svg{width:65px!important;height:36px!important;margin:0!important;overflow:visible}
+.app .hero .tip-key{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 12px;margin-top:10px}
+.app .hero .tip-key-i{padding:5px 0;font-size:11px;gap:5px;min-height:26px}
+.app .view:has(>.hero) .rd-daily{min-height:0;padding:18px 20px!important;gap:12px;border-radius:24px;background:transparent;border:1px solid var(--line)}
+.app .view:has(>.hero) .rd-daily .tip-act-h{justify-content:center;width:100%;gap:8px}
+.app .view:has(>.hero) .rd-daily .gicon{width:30px;height:30px;background:transparent!important;color:var(--accent)!important}
+.app .view:has(>.hero) .rd-daily .rd-week{max-width:290px;margin:0 auto;gap:8px}
+.app .view:has(>.hero) .rd-daily .rd-day i{max-width:34px;border-radius:8px}
+.app .view:has(>.hero) .rd-daily .btn{border-radius:999px;align-self:center;padding:9px 22px}
+.app .view:has(>.hero) .tip-act:not(.rd-daily){padding:16px 18px;gap:10px;border-radius:20px;background:var(--surface);border:1px solid var(--line);display:flex;flex-wrap:nowrap;align-items:center}
+.app .view:has(>.hero) .tip-dash2:not(.rd-dash) .tip-act:first-child{border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 5%,var(--surface))}
+.app .view:has(>.hero) .tip-dash2:not(.rd-dash) .tip-act:last-child{border-color:color-mix(in srgb,var(--accent) 40%,var(--line));background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.app .view:has(>.hero) .tip-act:not(.rd-daily) .gicon{border-radius:50%;width:34px;height:34px;flex:none}
+.app .view:has(>.hero) .tip-act:not(.rd-daily) .btn{width:auto;flex:none;border-radius:999px;font-size:12px;padding:8px 12px}
+.app .view:has(>.hero) .tip-act-h b{font-size:15px}
+.app .view:has(>.hero) .tip-act-h .small{font-size:11px;line-height:1.35}
+.app .view:has(>.hero)>.rd-mist{padding:18px 20px;border-radius:22px}
+.app .view:has(>.hero)>.tip-weakcard:not(.rd-mist),.app .view:has(>.hero) .rd-dcard{border-radius:22px;padding:18px 20px}
+.app .view:has(>.hero) .rd-mrow{grid-template-columns:minmax(100px,1.2fr) minmax(35px,1fr) 20px;gap:8px}
+@media(min-width:1000px){
+.app{padding:20px 24px 38px calc(var(--orbit-nav) + 26px)!important}
+.app>.top{padding:22px 10px 16px 18px!important}
+.app>.top .brand .logo{font-size:17px;line-height:1.18;max-width:160px}
+.app>.top .tabs{gap:5px!important;padding:9px 0!important}
+.app>.top .tabs::after{left:7px;width:110px;top:0;bottom:0;border-color:var(--line)}
+.app>.top .tabs .tab{min-height:38px;font-size:12px!important;padding:3px 8px!important;gap:7px}
+.app>.top .tabs .tab:nth-of-type(1),.app>.top .tabs .tab:nth-of-type(8){margin-left:24px}
+.app>.top .tabs .tab:nth-of-type(2),.app>.top .tabs .tab:nth-of-type(7){margin-left:12px}
+.app>.top .tabs .tab:nth-of-type(3),.app>.top .tabs .tab:nth-of-type(6){margin-left:4px}
+.app>.top .tabs .tab svg{width:29px;height:29px}
+.app>.stats-top{margin-bottom:20px;font-size:12px;gap:8px}
+.app>.stats-top .ghost{font-size:11px;padding:6px 10px;border-radius:999px}
+}
+@media(min-width:1000px) and (max-width:1200px){:root{--orbit-nav:188px;--orb-main:176px;--orb-side:112px}.app .hero .grid4{height:275px}.app .hero .tip-key{grid-template-columns:repeat(2,minmax(0,1fr))}.app .view:has(>.hero) .tip-act:not(.rd-daily){flex-wrap:wrap}}
+@media(max-width:999px){
+:root{--orb-main:clamp(148px,32vw,220px);--orb-side:clamp(94px,21vw,130px)}
+.app .view:has(>.hero){display:flex;flex-direction:column;gap:15px}
+.app .view:has(>.hero)::before{display:none!important}
+.app .view:has(>.hero)>.tip-dash2:not(.rd-dash){margin-top:0!important}
+.app .view:has(>.hero)>.hero{order:0}
+.app .view:has(>.hero) .rd-daily{order:1;width:100%}
+.app .view:has(>.hero)>.rd-mist{order:2}
+.app .view:has(>.hero)>.tip-dash2:not(.rd-dash){order:3}
+.app .view:has(>.hero)>.tip-weakcard:not(.rd-mist){order:4}
+.app .view:has(>.hero) .rd-dcard{order:5;width:100%}
+.app .hero .grid4{height:clamp(245px,57vw,330px)}
+.app .hero .grid4>.stat:nth-child(1){left:46%}
+.app .hero .grid4>.stat:nth-child(2){left:0}
+.app .hero .grid4>.stat:nth-child(3){right:0}
+.app .hero .tip-key{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:420px){.app .hero .grid4>.stat .stat-lbl{font-size:10px}.app .hero .grid4>.stat .small{font-size:9px}.app .hero .grid4>.stat:nth-child(1) .stat-lbl{font-size:12px}.app .hero .grid4>.stat:nth-child(1) .stat-big{font-size:24px}.app .view:has(>.hero) .tip-act:not(.rd-daily){flex-wrap:wrap}}
+
+
+/* v3 — fixed viewport shell, independent content scrollers, compact dashboard. */
+html:has(#root .app),body:has(#root .app){height:100%;max-height:100%;overflow:hidden!important;overscroll-behavior:none;scrollbar-gutter:auto}
+body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow:hidden}
+#root .app{height:100dvh!important;min-height:0!important;max-height:100dvh!important;box-sizing:border-box;display:flex!important;flex-direction:column!important;overflow:hidden!important;padding-bottom:12px!important}
+#root .app>.top,#root .app>.stats-top{flex:none}
+#root .app>.view{flex:1 1 0;min-height:0!important;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 10px 14px 2px;box-sizing:border-box;scroll-padding-top:12px}
+#root .app>.view:not(:has(>.hero))>.sec-h{flex:none}
+#root .app>.view:not(:has(>.hero))>.fbar{flex:none;position:sticky;top:0;z-index:6}
+#root .app>.view:not(:has(>.hero))>.tgrid,#root .app>.view:not(:has(>.hero))>.tip-lgroup{flex:none}
+#root .app>.view .tip-gloss-sec{flex:none}
+#root .app>.view>.qlist{flex:none}
+#root .app>.view:has(>.hero){flex:1 1 0;min-height:0!important;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;align-content:start}
+#root .app>.stats-top{margin-bottom:10px!important;min-height:28px}
+#root .app>.stats-top .ghost{font-size:11px;padding:5px 10px}
+@media(min-width:1000px){
+:root{--orbit-nav:192px;--orb-main:clamp(158px, min(19vw,26dvh),222px);--orb-side:clamp(93px,min(10.3vw,15dvh),128px)}
+#root .app{padding:14px 20px 12px calc(var(--orbit-nav) + 22px)!important}
+#root .app>.top{height:100dvh!important;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;padding-top:15px!important;gap:8px}
+#root .app>.top .brand{margin-bottom:6px}
+#root .app>.top .tabs{gap:clamp(2px,0.65dvh,6px)!important}
+#root .app>.top .tabs .tab{min-height:34px;padding-block:2px!important}
+#root .app>.top .tabs .tab svg{width:27px;height:27px}
+#root .app>.view:has(>.hero){display:grid!important;grid-template-columns:minmax(0,1.38fr) minmax(0,1fr);grid-template-areas:"orbit mistakes" "orbit actions" "daily firms" "weak weak";grid-template-rows:auto auto auto auto;gap:12px 18px;padding:4px 8px 12px 0;align-content:start;align-items:start}
+#root .app>.view:has(>.hero)>.hero{grid-area:orbit!important;align-self:start;margin:0;padding:0}
+#root .app>.view:has(>.hero)>.rd-mist{grid-area:mistakes!important;margin:0;align-self:start}
+#root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash){grid-area:actions!important;margin:0!important;gap:9px}
+#root .app>.view:has(>.hero) .rd-daily{grid-area:daily!important;align-self:stretch}
+#root .app>.view:has(>.hero) .rd-dcard{grid-area:firms!important;align-self:stretch}
+#root .app>.view:has(>.hero)>.tip-weakcard:not(.rd-mist){grid-area:weak!important;align-self:start}
+#root .app>.view:has(>.hero):not(:has(>.rd-mist))::before{content:"Mistakes by cause\A No mistakes recorded yet.";white-space:pre-line;grid-area:mistakes;min-height:80px;padding:17px 20px;line-height:1.8}
+#root .app .hero .grid4{height:clamp(232px,36dvh,315px)!important}
+#root .app .hero .grid4>.stat:nth-child(1){left:48%;top:52%}
+#root .app .hero .grid4>.stat:nth-child(2){left:3%;top:0}
+#root .app .hero .grid4>.stat:nth-child(3){right:5%;top:0}
+#root .app .hero .grid4>.stat:nth-child(4){right:0;bottom:0}
+#root .app .hero .tip-key{margin:4px 0 0;gap:2px 9px;padding:0;grid-template-columns:repeat(3,minmax(0,1fr))}
+#root .app .hero .tip-key-i{padding:4px 0;min-height:24px;font-size:11px}
+#root .app .view:has(>.hero) .rd-daily{padding:12px 14px!important;gap:8px;justify-content:center;min-height:0}
+#root .app .view:has(>.hero) .rd-daily .rd-week{max-width:248px;gap:6px}
+#root .app .view:has(>.hero) .rd-daily .rd-day i{max-width:29px;border-radius:7px}
+#root .app .view:has(>.hero) .rd-daily .btn{font-size:12px;padding:8px 20px}
+#root .app .view:has(>.hero) .rd-dcard{padding:12px 16px;gap:1px}
+#root .app .view:has(>.hero) .rd-dcard .rd-row{padding:4px 0}
+#root .app .view:has(>.hero) .rd-dcard .small{font-size:10px}
+#root .app .view:has(>.hero) .rd-dcard .rd-name b{font-size:12px}
+#root .app .view:has(>.hero) .tip-act:not(.rd-daily){padding:10px 14px;min-height:64px;gap:8px}
+#root .app .view:has(>.hero) .tip-act-h{gap:8px}
+#root .app .view:has(>.hero) .tip-act-h .small{font-size:11px}
+#root .app .view:has(>.hero)>.rd-mist{padding:14px 16px}
+#root .app .view:has(>.hero)>.rd-mist .rd-mrows{gap:5px}
+#root .app .view:has(>.hero)>.rd-mist .rd-mname b{font-size:12px}
+#root .app .view:has(>.hero)>.rd-mist .rd-mname em{font-size:10px}
+#root .app .view:has(>.hero)>.tip-weakcard:not(.rd-mist){padding:12px 16px}
+#root .app .view:has(>.hero)>.tip-weakcard:not(.rd-mist)>p{margin-bottom:6px!important;font-size:11px}
+}
+@media(min-width:1000px) and (max-height:720px){
+:root{--orb-main:164px;--orb-side:92px}
+#root .app .hero .grid4{height:232px!important}
+#root .app .hero .grid4>.stat:nth-child(n) .small{font-size:9px}
+#root .app .hero .grid4>.stat:nth-child(n) .stat-lbl{font-size:10px}
+#root .app .hero .grid4>.stat:nth-child(n) .stat-big{font-size:18px}
+#root .app .hero .grid4>.stat:nth-child(1) .stat-big{font-size:27px}
+#root .app .hero .tip-key{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:999px){
+#root .app{padding:8px 12px 10px!important}
+#root .app>.top{margin-bottom:6px;gap:5px}
+#root .app>.view{padding-right:5px}
+#root .app>.view:has(>.hero){display:flex!important;align-content:normal;align-items:stretch}
+#root .app>.view:has(>.hero)>*,#root .app>.view:has(>.hero) .rd-daily,#root .app>.view:has(>.hero) .rd-dcard{flex:none}
+}

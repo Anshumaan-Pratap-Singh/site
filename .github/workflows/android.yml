@@ -1,16 +1,9 @@
-# Builds the offline Android app (the whole Trading Interview Practice site packed inside, C++ and Python included) and attaches the signed APK to a GitHub Release.
-# Run it by changing android/VERSION on main (the usual way: it builds and releases v<that version>), pushing a tag like v1.0.0,
-# publishing a GitHub Release with such a tag, or from the Actions tab (Run workflow).
-# Needs two repository secrets: KEYSTORE_B64 (the keystore, base64) and KEYSTORE_PASSWORD.
+# Build and publish an APK for every main-branch update. Signed releases require the original keystore secrets.
 name: Android APK
 
 on:
   push:
-    tags: ["v*"]
     branches: [main]
-    paths: ["android/VERSION"]
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       version:
@@ -21,10 +14,10 @@ on:
 permissions:
   contents: write
 
-# a release made through the API also creates its tag: run once per tag
+# Serialize preview-key creation and release publication.
 concurrency:
-  group: apk-${{ github.ref_name }}
-  cancel-in-progress: true
+  group: orbital-android-release
+  cancel-in-progress: false
 
 jobs:
   apk:
@@ -32,18 +25,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Check the signing secrets
         id: keys
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then echo "ok=false" >> "$GITHUB_OUTPUT"; else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
+          if [ -z "$KEYSTORE_B64" ] && [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            KEYFILE="$(mktemp)"
+            trap 'rm -f "$KEYFILE"' EXIT
+            if printf '%s' "$KEYSTORE_B64" | base64 -d > "$KEYFILE" && keytool -list -keystore "$KEYFILE" -storepass:env KEYSTORE_PASSWORD -alias tradingpractice >/dev/null 2>&1; then
+              echo "ok=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "::warning::The configured keystore does not contain the OrbiTrading signing alias. Building a private debug artifact only; no release or signing identity change."
+              echo "ok=false" >> "$GITHUB_OUTPUT"
+              echo "wrong_key=true" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "::error::Both release signing secrets are required; refusing to switch signing identity."
+            exit 1
+          fi
 
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -51,48 +59,140 @@ jobs:
 
       - name: Version
         id: v
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then V="${{ github.event.inputs.version }}"; elif [ "$GITHUB_REF_TYPE" = "branch" ]; then V="$(tr -d ' \n' < android/VERSION)"; else V="${GITHUB_REF_NAME#v}"; fi
-          echo "name=$V" >> "$GITHUB_OUTPUT"
+          V="${REQUESTED_VERSION:-$(tr -d ' \n' < android/VERSION)}"
+          if ! [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Invalid version"; exit 1; fi
+          echo "name=$V.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+
+      # Debug previews only: this cache is not a production signing-key store.
+      # Keep the same preview certificate between runs. If it is lost after a
+      # release, fail closed instead of silently making incompatible updates.
+      - name: Restore preview signing identity
+        if: steps.keys.outputs.ok != 'true'
+        id: preview-key
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: orbital-android-preview-key-v1
+
+      - name: Initialise preview signing identity only once
+        if: steps.keys.outputs.ok != 'true' && steps.preview-key.outputs.cache-hit != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          EXISTING="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select((.body // "") | contains("Preview signing identity: cached-v1")) | .tag_name')"
+          if [ -n "$EXISTING" ]; then
+            echo "::error::Preview signing cache is missing. Restore the original signing key or configure the release signing secrets; refusing to rotate it."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000 -storetype JKS
+
+      - name: Save preview signing identity
+        if: steps.keys.outputs.ok != 'true' && steps.preview-key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: orbital-android-preview-key-v1
 
       - name: Pack the site into the app
         run: |
           D=android/app/src/main/assets/site
           mkdir -p "$D"
-          cp index.html *.css *.js "$D"/
+          cp index.html *.css *.js *.webmanifest "$D"/
           cp -r data cards logos clang pyodide icons "$D"/
           rm -f "$D/cards/court/SOURCES.md"
           ls -R "$D" | head -40
 
-      - name: Without the secrets, only check that the app compiles
+      - name: Build installable debug APK when signing secrets are unavailable
         if: steps.keys.outputs.ok != 'true'
+        env:
+          VERSION_NAME: ${{ steps.v.outputs.name }}-debug
         run: |
+          export VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
           gradle -p android assembleDebug --no-daemon --stacktrace
-          echo "::error::The app compiles, but no APK was released: add the KEYSTORE_B64 and KEYSTORE_PASSWORD secrets (Settings > Secrets and variables > Actions), then run this again."
-          exit 1
+          cp android/app/build/outputs/apk/debug/app-debug.apk orbitrading-debug.apk
+          echo "::warning::Preview APK. First transition from an older signing identity may require a backed-up reinstall."
 
       - name: Build and sign
+        if: steps.keys.outputs.ok == 'true'
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           VERSION_NAME: ${{ steps.v.outputs.name }}
-          VERSION_CODE: ${{ github.run_number }}
         run: |
+          export VERSION_CODE=$((1000000 + GITHUB_RUN_NUMBER))
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
           export KEYSTORE_FILE="$RUNNER_TEMP/release.jks"
           gradle -p android assembleRelease --no-daemon --stacktrace
-          cp android/app/build/outputs/apk/release/app-release.apk "trading-interview-practice-${VERSION_NAME}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "orbitrading-${VERSION_NAME}.apk"
           rm -f "$RUNNER_TEMP/release.jks"
 
-      - name: Attach to a release
+
+      - name: Verify APK structure, signing and package metadata
+        env:
+          SIGNED: ${{ steps.keys.outputs.ok }}
+          V: ${{ steps.v.outputs.name }}
+        run: |
+          if [ "$SIGNED" = true ]; then APK="orbitrading-$V.apk"; else APK="orbitrading-debug.apk"; fi
+          TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -s "$APK"
+          unzip -tq "$APK"
+          "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee apk-signature.txt
+          "$TOOLS/zipalign" -c 4 "$APK"
+          "$TOOLS/aapt" dump badging "$APK" | tee apk-metadata.txt
+          grep -q "package: name='com.anshumaan.tradingpractice' versionCode='$((1000000 + GITHUB_RUN_NUMBER))'" apk-metadata.txt
+          grep -q "sdkVersion:'24'" apk-metadata.txt
+          sha256sum "$APK" > "$APK.sha256"
+          echo "APK_FILE=$APK" >> "$GITHUB_ENV"
+
+      - name: Enable Android emulator hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Test a clean installation on Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: default
+          disable-animations: true
+          script: adb install "$APK_FILE" && adb shell pm path com.anshumaan.tradingpractice
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-android-apk
+          path: |
+            orbitrading-*.apk
+            orbitrading-*.apk.sha256
+            apk-signature.txt
+            apk-metadata.txt
+
+      - name: Publish APK release for this exact commit
+        if: steps.keys.outputs.wrong_key != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           V: ${{ steps.v.outputs.name }}
+          TAG: ${{ steps.v.outputs.tag }}
+          SIGNED: ${{ steps.keys.outputs.ok }}
         run: |
-          TAG="v$V"
-          NOTES="Offline Android app of Trading Interview Practice: every tab, trainer and game, with the C++ and Python runners, works without internet (firm links open in your browser). Install over the previous version to keep your progress (don't uninstall first). Progress in the app is separate from the Claude artifact: move it with Export Backup and Load Question Pack > Restore Backup."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "trading-interview-practice-$V.apk" --clobber
+          NOTES="Automatic OrbiTrading Android build for commit $GITHUB_SHA. Includes the same site assets as this commit. Internet is required for sign-in and cloud sync."
+          FLAGS=()
+          if [ "$SIGNED" = true ]; then
+            APK="orbitrading-$V.apk"
+            NOTES="$NOTES Signed with the configured release key; install over a matching signed version to retain local data."
           else
-            gh release create "$TAG" "trading-interview-practice-$V.apk" --title "Trading Interview Practice $V" --notes "$NOTES" --target "${{ github.sha }}"
+            APK="orbitrading-debug.apk"
+            NOTES="$NOTES DEBUG PREVIEW. Preview signing identity: cached-v1. The same cached preview key is used for future preview updates; the first transition from an older APK may require a backed-up reinstall. A permanent release signing key is still recommended."
+            FLAGS+=(--prerelease --latest=false)
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
+          else
+            gh release create "$TAG" "$APK" "$APK.sha256" --title "OrbiTrading $V" --notes "$NOTES" --target "$GITHUB_SHA" "${FLAGS[@]}"
           fi

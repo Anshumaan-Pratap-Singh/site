@@ -1,0 +1,2 @@
+# Orbital Lessons
+The live bundle app-orbital-v20.js is the original app.js with only LessonsView replaced. The matching editable source is src/tip_learn.jsx.txt. Topic routes use #lessons-group<ID> (the existing router splits on hyphens). The existing TIP_TRAINERS.Card and TIP_ART.Art are used unchanged. Formula sheet and all-lesson search remain reachable from the overview. The current app.js is retained as a baseline; subsequent rebuilds must use the updated source and preserve Orbital index asset references.

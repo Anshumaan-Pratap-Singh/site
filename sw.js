@@ -5,7 +5,8 @@ const CORE = [
 "anim.css",
 "anim.js",
 "app.css",
-"app.js",
+"branding.css",
+"app-orbital-v21.js",
 "auth.css",
 "auth.js",
 "cards/court/JC.svg",
@@ -173,7 +174,9 @@ const CORE = [
 "logos/xtx.png",
 "manifest.webmanifest",
 "motion.css",
-"motion.js",
+"motion-orbital-v21.js",
+"orbital-v21.css",
+"orbital-v21.js",
 "tip.css",
 "ui.css"
 ];
@@ -192,7 +195,7 @@ const BIG = [
 "pyodide/pyodide.js",
 "pyodide/python_stdlib.wasm"
 ];
-const CORE_CACHE = 'tip-core-8958d3f6d4', BIG_CACHE = 'tip-big-f94c81c55e', FONT_CACHE = 'tip-fonts-1';
+const CORE_CACHE = 'tip-orbitrading-v1-brand', BIG_CACHE = 'tip-big-f94c81c55e', FONT_CACHE = 'tip-fonts-1';
 const KEEP = [CORE_CACHE, BIG_CACHE, FONT_CACHE];
 const url = p => new URL(p, self.registration.scope).href;
 const bigSet = new Set(BIG.map(url)), coreSet = new Set(CORE.map(url));
@@ -203,21 +206,20 @@ async function fill(name, list) {
     const u = url(p);
     if (await cache.match(u)) continue;
     const old = await caches.match(u);
-    if (old && name === CORE_CACHE) { await cache.put(u, old); continue; }
-    const r = await fetch(u, { cache: 'no-cache' });
+    if (old && name === CORE_CACHE && /\.(png|svg|jpe?g|webp|ico)$/i.test(p)) { await cache.put(u, old); continue; }
+    const r = await fetch(u, { cache: 'reload' });
     if (!r.ok) throw new Error(p + ' ' + r.status);
     await cache.put(u, r);
   }
 }
-self.addEventListener('install', e => e.waitUntil(fill(CORE_CACHE, CORE).then(() => fill(BIG_CACHE, BIG)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tip-') && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('install', e => e.waitUntil(fill(CORE_CACHE, CORE.filter(p => !/\.(png|svg|jpe?g|webp|ico)$/i.test(p))).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tip-orbital-') && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 /* core: answer from the cache at once, refresh it in the background */
 async function core(req, key) {
   const cache = await caches.open(CORE_CACHE), hit = await cache.match(key);
-  const fresh = fetch(req.url === key ? req : key, { cache: 'no-cache' }).then(r => { if (r.ok) cache.put(key, r.clone()); return r; }).catch(() => null);
-  if (hit) return hit;
-  return (await fresh) || Response.error();
+  const fresh = fetch(req.url === key ? req : key, { cache: 'reload' }).then(r => { if (r.ok) { cache.put(key, r.clone()); return r; } return null; }).catch(() => null);
+  return (await fresh) || hit || (await caches.match(key)) || Response.error();
 }
 async function cacheFirst(req, name) {
   const cache = await caches.open(name), hit = await cache.match(req, { ignoreVary: true });

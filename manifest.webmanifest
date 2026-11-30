@@ -1,6 +1,6 @@
 {
-  "name": "Trading Interview Practice",
-  "short_name": "Trading Practice",
+  "name": "OrbiTrading",
+  "short_name": "OrbiTrading",
   "description": "Trading interview practice: questions, trainers, market-making games and firm guides. Works offline.",
   "start_url": "./",
   "scope": "./",

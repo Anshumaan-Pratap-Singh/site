@@ -72,3 +72,140 @@ html.au-gate #root{display:none}
 .au-main{padding-top:max(24px,env(safe-area-inset-top),calc(var(--sat,0px) + 16px));padding-bottom:max(24px,env(safe-area-inset-bottom),calc(var(--sab,0px) + 16px))}
 .au-card,.au-card.au-compact{height:min(770px,calc(100dvh - 32px - var(--sat,0px) - var(--sab,0px)))}
 @media(max-height:700px){.au-card,.au-card.au-compact{height:calc((100dvh - 32px - var(--sat,0px) - var(--sab,0px)) / .88)}}
+
+/* ORBITAL · Quant Terminal — app-native authentication screens.
+   The illustration is decorative; controls and auth behaviour remain unchanged. */
+.au{
+ background:var(--bg);color:var(--text);font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+ display:grid;grid-template-columns:54% 46%;isolation:isolate;
+}
+.au .au-bg{position:relative;inset:auto;min-width:0;min-height:0;grid-column:1;grid-row:1;overflow:hidden;color:var(--orb-purple)}
+.au .au-bg .au-terminal-art{position:absolute;inset:0;width:100%;height:100%;opacity:1;display:block}
+.au-terminal-rim-halo{filter:blur(5px)}
+.au .au-main{grid-column:2;grid-row:1;min-width:0;min-height:0;display:flex;align-items:safe center;justify-content:center;
+ padding:max(28px,env(safe-area-inset-top),calc(var(--sat,0px) + 16px)) clamp(24px,5.1vw,82px) max(28px,env(safe-area-inset-bottom),calc(var(--sab,0px) + 16px));overflow-y:auto}
+.au .au-card,.au .au-card.au-compact{width:100%;max-width:420px;height:auto;min-height:0;flex:none;display:block;margin:auto;padding:8px 0;background:transparent;border:0;border-radius:0;box-shadow:none;overflow:visible;zoom:1}
+.au .au-top{display:flex;flex-direction:row;align-items:flex-start;justify-content:center;gap:12px;margin:0 0 clamp(24px,4.5dvh,48px)}
+.au-brand-mark{display:flex;align-items:flex-end;gap:4px;height:27px;margin-top:6px;color:var(--orb-purple)}
+.au-brand-mark i{display:block;width:5px;background:currentColor}.au-brand-mark i:nth-child(1){height:12px}.au-brand-mark i:nth-child(2){height:19px}.au-brand-mark i:nth-child(3){height:27px}
+.au-brand-copy{display:flex;flex-direction:column;gap:8px;text-align:left}
+.au .au-brand-copy b{font-size:clamp(19px,1.8vw,25px);font-weight:700;line-height:1.12;letter-spacing:-.045em}
+.au-brand-sub{color:var(--muted);font-size:10px;letter-spacing:.15em;font-weight:500}
+.au h2,.au .au-compact h2{font-size:clamp(26px,2.4vw,34px);font-weight:700;letter-spacing:-.04em;text-align:left;margin:0 0 5px;line-height:1.2}
+.au .au-sub,.au .au-compact .au-sub{color:var(--text-2);font-size:14px;text-align:left;margin:0 0 22px;line-height:1.5}
+.au .au-sso,.au .au-sec,.au .au-inp,.au .au-compact .au-sso,.au .au-compact .au-inp{height:46px;min-height:46px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);box-shadow:none}
+.au .au-sso{justify-content:flex-start;padding:0 16px;gap:11px;margin:0 0 10px;font-weight:550;font-size:13px;white-space:nowrap;transition:background .18s,border-color .18s}
+.au .au-sso:hover,.au .au-sec:hover{background:var(--surface-2);border-color:var(--orb-purple)}
+.au .au-sso svg{flex:none;width:18px;height:18px}.au-coming{margin-left:auto;color:var(--muted);font-size:10px;font-weight:400}
+.au .au-or,.au .au-compact .au-or{color:var(--muted);margin:19px 0;font-size:12px;gap:13px}.au .au-or::before,.au .au-or::after{background:var(--line)}
+.au .au-f,.au .au-compact .au-f{margin:0 0 13px}
+.au .au-f>span:first-child{color:var(--text-2);font-size:13px;margin:0 0 5px;font-weight:500}
+.au .au-inp{padding:0 12px;gap:9px;transition:border-color .18s,box-shadow .18s}
+.au .au-inp input{color:var(--text);font-size:16px}
+.au .au-inp:focus-within{border:1px solid var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+.au-field-icon{width:18px;height:18px;flex:none;color:var(--muted)}
+.au .au-eye{color:var(--text-2);font-size:12px;padding:6px}
+.au .au-pri,.au .au-compact .au-pri{height:46px;border-radius:999px;background:var(--accent);color:var(--on-accent);margin:5px 0 16px;font-weight:650;font-size:14px;box-shadow:none;transition:background .18s,box-shadow .18s}
+.au .au-pri:hover{box-shadow:0 0 15px color-mix(in srgb,var(--orb-purple) 28%,transparent)}
+.au .au-links,.au .au-center{font-size:13px;color:var(--text-2)}
+.au .au-links button,.au .au-center button{color:var(--accent);font-size:13px}
+.au .au-rule{color:var(--text-2)}.au .au-rule.ok{color:var(--orb-green)}
+.au .au-note,.au .au-err{background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:14px}
+.au .au-err{border-color:var(--orb-pink);color:var(--orb-pink)}
+.au button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.au-splash{background:var(--bg)}
+@media(max-height:730px) and (min-width:761px){
+ .au .au-top{margin-bottom:20px}.au .au-sub,.au .au-compact .au-sub{margin-bottom:14px}.au .au-or,.au .au-compact .au-or{margin:12px 0}
+ .au .au-sso,.au .au-inp,.au .au-compact .au-sso,.au .au-compact .au-inp{height:40px;min-height:40px}.au .au-pri,.au .au-compact .au-pri{height:42px}.au .au-f,.au .au-compact .au-f{margin-bottom:8px}
+}
+@media(max-width:760px){
+ .au{grid-template-columns:1fr}
+ .au .au-bg{grid-column:1;grid-row:1;position:absolute;inset:0;opacity:.18;pointer-events:none}
+ .au .au-bg .au-terminal-art{width:100%;height:100%;display:block}
+ .au .au-main{grid-column:1;grid-row:1;padding:max(22px,env(safe-area-inset-top),calc(var(--sat,0px) + 16px)) 24px max(22px,env(safe-area-inset-bottom),calc(var(--sab,0px) + 16px))}
+ .au .au-card,.au .au-card.au-compact{max-width:390px;padding:24px;background:var(--bg);border:1px solid var(--line);border-radius:24px}
+ .au .au-top{margin-bottom:24px}
+}
+@media(max-width:390px){.au .au-main{padding-inline:14px}.au .au-card,.au .au-card.au-compact{padding:20px 16px}.au .au-sso{padding-inline:12px;gap:8px;font-size:12px}.au-coming{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.au *{transition:none!important}}
+
+/* 21.23 — match the selected dark Quant Terminal concept, independent of
+   the saved in-app theme. Do not change the document theme or its storage. */
+.au,.au-splash{
+ --bg:#171820;--surface:#20222d;--surface-2:#292b38;--line:#414353;
+ --text:#f0f0f7;--text-2:#c5c7d7;--muted:#a6a8bb;--accent:#b9a6f6;
+ --on-accent:#171820;--orb-purple:#b6a5fb;--orb-green:#77d6a2;--orb-pink:#ef849e;
+ color-scheme:dark;
+}
+.au{grid-template-columns:52% 48%;background:radial-gradient(ellipse at 38% 52%,#1b1b28 0%,#171820 52%);}
+.au .au-bg{overflow:visible}
+.au .au-bg .au-terminal-art{width:100%;height:100%;overflow:visible}
+.au-terminal-rim-halo{filter:blur(9px)}
+.au .au-main{padding-inline:clamp(28px,5.4vw,92px)}
+.au .au-card,.au .au-card.au-compact{max-width:350px;padding:0}
+.au .au-top{margin:0 0 clamp(27px,4.2dvh,42px);gap:11px}
+.au .au-brand-copy b{font-size:21px;line-height:1.12}
+.au .au-brand-sub{font-size:9px;letter-spacing:.18em}
+.au h2,.au .au-compact h2{font-size:26px;letter-spacing:-.035em;margin-bottom:20px}
+.au .au-sub,.au .au-compact .au-sub{margin-top:-12px;margin-bottom:19px;font-size:13px}
+.au .au-sso,.au .au-inp,.au .au-sec,.au .au-compact .au-sso,.au .au-compact .au-inp{height:42px;min-height:42px;background:linear-gradient(105deg,#20212c,#1d1e29);border-color:#464257}
+.au .au-sso{font-weight:500;font-size:13px;margin-bottom:9px}
+.au .au-or,.au .au-compact .au-or{margin:18px 0}
+.au .au-f,.au .au-compact .au-f{margin-bottom:12px}
+.au .au-pri,.au .au-compact .au-pri{height:42px;margin:7px 0 17px;background:var(--accent);box-shadow:0 0 14px #b6a5fb24}
+.au .au-pri:hover{box-shadow:0 0 19px #b6a5fb4d}
+.au .au-links{gap:18px}.au .au-links button{white-space:nowrap;font-size:12px}
+@media(max-height:680px) and (min-width:761px){
+ .au .au-top{margin-bottom:18px}.au h2,.au .au-compact h2{margin-bottom:12px}
+ .au .au-sub,.au .au-compact .au-sub{margin-top:0;margin-bottom:10px}
+ .au .au-or,.au .au-compact .au-or{margin:10px 0}
+ .au .au-f,.au .au-compact .au-f{margin-bottom:7px}
+ .au .au-sso,.au .au-inp,.au .au-compact .au-sso,.au .au-compact .au-inp{height:38px;min-height:38px}
+}
+@media(max-width:760px){
+ .au{grid-template-columns:1fr}
+ .au .au-bg{overflow:hidden;opacity:.26}
+ .au .au-main{padding-inline:20px}
+ .au .au-card,.au .au-card.au-compact{max-width:370px;padding:22px 18px;background:#171820f5;border:1px solid var(--line);border-radius:24px}
+ .au .au-top{margin-bottom:25px}
+}
+
+/* 21.24 — dense quantitative illustration, restrained neon highlights. */
+.au .au-bg .au-market-chart{font-variant-numeric:tabular-nums}
+.au .au-bg .au-terminal-mesh{shape-rendering:geometricPrecision}
+
+/* 21.25 — keep saved-credential autofill inside the orbital pill.
+   A solid, matching inset paint covers WebKit's native yellow autofill fill.
+   Keep autocomplete and password-manager integration enabled. */
+.au .au-inp,.au .au-compact .au-inp{
+ --au-field-fill:#20212c;
+ background:var(--au-field-fill);
+ overflow:hidden;
+}
+.au .au-inp input{
+ min-width:0;
+ background:transparent;
+ border:0;
+ border-radius:999px;
+ appearance:none;
+ -webkit-appearance:none;
+ color:var(--text);
+ -webkit-text-fill-color:var(--text);
+ caret-color:var(--text);
+}
+.au .au-inp input:-webkit-autofill,
+.au .au-inp input:-webkit-autofill:hover,
+.au .au-inp input:-webkit-autofill:focus,
+.au .au-inp input:-webkit-autofill:active{
+ -webkit-text-fill-color:var(--text)!important;
+ caret-color:var(--text)!important;
+ -webkit-box-shadow:0 0 0 1000px var(--au-field-fill) inset!important;
+ box-shadow:0 0 0 1000px var(--au-field-fill) inset!important;
+ border-radius:999px;
+}
+.au .au-inp input:autofill{
+ color:var(--text)!important;
+ -webkit-text-fill-color:var(--text)!important;
+ caret-color:var(--text)!important;
+ box-shadow:0 0 0 1000px var(--au-field-fill) inset!important;
+}
