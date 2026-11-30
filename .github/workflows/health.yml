@@ -15,7 +15,12 @@ jobs:
           set -eu
           curl -fsS --retry 2 --max-time 20 https://orbitrading.org/healthz | grep -q '"ok":true'
           curl -fsS --max-time 20 https://orbitrading.org/ | grep -q 'Prepare with'
-          curl -fsS --max-time 20 https://orbitrading.org/demo/ | grep -q 'Free Market Games'
+          curl -fsS --max-time 20 https://orbitrading.org/demo/ -o /tmp/orbi-demo.html
+          grep -q 'Free Market Games' /tmp/orbi-demo.html
+          grep -q '<main id="demo-root" aria-label="Market games">' /tmp/orbi-demo.html
+          grep -q 'href="/demo/" class="tab on" aria-current="page"' /tmp/orbi-demo.html
+          curl -fsS --max-time 20 https://orbitrading.org/landing-orbit.js -o /dev/null
+          curl -fsSI --max-time 20 https://orbitrading.org/dashboard/ -o /dev/null
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/data/trading.json)" = 403
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/app-orbital-v21.js)" = 403
           curl -fsS --max-time 20 https://orbitrading.org/demo/games.js -o /dev/null

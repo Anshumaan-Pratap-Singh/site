@@ -122,3 +122,11 @@ test("payment UI and authentication scripts are not cached by the browser or APK
  const root="https://"+host;const publicPage=await worker.fetch(new Request(root+"/"),mock);assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/PUBLIC LANDING/);
  for(const p of ["/dashboard/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),mock);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
  });
+
+ test("public navigation assets revalidate, HEAD works, and old .html routes preserve queries",async()=>{
+ const mock={...env,ASSETS:{fetch:async req=>new Response(req.method==="HEAD"?null:new URL(req.url).pathname==="/dashboard/"?'<html><body><script src="app-orbital-v21.js"></script></body></html>':"public",{headers:{"content-type":"text/html","cache-control":"public, max-age=3600"}})}};
+ const head=await worker.fetch(request("/dashboard/",{method:"HEAD"}),mock);assert.equal(head.status,200);assert.equal(await head.text(),"");assert.match(head.headers.get("cache-control"),/no-store/);
+ const old=await worker.fetch(request("/dashboard.html?view=review"),mock);assert.equal(old.status,308);assert.equal(old.headers.get("location"),"https://example.com/dashboard/?view=review");
+ for(const p of ["/","/demo/","/landing-orbit.js","/landing-orbit.css","/demo/games.js","/theme-control.js","/theme-control.css","/orbital-v21.css","/icons/icon-512.png"]){const r=await worker.fetch(request(p),mock);assert.equal(r.status,200,p);assert.match(r.headers.get("cache-control"),/must-revalidate/,p);}
+ for(const p of ["/app-orbital-v21.js","/data/coding.json","/src/sw.template.js.txt"]){assert.equal((await worker.fetch(request(p),mock)).status,403,p);}
+ });

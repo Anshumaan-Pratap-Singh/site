@@ -12,6 +12,7 @@ const decode=s=>JSON.parse(dec.decode(bytes(s)));
 class HttpError extends Error{constructor(status,message){super(message);this.status=status;}}
 const deny=(status,message)=>{throw new HttpError(status,message);};
 function json(value,status=200,headers={}){return new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff",...headers}});}
+function revalidate(res){const h=new Headers(res.headers);h.set("cache-control","public, max-age=0, must-revalidate");h.set("x-content-type-options","nosniff");return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});}
 function uncached(res){const h=new Headers(res.headers);h.set("cache-control","private, no-store");h.delete("etag");h.delete("last-modified");h.set("x-content-type-options","nosniff");return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});}
 function originCheck(req){const origin=req.headers.get("origin");if(origin!==new URL(req.url).origin)deny(403,"Cross-origin request blocked");}
 function config(env){return !!env.BILLING_DB&&/^price_[A-Za-z0-9]+$/.test(env.STRIPE_PRICE_ID||"")&&typeof env.STRIPE_SECRET_KEY==="string"&&typeof env.STRIPE_WEBHOOK_SECRET==="string"&&env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")&&((env.STRIPE_MODE==="test"&&/^[sr]k_test_/.test(env.STRIPE_SECRET_KEY))||(env.STRIPE_MODE==="live"&&/^[sr]k_live_/.test(env.STRIPE_SECRET_KEY)));}
@@ -92,14 +93,15 @@ async function entitled(req,env){
 }
 function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
 async function shell(req,env){
-  const res=await env.ASSETS.fetch(req);
+  const head=req.method==="HEAD";
+  const res=await env.ASSETS.fetch(head?new Request(req,{method:"GET"}):req);
   if(!res.ok||!res.headers.get("content-type")?.includes("text/html"))return uncached(res);
   let html=await res.text();
   html=html.replace(/<html\b/i,"<html data-orbi-paywall");
   for(const name of PREMIUM_SCRIPTS)html=html.replace('<script src="'+name+'"></script>',"");
   html=html.replace("</body>",'<script src="paywall.js"></script></body>');
   if(!html.includes('src="paywall.js"')||PREMIUM_SCRIPTS.some(n=>html.includes('src="'+n+'"')))deny(503,"Application shell unavailable");
-  return uncached(new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8"}}));
+  return uncached(new Response(head?null:html,{status:200,headers:{"content-type":"text/html; charset=utf-8"}}));
 }
 async function plan(env){
   const p=await stripe(env,"prices/"+encodeURIComponent(env.STRIPE_PRICE_ID));
@@ -343,13 +345,14 @@ export default {async fetch(req,env){
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
-    if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers}));}
-    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/robots.txt","/sitemap.xml"].includes(p))return await env.ASSETS.fetch(req);
+    if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
+    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);
     if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
+    const legacy=p.match(/^\/([a-z]+)\.html$/);if(legacy&&PAGES.has(legacy[1])){u.pathname="/"+legacy[1]+"/";return Response.redirect(u.href,308);}
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
-    if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p))return await env.ASSETS.fetch(req);
+    if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
     if(!config(env)||!await entitled(req,env))deny(403,"Subscription required");
     return uncached(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("OrbiTrading gateway failure",e?.name||"Error");return json({error:"Service temporarily unavailable"},503);}
