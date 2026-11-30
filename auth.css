@@ -257,3 +257,5 @@ html.au-gate #root{display:none}
 .pw-express[hidden]{display:none!important}.pw-express{display:grid;gap:10px}.pw-wallet-mount{min-width:0}.pw-wallet-separator{display:flex;align-items:center;gap:10px;color:var(--orbi-dark-muted);font-size:12px;margin:2px 0}.pw-wallet-separator::before,.pw-wallet-separator::after{content:"";height:1px;background:var(--orbi-dark-field-line);flex:1}
 
 .au-google-mount{width:100%;min-height:40px;display:flex;justify-content:center;align-items:center;margin-bottom:9px}.au-google-mount .au-note{margin:0;font-size:12px}
+
+.au .au-google-mount{height:42px;min-height:42px;margin:0 0 9px;align-items:center;justify-content:center}.au .au-google-mount+button.au-sso{height:42px;min-height:42px;justify-content:center;position:relative;padding-inline:36px}.au .au-google-mount+button.au-sso .au-coming{position:absolute;right:12px;font-size:9px}.au .au-google-mount+button.au-sso svg{position:absolute;left:15px}@media(max-width:390px){.au .au-google-mount+button.au-sso{font-size:12px;padding-right:65px;justify-content:flex-start;padding-left:38px}}
