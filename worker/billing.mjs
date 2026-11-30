@@ -2,7 +2,7 @@
 const enc=new TextEncoder(),dec=new TextDecoder();
 const PROJECT="trading-practice-aps",COOKIE="__Host-orbi_session",TTL=300,MAX_CHECK_AGE=300000;
 const PAGES=new Set(["dashboard","trading","coding","lessons","trainers","games","firms","glossary"]);
-const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
+const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","icons/icon-source.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
 const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
 const now=()=>Date.now(),hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,"0")).join("");
 const hash=async s=>hex(await crypto.subtle.digest("SHA-256",enc.encode(s)));

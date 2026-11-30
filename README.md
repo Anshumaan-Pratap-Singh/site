@@ -81,3 +81,7 @@ The account menu opens an in-site billing dialog. It shows the configured plan, 
 ### Loading and screen transitions
 
 Authentication, entitlement checks and protected workspace initialization use one shared `window.OrbiLoading` controller in `auth.js` and the orbital loading styles in `auth.css`. Use the shared palette, existing three-bar brand mark, restrained orbit animation and reduced-motion support. Keep the loader visible only while real work is pending; remove it before showing a login form, subscription panel, error or loaded workspace. Do not introduce a separate splash palette or artificial delay. The web manifest and initial browser background use the same dark base, while the saved in-app theme remains unchanged.
+
+### App icon
+
+The canonical launcher and web icon is the static orbital loading-screen mark: three ascending lavender bars with two concentric rings on the shared dark background. The source is `icons/icon-source.svg`; PNG exports include web, Apple touch and Android adaptive launcher icons, with vector fallback icons for older supported Android versions. Keep the mark within the adaptive safe zone, with no text inside the icon.
