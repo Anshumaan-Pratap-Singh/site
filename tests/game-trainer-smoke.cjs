@@ -13,6 +13,20 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  const marker='(0,d6.createRoot)(document.getElementById("root"))';
  assert.ok(bundle.includes(marker));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:bundle.replace(marker,'window.__orbiTestRegistry={games:_n.map(g=>g.id),trainers:Object.keys(TIP_TRAINERS.DEFS)};'+marker)}));
+ // Verify actual touch-only behaviour independently of desktop registry tests.
+ const touchContext=await browser.newContext({serviceWorkers:"block",viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ for(const file of ["auth.js","cloud.js"])await touchContext.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
+ const touchPage=await touchContext.newPage();
+ await touchPage.goto(origin+"/trainers/",{waitUntil:"domcontentloaded"});
+ await touchPage.waitForFunction(()=>window.OrbiRoute&&window.OrbiInputMode);
+ await touchPage.evaluate(()=>{window.OrbiRoute.hash="trainers-mmt"});
+ await touchPage.locator(".tip-setup .tip-go").click();
+ await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"visible",timeout:12000});
+ await touchPage.keyboard.press("1");
+ await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
+ await touchPage.locator(".mt-stage .mt-help").waitFor({state:"visible"});
+ await touchContext.close();
+ console.log("Touch-only keypad mounts; physical typing removes it without restarting");
  const p=await context.newPage();let errors=[];
  p.on("pageerror",e=>errors.push(e.message));
  await p.goto(origin+"/games/",{waitUntil:"domcontentloaded"});
