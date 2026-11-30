@@ -259,3 +259,6 @@ html.au-gate #root{display:none}
 .au-google-mount{width:100%;min-height:40px;display:flex;justify-content:center;align-items:center;margin-bottom:9px}.au-google-mount .au-note{margin:0;font-size:12px}
 
 .au .au-google-mount{height:42px;min-height:42px;margin:0 0 9px;align-items:center;justify-content:center}.au .au-google-mount+button.au-sso{height:42px;min-height:42px;justify-content:center;position:relative;padding-inline:36px}.au .au-google-mount+button.au-sso .au-coming{position:absolute;right:12px;font-size:9px}.au .au-google-mount+button.au-sso svg{position:absolute;left:15px}@media(max-width:390px){.au .au-google-mount+button.au-sso{font-size:12px;padding-right:65px;justify-content:flex-start;padding-left:38px}}
+
+/* GIS medium size intentionally prevents the personalised account-card swap. Keep its iframe transparent and its row stable in Safari dark mode. */
+.au .au-google-mount{height:42px;min-height:42px;width:100%;margin:0 0 9px;align-items:center;justify-content:center;isolation:isolate;background:transparent}.au .au-google-mount iframe{color-scheme:normal;background:transparent;border:0}.au .au-google-mount+button.au-sso{height:32px;min-height:32px;margin:5px 0 14px;font-size:13px}.au .au-google-mount+button.au-sso svg{width:18px;height:18px;top:50%;transform:translateY(-50%)}

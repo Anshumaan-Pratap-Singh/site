@@ -151,7 +151,7 @@
     try{
       const id=await gisLoad();if(!mount.isConnected||C().on)return;
       if(!gisInitialized){id.initialize({client_id:GOOGLE_CLIENT_ID,callback:acceptGoogle,auto_select:false,use_fedcm_for_button:true,use_fedcm_for_prompt:true,itp_support:true,button_auto_select:false});gisInitialized=true;}
-      mount.replaceChildren();id.renderButton(mount,{type:"standard",theme:"outline_dark",size:"large",shape:"pill",text:verb==="Sign up"?"signup_with":"continue_with",logo_alignment:"center",width:Math.min(400,Math.max(200,Math.floor(mount.clientWidth)))});
+      mount.replaceChildren();id.renderButton(mount,{type:"standard",theme:"outline_dark",size:"medium",shape:"pill",text:verb==="Sign up"?"signup_with":"continue_with",logo_alignment:"center",width:Math.min(400,Math.max(200,Math.floor(mount.clientWidth)))});
       let optedOut=false;try{optedOut=sessionStorage.getItem("orbi-google-signed-out")==="1";}catch{}
       if(!oneTapShown&&!optedOut&&mode==="login"){oneTapShown=true;id.prompt();}
     }catch(e){if(mount.isConnected)mount.replaceChildren(H("p",{class:"au-note"},"Google sign-in is unavailable. Please try again or use email."));}
