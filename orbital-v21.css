@@ -864,14 +864,14 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   inset:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 680' preserveAspectRatio='none'%3E%3Cpath d='M-158.064 0 A328 340 0 0 1 -158.064 680' fill='none' stroke='%23888aa7' stroke-opacity='.58' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat!important;
   mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);
  }
- #root .app>.top .tabs .tab:nth-of-type(1){--nav-x:24.973%;--nav-y:19.118%}
-#root .app>.top .tabs .tab:nth-of-type(2){--nav-x:34.734%;--nav-y:28.782%}
-#root .app>.top .tabs .tab:nth-of-type(3){--nav-x:40.264%;--nav-y:38.445%}
-#root .app>.top .tabs .tab:nth-of-type(4){--nav-x:42.425%;--nav-y:48.109%}
-#root .app>.top .tabs .tab:nth-of-type(5){--nav-x:41.487%;--nav-y:57.773%}
-#root .app>.top .tabs .tab:nth-of-type(6){--nav-x:37.336%;--nav-y:67.437%}
-#root .app>.top .tabs .tab:nth-of-type(7){--nav-x:29.394%;--nav-y:77.101%}
-#root .app>.top .tabs .tab:nth-of-type(8){--nav-x:16.059%;--nav-y:86.765%}
+ #root .app>.top .tabs .tab:nth-of-type(1){--nav-x:20.87456%;--nav-y:16.17650%}
+#root .app>.top .tabs .tab:nth-of-type(2){--nav-x:32.27614%;--nav-y:25.84036%}
+#root .app>.top .tabs .tab:nth-of-type(3){--nav-x:38.96228%;--nav-y:35.50421%}
+#root .app>.top .tabs .tab:nth-of-type(4){--nav-x:42.10020%;--nav-y:45.16807%}
+#root .app>.top .tabs .tab:nth-of-type(5){--nav-x:42.10020%;--nav-y:54.83193%}
+#root .app>.top .tabs .tab:nth-of-type(6){--nav-x:38.96228%;--nav-y:64.49579%}
+#root .app>.top .tabs .tab:nth-of-type(7){--nav-x:32.27614%;--nav-y:74.15964%}
+#root .app>.top .tabs .tab:nth-of-type(8){--nav-x:20.87456%;--nav-y:83.82350%}
  #root .app>.top .tabs .tab:nth-of-type(n){width:clamp(35px,3.45vw,53px);height:clamp(35px,3.45vw,53px)}
  #root .app>.top .tabs .tab svg{padding:23%;border-color:color-mix(in srgb,var(--text-2) 35%,var(--line))}
  #root .app>.top .tabs .tab::after{
