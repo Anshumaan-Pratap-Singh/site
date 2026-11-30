@@ -9,7 +9,7 @@ const landingURL=new URL("../landing/",demoLink.href);
 const sectionNames=new Map(links.filter(a=>a!==demoLink).map(a=>[a,new URL(a.href).hash]));
 const kind=u=>/\/(?:assets\/)?demo(?:\/index\.html|\/)?$/.test(u.pathname)?"demo":((u.pathname==="/"&&!u.search)||/\/(?:assets\/)?landing(?:\/index\.html|\/)?$/.test(u.pathname))?"landing":null;
 let current=document.body.classList.contains("orbi-game-demo")?"demo":"landing";
-let switching=false,serial=0,pending=false;
+let switching=false,serial=0,pending=false,scrollLock=null;
 const parts=doc=>[...doc.body.children].filter(el=>/^(HEADER|MAIN|FOOTER)$/.test(el.tagName));
 const styles=doc=>[...doc.head.querySelectorAll('link[rel="stylesheet"]')];
 const pageCache=new Map();
@@ -24,6 +24,7 @@ function sections(){return [...sectionNames].map(([a,hash])=>({a,el:document.get
 function update(){
  pending=false;if(switching)return;
  if(current==="demo"){select(demoLink);return}
+ if(scrollLock){select(scrollLock);return}
  let selected=links[0];const list=sections();
  for(const {a,el} of list)if(el.getBoundingClientRect().top<=innerHeight*.38)selected=a;
  if(innerHeight+window.scrollY>=document.documentElement.scrollHeight-3&&list.length)selected=list.at(-1).a;
@@ -77,6 +78,8 @@ function enter(page){
 }
 function scrollToSection(url){
  const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
+ scrollLock=current==="landing"?([...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]):null;
+ if(scrollLock)select(scrollLock);
  if(target)target.scrollIntoView({behavior:"instant",block:"start"});else window.scrollTo({top:0,behavior:"instant"});
 }
 async function navigate(url,push=true,selected=null){
@@ -108,11 +111,6 @@ async function navigate(url,push=true,selected=null){
   if(push)location.assign(url.href);else location.reload();
  }
 }
-for(const a of links)a.addEventListener("click",e=>{
- if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
- if(current==="demo"&&a===demoLink){e.preventDefault();select(a);return}
- select(a);
-});
 document.addEventListener("click",e=>{
  if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
  const a=e.target.closest?.("a[href]");if(!a||a.hasAttribute("download")||(a.target&&a.target!=="_self"))return;
@@ -122,11 +120,21 @@ document.addEventListener("click",e=>{
   if(switching){serial++;switching=false;queue()}
   e.preventDefault();
   if(url.href!==location.href)history.pushState(null,"",url.href);
-  scrollToSection(url);queue();return;
+  if(current==="demo")select(demoLink);
+  else scrollToSection(url);
+  queue();return;
  }
  e.preventDefault();navigate(url,true,links.includes(a)?a:null);
 },true);
 window.addEventListener("popstate",()=>{const url=new URL(location.href);if(kind(url)&&kind(url)!==current)navigate(url,false);else{if(switching){serial++;switching=false}scrollToSection(url);queue()}});
+// Release the explicit selection only when the user resumes scrolling.
+function releaseScrollLock(){if(scrollLock){scrollLock=null;queue()}}
+window.addEventListener("wheel",releaseScrollLock,{passive:true});
+window.addEventListener("touchmove",releaseScrollLock,{passive:true});
+window.addEventListener("keydown",e=>{
+ if(!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName||"")&&
+ ["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(e.key))releaseScrollLock();
+});
 window.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",queue,{passive:true});window.addEventListener("hashchange",queue);
 function warm(){
  
@@ -135,4 +143,4 @@ function warm(){
  preparePage(type,url).catch(()=>{});
 }
 warm();
-setLinks();queue();
+setLinks();if(current==="landing"&&location.hash)scrollToSection(new URL(location.href));queue();
