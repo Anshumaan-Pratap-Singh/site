@@ -159,3 +159,7 @@ Web sign-in now uses the exact same local `.au-sso` button styling as Microsoft,
 ### Production custom domain
 
 `https://orbitrading.org` routes to the existing production Worker and the same live D1 database. Keep the workers.dev production hostname enabled for existing Android releases and Stripe webhook delivery. The Firebase config uses the custom domain as authDomain, so add `orbitrading.org` to Firebase authorized domains and `https://orbitrading.org/__/auth/handler` to the existing Google web OAuth client's authorized redirect URIs; retain existing entries. Register the new hostname as a live Stripe payment method domain for wallet checkout. Local browser storage and auth sessions are per origin; sign in again and sync or export local progress before switching. Sandbox remains isolated.
+
+### Unified public-screen appearance
+
+Login, registration, paywall, inline checkout and billing dialogs use the same `tradermath-theme` preference as the application. Switching theme updates the mounted Stripe appearance in place without reinitializing checkout or clearing payment fields. Provider-controlled account choosers and wallet sheets keep their native styling. Verify on actual Safari and Android devices before launch.

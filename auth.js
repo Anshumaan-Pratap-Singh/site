@@ -96,7 +96,7 @@
   }
   function brand() {
     const mark=H("span",{class:"au-brand-mark","aria-hidden":"true"},H("i"),H("i"),H("i"));
-    return H("div",{class:"au-top"},mark,H("div",{class:"au-brand-copy"},H("b",null,"OrbiTrading"),H("span",{class:"au-brand-sub"},"TRADING INTERVIEW PREPARATION")));
+    return H("div",{class:"au-top"},mark,H("div",{class:"au-brand-copy"},H("b",null,"OrbiTrading"),H("span",{class:"au-brand-sub"},"TRADING INTERVIEW PREPARATION")),window.OrbiTheme?.button());
   }
 
   /* ---------- screens ---------- */

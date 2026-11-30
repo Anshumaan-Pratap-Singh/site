@@ -258,3 +258,23 @@ html.au-gate #root{display:none}
 
 
 
+
+/* Shared light/dark preference for the public shell and subscription UI. */
+html[data-theme="light"] :is(.au,.au-splash,.pw-screen,.pw-billing-dialog){
+ --orbi-dark-bg:#f5f6fa;--orbi-dark-surface:#ffffff;--orbi-dark-field:#ffffff;--orbi-dark-surface-2:#eae7f5;
+ --orbi-dark-line:#d5d2e3;--orbi-dark-field-line:#bfb9d2;--orbi-dark-text:#232137;--orbi-dark-text-2:#514c65;
+ --orbi-dark-muted:#655e79;--orbi-dark-accent:#694cb2;--orbi-dark-danger:#ad3154;color-scheme:light;
+}
+.orbi-theme-toggle{appearance:none;display:inline-grid;place-items:center;flex:0 0 36px;width:36px;height:36px;padding:0;margin:0 0 0 auto;border-radius:50%;border:1px solid var(--orbi-dark-field-line);background:var(--orbi-dark-field);color:var(--orbi-dark-text);cursor:pointer}
+.orbi-theme-toggle:hover{border-color:var(--orbi-dark-accent);background:var(--orbi-dark-surface-2)}
+.orbi-theme-toggle:focus-visible{outline:2px solid var(--orbi-dark-accent);outline-offset:3px}
+.orbi-theme-toggle svg{width:18px;height:18px;display:block}
+html[data-theme="dark"] .orbi-theme-toggle .orbi-moon,html[data-theme="light"] .orbi-theme-toggle .orbi-sun{display:none}
+.au .au-top{align-items:center;justify-content:flex-start;gap:10px}.au .au-brand-copy{min-width:0;flex:1}.au .au-brand-sub{overflow-wrap:normal;line-height:1.4}
+html[data-theme="light"] .au{--on-accent:#fff;--orb-purple:#7556bc;--orb-green:#247c4d;--orb-pink:#ad3154;background:radial-gradient(ellipse at 38% 52%,#e8e4f6 0%,#f5f6fa 65%)}
+html[data-theme="light"] .au .au-sso,html[data-theme="light"] .au .au-sec{background:linear-gradient(105deg,#fff,#f2eff9);border-color:var(--orbi-dark-field-line)}
+html[data-theme="light"] .au .au-sso:hover,html[data-theme="light"] .au .au-sec:hover{background:var(--orbi-dark-surface-2)}
+html[data-theme="light"] .au .au-bg .au-terminal-art{filter:invert(.88) hue-rotate(185deg) saturate(.85)}
+html[data-theme="light"] .au .au-pri{box-shadow:0 0 14px #694cb21a}
+@media(max-width:760px){html[data-theme="light"] .au .au-card,html[data-theme="light"] .au .au-card.au-compact{background:#f5f6faf5}}
+@media(max-width:390px){.au .au-top{gap:7px}.au .au-brand-copy b{font-size:19px}.au .au-brand-sub{letter-spacing:.09em;font-size:8px}.au .orbi-theme-toggle{width:32px;height:32px;flex-basis:32px}}

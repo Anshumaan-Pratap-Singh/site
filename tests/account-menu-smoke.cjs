@@ -35,7 +35,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await authPage.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:authFixture}));
    await authPage.goto(origin+"/");
    const google=authPage.getByRole("button",{name:"Continue with Google",exact:true}),microsoft=authPage.getByRole("button",{name:/Continue with Microsoft/});
-   await google.waitFor();assert.equal(await google.getAttribute("class"),await microsoft.getAttribute("class"));
+   await google.waitFor();assert.equal(await google.getAttribute("class"),await microsoft.getAttribute("class"));const theme=authPage.getByRole("button",{name:"Toggle dark mode"});const before=await theme.getAttribute("aria-pressed");await theme.click();assert.notEqual(await theme.getAttribute("aria-pressed"),before);assert.equal(await authPage.evaluate(()=>localStorage.getItem("tradermath-theme")),before==="true"?"light":"dark");
    assert.equal(await authPage.locator(".au-google-mount, iframe[src*='accounts.google.com']").count(),0);
    await google.click();await authPage.waitForFunction(expected=>window.authFlow===expected,native?"native":"redirect");
    await authPage.close();

@@ -75,3 +75,19 @@
 .pw-billing-invoice{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:11px;border-top:1px solid var(--orbi-dark-line);font-size:13px}
 .pw-billing-invoice>div{flex:1;min-width:110px;overflow-wrap:anywhere}
 .pw-billing-invoice a{color:var(--orbi-dark-accent);font-weight:600;text-decoration:underline}
+
+/* Match the app theme without replacing any mounted payment controls. */
+.pw-brand .orbi-theme-toggle{margin-left:auto}.pw-billing-head .orbi-theme-toggle{margin-left:auto}
+html[data-theme="light"] .pw-screen{background:radial-gradient(ellipse at 20% 44%,#e4dcf9 0%,#f0edf9 39%,transparent 72%),radial-gradient(ellipse at 82% 16%,#e2dbf6,transparent 52%),#f5f6fa}
+html[data-theme="light"] .pw-card{background:linear-gradient(145deg,#fff,#f7f4fc 65%,#f1edf8);box-shadow:0 24px 80px #46367420,0 0 48px #9b7ce517}
+html[data-theme="light"] .pw-card::before{background:linear-gradient(90deg,transparent,#b7a6e4,transparent)}
+html[data-theme="light"] .pw-features{color:var(--pw-ink)}
+html[data-theme="light"] .pw-check{background:#e5dcf9;color:#6342ab}
+html[data-theme="light"] .pw-test,html[data-theme="light"] .pw-status{color:#59418e;background:#ede7fa}
+html[data-theme="light"] .pw-error{color:var(--orbi-dark-danger);background:#fff1f4;border-color:#e9b0c0}
+html[data-theme="light"] .pw-screen .pw-primary,html[data-theme="light"] .pw-billing-button.primary{color:#fff}
+html[data-theme="light"] .pw-screen .pw-primary:hover{background:#593ba1}
+html[data-theme="light"] .pw-screen .pw-text:hover{color:var(--pw-ink)}
+html[data-theme="light"] .pw-screen .pw-button:focus-visible{outline-color:var(--pw-accent)}
+html[data-theme="light"] .pw-art-svg{filter:saturate(.9)}
+html[data-theme="light"] .pw-billing-dialog::backdrop{background:#30244966}
