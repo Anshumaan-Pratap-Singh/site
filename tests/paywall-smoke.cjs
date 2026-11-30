@@ -24,7 +24,17 @@ const fs=require("node:fs");
  }
  await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByRole("alert").filter({hasText:"Test checkout message"}).waitFor({state:"visible"});
  await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.locator("[data-billing-message]").waitFor({state:"hidden"});
- checkoutSuccess=true;await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
+ checkoutSuccess=true;
+ for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
+   await page.setViewportSize({width,height});await page.goto(origin+"/");await page.getByRole("button",{name:"Subscribe",exact:true}).waitFor();
+   const before=await page.locator(".pw-card").boundingBox();await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
+   const after=await page.locator(".pw-card").boundingBox();assert.ok(Math.abs(before.x-after.x)<2&&Math.abs(before.width-after.width)<2,"Payment card shifted");
+   await page.getByRole("heading",{name:"OrbiTrading Premium"}).waitFor();await page.getByRole("heading",{name:"Payment details"}).waitFor();
+   assert.equal(await page.locator(".pw-screen").evaluate(s=>s.scrollWidth<=s.clientWidth+1),true);
+   await page.getByRole("button",{name:"Back to plan"}).scrollIntoViewIfNeeded();
+   await page.screenshot({path:"smoke-payment-"+width+"x"+height+".png"});
+   if(width!==1024)await page.getByRole("button",{name:"Back to plan"}).click();
+ }
  await page.getByRole("button",{name:/Subscribe ·/}).click();await page.getByRole("alert").filter({hasText:"Fixture card declined"}).waitFor();
  await page.getByRole("button",{name:"Back to plan"}).click();await page.getByRole("button",{name:"Subscribe",exact:true}).waitFor();
  fail=true;await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.getByRole("alert").filter({hasText:"Billing temporarily unavailable"}).waitFor({state:"visible"});
