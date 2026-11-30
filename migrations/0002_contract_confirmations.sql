@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS contract_confirmations (session_id TEXT PRIMARY KEY, uid TEXT NOT NULL, email TEXT NOT NULL, policy_version TEXT NOT NULL, consent_at INTEGER NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL, sent_at INTEGER);

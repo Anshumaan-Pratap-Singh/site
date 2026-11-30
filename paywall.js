@@ -33,7 +33,17 @@
    const redirect=()=>manageSubscription();
    const actions=el("div","","pw-actions");
    if(state&&!state.existing){
-     const subscribe=button("Subscribe",()=>showPayment(state,card),"primary","Loading secure payment…");
+     const checks=el("div","","pw-consent");
+     const checkbox=(labelText,name)=>{const label=el("label","","pw-consent-row"),input=el("input");input.type="checkbox";input.name=name;label.append(input,el("span",labelText));checks.append(label);return input;};
+     const adult=checkbox("I confirm I am 18 or older and ordinarily resident in the United Kingdom.","adultUk");
+     const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
+     const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
+     const notice=el("p","Read the legal policies below before subscribing. Contact support if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
+     const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v1",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
+     const subscribe=button("Subscribe",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
+     subscribe.disabled=true;
+     const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
+     checks.addEventListener("change",update);
      if(state.paymentFormReady===false){subscribe.disabled=true;const setup=el("p","Secure payment form is awaiting configuration.","pw-status");card.append(setup);}
      actions.append(subscribe);
    }
@@ -51,10 +61,10 @@
    }).catch(e=>{stripeLoad=null;throw e;});
    return stripeLoad;
  }
- async function showPayment(state,card){
+ async function showPayment(state,card,consent){
    if(paymentOpen)return;paymentOpen=true;
    try{
-     const [Stripe,data]=await Promise.all([stripeScript(),call("checkout")]);
+     const [Stripe,data]=await Promise.all([stripeScript(),call("checkout",consent)]);
      if(!data.clientSecret||!data.publishableKey)throw Error("Payment form unavailable.");
      const stripe=Stripe(data.publishableKey,{developerTools:{assistant:{enabled:false}}});
      // Stripe runs inside its own iframe: resolve the shared CSS tokens before passing them to Appearance API.
@@ -74,7 +84,7 @@
      const actions=result.actions, session=actions.getSession();
      const title=card.querySelector(".pw-title");title.replaceChildren(el("span","Secure checkout"));
      card.querySelector(".pw-sub").textContent="Complete your OrbiTrading Premium subscription.";
-     card.querySelector(".pw-features")?.remove();card.querySelector(".pw-actions")?.remove();
+     card.querySelector(".pw-features")?.remove();card.querySelector(".pw-actions")?.remove();card.querySelector(".pw-consent")?.remove();
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
      const amount=session.total?.total?.amount||card.querySelector(".pw-price strong")?.textContent||"";

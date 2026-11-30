@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup} from "../worker/billing.mjs";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION} from "../worker/billing.mjs";
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
@@ -96,3 +96,6 @@ test("legal policy assets are public in enforced mode",async()=>{
  for(const path of ["/legal/terms/","/legal/privacy/","/legal/subscriptions/","/legal/legal.css"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,200,path);}
  assert.equal((await worker.fetch(request("/legal/private.json"),env)).status,403);
 });
+
+
+test("checkout consent requires three affirmative declarations and the current policy version",()=>{const yes={policyVersion:POLICY_VERSION,adultUk:true,acceptTerms:true,immediateAccess:true};assert.equal(validCheckoutConsent(yes),true);for(const k of ["adultUk","acceptTerms","immediateAccess"])assert.equal(validCheckoutConsent({...yes,[k]:false}),false);assert.equal(validCheckoutConsent({...yes,policyVersion:"old"}),false);assert.equal(validCheckoutConsent(null),false);assert.equal(consentMetadata(123)["metadata[orbi_consent_at]"],"123");});

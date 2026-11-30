@@ -111,6 +111,10 @@ export function publishableKey(env){
   const prefix=env.STRIPE_MODE==="test"?"pk_test_":env.STRIPE_MODE==="live"?"pk_live_":"";
   return prefix&&key.startsWith(prefix)&&/^pk_(test|live)_[A-Za-z0-9]+$/.test(key)?key:null;
 }
+export const POLICY_VERSION="2026-11-30-v1";
+export const CONSENT_TEXT="I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.";
+export function validCheckoutConsent(body){return body?.policyVersion===POLICY_VERSION&&body.adultUk===true&&body.acceptTerms===true&&body.immediateAccess===true;}
+export function consentMetadata(timestamp){return {"metadata[orbi_policy]":POLICY_VERSION,"metadata[orbi_adult_uk]":"true","metadata[orbi_terms]":"true","metadata[orbi_immediate_access]":"true","metadata[orbi_consent_at]":String(timestamp),"subscription_data[metadata][orbi_policy]":POLICY_VERSION};}
 export function elementCheckoutFields(env,user,id,origin){
   return {mode:"subscription",ui_mode:"custom",customer:id,
     "line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1",
@@ -122,6 +126,9 @@ export function elementCheckoutFields(env,user,id,origin){
 }
 async function checkout(req,env,user){
   if(env.STRIPE_MODE==="live"&&env.LEGAL_READY!=="true")deny(503,"Subscriptions are not available yet.");
+  let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
+  if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
+  if(env.STRIPE_MODE==="live"&&req.cf?.country!=="GB")deny(403,"Subscriptions are available in the UK only.");
   const key=publishableKey(env);
   if(!key)deny(503,"Payment form is not configured. Add the matching Stripe publishable key.");
   await plan(env);
@@ -133,13 +140,13 @@ async function checkout(req,env,user){
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
     const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
-    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.client_secret);
+    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.client_secret);
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id)).existing)deny(409,"A subscription already exists.");
     if(existing)return json({clientSecret:existing.client_secret,publishableKey:key});
-    const s=await stripe(env,"checkout/sessions",elementCheckoutFields(env,user,id,checkoutURL(req)),
-      "orbi-elements-v1-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+Math.floor(now()/1800000)));
+    const s=await stripe(env,"checkout/sessions",{...elementCheckoutFields(env,user,id,checkoutURL(req)),...consentMetadata(now())},
+      "orbi-elements-consent-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+POLICY_VERSION+":"+crypto.randomUUID()));
     if(!s.client_secret||s.status!=="open")deny(503,"Payment form unavailable. Refresh access and try again.");
     return json({clientSecret:s.client_secret,publishableKey:key});
   }finally{await stmt(env,"DELETE FROM checkout_locks WHERE uid=?",user.uid).run();}
@@ -217,6 +224,19 @@ export async function verifyWebhook(raw,header,secret,time=now()){
     if(await crypto.subtle.verify("HMAC",key,Uint8Array.from(sig.match(/../g),x=>parseInt(x,16)),enc.encode(timestamp+"."+raw)))return true;}
   return false;
 }
+// Durable, idempotent confirmation outbox. A delivery service must send these records before paid launch.
+async function queueContractConfirmation(env,event){
+  if(!["checkout.session.completed","checkout.session.async_payment_succeeded"].includes(event.type))return;
+  const s=event.data?.object,m=s?.metadata;
+  if(s?.payment_status!=="paid"||s.mode!=="subscription"||m?.orbi_policy!==POLICY_VERSION||m.orbi_terms!=="true"||m.orbi_immediate_access!=="true"||m.orbi_adult_uk!=="true"||m.orbi_price!==env.STRIPE_PRICE_ID||!m.orbi_consent_at)return;
+  const customerId=typeof s.customer==="string"?s.customer:s.customer?.id;
+  const row=await stmt(env,"SELECT uid FROM customers WHERE stripe_customer=?",customerId).first();
+  if(!row||row.uid!==m.firebase_uid)return;
+  const email=s.customer_details?.email||s.customer_email;
+  if(typeof email!=="string"||!email.includes("@"))deny(503,"Confirmation recipient unavailable");
+  const body=["OrbiTrading Premium — subscription confirmation","Plan: GBP 9.99 per month, automatically renews until cancelled.","Accepted terms version: "+POLICY_VERSION,"Consent recorded (UTC): "+new Date(Number(m.orbi_consent_at)).toISOString(),"I confirm I am 18 or older and ordinarily resident in the United Kingdom.","I agree to the Terms of service and Subscription and refund policy.",CONSENT_TEXT,"Cancel renewal via Account > Manage subscription, or contact anshumaan@hotmail.co.uk for statutory cancellation or refund requests.","Trader: Anshumaan Pratap Singh, trading as OrbiTrading. Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom.","Your statutory rights remain unaffected. Final contract information must accompany this confirmation before live launch."].join("\n\n");
+  await stmt(env,"INSERT OR IGNORE INTO contract_confirmations(session_id,uid,email,policy_version,consent_at,body,created_at) VALUES(?,?,?,?,?,?,?)",s.id,row.uid,email,POLICY_VERSION,Number(m.orbi_consent_at),body,now()).run();
+}
 async function webhook(req,env){
   const raw=await req.text();
   if(raw.length>1000000||!await verifyWebhook(raw,req.headers.get("stripe-signature"),env.STRIPE_WEBHOOK_SECRET))deny(400,"Invalid webhook");
@@ -226,6 +246,7 @@ async function webhook(req,env){
   if(await stmt(env,"SELECT id FROM webhook_events WHERE id=?",event.id).first())return json({received:true});
   const o=event.data?.object,id=typeof o?.customer==="string"?o.customer:o?.customer?.id;
   if(id){const row=await stmt(env,"SELECT uid FROM customers WHERE stripe_customer=?",id).first();if(row)await sync(env,row.uid,id);}
+  await queueContractConfirmation(env,event);
   await stmt(env,"INSERT OR IGNORE INTO webhook_events(id,processed_at) VALUES(?,?)",event.id,now()).run();
   return json({received:true});
 }
@@ -269,7 +290,7 @@ async function api(req,env,p){
   if(p==="/api/billing/session"){
     const id=await customer(env,user.uid),state=await sync(env,user.uid,id);
     const price=await plan(env);
-    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)},200,{"set-cookie":await session(req,env,user,state)});
+    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env),policyVersion:POLICY_VERSION},200,{"set-cookie":await session(req,env,user,state)});
   }
   if(p==="/api/billing/checkout")return checkout(req,env,user);
   if(p==="/api/billing/overview")return managementOverview(env,user);
