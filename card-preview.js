@@ -5,7 +5,7 @@ const NS="http://www.w3.org/2000/svg",reduced=matchMedia("(prefers-reduced-motio
 const mode={lessons:false,trainers:false,games:false};
 const typeFromRoute=()=>String(window.OrbiRoute?.hash||location.hash||"").replace(/^#/,"").split("-")[0];
 const select=".orb-lesson-library",rowSel="[data-lesson-id],[data-practice-id]";
-let view=null,bar=null,queued=false;const items=new Map();
+let view=null,bar=null,queued=false,artSerial=0;const items=new Map();
 const E=(n,a={},t)=>{const el=document.createElementNS(NS,n);for(const [k,v] of Object.entries(a))el.setAttribute(k,v);if(t!=null)el.textContent=t;return el;};
 function build(id){
 const key=ALIASES[id]||id,r=RECIPES[key];if(!r)return null;
@@ -19,8 +19,20 @@ const dot=(x,y,r=3,cls="accent",p=svg)=>add("circle",{cx:x,cy:y,r,class:cls},nul
 const g=(cls="")=>add("g",{class:cls});
 const reveal=(el,i=0)=>{el.classList.add("rv-reveal");el.style.setProperty("--delay",i*.16+"s");return el;};
 const draw=(el,i=0)=>{el.classList.add("rv-draw");el.setAttribute("pathLength","1");el.style.setProperty("--delay",i*.2+"s");return el;};
-const grid=g("rv-grid");for(let x=36;x<330;x+=24)line(`M${x} 24V126`,"faint",grid);for(let y=30;y<125;y+=18)line(`M24 ${y}H336`,"faint",grid);
-text(180,15,label,"eyebrow");text(180,145,formula,"caption");
+const uid="oa-cinema-"+(++artSerial),defs=add("defs",{});
+const gradient=(name,stops,attrs={})=>{const d=add("linearGradient",{id:uid+name,x1:"0",y1:"0",x2:"0",y2:"1",...attrs},null,defs);stops.forEach(([offset,color,opacity])=>add("stop",{offset,"stop-color":color,"stop-opacity":opacity},null,d));return "url(#"+uid+name+")";};
+const fill=gradient("fill",[["0%","var(--rv)",.36],["100%","var(--rv)",.035]]);
+const edge=gradient("edge",[["0%","var(--rv)",.8],["55%","var(--rv)",1],["100%","var(--rv2)",.82]],{x1:"0",y1:"0",x2:"1",y2:"0"});
+const ambient=add("radialGradient",{id:uid+"ambient",cx:"50%",cy:"48%",r:"72%"},null,defs);
+add("stop",{offset:"0%","stop-color":"var(--rv)","stop-opacity":".14"},null,ambient);
+add("stop",{offset:"100%","stop-color":"var(--rv)","stop-opacity":"0"},null,ambient);
+svg.style.setProperty("--rv-fill",fill);svg.style.setProperty("--rv-edge",edge);
+svg.setAttribute("data-cinema","4");
+add("rect",{width:360,height:160,fill:"url(#"+uid+"ambient)"});
+const grid=g("rv-grid");for(let x=20;x<350;x+=16)for(let y=23;y<140;y+=16)dot(x,y,.65,"rv-point",grid);
+line("M16 35V20H31M329 20H344V35M16 125V140H31M329 140H344V125","rv-frame");
+text(20,12,label,"eyebrow").setAttribute("text-anchor","start");
+text(180,154,formula,"caption");
 const scene=g("rv-scene");
 // Bespoke motion for tasks whose mechanics cannot be represented by a generic chart.
 const play=(el,name,i=0)=>{el.classList.add(name);el.style.setProperty("--delay",i*.18+"s");return el;};
@@ -52,6 +64,74 @@ const special={
   markov(){[70,180,290].forEach((x,i)=>{dot(x,75,19,"tile",scene);text(x,79,String.fromCharCode(65+i),"number",scene);});draw(line("M90 69Q125 34 160 69M200 69Q235 34 270 69M270 83Q180 132 90 83","trace",scene));const p=dot(70,75,5,"accent",scene);play(p,"rv-chain");},
   brownian(){const coords=nums.map((n,i)=>[38+i*280/(nums.length-1),114-n*.8]);line("M38 25V117H320","wire",scene);const d=coords.map(([x,y],i)=>(i?"L":"M")+x+" "+y).join(" ");draw(line(d,"trace",scene));coords.forEach(([x,y],i)=>reveal(dot(x,y,3,"accent",scene),i));},
 };
+
+const focus=(x,y,w,h,p=scene)=>play(rect(x,y,w,h,"rv-outline",p),"rv-target");
+const arrow=(x,y,xx,yy,p=scene)=>{line("M"+x+" "+y+"L"+xx+" "+yy,"trace",p);const a=Math.atan2(yy-y,xx-x);line("M"+(xx-6*Math.cos(a-.6))+" "+(yy-6*Math.sin(a-.6))+"L"+xx+" "+yy+"L"+(xx-6*Math.cos(a+.6))+" "+(yy-6*Math.sin(a+.6)),"trace",p)};
+const node=(x,y,t,p=scene)=>{dot(x,y,15,"rv-node",p);text(x,y+4,t,"number",p)};
+const chip=(x,y,w,t,p=scene)=>{rect(x-w/2,y-10,w,20,"rv-chip",p);text(x,y+3.6,t,"micro",p)};
+const chart=(p=scene)=>{for(let y=35;y<=116;y+=20)line("M36 "+y+"H324","rv-chartgrid",p);for(let x=36;x<=324;x+=36)line("M"+x+" 35V116","rv-chartgrid",p);line("M36 35V116H324","wire",p);};
+const pathDot=(d,p=scene,i=0)=>{const m=g();p.append(m);dot(0,0,5,"rv-halo",m);dot(0,0,2.7,"accent",m);m.style.offsetPath='path("'+d+'")';m.style.offsetRotate="0deg";play(m,"rv-travel",i)};
+const animateTrace=(d,p=scene,i=0,cls="trace")=>{draw(line(d,cls,p),i);pathDot(d,p,i);};
+const iso=(x,y,w,h,p=scene)=>{add("path",{d:"M"+x+" "+y+"l10 -8h"+w+"l-10 8Z",class:"rv-top"},null,p);add("path",{d:"M"+(x+w)+" "+y+"l10 -8v"+h+"l-10 8Z",class:"rv-side"},null,p);rect(x,y,w,h,"rv-face",p);};
+const cardFace=(x,y,v,s,p=scene)=>{rect(x+3,y+4,40,57,"rv-shadow",p);rect(x,y,40,57,"rv-playingcard",p);text(x+8,y+13,v,"rv-cardnum",p);text(x+20,y+35,s,s==="♥"||s==="♦"?"rv-redsuit":"rv-suit",p);text(x+32,y+50,v,"rv-cardnum",p)};
+const cells=(x,y,n,m,size,fn,p=scene)=>{for(let j=0;j<m;j++)for(let i=0;i<n;i++){const xx=x+i*(size+4),yy=y+j*(size+4);rect(xx,yy,size,size,"tile",p);fn(xx,yy,j*n+i,p)}};
+const eq=(steps,style="normal")=>{
+ const initial=text(180,44,steps[0],"rv-hero-type",scene);
+ const middle=g();const a=steps.slice(1,-1);a.forEach((v,i)=>{let x=180+(i-(a.length-1)/2)*116;rect(x-54,62,108,29,"rv-nodebox",middle);text(x,80,v,v.length>13?"micro":"number",middle);if(i<a.length-1)arrow(x+54,77,x+62,77,middle)});
+ play(middle,"rv-explain");
+ const out=g();rect(126,104,108,27,"rv-answerbox",out);text(180,123,steps.at(-1),"rv-answer",out);play(out,"rv-resolve");
+ if(style==="digits")for(let i=0;i<3;i++)draw(line("M"+(126+i*54)+" 49Q"+(130+i*48)+" 57 "+(151+i*29)+" 62","dash",scene),i);
+};
+Object.assign(special,{
+ counting(){[0,1,2,3].forEach(i=>node(60+i*80,38,["A","B","C","D"][i]));[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]].forEach(([a,b],i)=>{const x=45+i*54;draw(line("M"+(60+80*a)+" 53Q"+x+" 67 "+x+" 98","faint",scene),i);draw(line("M"+(60+80*b)+" 53Q"+x+" 75 "+x+" 98","faint",scene),i);const n=g();rect(x-20,97,40,25,"rv-nodebox",n);text(x,113,["A","B","C","D"][a]+["A","B","C","D"][b],"number",n);reveal(n,i)});},
+ bayes(){for(let i=0;i<40;i++)reveal(dot(32+i%8*12,38+Math.floor(i/8)*13,3.2,i<12?"accent":"rv-muted",scene),i%5);text(75,113,"PRIOR 30%","micro");node(180,72,"B");animateTrace("M124 72C147 72 148 42 167 65");animateTrace("M195 72C216 72 216 45 237 72",scene,2);for(let i=0;i<25;i++)reveal(dot(244+i%5*15,38+Math.floor(i/5)*13,3.4,i<18?"accent":"rv-muted",scene),i%5);text(275,113,"POSTERIOR 72%","micro");},
+ linearity(){[22,35,17].forEach((v,i)=>{let x=76+i*104;rect(x-25,31,50,37,"rv-nodebox",scene);text(x,54,String(v),"number");animateTrace("M"+x+" 68Q"+x+" 93 180 104",scene,i)});const p=g();chip(180,117,112,"Σ E[X] = 74",p);play(p,"rv-resolve");},
+ firststep(){node(76,76,"E");node(284,76,"0");animateTrace("M91 76H269");animateTrace("M67 62C6 10 148 10 85 62",scene,2,"rv-alt");text(76,33,"p · retry","micro");text(180,64,"1 − p","micro");chip(180,117,118,"E = 1 + pE");},
+ genfun(){text(180,37,"(1 + x)³","rv-hero-type");[1,3,3,1].forEach((v,i)=>{const x=63+i*78;draw(line("M180 44Q"+x+" 57 "+x+" 77","trace",scene),i);const p=g();rect(x-25,77,50,44,"rv-nodebox",p);text(x,95,String(v),"number",p);text(x,111,["1","x","x²","x³"][i],"micro",p);reveal(p,i)});},
+ orderstats(){chart();const d="M36 116C78 116 109 37 180 37S282 116 324 116";add("path",{d:d+"Z",class:"rv-gradient-area"},null,scene);draw(line(d,"trace",scene));[66,116,180,244,294].forEach((x,i)=>{line("M"+x+" 116V"+(67+Math.abs(i-2)*17),"dash",scene);reveal(dot(x,116,3.3,"accent",scene),i)});text(66,132,"min","micro");text(180,132,"median","micro");text(294,132,"max","micro");},
+ martingale(){chart();const ds=["M36 76L84 65 132 87 180 54 228 72 276 81 324 76","M36 76L84 84 132 62 180 88 228 57 276 69 324 76","M36 76L84 73 132 99 180 86 228 61 276 90 324 76"];ds.forEach((d,i)=>draw(line(d,i?"rv-alt":"trace",scene),i));line("M36 76H324","dash",scene);chip(294,37,61,"STOP");},
+ poisson(){line("M30 94H330","wire",scene);[.12,.19,.34,.66,.71,.91].forEach((f,i)=>{let x=30+300*f;draw(line("M"+(x-4)+" 94h4v-45h4v45","trace",scene),i);reveal(dot(x,49,3.6,"accent",scene),i);text(x,108,String(i+1),"micro")});text(180,37,"λ · t","rv-hero-type");},
+ invariants(){cells(115,25,5,5,18,(x,y,i)=>{if((i+Math.floor(i/5))%2===0)rect(x,y,18,18,"bar",scene)});const p=g();dot(124,34,6,"accent",p);play(p,"rv-knight");chip(285,80,94,"PARITY FIXED");},
+ options1(){chart();draw(line("M36 116H180L324 37","trace",scene));draw(line("M36 37L180 116H324","rv-alt",scene),1);line("M180 32V117","dash",scene);text(180,131,"STRIKE","micro");text(301,40,"CALL","micro");text(60,40,"PUT","micro");},
+ options2(){rect(55,40,250,43,"tile",scene);const p=g();rect(55,40,150,43,"bar",p);rect(205,40,100,43,"rv-warm",p);play(p,"rv-split");text(130,66,"4.50","number");text(255,66,"3.00","number");text(130,95,"INTRINSIC","micro");text(255,95,"TIME VALUE","micro");draw(line("M130 99Q130 113 180 113M255 99Q255 113 180 113","trace",scene));chip(180,126,82,"7.50");},
+ options3(){text(180,35,"C − P = S − PV(K)","rv-hero-type");line("M180 60V119M158 119H202","wire",scene);const p=g();line("M66 72H294","trace",p);[88,272].forEach(x=>line("M"+x+" 72l-25 27h50Z","wire",p));text(88,65,"C − P","number",p);text(272,65,"S − PV(K)","number",p);play(p,"rv-rock");},
+ options4(){chart();draw(line("M36 112Q136 112 180 83T324 31","trace",scene));line("M116 116L263 43","rv-alt",scene);dot(180,83,4,"accent",scene);add("path",{d:"M180 83H240V53Z",class:"rv-gradient-area"},null,scene);text(222,91,"Δ","number");},
+ options5(){chart();draw(line("M36 113Q135 112 180 40T324 113","trace",scene));draw(line("M36 97Q180 10 324 97","rv-alt",scene),1);draw(line("M36 52Q180 139 324 52","rv-negative-line",scene),2);text(180,35,"Γ","number");text(302,94,"ν","number");text(180,123,"θ","number");},
+ options(){for(let y=42;y<115;y+=18)line("M30 "+y+"H218","rv-chartgrid",scene);draw(line("M30 111L67 102 104 86 141 65 178 47 215 31","trace",scene));add("path",{d:"M30 111L67 102 104 86 141 65 178 47 215 31V120H30Z",class:"rv-gradient-area"},null,scene);rect(235,35,92,36,"bar",scene);rect(235,79,92,36,"negative",scene);text(281,47,"BID","micro");text(281,63,"4.20","number");text(281,91,"ASK","micro");text(281,107,"4.60","number");focus(231,31,100,88);},
+ futures1(){[[62,79,"SPOT"],[180,43,"CARRY"],[298,79,"FUTURE"]].forEach(([x,y,t])=>{dot(x,y,24,"rv-node",scene);text(x,y+4,t,"micro")});animateTrace("M86 70Q122 43 156 43");animateTrace("M204 43Q238 43 274 70",scene,2);text(180,125,"F = S eʳᵗ","rv-hero-type");},
+ futures3(){node(66,63,"BUY");node(294,63,"SELL");animateTrace("M81 63H279");text(66,91,"SPOT","micro");text(294,91,"FUTURE","micro");animateTrace("M66 94Q66 124 180 124T294 94",scene,2,"rv-alt");chip(180,119,112,"LOCKED SPREAD");},
+ futures4(){chart();const d="M36 109L94 98 151 82 209 64 266 45 324 31";add("path",{d:d+"V116H36Z",class:"rv-gradient-area"},null,scene);animateTrace(d);text(38,132,"NOW","micro");text(180,132,"6M","micro");text(324,132,"1Y","micro");chip(278,36,85,"REPO RATE");},
+ futures5(){chart();draw(line("M36 101L95 92 153 78 211 66 267 49 324 32","trace",scene));draw(line("M36 112L95 104 153 96 211 85 267 74 324 65","rv-alt",scene),2);line("M267 49V74","dash",scene);text(278,47,"F₂","micro");text(278,84,"F₁","micro");chip(180,128,82,"F₂ − F₁");},
+ futures6(){rect(48,39,105,65,"bar",scene);rect(207,39,105,65,"negative",scene);text(100,56,"LONG","micro");text(100,86,"+Δ","rv-hero-type");text(260,56,"SHORT","micro");text(260,86,"−Δ","rv-hero-type");animateTrace("M153 72H207");chip(180,122,90,"NET 0");},
+ pred2(){line("M42 74H318","wire",scene);for(let i=0;i<=10;i++)line("M"+(42+i*27.6)+" 69v10","wire",scene);rect(166,65,69,18,"bar",scene);line("M166 55V88M235 55V88","dash",scene);text(166,47,"PRICE .45","micro");text(235,47,"P .70","micro");animateTrace("M166 91Q201 123 235 91");chip(200,123,104,"EDGE +.25");},
+ pred3(){let x=39;[45,37,24].forEach((n,i)=>{let xx=x,w=n*2.65;const p=g();rect(xx,54,w-3,42,i===2?"rv-warm":"bar",p);text(xx+w/2,79,n+"%","number",p);reveal(p,i);x+=w});line("M304 40V109","rv-negative-line",scene);text(304,33,"100%","micro");chip(180,120,110,"TOTAL 106%");},
+ frac(){cells(75,30,4,2,32,(x,y,i)=>{if(i<3)reveal(rect(x,y,32,32,"bar",scene),i)});arrow(224,64,249,64);text(282,60,"3/8","rv-hero-type");text(282,80,"0.375","number");chip(180,122,91,"37.5%");},
+ intervals(){chart();const d="M36 116C92 116 120 37 180 37S268 116 324 116";draw(line(d,"trace",scene));add("path",{d:"M113 87Q180 -11 247 87V116H113Z",class:"rv-gradient-area"},null,scene);line("M113 41V116M247 41V116","dash",scene);text(113,131,"L","number");text(247,131,"U","number");chip(180,76,56,"95%");},
+ orderbook(){text(89,31,"BID SIZE","micro");text(271,31,"ASK SIZE","micro");[18,36,28,44,21].forEach((n,i)=>{let y=37+i*17;rect(149-n*2,y,n*2,13,"bar",scene);rect(211,y,[25,42,31,19,38][i]*1.9,13,"negative",scene);text(180,y+10,(102-i*.5).toFixed(1),"micro")});focus(49,70,262,17);},
+ trading(){chart();const data=[[59,78,50,69],[69,88,57,83],[83,92,68,73],[73,86,55,61],[61,90,57,84],[84,99,77,92],[92,96,79,83],[83,97,74,93]];data.forEach(([o,h,l,c],i)=>{const x=55+i*35,y=v=>127-v*.85;line("M"+x+" "+y(h)+"V"+y(l),c>o?"trace":"rv-negative-line",scene);const p=rect(x-5,y(Math.max(o,c)),10,Math.max(3,Math.abs(c-o)*.85),c>o?"bar":"negative",scene);reveal(p,i)});line("M36 63H324","dash",scene);chip(275,117,88,"POSITION +2");},
+ etf(){[38,26,20].forEach((v,i)=>{let x=47+i*59;rect(x-18,39,36,32,"rv-nodebox",scene);text(x,59,String(v),"number");draw(line("M"+x+" 71Q"+x+" 100 126 108","trace",scene),i)});chip(126,119,90,"NAV 84");rect(247,39,73,44,"negative",scene);text(283,52,"ETF","micro");text(283,70,"89","number");animateTrace("M171 119Q232 119 283 83");},
+ events(){rect(27,39,93,72,"rv-nodebox",scene);text(73,55,"NEWS","micro");[0,1,2].forEach(i=>line("M38 "+(66+i*10)+"H"+(107-i*13),"wire",scene));animateTrace("M120 74H166");node(180,74,"?");animateTrace("M195 74H235",scene,2);rect(239,37,91,76,"rv-nodebox",scene);text(284,51,"ODDS","micro");draw(line("M251 96H269L286 74 317 59","trace",scene));text(284,107,"42 → 79","number");},
+ board(){[["A",38,42],["B",25,29],["C",19,23]].forEach(([l,b,a],i)=>{let y=39+i*28;text(61,y+13,l,"number");rect(82,y,80,22,"bar",scene);rect(174,y,80,22,"negative",scene);text(122,y+15,String(b),"number");text(214,y+15,String(a),"number");});focus(78,65,180,25);chip(302,78,60,"ARB");},
+ cards(){cardFace(77,45,"A","♠");cardFace(140,45,"7","♥");cardFace(203,45,"Q","♣");const p=g();cardFace(203,45,"Q","♣",p);play(p,"rv-cardflip");chip(180,121,95,"FAIR VALUE");},
+ cardmarket(){[9,4,12,7].forEach((v,i)=>{const x=48+i*69,p=g();cardFace(x,33,v===12?"Q":String(v),["♠","♦","♣","♥"][i],p);if(i>0)play(p,"rv-cardflip",i)});rect(76,106,91,23,"bar",scene);rect(193,106,91,23,"negative",scene);text(121,121,"BID 46","number");text(239,121,"ASK 48","number");},
+ hilo(){cardFace(90,35,"7","♣");const p=g();cardFace(230,35,"K","♥",p);play(p,"rv-cardflip");arrow(143,75,214,75);chip(180,121,107,"HIGHER / LOWER");},
+ decks(){[0,1,2,3].forEach(i=>{let x=49+i*78;rect(x+3,36,42,57,"rv-shadow",scene);rect(x,33,42,57,"rv-nodebox",scene);for(let k=0;k<4;k++)line("M"+(x+6)+" "+(42+k*10)+"l15 7 15-7","faint",scene);text(x+21,108,["A","B","C","D"][i],"number")});const p=g();cardFace(205,33,"+","♦",p);play(p,"rv-cardflip");},
+ superday(){["MATH","PROB","MARKET","NEWS"].forEach((v,i)=>{let x=55+i*83;dot(x,74,25,"rv-node",scene);text(x,78,v,"micro");if(i<3)animateTrace("M"+(x+25)+" 74H"+(x+58),scene,i);reveal(dot(x,45,4,"accent",scene),i)});chip(180,121,106,"4 STAGES");},
+ seq(){[2,6,18,54].forEach((v,i)=>{let x=48+i*88;const p=g();dot(x,74,22,"rv-node",p);text(x,79,String(v),"number",p);reveal(p,i);if(i<3){arrow(x+23,74,x+64,74);text(x+44,62,"×3","micro")}});},
+ mmt(){eq(["37 + 48","37 + 40","77 + 8","85"]);},
+ mental(){eq(["98 × 7","100 × 7","−14","686"]);},
+ target(){eq(["2 · 3 · 4 · 6","3 − 2 = 1","6 × 4 = 24","24 × 1 = 24"]);},
+ tx11(){eq(["53 × 11","5 | 5+3 | 3","5 | 8 | 3","583"],"digits")},
+ td11(){eq(["583 ÷ 11","5 | 8−5","5 | 3","53"],"digits")},
+ td9(){eq(["47 ÷ 9","45 + 2","5 + 2/9","5.222…"])},
+ td99(){eq(["4752 ÷ 99","4800 − 48","48 × 99","48"])},
+ tx5(){eq(["68 × 5","68 ÷ 2","34 × 10","340"])},
+ tx25(){eq(["36 × 25","36 ÷ 4","9 × 100","900"])},
+ tx125(){eq(["64 × 125","64 ÷ 8","8 × 1000","8000"])},
+ tsq5(){eq(["85²","8 × 9","72 | 25","7225"],"digits")},
+ tpct(){eq(["35% of 240","30% + 5%","72 + 12","84"])},
+});
+
 if(special[key]){special[key]();}else switch(kind){
 case "chart":case "curve":{line("M36 30V117H324","wire",scene);const p=nums.map((n,i)=>[42+i*274/Math.max(1,nums.length-1),111-n*.78]);const d=p.map(([x,y],i)=>(i?"L":"M")+x+" "+y).join(" ");add("path",{d:d+" L316 117H42Z",class:"area"},null,scene);draw(line(d,"trace",scene));p.forEach(([x,y],i)=>reveal(dot(x,y,3,"accent",scene),i));if(kind==="curve")line("M180 28V117","dash",scene);break;}
 case "bars":{const step=250/nums.length,w=Math.min(43,step*.57);line("M42 98H318","wire",scene);nums.forEach((n,i)=>{const x=55+step*i,hh=Math.min(65,Math.abs(n)*.65),y=n>=0?98-hh:98;const b=rect(x,y,w,hh,n>=0?"bar":"negative",scene);b.classList.add("rv-grow");b.style.setProperty("--delay",i*.16+"s");text(x+w/2,n>=0?y-5:y+hh+10,String(n),"micro",scene);});break;}
@@ -69,7 +149,7 @@ case "sequence":case "equation":{const vs=kind==="equation"?values:values;const 
 case "cube":{const p=g("rv-rock");line("M180 26L230 50V99L180 123 130 99V50ZM130 50L180 74 230 50M180 74V123","trace",p);add("path",{d:"M180 26L230 50 180 74 130 50Z",class:"area"},null,p);add("path",{d:"M180 74L230 50V99L180 123Z",class:"bar"},null,p);nums.forEach((n,i)=>dot(150+i*30,76+(i%2)*15,4,"accent",p));break;}
 case "dice":case "cards":{const step=kind==="dice"?58:50;values.forEach((v,i)=>{const x=180-(values.length*step)/2+i*step,card=reveal(g(),i);rect(x,36,step-9,kind==="dice"?50:72,"tile",card);if(kind==="dice"){const pp=[[.5,.5],[.27,.27],[.73,.73],[.73,.27],[.27,.73]];pp.slice(0,Number(v)).forEach(([dx,dy])=>dot(x+dx*(step-9),36+dy*50,3.5,"accent",card));}else{text(x+(step-9)/2,60,v,"number",card);text(x+(step-9)/2,88,["♠","♦","♣","♥"][i%4],"caption",card);}});break;}
 }
-text(180,129,result,"result");return svg;
+return svg;
 }
 const visible=new WeakSet();
 const io=typeof IntersectionObserver==="function"?new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);e.target.toggleAttribute("data-running",e.isIntersecting&&!document.hidden&&!reduced.matches);}}, {threshold:.01}):null;

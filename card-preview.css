@@ -55,3 +55,54 @@
 @keyframes rv-block{0%,100%{transform:translate(0)}35%{transform:translate(0,-22px)}65%{transform:translate(0,0)}}
 @keyframes rv-stake{0%,100%{transform:scaleX(1)}40%{transform:scaleX(2.3)}75%{transform:scaleX(1)}}
 @keyframes rv-chain{0%,100%{transform:translateX(0)}25%{transform:translateX(110px)}55%,80%{transform:translateX(220px)}}
+
+/* Cinematic, theme-aware instrument art. The original art is not restyled. */
+#root .app [data-orbi-preview] .orb-lesson-row .tcard .tart{background:radial-gradient(ellipse at 48% 42%,color-mix(in srgb,var(--lesson-color) 9%,var(--surface-2)),var(--surface-2) 82%);}
+.orbi-revamp-svg[data-cinema="4"]{--rv:color-mix(in srgb,var(--lesson-color,#72aaff) 77%,#6da9ff);--rv2:color-mix(in srgb,var(--k2,#e4bb72) 85%,#f1cb83);max-height:235px;overflow:hidden;}
+.orbi-revamp-svg[data-cinema] .eyebrow{font-size:7.4px;letter-spacing:1.25px;opacity:.75;font-weight:650}
+.orbi-revamp-svg[data-cinema] .caption{font-size:9.5px;letter-spacing:.12px;fill:var(--muted);}
+.orbi-revamp-svg[data-cinema] .number{font-size:14px;font-weight:650;letter-spacing:-.35px;}
+.orbi-revamp-svg[data-cinema] .micro{font-size:8px;letter-spacing:.1px;}
+.orbi-revamp-svg[data-cinema] .trace{stroke:var(--rv-edge,var(--rv));stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.orbi-revamp-svg[data-cinema] .wire{stroke-width:.85;opacity:.65;fill:none}
+.orbi-revamp-svg[data-cinema] .bar{fill:var(--rv-fill);stroke:var(--rv);stroke-width:.9}
+.orbi-revamp-svg[data-cinema] .tile{fill:color-mix(in srgb,var(--surface) 92%,var(--rv));stroke:color-mix(in srgb,var(--line) 68%,var(--rv));stroke-width:.85}
+.orbi-revamp-svg[data-cinema] .rv-point{fill:var(--rv);opacity:.13}
+.orbi-revamp-svg[data-cinema] .rv-frame{fill:none;stroke:var(--rv);stroke-width:.8;opacity:.28}
+.orbi-revamp-svg .rv-chartgrid{fill:none;stroke:var(--rv);stroke-width:.6;opacity:.12}
+.orbi-revamp-svg .rv-node,.orbi-revamp-svg .rv-nodebox{fill:var(--rv-fill);stroke:var(--rv);stroke-width:1}
+.orbi-revamp-svg .rv-chip{fill:color-mix(in srgb,var(--surface) 84%,var(--rv));stroke:color-mix(in srgb,var(--rv) 45%,var(--line));stroke-width:.7}
+.orbi-revamp-svg .rv-outline{fill:none;stroke:var(--rv);stroke-width:1.4;stroke-dasharray:4 3}
+.orbi-revamp-svg .rv-halo{fill:var(--rv);opacity:.18}
+.orbi-revamp-svg .rv-muted{fill:var(--muted);opacity:.48}
+.orbi-revamp-svg .rv-alt{stroke:var(--rv2);stroke-width:1.65;fill:none;stroke-linecap:round}
+.orbi-revamp-svg .rv-negative-line{stroke:var(--k4,#e47b8c);stroke-width:1.45;fill:none;stroke-linecap:round}
+.orbi-revamp-svg .rv-gradient-area{fill:var(--rv-fill);stroke:none}
+.orbi-revamp-svg .rv-warm{fill:color-mix(in srgb,var(--rv2) 19%,var(--surface));stroke:var(--rv2);stroke-width:1}
+.orbi-revamp-svg .rv-top{fill:color-mix(in srgb,var(--rv) 65%,var(--surface));stroke:var(--rv);stroke-width:.7}
+.orbi-revamp-svg .rv-side{fill:color-mix(in srgb,var(--rv) 22%,var(--surface));stroke:var(--rv);stroke-width:.7}
+.orbi-revamp-svg .rv-face{fill:var(--rv-fill);stroke:var(--rv);stroke-width:.7}
+.orbi-revamp-svg .rv-shadow{fill:#101827;opacity:.3}
+.orbi-revamp-svg .rv-playingcard{fill:#eceeea;stroke:#a6b3c6;stroke-width:.7}
+.orbi-revamp-svg .rv-cardnum{fill:#25364c;font-size:9px;font-weight:750}
+.orbi-revamp-svg .rv-suit,.orbi-revamp-svg .rv-redsuit{fill:#263950;font-size:25px;font-weight:650}
+.orbi-revamp-svg .rv-redsuit{fill:#be5768}
+.orbi-revamp-svg .rv-hero-type{font-size:21px;fill:var(--text);font-weight:650;letter-spacing:-.7px}
+.orbi-revamp-svg .rv-answerbox{fill:var(--rv-fill);stroke:var(--rv);stroke-width:1.15}
+.orbi-revamp-svg .rv-answer{fill:var(--text);font-size:19px;letter-spacing:-.5px;font-weight:700}
+.orbi-revamp-svg[data-cinema] :is(.rv-reveal,.rv-draw,.rv-grow,.rv-drop,.rv-rock,.rv-spin){animation-duration:8s;animation-timing-function:cubic-bezier(.22,.72,.24,1)}
+.orbi-revamp-svg :is(.rv-travel,.rv-explain,.rv-resolve,.rv-cardflip,.rv-knight,.rv-split){animation-duration:8s;animation-timing-function:cubic-bezier(.22,.72,.24,1);animation-iteration-count:infinite;animation-delay:var(--delay,0s);animation-play-state:paused;transform-box:fill-box;transform-origin:center}
+.orbi-revamp-svg[data-running] :is(.rv-travel,.rv-explain,.rv-resolve,.rv-cardflip,.rv-knight,.rv-split){animation-play-state:running}
+.orbi-revamp-svg .rv-travel{animation-name:rv-travel;offset-distance:0%}
+.orbi-revamp-svg .rv-explain{animation-name:rv-explain}
+.orbi-revamp-svg .rv-resolve{animation-name:rv-resolve}
+.orbi-revamp-svg .rv-cardflip{animation-name:rv-cardflip}
+.orbi-revamp-svg .rv-knight{animation-name:rv-knight}
+.orbi-revamp-svg .rv-split{animation-name:rv-split;transform-origin:left center}
+@keyframes rv-travel{0%,7%,100%{offset-distance:0%;opacity:0}12%{opacity:1}58%{offset-distance:100%;opacity:1}70%,96%{offset-distance:100%;opacity:0}}
+@keyframes rv-explain{0%,100%{opacity:0;transform:translateY(-5px)}18%,83%{opacity:1;transform:translateY(0)}95%{opacity:0;transform:translateY(2px)}}
+@keyframes rv-resolve{0%,26%,100%{opacity:0;transform:translateY(5px) scale(.93)}48%,87%{opacity:1;transform:translateY(0) scale(1)}96%{opacity:0;transform:scale(.98)}}
+@keyframes rv-cardflip{0%,100%{transform:perspective(300px) rotateY(0)}22%{transform:perspective(300px) rotateY(-89deg)}49%,83%{transform:perspective(300px) rotateY(0)}}
+@keyframes rv-knight{0%,100%{transform:translate(0,0)}32%{transform:translate(44px,22px)}67%{transform:translate(88px,44px)}}
+@keyframes rv-split{0%,100%{transform:scaleX(1)}15%{transform:scaleX(.02)}54%,85%{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.orbi-revamp-svg :is(.rv-explain,.rv-resolve){opacity:1!important;transform:none!important}.orbi-revamp-svg .rv-travel{display:none}}
