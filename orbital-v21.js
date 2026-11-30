@@ -375,12 +375,12 @@ function layout(){
 function buildMotion(){
  if(!geometry)return;
  const {visible,cx,cy,rx,ry,w,h,ring}=geometry,M=OrbiOrbitMotion,focal=3.4,norm=1.32;
- ring.style.left=cx+"px";ring.style.top=cy+"px";ring.style.width=2*rx/norm+"px";ring.style.height=2*ry/norm+"px";
+ ring.style.left=cx+"px";ring.style.top=cy+"px";ring.style.width=(2*rx/norm+1)+"px";ring.style.height=(2*ry/norm+1)+"px";
  const key=["firms",cx,cy,rx,ry,w,h,visible.length].join("|");
  const {ringFrames,series}=M.cached(key,()=>({ringFrames:M.frames(t=>({transform:M.ring(M.orientation(t,false),rx/norm,ry/norm,focal)})),series:visible.map((card,i)=>M.frames(t=>{
    const o=M.orientation(t,false),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/visible.length,p=M.project(theta,o,focal),scale=p.p*.86;
-   const x=Math.max(w*scale/2+12,Math.min(cx*2-w*scale/2-12,cx+rx*p.x*p.p/norm))-cx;
-   const y=Math.max(h*scale/2+12,Math.min(cy*2-h*scale/2-12,cy+ry*p.y*p.p/norm))-cy;
+   // The ring and each card share the identical projected centre. Never clamp a centre independently.
+   const x=rx*p.x*p.p/norm,y=ry*p.y*p.p/norm;
    return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateZ("+(o.roll*19+Math.cos(theta)*4).toFixed(2)+"deg) rotateY("+(Math.cos(theta)*26+o.yaw*16).toFixed(2)+"deg) rotateX("+(Math.sin(theta)*o.pitch*23).toFixed(2)+"deg)",opacity:(.90+.10*(p.z+1)/2).toFixed(3)};
  }))}));
  animations.push(M.animate(ring,ringFrames));
@@ -464,15 +464,14 @@ function measure(){
  const sig=[w,h,core,side].join("|");
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
- const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(2,D*.008),radius=D*.37,focal=3.8;
- track.style.width=track.style.height=2*radius+"px";
+ const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(2,D*.008),radius=D*.35,focal=3.8;
+ track.style.width=track.style.height=(2*radius+1)+"px";
  const {ringFrames,series}=M.cached("dashboard|"+sig,()=>({ringFrames:M.frames(t=>({transform:M.ring(M.orientation(t,true),radius,radius,focal)})),series:nodes.slice(1).map((node,i)=>M.frames(t=>{
   const o=M.orientation(t,true),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/3,p=M.project(theta,o,focal);
-  const len=Math.hypot(p.x,p.y)||1,ux=p.x/len,uy=p.y/len;
-  const edge=Math.min(Math.abs(ux)>1e-5?cx/Math.abs(ux):Infinity,Math.abs(uy)>1e-5?cy/Math.abs(uy):Infinity);
-  const scale=Math.max(.55,Math.min(1.03,.91*p.p,(edge-core-2*gap)/(2*side)));
-  const lo=core+side*scale+gap,hi=edge-side*scale-gap,r=Math.max(lo,Math.min(hi,radius*len*p.p));
-  const x=r*ux,y=r*uy;
+  // Use the same centreline as the transformed ring. Fit the satellite itself, not its position.
+  const x=radius*p.x*p.p,y=radius*p.y*p.p;
+  const edge=Math.min(cx-Math.abs(x),cy-Math.abs(y));
+  const scale=Math.min(1.03,.91*p.p,Math.max(.45,(edge-gap)/side));
   return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateY("+(x/D*32+o.yaw*8).toFixed(2)+"deg) rotateX("+(y/D*o.pitch*32).toFixed(2)+"deg)"};
  }))}));
  animations.push(M.animate(track,ringFrames));
