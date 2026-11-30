@@ -183,3 +183,5 @@ Authentication chart and mesh use theme-aware accent-derived colours; light mode
 The public landing navigator is generated from dashboard orbital CSS and shared icon/halo animation functions at build time. It retains the desktop side arc and mobile bottom dock with five public destinations. Only landing layout offsets and five-node positioning are adapted; protected app data and runtime are not included.
 
 The landing and free game demo share the same dashboard-derived orbital navigator. Demo is the final item (bottom on desktop, rightmost on mobile); the build generates the demo links from the landing nav markup. On the demo page the Demo tab stays selected throughout game selection and play, and the other tabs return to their landing sections.
+
+The free Fermi demo uses 23 representative production questions, not the full 211-question bank; its seen-question state is isolated from Premium. Game interfaces and Easy settings are otherwise unchanged.

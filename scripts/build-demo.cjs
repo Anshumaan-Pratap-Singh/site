@@ -7,7 +7,12 @@ module.exports=function buildDemo(root,out,html){
  const react=between("(()=>{","var m6=oe(vt())");
  const math=between("var Qf=oe(vt());","function Zo(");
  const rng=between("function jt(","function xl(");
- const fermi=between("var Ff=",";var pe=oe(Ne());")+";";
+ const fullFermi=between("var Ff=",";var pe=oe(Ne());");
+ // Keep the production Easy game, but do not distribute the full paid pool.
+ const sampleEnd=fullFermi.indexOf('["thames"');
+ if(sampleEnd<0)throw Error("Demo Fermi sample marker changed");
+ const fermi=fullFermi.slice(0,sampleEnd).replace(/,\s*$/,"")+"];";
+ if((fermi.match(/\[\s*"/g)||[]).length!==23)throw Error("Expected 23 public Fermi sample questions");
  const textHelpers=between("const Tex =","const cpp =",src.indexOf("var TIP ="));
  const kit=between("var TIP_KIT =","var TIP_ART =");
  const engines=between("var TIP_G2 =","var TIP_SHAPES =");
@@ -25,7 +30,8 @@ module.exports=function buildDemo(root,out,html){
  const stub='const R=oe(vt()),TH=R.createElement,TF=R.Fragment,oi=R;const still=()=>matchMedia("(prefers-reduced-motion: reduce)").matches,typing=e=>/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName||"");';
  const finish=between("function Jt(","function Zt(");
  const ui=fs.readFileSync(path.join(root,"demo-runtime.js"),"utf8");
- const runtime=[react,math,rng,fermi,stub,textHelpers,'const TIP={R,TH,TF,still,typing,Tex,FT};window.TIP=TIP;',finish,kit,easyOnly(engines),easyOnly(extra),ui,"\n})();"].join("\n");
+ const runtime=[react,math,rng,fermi,stub,textHelpers,'const TIP={R,TH,TF,still,typing,Tex,FT};window.TIP=TIP;',finish,kit,easyOnly(engines),easyOnly(extra),ui,"\n})();"].join("\n").replaceAll("tip-seen-fermi","orbi-demo-seen-fermi");
+ if(runtime.includes("tip-seen-fermi")||runtime.includes("Year of the first Moon landing")||/presets:\s*\{\s*Easy:\s*\{[^{}]*\}\s*,\s*Medium:/.test(runtime))throw Error("Demo contains protected settings, questions or storage keys");
  if(!runtime.includes("id: \"trading\"")||!runtime.includes("id: \"oddsbet\"")||runtime.includes("presets: { Easy:")===false)throw Error("Demo game extraction failed");
  const dir=path.join(out,"demo");fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,"games.js"),runtime);
