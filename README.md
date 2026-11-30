@@ -125,3 +125,7 @@ Apple Pay and Google Pay use the card payment method and Stripe Express Checkout
 ### Owner-requested live checkout activation
 
 On 30 November 2026 the owner explicitly requested live payment activation. Production uses LIVE_CHECKOUT_ENABLED=true with PAYWALL_MODE=enforced. LEGAL_READY remains false: this is not a certification of compliance. Outstanding items include business-location permission/address, final consumer policies, reliable durable contract delivery, data protection checks and end-to-end wallet/payment testing. The owner should resolve these urgently; a completed live charge has not been tested. To suspend new purchases, set LIVE_CHECKOUT_ENABLED=false in wrangler.json and redeploy (existing subscribers can still manage billing). The checkout switch is independent of LEGAL_READY so readiness is not misrepresented. Sandbox remains isolated.
+
+### Android production channel
+
+Main-branch APK builds now always target the production host (orbitrading.amsmzk07.workers.dev) and no longer inherit a potentially stale repository channel variable. A manual Android workflow dispatch can explicitly select sandbox for a private prerelease. The build verifies the expected host in compiled DEX and rejects the alternate host or bundled website content. Existing sandbox APKs cannot switch hosts remotely; install the new signed production release. Export local progress before switching web storage origins and sign into the same Firebase account. No Stripe keys are embedded in the APK. The production server determines live checkout availability.
