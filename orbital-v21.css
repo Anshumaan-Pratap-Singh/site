@@ -2944,9 +2944,19 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  }
 }
 
-/* Selected tab alone reveals its label; accessible names and hit targets remain. */
-#root .app>.top .tabs .tab:not(.on)::after{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-#root .app>.top .tabs .tab.on::after{opacity:1!important;visibility:visible!important}
+/* Reveal the selected label and let the outgoing label retract before hiding.
+   Keep the hit targets and accessible names constant during either transition. */
+#root .app>.top .tabs .tab::after{
+ transition:opacity .30s cubic-bezier(.2,.75,.25,1),visibility 0s linear,background-color .30s ease,color .30s ease,padding .30s cubic-bezier(.2,.75,.25,1),left .30s cubic-bezier(.2,.75,.25,1),transform .30s cubic-bezier(.2,.75,.25,1);
+ pointer-events:none!important
+}
+#root .app>.top .tabs .tab:not(.on)::after{opacity:0!important;visibility:hidden!important;transition-delay:0s,.30s,0s,0s,0s,0s,0s}
+#root .app>.top .tabs .tab.on::after{opacity:1!important;visibility:visible!important;transition-delay:0s}
+@media(min-width:1000px){
+ #root .app>.top .tabs .tab::after{z-index:-1;transform-origin:left center}
+ #root .app>.top .tabs .tab:not(.on)::after{transform:translateY(-50%) translateX(-9px) scaleX(.88)!important}
+}
+@media(prefers-reduced-motion:reduce){#root .app>.top .tabs .tab::after{transition:none!important}}
 
 /* Common library geometry. Match Lessons rather than fitting each hub to its
    category count. Toolbar rows share a minimum height; expanded runner settings
