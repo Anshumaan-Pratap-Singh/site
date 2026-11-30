@@ -20,3 +20,6 @@
 
 .legal-page .legal-brand{display:flex;align-items:center;gap:var(--orbi-mark-gap);font:700 var(--orbi-wordmark-size)/1.2 Inter,system-ui,sans-serif;letter-spacing:-.045em}
 .legal-page .legal-brand img{width:var(--orbi-mark-width);height:var(--orbi-mark-height);border-radius:8px}
+
+.orbi-loading .orbi-loading-mark{width:42px;height:42px;display:block;padding:0;border-radius:10px;background:var(--orbi-mark-art)}
+.orbi-loading .orbi-loading-mark i{display:none}
