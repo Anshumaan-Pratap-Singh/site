@@ -194,6 +194,11 @@ module.exports=function optimiseGames(s){
    const old='const Tex = ({ t, d, cls }) => /* @__PURE__ */ TH("span", { className: "tip-tex" + (d ? " d" : "") + (cls ? " " + cls : ""), dangerouslySetInnerHTML: { __html: bg(String(t), !!d) } });';
    return change(k,old,old.replace('= (','= R.memo((').replace(' });',' }));'));
  });
+ // Both numeric consoles must respond to hardware-key detection while mounted.
+ const touchMarker='const [touch] = useState(isTouch);';
+ const touchCount=s.split(touchMarker).length-1;
+ if(touchCount<2)throw Error("Numeric keypad hook markers missing: "+touchCount);
+ s=s.replaceAll(touchMarker,'const [touch,setTouch] = useState(()=>window.OrbiInputMode?.needsPad() ?? isTouch());\\n    useEffect(()=>window.OrbiInputMode?.subscribe(setTouch),[]);');
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;

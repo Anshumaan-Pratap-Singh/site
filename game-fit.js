@@ -8,20 +8,32 @@
   const vv=window.visualViewport;
   const coarse=matchMedia('(pointer: coarse)');
   const fine=matchMedia('(pointer: fine) and (hover: hover)');
-  // Browser APIs do not enumerate attached physical keyboards. Desktop input
-  // capability and a trusted hardware-style key event are the available signals.
+  const listeners=new Set();
+  let hardwareSeen=false,needsPad;
+  const touchCapable=()=>navigator.maxTouchPoints>0||coarse.matches;
+  const updateInput=()=>{
+    const next=touchCapable()&&!hardwareSeen;
+    root.toggleAttribute('data-orbi-hardware-keyboard',!next);
+    if(next!==needsPad){needsPad=next;listeners.forEach(fn=>fn(next));queue();}
+  };
+  // React numeric inputs and Mental Math subscribe to the same state. A touch
+  // event never overrides a detected keyboard. Media queries alone cannot
+  // tell whether a tablet has a physical keyboard connected.
+  window.OrbiInputMode={
+    needsPad:()=>needsPad??touchCapable(),
+    subscribe(fn){listeners.add(fn);fn(needsPad??touchCapable());return()=>listeners.delete(fn);}
+  };
   function hardware(e){
     if(!e.isTrusted||e.isComposing||e.key==='Unidentified'||e.key==='Process'||e.key==='Dead')return;
     if(e.key.length!==1&&!['Enter','Backspace','Delete','Escape','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     if(e.target instanceof Element && e.target.closest('.mt-pad'))return;
-    // Ignore virtual text entry from a field using the system keyboard on touch.
-    if(coarse.matches&&e.target instanceof HTMLInputElement&&e.target.inputMode!=='none'&&e.key!=='Escape'&&e.key!=='Tab')return;
-    if(!root.hasAttribute('data-orbi-hardware-keyboard')){root.setAttribute('data-orbi-hardware-keyboard','');queue();}
+    if(touchCapable()&&e.target instanceof HTMLInputElement&&e.target.inputMode!=='none'&&e.key!=='Escape'&&e.key!=='Tab')return;
+    if(!hardwareSeen){hardwareSeen=true;updateInput();}
   }
   window.addEventListener('keydown',hardware,true);
-  const keyboardQuery=()=>{if(fine.matches)root.setAttribute('data-orbi-hardware-keyboard','');else root.removeAttribute('data-orbi-hardware-keyboard');queue();};
-  fine.addEventListener?.('change',keyboardQuery);
-  keyboardQuery();
+  coarse.addEventListener?.('change',updateInput);
+  fine.addEventListener?.('change',updateInput);
+  updateInput();
   function queue(){if(!raf)raf=requestAnimationFrame(measure);}
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
   function sync(){

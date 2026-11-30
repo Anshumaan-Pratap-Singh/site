@@ -2,7 +2,7 @@ const assert=require("node:assert/strict"),fs=require("node:fs");
 const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
 const origin="http://127.0.0.1:8765";
 const games=["trading","dice","events","etf","cards","board","fermi","hilo","oddsbet","cardmarket","superday"];
-const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook","bto","likelihood","intervals","prob","taskswitch","conflict","pincode","cube","codematch","gridrecall","intercept","holdfire","signal","boxsearch","dial","trust","hidden","pattern","target","pump","skyline","mystery","sweet","shapeshift","keypress","easyhard","decks","lengths","change","numreason","diagram","inductive"];
+const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook","bto","likelihood","intervals","prob","taskswitch","conflict","pincode","cube","codematch","gridrecall","intercept","holdfire","signal","boxsearch","dial","trust","hidden","pattern","target","pump","skyline","mystery","sweet","shapeshift","keypress","easyhard","decks","lengths","change","numreason","diagram","inductive","daily"];
 (async()=>{
  const browser=await browserType.launch({headless:true});
  try{
@@ -32,6 +32,20 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.waitForTimeout(180);
    assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
    assert.deepEqual(errors,[],type+"/"+id);
+   const layout=await p.evaluate(()=>{
+     const view=document.querySelector(".playing-view"),stage=view.querySelector(".oa-stage");
+     if(!stage)return null;
+     const v=view.getBoundingClientRect(),r=stage.getBoundingClientRect(),body=stage.querySelector(".oa-body");
+     return {stageBottom:r.bottom,viewBottom:v.bottom,stageHeight:r.height,viewHeight:v.height,
+       stageOverflow:stage.scrollHeight-stage.clientHeight,bodyOverflow:body?body.scrollHeight-body.clientHeight:0,
+       zoom:getComputedStyle(stage).zoom,keypad:!!stage.querySelector(".mt-pad")};
+   });
+   if(layout){
+     console.log("Viewport",type,id,JSON.stringify(layout));
+     assert.ok(layout.stageOverflow<=3,type+"/"+id+" clips its own stage");
+     if(id==="dice"||id==="mmt")assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the tablet viewport");
+     if(id==="mmt")assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
+   }
    if(id==="dial"){
      const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");
    }
