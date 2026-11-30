@@ -6,9 +6,8 @@ const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","m
  const browser=await browserType.launch({headless:true});
  try{
  const page=await browser.newPage({viewport:{width:800,height:600},colorScheme:"dark"});
- const css=fs.readFileSync("_site/tip.css","utf8");
  const cards=firms.map(f=>'<article class="rd-card" style="height:180px"><div class="rd-art lgx-on" style="position:relative;height:150px;--lg:url(/logos/'+f+'.png);--tc:#6aa5ff"><div class="lgx lgx-'+f+'">'+Array.from({length:8},(_,i)=>'<i style="--k:'+i+'"></i>').join("")+'</div></div></article>').join("");
- await page.goto("http://127.0.0.1:8765/landing/");
+ await page.goto("http://127.0.0.1:8765/404.html");
  await page.setContent('<html><head><link rel="stylesheet" href="/tip.css"></head><body style="margin:0"><div id="root">'+cards+'</div></body></html>');
  await page.waitForFunction(()=>document.styleSheets.length>0&&getComputedStyle(document.querySelector(".lgx i")).position==="absolute");
  const audit=await page.evaluate(({firms,guarded})=>{
@@ -28,13 +27,13 @@ const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","m
    }
    return result;
  },{firms,guarded});
- assert.equal(audit.firms.length,58);assert.deepEqual(audit.failures,[]);
+ console.log("Timeline audit",JSON.stringify(audit));assert.equal(audit.firms.length,58);assert.deepEqual(audit.failures,[]);
  // Add the exact production lifecycle block; verify that artwork below the viewport pauses and resumes.
  const source=fs.readFileSync("_site/orbital-v21.js","utf8"),marker="/* Keep every firm's full-quality design";
  await page.addScriptTag({content:source.slice(source.indexOf(marker))});
  await page.waitForFunction(()=>document.querySelector(".lgx-jefferies").hasAttribute("data-orbi-art-paused"));
  await page.waitForFunction(()=>!document.querySelector(".lgx-optiver").hasAttribute("data-orbi-art-paused"));
- const counts=await page.evaluate(()=>({total:document.querySelectorAll(".lgx").length,running:document.querySelectorAll(".lgx:not([data-orbi-art-paused])").length,paused:document.querySelectorAll(".lgx[data-orbi-art-paused]").length}));
+ const counts=await page.evaluate(()=>{const arts=[...document.querySelectorAll(".lgx")];return {total:arts.length,running:arts.filter(x=>!x.hasAttribute("data-orbi-art-paused")).length,paused:arts.filter(x=>x.hasAttribute("data-orbi-art-paused")).length,tracksBefore:arts.reduce((n,x)=>n+x.getAnimations({subtree:true}).length,0),tracksAfter:arts.filter(x=>!x.hasAttribute("data-orbi-art-paused")).reduce((n,x)=>n+x.getAnimations({subtree:true}).length,0)}});
  await page.locator(".lgx-jefferies").scrollIntoViewIfNeeded();
  await page.waitForFunction(()=>!document.querySelector(".lgx-jefferies").hasAttribute("data-orbi-art-paused")&&document.querySelector(".lgx-optiver").hasAttribute("data-orbi-art-paused"));
  console.log(JSON.stringify({browser:process.env.ORBI_BROWSER||"chromium",...audit,counts}));

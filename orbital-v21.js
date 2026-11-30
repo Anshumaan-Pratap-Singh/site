@@ -144,6 +144,7 @@ function hookOrbitalMotion(force=false){
    const state={halo,active:null,x:0,y:0,animation:null};navMotionStates.set(tabs,state);
    state.observer=new MutationObserver(()=>animateNavigation(tabs));
    state.observer.observe(tabs,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
+   const resizeObserver=new ResizeObserver(()=>{if(tabs.isConnected)animateNavigation(tabs,true)});resizeObserver.observe(tabs);
  }
  animateNavigation(tabs,force);
 }
