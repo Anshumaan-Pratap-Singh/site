@@ -167,3 +167,7 @@ Login, registration, paywall, inline checkout and billing dialogs use the same `
 ### Public launch
 
 The custom-domain homepage serves the redesigned public landing page. /dashboard/ enters the existing app; the legacy Worker host remains the direct app entry for Android and webhooks. /demo/ offers original public trading, coding, mental maths and simulated market-making samples; no Premium bank is loaded. The separate study planner and its navigation have been removed. Theme menus use the dashboard Light / Dark / System selector style and the same preference. Demo history is browser-local. Health checks and SEO remain. Verify physical devices and real payment appearance before launch.
+
+### Support email
+
+The public support, complaints and privacy contact is `support@orbitrading.org`. Cloudflare Email Routing forwards incoming messages to the verified destination mailbox. Email Routing does not provide outbound SMTP or replace Firebase and Stripe sender configuration. Existing stored subscription confirmations are unchanged.

@@ -168,7 +168,7 @@
     const focus = doc.activeElement && root.contains(doc.activeElement) ? [...root.querySelectorAll("input")].indexOf(doc.activeElement) : -1;
     const card = H("div", { class: "au-card" + (mode === "create" ? " au-compact" : "") },
       brand(), body());
-    card.append(html("<nav class=\"orbi-legal-links\" aria-label=\"Legal information\"><a href=\"legal/terms/\">Terms</a><a href=\"legal/privacy/\">Privacy</a><a href=\"legal/subscriptions/\">Subscriptions &amp; refunds</a></nav>"));
+    card.append(html("<nav class=\"orbi-legal-links\" aria-label=\"Legal information and support\"><a href=\"mailto:support@orbitrading.org\">Support</a><a href=\"legal/terms/\">Terms</a><a href=\"legal/privacy/\">Privacy</a><a href=\"legal/subscriptions/\">Subscriptions &amp; refunds</a></nav>"));
     root.lastChild.replaceChildren(card); rules();
     if (focus >= 0) { const i = root.querySelectorAll("input")[focus]; if (i) { i.focus(); i.setSelectionRange && i.type !== "email" && i.setSelectionRange(i.value.length, i.value.length); } }
   }

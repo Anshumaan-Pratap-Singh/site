@@ -15,7 +15,7 @@
  async function downloadConfirmation(id){
    const token=await C().user.getIdToken(true);
    const r=await fetch("/api/billing/confirmation-pdf",{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({id}),credentials:"same-origin",cache:"no-store"});
-   if(!r.ok||!r.headers.get("content-type")?.includes("application/pdf"))throw Error("Confirmation is unavailable. Please retry or contact support.");
+   if(!r.ok||!r.headers.get("content-type")?.includes("application/pdf"))throw Error("Confirmation is unavailable. Please retry or contact support@orbitrading.org.");
    const blob=await r.blob(),url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download="OrbiTrading-contract-confirmation.pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  }
  async function showConfirmations(){
@@ -51,7 +51,7 @@
      const adult=checkbox("I confirm I am 18 or older and ordinarily resident in the United Kingdom.","adultUk");
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
-     const notice=el("p","Read the legal policies below before subscribing. Contact support if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
+     const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
      const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v2",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
      const subscribe=button("Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
@@ -157,7 +157,7 @@
      if(p?.amount!=null)row(plan,"Price",money(p.amount,p.currency)+" / "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval);
      const statusLabel=data.cancelAtPeriodEnd?"Cancels at period end":String(data.status||"none").replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
      row(plan,"Status",statusLabel);row(plan,data.cancelAtPeriodEnd?"Access ends":"Current period ends",date(data.periodEnd));
-     if(data.ambiguous)plan.append(el("p","Multiple subscriptions detected. Contact support before changing billing.","pw-billing-note"));
+     if(data.ambiguous)plan.append(el("p","Multiple subscriptions detected. Contact support@orbitrading.org before changing billing.","pw-billing-note"));
      if(data.canCancel||data.canResume){
        const controls=el("div","","pw-billing-actions");plan.append(controls);
        if(data.canResume)controls.append(action("Resume subscription",async()=>{await call("resume");await reload("Subscription will renew automatically.");},"primary"));
