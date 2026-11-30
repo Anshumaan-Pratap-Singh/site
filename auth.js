@@ -12,7 +12,8 @@
     "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with that email.",
     "auth/invalid-email": "That email doesn't look right.", "auth/email-already-in-use": "There's already an account with that email. Sign in instead.",
     "auth/weak-password": "Use at least 8 characters, including a number.", "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
-    "auth/network-request-failed": "You're offline. Connect to the internet to sign in.", "auth/popup-closed-by-user": "", "auth/cancelled-popup-request": "",
+    "auth/network-request-failed": "You're offline. Connect to the internet to sign in.", "auth/popup-closed-by-user": "The Google window closed before sign-in finished. Open this page in Chrome or Safari and try again.", "auth/cancelled-popup-request": "Google sign-in was cancelled. Try again.",
+    "auth/popup-blocked": "Your browser blocked the Google window. Open this page in Chrome or Safari and allow popups.", "auth/operation-not-supported-in-this-environment": "This browser cannot open Google sign-in. Use Chrome or Safari.", "auth/web-storage-unsupported": "This browser blocks the storage Google sign-in needs. Open in a normal browser tab.",
     "auth/unauthorized-domain": "Google sign-in isn't set up for this address yet.", "auth/user-disabled": "This account has been turned off."
   };
   const msg = e => (e && e.code in MSG) ? MSG[e.code] : (e && e.message) || "Something went wrong. Try again.";
@@ -115,10 +116,21 @@
   }
   const go = m => { mode = m; err = ""; info = ""; draw(); };
   async function run(f) { err = ""; info = ""; busy = true; draw(); try { await f(); } catch (e) { err = msg(e); } busy = false; draw(); }
+  const sandboxRedirect = location.hostname === "orbitrading-paywall-test.amsmzk07.workers.dev";
+  async function googleLogin() {
+    if (busy) return;
+    err = ""; info = "Opening Google sign-in… If no window appears, use Chrome or Safari."; busy = true; draw();
+    const timeout = setTimeout(() => { info = "Still waiting for Google. If the window did not open, return to a normal browser tab or use the full-page option below."; draw(); }, 6000);
+    try { await C().google(); } catch(e) { err = msg(e); info = ""; } finally { clearTimeout(timeout); busy = false; draw(); }
+  }
+  function redirectLogin() {
+    const url = new URL(location.href); url.searchParams.set("auth","redirect"); url.searchParams.set("start_google","1"); location.assign(url.href);
+  }
   function sso(verb) {
-    const g = H("button", { type: "button", class: "au-sso", onclick: () => run(() => C().google()) }); g.append(html(G), verb + " with Google"); if (busy) g.disabled = true;
+    const g = H("button", { type: "button", class: "au-sso", onclick: googleLogin }); g.append(html(G), busy ? "Waiting for Google…" : verb + " with Google"); if (busy) g.disabled = true;
+    const redirect = sandboxRedirect ? H("button", { type:"button", class:"au-sso", onclick:redirectLogin }, "Google sign-in (full page)") : null;
     const m = H("button", { type: "button", class: "au-sso", onclick: () => { info = "Microsoft sign-in is coming soon. Use Google or email for now."; err = ""; draw(); } }); m.append(html(MS), verb + " with Microsoft", H("span", { class: "au-coming" }, "Coming soon"));
-    return [g, m, H("div", { class: "au-or" }, "or with email")];
+    return [g, redirect, m, H("div", { class: "au-or" }, "or with email")];
   }
   const note = () => [err ? H("div", { class: "au-err", role: "alert" }, err) : null, info ? H("div", { class: "au-note" }, info) : null];
   const pri = (t, bt) => { const b = H("button", { class: "au-pri" }, busy ? bt : t); if (busy) b.disabled = true; return b; };
@@ -193,7 +205,15 @@
       if (root) { root.remove(); root = null; }
       if (C().on) return open();
       if (C().needsVerify()) mode = "verify";
-      draw();
+      const url = new URL(location.href);
+      if (sandboxRedirect && url.searchParams.get("auth") === "redirect" && url.searchParams.get("start_google") === "1") {
+        url.searchParams.delete("start_google"); history.replaceState(history.state,"",url);
+        info = "Opening Google sign-in in this tab…"; draw();
+        C().googleRedirect().catch(e => { err = msg(e); info = ""; draw(); });
+      } else {
+        if (window.__orbiRedirectError) err = msg({code:window.__orbiRedirectError,message:"Google redirect sign-in did not finish. Try the popup in Chrome or Safari."});
+        draw();
+      }
       C().onChange(() => { if (C().on) location.reload(); else if (C().needsVerify()) { if (mode !== "verify") go("verify"); } });
     });
   }

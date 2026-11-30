@@ -14,7 +14,7 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } from "fi
 
 const CONFIG = {
   apiKey: "AIzaSyCKMStv9jPN_1xMAMXvIhsleYg-nBcfKBU",
-  authDomain: "trading-practice-aps.firebaseapp.com",
+  authDomain: location.hostname==="orbitrading-paywall-test.amsmzk07.workers.dev"&&new URLSearchParams(location.search).get("auth")==="redirect"?location.hostname:"trading-practice-aps.firebaseapp.com",
   projectId: "trading-practice-aps",
   storageBucket: "trading-practice-aps.firebasestorage.app",
   messagingSenderId: "671680895091",
@@ -31,7 +31,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
   let user = null, known = false;
   const waiters = [], listeners = new Set();
   const usable = u => !!u && (u.emailVerified || !u.providerData.some(p => p.providerId === "password"));
-  getRedirectResult(auth).catch(() => {});
+  getRedirectResult(auth).catch(e => { window.__orbiRedirectError = e?.code || "auth/redirect-failed"; });
   onAuthStateChanged(auth, u => {
     user = u || null; known = true;
     waiters.splice(0).forEach(f => f());
@@ -152,10 +152,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
       });
     }
     const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: "select_account" });
-    return signInWithPopup(auth, p).catch(e => {
-      if (e && (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment")) return signInWithRedirect(auth, p);
-      throw e;
-    });
+    return signInWithPopup(auth, p);
   }
   async function out() {
     const uid = user && user.uid;
@@ -185,6 +182,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     resendVerification: () => sendEmailVerification(auth.currentUser),
     async checkVerified() { await reload(auth.currentUser); user = auth.currentUser; return usable(user); },
     google,
+    googleRedirect: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     signOut: out,
     resync
   };

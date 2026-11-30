@@ -160,9 +160,21 @@ async function api(req,env,p){
   if(p==="/api/billing/portal")return portal(req,env,user);
   deny(404,"Not found");
 }
+// Firebase's same-origin helper for browsers that block third-party auth storage.
+async function authHelper(req,p){
+  if(!["GET","HEAD","POST"].includes(req.method))deny(405,"Method not allowed");
+  const incoming=new URL(req.url);
+  const target=new URL("https://trading-practice-aps.firebaseapp.com");
+  target.pathname=p;target.search=incoming.search;
+  const headers=new Headers();
+  for(const name of ["accept","accept-language","content-type","user-agent"])if(req.headers.has(name))headers.set(name,req.headers.get(name));
+  const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
+  return uncached(r);
+}
 export default {async fetch(req,env){
   try{
     const p=new URL(req.url).pathname;
+    if(env.STRIPE_MODE==="test" && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(env.PAYWALL_MODE!=="enforced")return env.ASSETS.fetch(req);
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");

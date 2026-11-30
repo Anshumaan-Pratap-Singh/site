@@ -38,3 +38,10 @@ test("rejects malformed and unsigned Firebase tokens",async()=>{
 test("existing app is not locked out while billing remains disabled",async()=>{
  const r=await worker.fetch(request("/app-orbital-v21.js"),{...env,PAYWALL_MODE:"off"});assert.equal(r.status,200);
 });
+
+
+test("auth helper is restricted to fixed Firebase origin and test environment",async()=>{
+ const original=globalThis.fetch;let seen;
+ globalThis.fetch=async (url,options)=>{seen={url:String(url),headers:options.headers};return new Response("helper",{status:200});};
+ try{const r=await worker.fetch(request("/__/auth/handler?apiKey=test",{headers:{cookie:"private",authorization:"Bearer private"}}),env);assert.equal(r.status,200);assert.equal(seen.url,"https://trading-practice-aps.firebaseapp.com/__/auth/handler?apiKey=test");assert.equal(seen.headers.has("cookie"),false);assert.equal(seen.headers.has("authorization"),false);assert.equal((await worker.fetch(request("/__/auth/handler"),{...env,STRIPE_MODE:"live"})).status,403);assert.equal((await worker.fetch(request("/__/auth/handler",{method:"PUT"}),env)).status,405);}finally{globalThis.fetch=original;}
+});
