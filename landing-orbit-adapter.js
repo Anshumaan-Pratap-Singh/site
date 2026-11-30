@@ -45,6 +45,20 @@ function prepareDemo(){
  if(!demoReady)demoReady=loadScript(new URL("dice3d.js",demoLink.href).href).then(()=>loadScript(new URL("games.js",demoLink.href).href)).then(()=>{if(!window.OrbiDemo)throw Error("Demo runtime missing")}).catch(e=>{demoReady=null;throw e});
  return demoReady;
 }
+// React may commit asynchronously, even when all scripts are already cached.
+function waitForDemo(host){
+ if(host.querySelector(".demo-game-list"))return Promise.resolve();
+ return new Promise((resolve,reject)=>{
+  const observer=new MutationObserver(()=>{if(host.querySelector(".demo-game-list")){clearTimeout(timer);observer.disconnect();resolve()}});
+  const timer=setTimeout(()=>{observer.disconnect();reject(Error("Demo render did not initialise"))},5000);
+  observer.observe(host,{childList:true,subtree:true});
+ });
+}
+const paintReady=()=>new Promise(resolve=>{
+ let done=false;const finish=()=>{if(!done){done=true;clearTimeout(timer);resolve()}};
+ const timer=setTimeout(finish,100);
+ requestAnimationFrame(()=>requestAnimationFrame(finish));
+});
 function preparePage(type,url){
  if(pageCache.has(type))return pageCache.get(type);
  const added=[];
@@ -72,7 +86,9 @@ function preparePage(type,url){
   await Promise.all(waits);
   if(type==="demo"){
    await prepareDemo();
-   window.OrbiDemo.mount(nodes.find(el=>el.id==="demo-root"));
+   const host=nodes.find(el=>el.id==="demo-root");
+   window.OrbiDemo.mount(host);
+   await waitForDemo(host);
   }
   return {title:doc.title,bodyClass:doc.body.className,parts:nodes,styles:added};
  })().catch(e=>{for(const {el} of added)el.remove();pageCache.delete(type);throw e});
@@ -98,7 +114,7 @@ async function navigate(url,push=true,selected=null){
   const page=await preparePage(type,url);
   if(type==="demo")await prepareDemo();
   if(token!==serial)return;
-  const swap=()=>{
+  const swap=async()=>{
    if(token!==serial)return;
    const leavingDemo=current==="demo";
    if(leavingDemo)window.OrbiDemo?.unmount();
@@ -118,16 +134,23 @@ async function navigate(url,push=true,selected=null){
    }
    else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
    scrollToSection(url);
+   // Force style resolution before the browser can capture the incoming frame.
+   if(current==="demo")await waitForDemo(document.getElementById("demo-root"));
+   for(const el of page.parts){getComputedStyle(el).display;el.getBoundingClientRect()}
+   await paintReady();
    };
   // Snapshot the existing styled view before changing the DOM. The browser
   // composites both frames together rather than fading through an empty canvas.
   if(!reduced()&&typeof document.startViewTransition==="function"){
    document.documentElement.setAttribute("data-orbi-public-transition","");
    const transition=document.startViewTransition(swap);
-   try{await transition.updateCallbackDone;await transition.finished;}
+   try{await transition.updateCallbackDone;await transition.finished.catch(()=>{});}
    finally{document.documentElement.removeAttribute("data-orbi-public-transition");}
   }else{
-   swap();
+   const shield=document.createElement("div");
+   shield.className="orbi-public-paint-shield";shield.setAttribute("aria-hidden","true");
+   document.body.append(shield);
+   try{await swap()}finally{shield.remove()}
    if(token===serial&&!reduced())for(const el of page.parts)el.animate?.([{opacity:.85},{opacity:1}],{duration:160,easing:"ease-out"});
   }
   if(token!==serial)return;
