@@ -344,7 +344,8 @@ export default {async fetch(req,env){
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
     if(u.hostname==="orbitrading.org"&&(p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers}));}
-    if(/^\/(?:landing|demo|study)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/robots.txt","/sitemap.xml"].includes(p))return await env.ASSETS.fetch(req);
+    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/theme-control.js","/theme-control.css","/robots.txt","/sitemap.xml"].includes(p))return await env.ASSETS.fetch(req);
+    if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p))return await env.ASSETS.fetch(req);

@@ -14,17 +14,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#171820">
 <style>html{background:#171820}html[data-theme="light"]{background:#f5f6fa}html[data-orbi-paywall][data-theme="dark"]{background:#171820}body{margin:0}</style>
-<script>
-(function(){var t=null;try{t=localStorage.getItem('tradermath-theme');}catch(e){}
-if(t!=='light'&&t!=='dark'){t=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';}
-document.documentElement.setAttribute('data-theme',t);
-var root=document.documentElement,theme=function(){return root.getAttribute('data-theme')==='dark'?'dark':'light';};
-function sync(){var dark=theme()==='dark';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#171820':'#f5f6fa');document.querySelectorAll('.orbi-theme-toggle').forEach(function(b){b.setAttribute('aria-pressed',String(dark));b.title=dark?'Switch to light mode':'Switch to dark mode';});}
-function set(value){if(value!=='dark'&&value!=='light')return;try{localStorage.setItem('tradermath-theme',value);}catch(e){}root.setAttribute('data-theme',value);sync();}
-function button(){var b=document.createElement('button');b.type='button';b.className='orbi-theme-toggle';b.setAttribute('aria-label','Toggle dark mode');b.setAttribute('aria-pressed',String(theme()==='dark'));b.title=theme()==='dark'?'Switch to light mode':'Switch to dark mode';b.innerHTML='<svg class="orbi-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg><svg class="orbi-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 15.1A9 9 0 0 1 8.9 3.5 9 9 0 1 0 20.5 15.1Z"/></svg>';b.onclick=function(){set(theme()==='dark'?'light':'dark');};return b;}
-window.OrbiTheme=Object.freeze({get:theme,set:set,button:button});new MutationObserver(sync).observe(root,{attributes:true,attributeFilter:['data-theme']});sync();
-try{document.documentElement.setAttribute('data-size',localStorage.getItem('tip-size')==='big'?'big':'normal');}catch(e){}})();
-</script>
+<script src="theme-control.js"></script>
+<script>try{document.documentElement.setAttribute("data-size",localStorage.getItem("tip-size")==="big"?"big":"normal")}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,6 +27,7 @@ try{document.documentElement.setAttribute('data-size',localStorage.getItem('tip-
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="lesson.css">
 <link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="theme-control.css">
 <link rel="stylesheet" href="paywall.css">
 <link rel="stylesheet" href="orbital-v21.css">
 <link rel="stylesheet" href="branding.css">
