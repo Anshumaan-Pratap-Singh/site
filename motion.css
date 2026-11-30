@@ -189,3 +189,30 @@ html { scrollbar-gutter: stable; }
  transform:translate(-50%,-50%) scale(var(--firm-scale,1));will-change:auto;
  }
 }
+
+/* Optimized 3D orbit: only transform/opacity animate continuously. Static
+   anchors eliminate layout invalidations, hidden cards stop their artwork. */
+#root .app .firm-orbit-ring{
+ position:absolute;box-sizing:border-box;border:1px solid currentColor;
+ border-radius:50%;opacity:.42;pointer-events:none;z-index:0;
+ transform:translate(-50%,-50%);will-change:transform;
+}
+#root .app .firm-orbit-ring::after{
+ content:"";position:absolute;inset:9%;border:1px dashed currentColor;
+ border-radius:50%;opacity:.48;pointer-events:none;
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
+ will-change:auto;transition:border-color .2s ease;
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=true]{
+ will-change:transform,opacity;
+}
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false],
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *,
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *::before,
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card[data-orbit-visible=false] *::after{
+ animation-play-state:paused!important;
+}
+@media(prefers-reduced-motion:reduce){
+ #root .app .firm-orbit-ring,#root .app .dash-orbit-track{will-change:auto}
+}
