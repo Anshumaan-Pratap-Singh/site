@@ -11426,11 +11426,15 @@ var TIP_READY = (function() {
     if(sub==="tracker") return TH("div",{className:"view rd-view firm-tracker-library"},TH("div",{className:"orb-lesson-breadcrumb"},firmBack(go),TH("span",{className:"small muted"},"Tracker")),TH(TIP_TRACKER.Tracker,null));
     if(!group&&!library){
       const open=id=>{reset();go("firms",id)};
-      return TH("div",{className:"view orb-firms-home"},
-        TH("div",{className:"card rd-head firm-home-head"},TH("div",null,TH("h2",{className:"tip-h"},"Firms"),TH("p",{className:"small muted"},"Explore interview guides and track applications by firm type.")),TH("button",{className:"ghost sm",onClick:()=>open("library")},"Search all firms")),
-        TH("div",{className:"orb-lesson-topics firm-home-topics"},
-          FIRM_GROUPS.map(g=>TH("button",{key:g.id,className:"orb-lesson-topic",style:{"--lesson-color":g.color},onClick:()=>open(g.id)},TH("span",{className:"orb-topic-name"},g.label),TH("span",{className:"orb-topic-count"},FIRMS.filter(x=>inFirmGroup(x,g)).length+" firms"),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"))),
-          TH("button",{className:"orb-lesson-topic",style:{"--lesson-color":"var(--accent)"},onClick:()=>go("firms","tracker")},TH("span",{className:"orb-topic-name"},"Tracker"),TH("span",{className:"orb-topic-count"},"Applications"),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"))));
+      const sections=[...FIRM_GROUPS,{id:"tracker",label:"Tracker",color:"#eb7898"}];
+      return TH("div",{className:"view orb-lessons-home orb-practice-home orb-firms-map","data-orb-library":"firms"},
+        TH("div",{className:"orb-lessons-tools"},TH("button",{className:"ghost sm",onClick:()=>open("library")},"Search all firms")),
+        TH("div",{className:"orb-lesson-orbit"},
+          TH("svg",{className:"orb-lesson-connectors",viewBox:"0 0 1000 600",preserveAspectRatio:"none","aria-hidden":true},sections.map((g,i)=>{const y=(i+.5)*600/sections.length;return TH("path",{key:g.id,d:"M 330 300 C 420 300,380 "+y+",480 "+y,fill:"none",stroke:"currentColor",strokeWidth:1.15,vectorEffect:"non-scaling-stroke"})})),
+          TH("div",{className:"orb-lesson-hub"},
+            TH("svg",{className:"orb-lesson-ring",viewBox:"0 0 320 320","aria-hidden":true},TH("circle",{cx:160,cy:160,r:151,className:"orb-ring-outline"}),TH("circle",{cx:160,cy:160,r:137,className:"orb-ring-track"})),
+            TH("div",{className:"orb-lesson-hub-text"},TH("svg",{viewBox:"0 0 48 48",fill:"none",stroke:"currentColor",strokeWidth:2.8,strokeLinecap:"round",strokeLinejoin:"round","aria-hidden":true},TH("path",{d:"M7 15h34a3 3 0 0 1 3 3v20a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V18a3 3 0 0 1 3-3Z M17 15V9h14v6 M4 24q20 12 40 0 M21 28h6v5h-6Z"})),TH("h1",null,"Firms"),TH("p",null,"Explore interview guides and track applications by firm type."),TH("span",{className:"orb-lesson-hub-count"},FIRMS.length+" firm guides · "+FIRM_GROUPS.length+" categories"))),
+          TH("div",{className:"orb-lesson-topics",style:{"--orb-topic-n":sections.length}},sections.map(g=>TH("button",{key:g.id,className:"orb-lesson-topic","data-practice-group":g.id,style:{"--lesson-color":g.color},onClick:()=>open(g.id)},TH("span",{className:"orb-topic-dot"}),TH("span",{className:"orb-topic-name"},g.label),TH("span",{className:"orb-topic-count"},g.id==="tracker"?"Applications":FIRMS.filter(x=>inFirmGroup(x,g)).length+" firms"),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"))))));
     }
     const rows = FIRMS.map((x) => ({ ...x, s: firmScore(x, st), d: firmScore(x, st) - firmScore(x, wk) }));
     let shown = rows.filter((x) => (group?inFirmGroup(x,group):true) && (group || (Array.isArray(f.type) ? f.type : f.type === "All" ? [] : [f.type]).length === 0 || (Array.isArray(f.type) ? f.type : [f.type]).some((t) => x.type === t || t === HF && x.type === "Insurer")) && (f.show === "All" || stars.includes(x.id)) && TIP.matches(f.q, x.name, x.type, x.process.join(" ")));
