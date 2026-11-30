@@ -253,3 +253,5 @@ html.au-gate #root{display:none}
 
 /* Account remains interactive when the orbital header itself ignores pointer input. */
 #root .app>.top>.au-acc{pointer-events:auto}
+
+.pw-express[hidden]{display:none!important}.pw-express{display:grid;gap:10px}.pw-wallet-mount{min-width:0}.pw-wallet-separator{display:flex;align-items:center;gap:10px;color:var(--orbi-dark-muted);font-size:12px;margin:2px 0}.pw-wallet-separator::before,.pw-wallet-separator::after{content:"";height:1px;background:var(--orbi-dark-field-line);flex:1}

@@ -120,8 +120,8 @@ export function consentMetadata(timestamp){return {"metadata[orbi_policy]":POLIC
 export function elementCheckoutFields(env,user,id,origin){
   return {mode:"subscription",ui_mode:"custom",customer:id,
     "line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1",
-    "payment_method_types[0]":"card",client_reference_id:user.uid,
-    "metadata[firebase_uid]":user.uid,"metadata[orbi_price]":env.STRIPE_PRICE_ID,
+    "payment_method_types[0]":"card",...(env.STRIPE_PAYPAL_ENABLED==="true"?{"payment_method_types[1]":"paypal"}:{}),client_reference_id:user.uid,
+    "metadata[firebase_uid]":user.uid,"metadata[orbi_price]":env.STRIPE_PRICE_ID,"metadata[orbi_wallets]":env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1",
     "subscription_data[metadata][firebase_uid]":user.uid,
     "subscription_data[billing_mode][type]":"flexible",
     return_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}"};
@@ -142,7 +142,7 @@ async function checkout(req,env,user){
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
     const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
-    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.client_secret);
+    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&s.client_secret);
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id)).existing)deny(409,"A subscription already exists.");
