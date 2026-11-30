@@ -2,7 +2,7 @@
  * Never ship the full premium bundle to an unauthenticated browser. */
 const fs=require("node:fs"),path=require("node:path"),{execFileSync}=require("node:child_process");
 module.exports=function buildDemo(root,out,html){
- const src=fs.readFileSync(path.join(root,"app-orbital-v21.js"),"utf8");
+ const src=require("./optimise-games.cjs")(fs.readFileSync(path.join(root,"app-orbital-v21.js"),"utf8"));
  const between=(a,b,from=0)=>{const i=src.indexOf(a,from),j=src.indexOf(b,i+a.length);if(i<0||j<0)throw Error("Demo source marker changed: "+a+" / "+b);return src.slice(i,j)};
  const react=between("(()=>{","var m6=oe(vt())");
  const math=between("var Qf=oe(vt());","function Zo(");
