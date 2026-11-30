@@ -1,8 +1,2 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">
-<path android:fillColor="#171820" android:pathData="M0,0 H100 V100 H0 Z"/>
-<path android:fillColor="#00000000" android:strokeColor="#414353" android:strokeWidth="2" android:pathData="M16,50 A34,34 0,1 1,84 50 A34,34 0,1 1,16 50 M23,50 A27,27 0,1 1,77 50 A27,27 0,1 1,23 50"/>
-<path android:fillColor="#00000000" android:strokeColor="#B9A6F6" android:strokeWidth="2.5" android:pathData="M16,50 A34,34 0,0 1,50 16"/>
-<path android:fillColor="#00000000" android:strokeColor="#8074AC" android:strokeWidth="2.5" android:pathData="M77,50 A27,27 0,0 1,50 77"/>
-<path android:fillColor="#B9A6F6" android:pathData="M38.2,50 H41.8 Q43,50 43,51.2 V62.8 Q43,64 41.8,64 H38.2 Q37,64 37,62.8 V51.2 Q37,50 38.2,50 Z M48.2,43 H51.8 Q53,43 53,44.2 V62.8 Q53,64 51.8,64 H48.2 Q47,64 47,62.8 V44.2 Q47,43 48.2,43 Z M58.2,34 H61.8 Q63,34 63,35.2 V62.8 Q63,64 61.8,64 H58.2 Q57,64 57,62.8 V35.2 Q57,34 58.2,34 Z"/>
-</vector>
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_launcher_legacy" android:gravity="fill" />
