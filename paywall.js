@@ -122,7 +122,7 @@
      form.onsubmit=e=>{e.preventDefault();return confirmPayment();};
      // Stripe decides which official wallet buttons are actually available. Never simulate wallet brands.
      if(typeof checkout.createExpressCheckoutElement==="function"){try{
-       expressElement=checkout.createExpressCheckoutElement({buttonHeight:44,paymentMethods:{applePay:"always",googlePay:"always",link:"never"},layout:{maxColumns:1,maxRows:3}});
+       expressElement=checkout.createExpressCheckoutElement({buttonHeight:44,buttonType:{googlePay:"subscribe"},paymentMethods:{applePay:"always",googlePay:"always",link:"never"},layout:{maxColumns:1,maxRows:3}});
        const visibility=e=>{express.hidden=!Object.values(e.availablePaymentMethods||{}).some(Boolean);};
        express.hidden=false;separator.hidden=true;expressElement.on("ready",e=>{visibility(e);separator.hidden=express.hidden;});expressElement.on("loaderror",e=>{console.warn("Express checkout load failed",e.error?.code||"unknown");express.hidden=true;});expressElement.on("confirm",event=>confirmPayment(event));expressElement.mount(walletMount);
      }catch(e){console.warn("Express checkout unavailable",e?.message||"unknown");express.hidden=true;expressElement?.destroy();expressElement=null;}}else express.hidden=true;
