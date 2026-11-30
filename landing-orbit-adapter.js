@@ -112,17 +112,23 @@ async function navigate(url,push=true,selected=null){
   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
   document.title=page.title;
-  for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
+  for(const el of page.parts){el.style.visibility="hidden";if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
   current=type;activePage=page;
   if(push)history.pushState(null,"",url.href);
   setLinks();
   if(current==="demo")window.OrbiDemo.mount();
   else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
-  scrollToSection(url);enter(page);switching=false;queue();
+  scrollToSection(url);
+  // Allow stylesheet media changes and the React demo mount to settle before revealing markup.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  for(const el of page.parts)el.style.removeProperty("visibility");
+  if(token!==serial)return;
+  enter(page);switching=false;queue();
  }catch(e){
   if(token!==serial)return;
   switching=false;
   // Keep direct URLs as the reliable fallback if assets or fetch are unavailable.
+  for(const el of activePage.parts)el.style.removeProperty("visibility");
   console.error("Public navigation failed",e);
   select(current==="demo"?demoLink:links[0]);
   queue();
