@@ -60,11 +60,12 @@
     cancelAnimationFrame(ticking.get(node));
     var start = performance.now();
     function step(now) {
+      if (!node.isConnected || (written.has(node) && written.get(node) !== node.nodeValue)) return;
       var p = Math.min(1, (now - start) / dur);
       var e = 1 - Math.pow(1 - p, 3);
       var out = p >= 1 ? to : fmt(f + (t.v - f) * e, t);
       written.set(node, out);
-      node.nodeValue = out;
+      if (node.nodeValue !== out) node.nodeValue = out;
       if (p < 1) ticking.set(node, requestAnimationFrame(step));
     }
     ticking.set(node, requestAnimationFrame(step));
@@ -143,7 +144,7 @@
     var L = slot.firstChild, V = slot.lastChild;
     if (L.textContent !== label) L.textContent = label;
     if (V.textContent !== val) V.textContent = val;
-    V.className = 'score ' + cls;
+    if(V.className !== 'score ' + cls)V.className = 'score ' + cls;
   }
   var scoreQueued = false;
   function queueScore() {
@@ -199,9 +200,12 @@
   }
 
   var obs = new MutationObserver(function (list) {
-    var structural = false;
+    var structural = false, gameChanged = false;
     list.forEach(function (m) {
-      if (m.type === 'childList' && m.addedNodes.length) structural = true;
+      if (m.type === 'childList' && [...m.addedNodes,...m.removedNodes].some(n=>n.nodeType===1&&(n.matches('.view,.sec-h')||n.querySelector('.view,.sec-h')))) structural = true;
+      var parent=m.target.nodeType===1?m.target:m.target.parentElement;
+      if (!parent || !parent.closest('.playing-view,.game-view') && ![...m.addedNodes].some(n=>n.nodeType===1&&(n.matches('.playing-view,.game-view')||n.querySelector('.playing-view,.game-view')))) return;
+      gameChanged=true;
       var target = m.target;
       if (m.type === 'characterData') {
         if (written.get(target) === target.nodeValue) return;
@@ -232,7 +236,7 @@
       m.addedNodes.forEach(scan);
     });
     if (structural) markViews(document);
-    queueScore();
+    if(gameChanged)queueScore();
   });
 
   /* fills: sweep the row whose trade button was pressed */

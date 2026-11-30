@@ -19,6 +19,13 @@ for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.
 }
 execFileSync(process.execPath,["--check",path.join(out,"routing.js")]);
 execFileSync(process.execPath,["--check",path.join(out,"paywall.js")]);
+// Intern identical inline firm artwork once; retain the exact image bytes and cascade.
+const orbitalCSS=read("orbital-v21.css"),artCounts=new Map();
+for(const m of orbitalCSS.matchAll(/url\("data:image\/svg\+xml,[^"]+"\)/g))artCounts.set(m[0],(artCounts.get(m[0])||0)+1);
+const artNames=new Map([...artCounts].filter(([u,n])=>n>1&&u.length>200).map(([u],i)=>[u,"--orbi-interned-art-"+i]));
+const compactCSS=orbitalCSS.replace(/url\("data:image\/svg\+xml,[^"]+"\)/g,u=>artNames.has(u)?"var("+artNames.get(u)+")":u);
+const compactOutput=":root{"+[...artNames].map(([u,n])=>n+":"+u).join(";")+"}\n"+compactCSS;
+write("orbital-v21.css",compactOutput);console.log("Identical SVG artwork interned: "+Buffer.byteLength(orbitalCSS)+" -> "+Buffer.byteLength(compactOutput)+" bytes");
 for(const dir of ["data","cards","icons","logos","clang","pyodide","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
 // Keep website wordmarks tied to the actual Android launcher asset.
 fs.copyFileSync(path.join(root,"android/app/src/main/res/drawable-nodpi/ic_launcher_legacy.png"),path.join(out,"icons/icon-192.png"));

@@ -50,7 +50,7 @@ if ('serviceWorker' in navigator && /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1
 /* Android app: edge to edge everywhere; light bar icons on the navy sign-in screens and in dark mode, dark icons otherwise (27 Nov) */
 (function(){if(!(window.WBAndroid&&(WBAndroid.setBars||WBAndroid.setEdge)))return;var last=null,set=WBAndroid.setBars?function(v){WBAndroid.setBars(v)}:function(v){WBAndroid.setEdge(v)};
 function chk(){var v=document.documentElement.getAttribute("data-theme")==="dark";if(v!==last){last=v;try{set(v)}catch(e){}}}
-new MutationObserver(chk).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:["data-theme"]});document.addEventListener("DOMContentLoaded",chk);window.addEventListener("load",function(){last=null;chk()});})();
+new MutationObserver(chk).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});document.addEventListener("DOMContentLoaded",chk);window.addEventListener("load",function(){last=null;chk()});})();
 </script>
 <script src="frac.js"></script>
 </body>

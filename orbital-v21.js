@@ -64,26 +64,8 @@ function dashboard(){
  view.append(el)
 }
 let lastView=null,lastHash=null;function scrollShell(){const view=document.querySelector('#root .app > .view');if(view!==lastView||location.hash!==lastHash){if(view)view.scrollTop=0;lastView=view;lastHash=location.hash}}
-let observedView=null,observedMist=null,observedActions=null,layoutFrame=0;
-function measureRightStack(settling=false){
- if(!settling)layoutFrame=0;
- const view=document.querySelector('.app .view:has(>.hero)');
- if(!view)return;
- // Intrinsic grid rows now own layout. Do not shrink text or cards to fit.
- for(const key of ['--orb-dashboard-fit','--orb-right-width','--orb-action-top','--orb-first-row','--orb-second-row','--orb-weak-offset'])view.style.removeProperty(key);
-}
-function queueRightStack(){if(!layoutFrame)layoutFrame=requestAnimationFrame(()=>measureRightStack())}
-const stackObserver=new ResizeObserver(queueRightStack);
-function observeRightStack(){
- const view=document.querySelector('.app .view:has(>.hero)');
- const mist=view?.querySelector('.rd-mist,.orb-empty-mist'),actions=view?.querySelector(':scope > .tip-dash2:not(.rd-dash)');
- if(view!==observedView||mist!==observedMist||actions!==observedActions){
-   stackObserver.disconnect();observedView=view;observedMist=mist;observedActions=actions;
-   [view,mist,actions,view?.querySelector('.rd-daily'),view?.querySelector('.tip-weakcard:not(.rd-mist)')].filter(Boolean).forEach(el=>stackObserver.observe(el));
- }
- queueRightStack();
-}
-window.addEventListener('resize',queueRightStack);
+// Intrinsic grid sizing is authoritative; clear obsolete inline overrides once per hero.
+function clearLegacyDashboardFit(view){for(const key of ['--orb-dashboard-fit','--orb-right-width','--orb-action-top','--orb-first-row','--orb-second-row','--orb-weak-offset'])if(view.style.getPropertyValue(key))view.style.removeProperty(key)}
 // Gate the first visible frame on a settled layout. A fresh hero is initially
 // hidden by CSS, so neither the full-size frame nor the intermediate grid is painted.
 let presentedHero=null,readyFrame=0;
@@ -97,18 +79,15 @@ function prepareDashboard(){
  if(!hero)return;
  hero.removeAttribute('data-orb-ready');
  if(innerWidth<1000){hero.setAttribute('data-orb-ready','');return}
- if(layoutFrame){cancelAnimationFrame(layoutFrame);layoutFrame=0}
- const settle=()=>{for(let i=0;i<3;i++)measureRightStack(true)};
+ clearLegacyDashboardFit(view);
  const signature=()=>{
    const nodes=[hero,view.querySelector('.hero .grid4>.stat'),view.querySelector('.rd-daily'),view.querySelector('.tip-weakcard:not(.rd-mist)')].filter(Boolean);
    return [view.style.getPropertyValue('--orb-dashboard-fit'),...nodes.flatMap(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*4)/4)})].join('|');
  };
- settle();
  let last=signature(),stable=0,frames=0;
  function reveal(){
    readyFrame=0;
    if(presentedHero!==hero||!hero.isConnected||!view.contains(hero))return;
-   settle();
    const next=signature();
    stable=next===last?stable+1:0;last=next;frames++;
    if(stable<2&&frames<8){readyFrame=requestAnimationFrame(reveal);return}
@@ -218,8 +197,8 @@ function observeFilterShelf(){
  if(view!==filterView||bar!==filterBar||title!==filterTitle){
    filterObserver.disconnect();filterView=view;filterBar=bar;filterTitle=title;
    [view,bar,title].filter(Boolean).forEach(el=>filterObserver.observe(el));
+   queueFilterShelf();
  }
- queueFilterShelf();
 }
 window.addEventListener('resize',queueFilterShelf);
 
@@ -238,18 +217,19 @@ function drawLibraryOrbit(){
  let defs=svg.querySelector('defs');if(!defs){defs=document.createElementNS(ns,'defs');svg.prepend(defs)}
  let gradient=defs.querySelector('linearGradient');
  if(!gradient){gradient=document.createElementNS(ns,'linearGradient');gradient.id='orb-practice-line';defs.append(gradient);for(const [offset,opacity] of [['0%',.33],['55%',.8],['100%',.5]]){const stop=document.createElementNS(ns,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color','currentColor');stop.setAttribute('stop-opacity',opacity);gradient.append(stop)}}
- const first=rows[0].getBoundingClientRect(),stacked=first.top>=h.bottom-4;
+ const rects=rows.map(row=>row.getBoundingClientRect());
+ const first=rects[0],stacked=first.top>=h.bottom-4;
  gradient.setAttribute('gradientUnits','userSpaceOnUse');
  gradient.setAttribute('x1',stacked?cx-r*.6:cx+r*.48);gradient.setAttribute('x2',first.left-box.left+2);
  gradient.setAttribute('y1',stacked?cy:0);gradient.setAttribute('y2',stacked?first.top-box.top+first.height/2:0);
  const paths=[...svg.querySelectorAll('path')];
  rows.forEach((row,i)=>{
-   const b=row.getBoundingClientRect(),ex=b.left-box.left+3,ey=b.top+b.height/2-box.top;
+   const b=rects[i],ex=b.left-box.left+3,ey=b.top+b.height/2-box.top;
    const path=paths[i];if(!path)return;
    if(stacked){
      // One orbital spine links the hub to the list. Branches terminate at
      // card centres instead of a bundle of overlapping lines.
-     const lane=Math.max(3,ex-14),last=rows[rows.length-1].getBoundingClientRect(),lastY=last.top+last.height/2-box.top;
+     const lane=Math.max(3,ex-14),last=rects[rects.length-1],lastY=last.top+last.height/2-box.top;
      const sx=cx-r*.73,sy=cy+r*Math.sqrt(1-.73*.73);
      const trunk=i===0?'M '+sx+' '+sy+' C '+(sx-24)+' '+(sy+22)+' '+lane+' '+(sy+12)+' '+lane+' '+(sy+44)+' L '+lane+' '+(lastY-10)+' Q '+lane+' '+lastY+' '+(lane+10)+' '+lastY+' ':'';
      path.setAttribute('d',trunk+'M '+lane+' '+(ey-12)+' Q '+lane+' '+ey+' '+ex+' '+ey);
@@ -268,8 +248,8 @@ function observeLibraryOrbit(){
    if(orbitResize)orbitResize.disconnect();
    orbitObserved=map;
    if(map){orbitResize=new ResizeObserver(queueLibraryOrbit);[map,map.querySelector('.orb-lesson-hub'),map.querySelector('.orb-lesson-topics')].filter(Boolean).forEach(el=>orbitResize.observe(el))}
+   if(map)queueLibraryOrbit();
  }
- if(map)queueLibraryOrbit();
 }
 window.addEventListener('resize',queueLibraryOrbit);
  document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('.orb-lesson-topics'))queueLibraryOrbit()},{capture:true,passive:true});
@@ -298,9 +278,12 @@ function mobileDock(){
  reserveDock();
  [...tabs.querySelectorAll('.tab')].forEach((b,i)=>{if(b.dataset.mobileLabel!==mobileNames[i])b.dataset.mobileLabel=mobileNames[i]});
 }
-let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();glossary();question();dashboard();scrollShell();observeRightStack();prepareDashboard();libraryInset();observeLibraryOrbit()}
+let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();glossary();question();dashboard();scrollShell();prepareDashboard();libraryInset();observeFilterShelf();observeLibraryOrbit()}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(refresh)}}
-new MutationObserver(schedule).observe(document.getElementById('root'),{childList:true,subtree:true});schedule();
+const relevant='.app,.view,.top,.tabs,.tab,.orb-lesson-hub-text,.orb-lesson-orbit,.orb-lesson-topic,.fbar,.sec-h,.tip-gloss,.tip-az-row,dt,.scrim,.modal,.hero,.rd-mist,.orb-empty-mist';
+function relevantNode(n){return n.nodeType===1&&(n.matches(relevant)||!!n.querySelector(relevant))}
+new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&(r.target.matches('.top,.tabs,.tip-az-row,.tip-gloss,dl')||[...r.addedNodes,...r.removedNodes].some(relevantNode))))schedule()}).observe(document.getElementById('root'),{childList:true,subtree:true});
+window.addEventListener('hashchange',schedule);schedule();
 })();
 
 
@@ -393,4 +376,18 @@ document.addEventListener("visibilitychange",running);
 root.addEventListener("focusin",e=>{focused=!!grid?.contains(e.target);running()});
 root.addEventListener("focusout",e=>{focused=!!grid?.contains(e.relatedTarget);running()});
 sync();
+})();
+
+/* Keep every firm's full-quality design, but suspend decorative clocks that
+   cannot be seen. Registration is incremental and cleaned up on removal. */
+(function(){
+ const root=document.getElementById('root');if(!root||!('IntersectionObserver' in window))return;
+ const registered=new Set(),visible=new Set(),selector='.lgx';
+ const apply=el=>el.toggleAttribute('data-orbi-art-paused',document.hidden||!visible.has(el));
+ const io=new IntersectionObserver(entries=>{for(const e of entries){if(!registered.has(e.target))continue;if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);apply(e.target)}},{rootMargin:'0px',threshold:0});
+ function visit(node,fn){if(node.nodeType!==1)return;if(node.matches(selector))fn(node);node.querySelectorAll(selector).forEach(fn)}
+ function add(el){if(registered.has(el)||!el.isConnected)return;registered.add(el);apply(el);io.observe(el)}
+ function remove(el){if(el.isConnected||!registered.delete(el))return;visible.delete(el);io.unobserve(el)}
+ const mo=new MutationObserver(records=>{for(const r of records){for(const n of r.removedNodes)visit(n,remove);for(const n of r.addedNodes)visit(n,add)}});
+ mo.observe(root,{childList:true,subtree:true});visit(root,add);document.addEventListener('visibilitychange',()=>registered.forEach(apply));
 })();

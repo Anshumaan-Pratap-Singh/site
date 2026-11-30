@@ -78,10 +78,10 @@
     var t0 = performance.now(), last = '0', dur = 600;
     t.nodeValue = '0';
     (function step(now) {
-      if (t.nodeValue !== last) return;            // React changed it: stop
+      if (!t.isConnected || t.nodeValue !== last) return;            // React changed it: stop
       var k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
       last = String(Math.round(end * e));
-      t.nodeValue = last;
+      if(t.nodeValue!==last)t.nodeValue = last;
       if (k < 1) requestAnimationFrame(step);
     })(t0);
   }
