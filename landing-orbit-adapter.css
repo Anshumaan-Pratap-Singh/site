@@ -105,15 +105,6 @@ html[data-theme="light"]:has(>body.orbi-public){background-color:#f5f6fa!importa
 html:has(>body.orbi-public) > body.orbi-public{background-color:#171820!important;transition:none!important;animation:none!important}
 html[data-theme="light"] > body.orbi-public{background-color:#f5f6fa!important}
 
-/* Keep the outgoing snapshot fully opaque until the incoming one is painted.
-   Do not blend either snapshot with the browser's default canvas. */
-html[data-orbi-public-transition]::view-transition-group(root){animation-duration:240ms;animation-timing-function:cubic-bezier(.3,.7,.3,1)}
-html[data-orbi-public-transition]::view-transition-old(root){animation:none;opacity:1;mix-blend-mode:normal}
-html[data-orbi-public-transition]::view-transition-new(root){animation:orbi-public-reveal 240ms cubic-bezier(.3,.7,.3,1) both;mix-blend-mode:normal}
-@keyframes orbi-public-reveal{from{opacity:0}to{opacity:1}}
-html[data-orbi-public-transition] .landing-orbit{view-transition-name:orbi-public-rail}
-html[data-orbi-public-transition]::view-transition-group(orbi-public-rail){animation:none;z-index:10}
-html[data-orbi-public-transition]::view-transition-old(orbi-public-rail){animation:none;opacity:0}
-html[data-orbi-public-transition]::view-transition-new(orbi-public-rail){animation:none;opacity:1}
-.orbi-public-paint-shield{position:fixed!important;inset:0!important;z-index:39!important;background:#171820!important;pointer-events:none!important}
-html[data-theme="light"] .orbi-public-paint-shield{background:#f5f6fa!important}
+/* Same-document routes use the dashboard's entrance animation, not a
+   browser snapshot. The fixed rail stays live during the entire switch. */
+html:has(>body.orbi-public){scroll-behavior:auto!important}
