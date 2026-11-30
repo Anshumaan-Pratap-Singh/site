@@ -76,7 +76,7 @@ function preparePage(type,url){
    const href=new URL(original.getAttribute("href"),base);
    // External web fonts must never block a public route transition.
    if(href.origin!==location.origin||/^\/https?:\/\//.test(href.pathname))continue;
-   const shared=[...document.head.querySelectorAll('link[rel="stylesheet"]')].find(el=>el.href===href.href&&/\/(?:landing-orbit|theme-control)\.css$/.test(href.pathname));
+   const shared=[...document.head.querySelectorAll('link[rel="stylesheet"]')].find(el=>el.href===href.href&&/\/(?:landing-orbit|theme-control|branding)\.css$/.test(href.pathname));
    if(shared)continue;
    const el=document.importNode(original,true),media=el.media;
    el.href=href.href;el.media="not all";
@@ -121,7 +121,7 @@ async function navigate(url,push=true,selected=null){
    for(const el of activePage.parts)el.remove();
    if(leavingDemo)window.OrbiDemo?.mount(activePage.parts.find(el=>el.id==="demo-root"));
    for(const {el,media} of page.styles)el.media=media;
-   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
+   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control|branding)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
    document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
    document.title=page.title;
    for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
