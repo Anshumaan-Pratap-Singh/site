@@ -25,7 +25,7 @@ module.exports=function(root,out){
  const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
  links.push("/public-site.css","/demo-games.css","/landing-orbit.css");
  const sheetMarkup=links.map(href=>'<link rel="stylesheet" href="'+href+'">').join("");
- const scripts='<script defer src="/public-site.js"></script><script defer src="/demo/dice3d.js"></script><script defer src="/demo/games.js"></script><script defer src="/landing-orbit.js"></script>';
+ const scripts='<script defer src="/public-site.js"></script><script defer src="/demo/dice3d.js"></script><script defer src="/demo/games.js"></script><script defer src="/landing-orbit.js"></script><script defer src="/game-fit.js"></script>';
  function workspace(page,active){
   const head=page.slice(0,page.indexOf("</head>")).replace("<head>","<head>"+bootstrap)
    .replace(/<link rel="stylesheet" href="[^"]+">/g,"")

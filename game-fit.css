@@ -1,0 +1,44 @@
+/* Shared game/trainer viewport contract. Keep the console's intrinsic height;
+   the outer workspace, not the clipped stage, is the emergency scroll area. */
+#root .app>.view.playing-view,#demo-root .view.playing-view{
+  gap:clamp(6px,1.2dvh,14px)!important;
+  justify-content:flex-start!important;
+  align-items:stretch!important;
+}
+#root .app>.view.playing-view{overflow-y:auto!important;overscroll-behavior-y:contain;}
+.playing-view>.hud,.playing-view>.oa-stage,.playing-view>.oa-result,
+.playing-view>.card:not(.tip-cd){flex:0 0 auto!important;min-width:0;}
+.playing-view>.oa-stage{height:auto!important;max-height:none!important;min-height:max-content!important;zoom:var(--orbi-stage-fit,1);}
+.playing-view>.hud .tm-clock:empty{min-height:0;}
+.playing-view>.tm-bar:not(.on){display:none!important;}
+.playing-view .g2 .g2-last:empty{display:none;}
+/* Prefer removing empty space and excess padding to reducing artwork or text. */
+@media(max-height:900px){
+  .playing-view .oa-hud{padding-block:10px 7px;gap:8px;}
+  .playing-view .oa-rail{padding-bottom:7px;}
+  .playing-view .oa-body{padding-block:2px 12px;}
+  .playing-view .oa-q{gap:10px;}
+  .playing-view .g2 .g2-focus{gap:8px;padding-block:0;}
+  .playing-view .g2 .g2-panel{padding:10px;}
+  .playing-view .g2 .g2-panel:has(>.ql){padding-block:6px;}
+  .playing-view .g2 .ql{height:clamp(68px,10dvh,var(--h,96px));}
+  .playing-view .g2 .g2-qrow .start{min-height:48px;}
+  .playing-view .g2 .g2-col{gap:8px;}
+  .playing-view .mt-q{padding-block:12px 8px;gap:6px;}
+  .playing-view .mt-help{padding-bottom:2px;}
+  .playing-view .mt-pad{gap:5px;margin-top:6px;}
+  .playing-view .mt-key{height:clamp(44px,6.8dvh,54px);}
+}
+@media(max-height:620px) and (min-width:700px){
+  .playing-view .mt-stage .oa-body:has(.mt-pad){
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    align-items:center;column-gap:14px;
+  }
+  .playing-view .mt-stage .oa-body>.mt-pad{grid-column:2;grid-row:1/span 3;width:100%;}
+}
+@media(pointer:fine) and (hover:hover){
+  .playing-view .mt-pad{display:none!important;}
+}
+html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
+/* Preserve readable enlarged-text mode; long sessions/results retain scrolling. */
+html[data-size="big"] .playing-view>.oa-stage{zoom:1!important;}

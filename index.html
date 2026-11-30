@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="paywall.css">
 <link rel="stylesheet" href="orbital-v21.css">
 <link rel="stylesheet" href="branding.css">
+<link rel="stylesheet" href="game-fit.css">
 </head>
 <body>
 <div id="root"></div>
@@ -53,5 +54,6 @@ function chk(){var v=document.documentElement.getAttribute("data-theme")==="dark
 new MutationObserver(chk).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});document.addEventListener("DOMContentLoaded",chk);window.addEventListener("load",function(){last=null;chk()});})();
 </script>
 <script src="frac.js"></script>
+<script src="game-fit.js"></script>
 </body>
 </html>
