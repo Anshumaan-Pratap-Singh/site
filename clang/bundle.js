@@ -589,13 +589,14 @@ var Application = class {
 var TIP_GZ_TOTAL = 26754629, tipGzDone = 0;
 function tipGz(parts, type) {
   const urls = parts.map((p) => new URL(p, import.meta.url));
-  let i = 0, reader = null;
+  let i = 0, reader = null, next = urls.length ? fetch(urls[0]).then(r=>({r}),error=>({error})) : null;
   const joined = new ReadableStream({
     async pull(ctl) {
       for (;;) {
         if (!reader) {
           if (i >= urls.length) { ctl.close(); return; }
-          const r = await fetch(urls[i++]);
+          const pending=await next;if(pending.error)throw pending.error;const r=pending.r;i++;
+          next=i<urls.length?fetch(urls[i]).then(r=>({r}),error=>({error})):null;
           if (!r.ok) throw new Error("could not load " + urls[i - 1] + " (HTTP " + r.status + ")");
           reader = r.body.getReader();
         }

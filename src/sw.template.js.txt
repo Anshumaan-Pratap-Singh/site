@@ -19,7 +19,7 @@ async function fill(name, list) {
     await cache.put(u, r);
   }
 }
-self.addEventListener('install', e => e.waitUntil(fill(CORE_CACHE, CORE).then(() => fill(BIG_CACHE, BIG)).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(fill(CORE_CACHE, CORE).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('tip-') && !KEEP.includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 
 /* core: answer from the cache at once, refresh it in the background */

@@ -575,26 +575,32 @@ var TIP = (function () {
   /* ---------- C++ in the browser: Clang (WebAssembly) in a worker, files in clang/ ----------
      The compiler (about 27 MB compressed) downloads once per visit and stays loaded between runs. */
   const cpp = (() => {
-    let w = null, busy = null, ready = false;
-    const mk = () => { w = new Worker(new URL("clang/worker.js", document.baseURI), { type: "module" }); w.onmessage = e => busy && busy(e.data); w.onerror = e => busy && busy({ t: "done", fatal: "The C++ compiler could not start" + (e && e.message ? ": " + e.message : ".") }); };
-    const mb = n => (n / 1048576).toFixed(1);
-    function warm() { if (w || typeof Worker === "undefined") return; mk(); busy = m => { if (m.t === "ready") { ready = true; busy = null; } }; w.postMessage({ warm: true }); }
-    /* status(text) while it works; done(result) at the end */
-    function run(code, status, done) {
-      if (!w) mk();
-      let timer = null, stage = ready ? "Compiling\u2026" : "Loading the C++ compiler\u2026";
-      status(stage);
-      const finish = r => { clearTimeout(timer); busy = null; ready = true; done(r); };
-      busy = m => {
-        if (m.t === "fetch") status("Downloading the C++ compiler (" + mb(m.done) + " of " + mb(m.total) + " MB, first run only)\u2026");
-        else if (m.t === "ready") ready = true;
-        else if (m.t === "compile") status(ready ? "Compiling\u2026" : "Loading the C++ compiler\u2026");
-        else if (m.t === "run") { status("Running\u2026"); timer = setTimeout(() => { w.terminate(); w = null; ready = false; finish({ timeout: true, compileMs: m.compileMs }); }, 15000); }
-        else if (m.t === "done") finish(m);
+    let w=null,ready=false,pending=null,warmTimer=null;
+    function dispose(){clearTimeout(warmTimer);if(w)w.terminate();w=null;ready=false;}
+    function finish(r,reset=false){const p=pending;if(!p){if(reset)dispose();return;}pending=null;clearTimeout(p.timer);if(reset)dispose();p.done(r);}
+    function deadline(ms,fn){if(!pending)return;clearTimeout(pending.timer);pending.timer=setTimeout(fn,ms);}
+    function mk(){
+      w=new Worker(new URL("clang/worker.js",document.baseURI),{type:"module"});
+      w.onmessage=e=>{const m=e.data;
+        if(m.t==="ready"){ready=true;clearTimeout(warmTimer);return;}
+        if(m.t==="warm-error"){if(!pending)dispose();return;}
+        if(!pending)return;
+        if(m.t==="fetch")pending.status("Downloading C++ compiler ("+(m.done/1048576).toFixed(1)+" / "+(m.total/1048576).toFixed(1)+" MB)…");
+        else if(m.t==="compile"){ready=true;pending.status("Compiling…");deadline(60000,()=>finish({fatal:"Compilation exceeded 60 seconds. Try again."},true));}
+        else if(m.t==="run"){pending.status(m.cached?"Running cached executable…":"Running…");deadline(15000,()=>finish({timeout:true,compileMs:m.compileMs},true));}
+        else if(m.t==="done"){ready=true;finish(m,!!m.fatal);}
       };
-      w.postMessage({ code });
+      w.onerror=e=>finish({fatal:"The C++ compiler could not start"+(e.message?": "+e.message:".")},true);
+      w.onmessageerror=()=>finish({fatal:"Compiler communication failed."},true);
     }
-    return { run, warm };
+    function warm(){if(w||typeof Worker==="undefined")return;try{mk();warmTimer=setTimeout(()=>{if(!pending)dispose()},120000);w.postMessage({warm:true});}catch{dispose();}}
+    function run(code,status,done){
+      if(pending){done({fatal:"A C++ run is already in progress."});return;}
+      try{if(!w)mk();clearTimeout(warmTimer);pending={status,done,timer:null};status(ready?"Compiling…":"Loading the C++ compiler…");
+        deadline(150000,()=>finish({fatal:"Compiler startup timed out. Try again."},true));w.postMessage({code});
+      }catch(e){if(pending)finish({fatal:String(e.message||e)},true);else{dispose();done({fatal:String(e.message||e)});}}
+    }
+    return {warm,run};
   })();
 
   function CppResult({ r }) {

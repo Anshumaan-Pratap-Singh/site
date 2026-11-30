@@ -63,7 +63,7 @@ function wasi(mem, out) {
       let total = 0; const v = view();
       for (let i = 0; i < n; i++) {
         const p = v.getUint32(iovs + i * 8, true), len = v.getUint32(iovs + i * 8 + 4, true);
-        const chunk = bytes().slice(p, p + len);
+        const chunk = bytes().subarray(p, p + len);
         if (fd === 1 || fd === 2) out(fd, chunk);
         total += len;
       }
@@ -92,28 +92,34 @@ function wasi(mem, out) {
 
 /* one job at a time: a run that arrives while the compiler is still downloading waits for it */
 let chain = Promise.resolve();
+// Keep only the latest successful compiled module, not test results or instances.
+let cachedCode=null,cachedModule=null;
 self.onmessage = (ev) => { chain = chain.then(() => handle(ev)); };
 async function handle(ev) {
   const { code, warm } = ev.data;
   try {
-    if (warm) { try { await runClang(["clang++", "--version"], {}, { stdout: () => {}, stderr: () => {} }); } catch (e) {} postMessage({ t: "ready" }); return; }
+    if (warm) { try { await runClang(["clang++", "--version"], {}, { stdout: () => {}, stderr: () => {} }); postMessage({ t: "ready" }); } catch (e) { postMessage({t:"warm-error",error:String(e.message||e)}); } return; }
     postMessage({ t: "compile" });
     const t0 = performance.now();
     let log = "";
     const keep = (b) => { if (b) log += dec.decode(b, { stream: true }); };
-    let files;
+    let files, mod=null;
+    const cached=code===cachedCode&&!!cachedModule;
     try {
+      if(cached)mod=cachedModule;else {
       files = await runClang(["clang++", "-std=c++20", "-O2", "-fno-exceptions", "-Wno-unused-command-line-argument", "-I", "inc", "main.cc", "-o", "a.wasm"],
         { "main.cc": code, inc: { bits: { "stdc++.h": BITS } } }, { stdout: keep, stderr: keep });
+      mod=await WebAssembly.compile(files["a.wasm"]);cachedCode=code;cachedModule=mod;
+      }
     } catch (e) {
       postMessage({ t: "done", compile_error: (log || String(e.message || e)).replace(/\/tmp\/main-[0-9a-f]+\.o: /g, ""), compileMs: Math.round(performance.now() - t0) });
       return;
     }
     const compileMs = Math.round(performance.now() - t0);
-    postMessage({ t: "run", compileMs });
-    let stdout = "", stderr = "", inst = null;
-    const { shim, Exit } = wasi(() => inst.exports.memory, (fd, b) => { if (fd === 1) stdout += dec.decode(b); else stderr += dec.decode(b); });
-    const mod = await WebAssembly.compile(files["a.wasm"]);
+    postMessage({ t: "run", compileMs, cached });
+    let stdout = "", stderr = "", inst = null, outputBytes=0, limited=false;
+    const outDec=new TextDecoder(),errDec=new TextDecoder();
+    const { shim, Exit } = wasi(() => inst.exports.memory, (fd, b) => { outputBytes+=b.byteLength;if(outputBytes>2*1024*1024){limited=true;throw new Error("Output exceeded 2 MiB");}if (fd === 1) stdout += outDec.decode(b,{stream:true}); else stderr += errDec.decode(b,{stream:true}); });
     inst = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: shim });
     const t1 = performance.now();
     let exit = 0;
@@ -121,7 +127,8 @@ async function handle(ev) {
       if (e instanceof Exit) exit = e.code;
       else { stderr += (stderr ? "\n" : "") + "Runtime error: " + (e && e.message || e); exit = 134; }
     }
-    postMessage({ t: "done", stdout, stderr, exit, compileMs, runMs: Math.round(performance.now() - t1) });
+    stdout+=outDec.decode();stderr+=errDec.decode();
+    postMessage({ t: "done", stdout, stderr, exit, cached, outputLimited:limited, compileMs, runMs: Math.round(performance.now() - t1) });
   } catch (e) {
     postMessage({ t: "done", fatal: String(e && e.message || e) });
   }
