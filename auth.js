@@ -154,16 +154,15 @@
       mount.replaceChildren();id.renderButton(mount,{type:"standard",theme:"filled_black",size:"large",shape:"pill",text:verb==="Sign up"?"signup_with":"continue_with",logo_alignment:"left",width:Math.min(400,Math.max(200,Math.floor(mount.clientWidth)))});
       let optedOut=false;try{optedOut=sessionStorage.getItem("orbi-google-signed-out")==="1";}catch{}
       if(!oneTapShown&&!optedOut&&mode==="login"){oneTapShown=true;id.prompt();}
-    }catch(e){if(mount.isConnected)mount.replaceChildren(H("p",{class:"au-note"},"Google sign-in is unavailable. Use the same-tab option or email."));}
+    }catch(e){if(mount.isConnected)mount.replaceChildren(H("p",{class:"au-note"},"Google sign-in is unavailable. Please try again or use email."));}
   }
   function sso(verb) {
     const native=!!window.WBAndroid?.googleSignIn;
     let g;
     if(native||!sandboxRedirect){g=H("button",{type:"button",class:"au-sso",onclick:googleLogin});g.append(html(G),busy?"Waiting for Google…":verb+" with Google");g.disabled=busy;}
     else{g=H("div",{class:"au-google-mount"},H("span",{class:"au-note"},"Loading Google sign-in…"));requestAnimationFrame(()=>renderGoogle(g,verb));}
-    const redirect = sandboxRedirect && !native ? H("p", { class:"au-center" }, H("button", { type:"button", onclick:redirectLogin }, "Sign in with Google in this tab")) : null;
     const m = H("button", { type: "button", class: "au-sso", onclick: () => { info = "Microsoft sign-in is coming soon. Use Google or email for now."; err = ""; draw(); } }); m.append(html(MS), verb + " with Microsoft", H("span", { class: "au-coming" }, "Coming soon"));
-    return [g, redirect, m, H("div", { class: "au-or" }, "or with email")];
+    return [g, m, H("div", { class: "au-or" }, "or with email")];
   }
   const note = () => [err ? H("div", { class: "au-err", role: "alert" }, err) : null, info ? H("div", { class: "au-note" }, info) : null];
   const pri = (t, bt) => { const b = H("button", { class: "au-pri" }, busy ? bt : t); if (busy) b.disabled = true; return b; };
