@@ -39,6 +39,14 @@
 @media(min-width:1000px){.orbi-game-demo.orbi-public #demo-root{min-height:calc(100dvh - 150px)}}
 @media(max-width:999px){.orbi-game-demo.orbi-public .demo-app-footer{padding-bottom:20px}.orbi-game-demo.orbi-public #demo-root{min-height:calc(100dvh - 150px - 112px - var(--orb-mobile-bottom))}}
 
-.orbi-public .landing-orbit .tab:not(.on)::after{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-.orbi-public .landing-orbit .tab.on::after{opacity:1!important;visibility:visible!important}
+/* Selected-label motion is inherited from the dashboard-generated rules.
+   Use one document scrollport; reserve the scrollbar gutter and avoid dynamic
+   viewport-height units in horizontal sizing when mobile browser chrome moves. */
+html:has(body.orbi-public){overflow-y:scroll;overflow-x:clip;scrollbar-gutter:stable}
+body.orbi-public{width:100%;min-width:0;max-width:100%;overflow-x:clip;overflow-y:visible}
+@media(min-width:1000px){
+ .orbi-public{--landing-rail-space:max(220px,min(25vw,34svh))}
+ .orbi-public .landing-orbit{top:calc(50svh - min(34svh,22.5vw))!important;width:min(28vw,43svh)!important;height:min(68svh,45vw)!important}
+}
+
 .orbi-public .site-header,.orbi-public .demo-app-header{margin-top:max(env(safe-area-inset-top,0px),var(--sat,0px))}
