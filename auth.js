@@ -163,6 +163,7 @@
       note(), cont, again, H("p", { class: "au-center" }, "Can't find it? Check spam, or ", H("button", { type: "button", onclick: () => C().signOut().then(() => go("create")) }, "use a different email"), "."));
   }
   function draw() {
+    hideLoading();
     if (!root) { root = H("div", { class: "au" }); root.append(H("div", { class: "au-bg", "aria-hidden": "true" })); root.firstChild.innerHTML = backdrop(); root.append(H("main", { class: "au-main" })); doc.body.append(root); }
     const focus = doc.activeElement && root.contains(doc.activeElement) ? [...root.querySelectorAll("input")].indexOf(doc.activeElement) : -1;
     const card = H("div", { class: "au-card" + (mode === "create" ? " au-compact" : "") },
@@ -170,8 +171,27 @@
     root.lastChild.replaceChildren(card); rules();
     if (focus >= 0) { const i = root.querySelectorAll("input")[focus]; if (i) { i.focus(); i.setSelectionRange && i.type !== "email" && i.setSelectionRange(i.value.length, i.value.length); } }
   }
-  function splash() { root = H("div", { class: "au-splash" }, H("img", { class: "au-logo-s", src: "icons/icon-192.png", alt: "" })); doc.body.append(root); }
-  function open() { doc.documentElement.classList.remove("au-gate"); if (root) { root.remove(); root = null; } accountBtn(); }
+  // One shared, non-blocking-of-layout loader for auth and billing handoffs.
+  let loading=null;
+  const showLoading=(message="Signing in…")=>{
+    if(!loading){
+      const ring=H("div",{class:"orbi-loading-orbit","aria-hidden":"true"},
+        H("span",{class:"orbi-loading-ring"}),H("span",{class:"orbi-loading-ring inner"}),
+        H("span",{class:"orbi-loading-mark"},H("i"),H("i"),H("i")));
+      const copy=H("div",{class:"orbi-loading-copy"},H("strong",null,"OrbiTrading"),H("p",{class:"orbi-loading-label"},message));
+      loading=H("div",{class:"au-splash orbi-loading",role:"status","aria-live":"polite"},H("div",{class:"orbi-loading-content"},ring,copy));
+      doc.body.append(loading);
+    }
+    const label=loading.querySelector(".orbi-loading-label");if(label.textContent!==message)label.textContent=message;
+  };
+  const hideLoading=()=>{if(loading){loading.remove();loading=null;}};
+  window.OrbiLoading=Object.freeze({show:showLoading,hide:hideLoading});
+  function splash() { showLoading("Signing in…"); }
+  function open() {
+    doc.documentElement.classList.remove("au-gate"); if (root) { root.remove(); root = null; }
+    if(doc.documentElement.hasAttribute("data-orbi-paywall")&&C()?.on)showLoading("Checking your access…");else hideLoading();
+    accountBtn();
+  }
 
   /* ---------- account menu, the initial in the header ---------- */
   function accountBtn() {
@@ -215,6 +235,7 @@
     C().ready().then(() => {
       if (root) { root.remove(); root = null; }
       if (C().on) return open();
+      hideLoading();
       if (C().needsVerify()) mode = "verify";
       const url = new URL(location.href);
       if (sandboxRedirect && url.searchParams.get("auth") === "redirect" && url.searchParams.get("start_google") === "1") {

@@ -94,6 +94,7 @@ async function shell(req,env){
   const res=await env.ASSETS.fetch(req);
   if(!res.ok||!res.headers.get("content-type")?.includes("text/html"))return uncached(res);
   let html=await res.text();
+  html=html.replace(/<html\b/i,"<html data-orbi-paywall");
   for(const name of PREMIUM_SCRIPTS)html=html.replace('<script src="'+name+'"></script>',"");
   html=html.replace("</body>",'<script src="paywall.js"></script></body>');
   if(!html.includes('src="paywall.js"')||PREMIUM_SCRIPTS.some(n=>html.includes('src="'+n+'"')))deny(503,"Application shell unavailable");

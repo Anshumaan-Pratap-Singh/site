@@ -174,18 +174,21 @@
  function load(file){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=file;s.onload=res;s.onerror=()=>rej(Error("Protected content could not be loaded."));document.body.append(s);});}
  async function refresh(){
    if(busy||paymentOpen||!C()?.on)return;busy=true;
+   const initial=!opened&&!root.querySelector(".pw-screen");
+   if(initial)window.OrbiLoading?.show("Checking your access…");
    try{
      const state=await call("session");
      if(!state.active){if(opened){location.reload();return;}panel(state);return;}
      if(!opened){
        window.OrbiBilling=Object.freeze({manage:manageSubscription});
+       window.OrbiLoading?.show("Preparing your workspace…");
        root.replaceChildren();for(const file of files)await load(file);opened=true;
      }
    }catch(e){if(opened)location.reload();else panel(null,e.message);}
-   finally{busy=false;}
+   finally{busy=false;window.OrbiLoading?.hide();}
  }
  async function start(){
-   if(!C()){panel(null,"Authentication unavailable. Please refresh.");return;}
+   if(!C()){panel(null,"Authentication unavailable. Please refresh.");window.OrbiLoading?.hide();return;}
    await C().ready();
    const original=C().signOut.bind(C());
    C().signOut=async()=>{try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true});}catch{}return original();};
