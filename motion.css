@@ -171,3 +171,21 @@ html { scrollbar-gutter: stable; }
 }
 
 #root .app .firm-orbit-hub{top:var(--firm-hub-y,50%)}
+
+/* Real multi-axis firm card banking, synchronized with the projected orbit.
+   Perspective is local to each card; the renderer computes the shared
+   camera projection and depth order so the hub remains stationary. */
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
+ transform:translate(-50%,-50%) perspective(900px) scale(var(--firm-scale,1))
+ rotateZ(var(--firm-rz,0deg)) rotateY(var(--firm-ry,0deg)) rotateX(var(--firm-rx,0deg));
+ transform-origin:center center;
+ backface-visibility:hidden;
+ transition:border-color .2s ease;
+}
+#root .app .firm-orbit-hub{z-index:8}
+#root .app .firm-orbit-controls{z-index:24}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit]>.rd-card{
+ transform:translate(-50%,-50%) scale(var(--firm-scale,1));will-change:auto;
+ }
+}
