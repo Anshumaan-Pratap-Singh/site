@@ -16,8 +16,9 @@
   const S = (t, url) => ({ t, url });
 
   Object.assign(TIP_FIRMINFO.INFO, {
-    citsec: { checked: "25 Nov 2026",
+    citsec: { checked: "30 Nov 2026",
       programmes: [
+        { id: "qinv27", name: "Quant Invitational (EMEA)", who: "Students interested in quant trading and research; may be invite-only", deadlines: [{ l: "Applications", at: "2027-02-25T23:59:00+00:00" }], when: "London, mid-April 2027", apply: "Open; closes 25 Feb 2027 (date from a student tracker site).", url: "https://www.citadelsecurities.com/careers/students/" }, 
         { id: "disc27", name: "Discover Citadel Securities – EMEA (London)", who: "First- and second-year undergraduates in Europe graduating between Dec 2028 and Jun 2030",
           deadlines: [{ l: "Applications", at: "2027-01-29T23:59:00+00:00" }], when: "In person in London, end of March 2027 (two days)",
           apply: "Deadline 29 Jan 2027; selected attendees are told by 5 Feb 2027. Covers quant research, software engineering and trading.",
@@ -260,10 +261,10 @@
       topics: [{ name: "Probability and statistics", links: PROB }, why("QRT")],
       sources: [S("TARGETjobs: QRT 2027 internship", "https://targetjobs.co.uk/jobs/2027-internship-quantitative-research-241547")] },
 
-    point72: { checked: C,
+    point72: { checked: "30 Nov 2026",
       programmes: [
         { id: "sip27", name: "Point72 Academy Spring Insight Programme – UK", who: "First-year students on a three-year degree (or second-year on four years) at UK or EU universities",
-          when: "Five days in London, early April 2027; travel and lodging covered", apply: "Applications are reviewed after the deadline, not rolling; selected students hear by February 2027. GenAI is banned in the application.",
+          when: "Five days in London, early April 2027; travel and lodging covered", apply: "Closed 15 Nov 2026 (date from a student tracker site). Applications are reviewed after the deadline; selected students hear by February 2027.",
           url: "https://www.efinancialcareers.co.uk/jobs-UK-London-2027_Point72_Academy_Spring_Insight_Programme_-_UK.id24840936" },
         { id: "ai27", name: "Academy Investment Analyst Summer Internship – EMEA", who: "Penultimate-year students", when: "Eight weeks, summer 2027 (London or Dubai)", apply: "Apply online.",
           url: "https://job-boards.greenhouse.io/point72/jobs/8435134002" },
