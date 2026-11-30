@@ -143,9 +143,9 @@ function animateNavigation(tabs){
  state.active=active;state.x=x;state.y=y;
  halo.style.left=x+'%';halo.style.top=y+'%';halo.style.opacity='0';
  if(!prev||prev===active||reduced()||!halo.animate||!Number.isFinite(startY))return;
- const ellipseX=v=>(392-328*Math.sqrt(Math.max(0,1-((v*6.8-340)/340)**2)))/4;
+ const ellipseX=v=>58.484-(392-328*Math.sqrt(Math.max(0,1-((v*6.8-340)/340)**2)))/4;
  const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
- const curveY=v=>(36+160*(v/100)*(1-v/100))/112*railH/tabs.clientHeight*100;
+ const curveY=v=>(86.51-160*(v/100)*(1-v/100))/112*railH/tabs.clientHeight*100;
  const frames=Array.from({length:25},(_,i)=>{
    const q=i/24,xx=startX+(x-startX)*q,yy=startY+(y-startY)*q;
    const opacity=i===24?0:i===0?.45:Math.min(1,(1-q)*5);
