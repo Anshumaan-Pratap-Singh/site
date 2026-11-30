@@ -1,4 +1,11 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
+
+const raw=fs.readFileSync("card-preview.js","utf8"),tail=raw.slice(raw.lastIndexOf("})(")+3);
+const [recipes,aliases]=JSON.parse("["+tail.slice(0,tail.lastIndexOf(");"))+"]");
+const original=fs.readFileSync("src/tip_art.jsx.txt","utf8"),ids=[...original.matchAll(/\bS\.(\w+)\s*=/g)].map(m=>m[1]);
+assert.deepEqual(Object.keys(recipes).sort(),[...new Set(ids)].sort());
+assert.equal(new Set(Object.values(recipes).map(JSON.stringify)).size,ids.length);
+for(const id of Object.values(aliases))assert.ok(recipes[id],id);
 const {chromium,webkit}=require("playwright"),browserType=process.env.ORBI_BROWSER==="webkit"?webkit:chromium;
 (async()=>{const b=await browserType.launch({headless:true});try{
  const c=await b.newContext({viewport:{width:1194,height:748},serviceWorkers:"block"});

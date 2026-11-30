@@ -32,3 +32,26 @@
 @keyframes rv-rock{0%,100%{transform:rotate(0)}24%{transform:rotate(-7deg)}56%{transform:rotate(7deg)}82%{transform:rotate(0)}}
 @keyframes rv-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.orbi-revamp-svg *{animation:none!important}}
+
+.orbi-revamp-svg :is(.rv-inflate,.rv-fall,.rv-rise,.rv-target,.rv-tap,.rv-ripple,.rv-dial,.rv-needle,.rv-shape-a,.rv-shape-b,.rv-net,.rv-solid,.rv-change,.rv-reflect,.rv-tumble,.rv-memory,.rv-lid,.rv-block,.rv-stake,.rv-chain){animation-duration:6s;animation-timing-function:cubic-bezier(.3,.65,.25,1);animation-iteration-count:infinite;animation-delay:var(--delay,0s);animation-play-state:paused;transform-box:fill-box;transform-origin:center}
+.orbi-revamp-svg[data-running] :is(.rv-inflate,.rv-fall,.rv-rise,.rv-target,.rv-tap,.rv-ripple,.rv-dial,.rv-needle,.rv-shape-a,.rv-shape-b,.rv-net,.rv-solid,.rv-change,.rv-reflect,.rv-tumble,.rv-memory,.rv-lid,.rv-block,.rv-stake,.rv-chain){animation-play-state:running}
+.orbi-revamp-svg .rv-inflate{animation-name:rv-inflate;transform-origin:center bottom}.orbi-revamp-svg .rv-fall{animation-name:rv-fall}.orbi-revamp-svg .rv-rise{animation-name:rv-rise}.orbi-revamp-svg .rv-target{animation-name:rv-target;fill:none}.orbi-revamp-svg .rv-tap{animation-name:rv-tap}.orbi-revamp-svg .rv-ripple{animation-name:rv-ripple}.orbi-revamp-svg .rv-dial{animation-name:rv-dial;transform-box:view-box;transform-origin:180px 74px}.orbi-revamp-svg .rv-needle{animation-name:rv-dial;transform-box:view-box}.orbi-revamp-svg .rv-shape-a{animation-name:rv-shape-a}.orbi-revamp-svg .rv-shape-b{animation-name:rv-shape-b}.orbi-revamp-svg .rv-net{animation-name:rv-net}.orbi-revamp-svg .rv-solid{animation-name:rv-solid}.orbi-revamp-svg .rv-change{animation-name:rv-change;transform-box:view-box}.orbi-revamp-svg .rv-reflect{animation-name:rv-reflect;transform-origin:right center}.orbi-revamp-svg .rv-tumble{animation-name:rv-tumble;transform-box:view-box}.orbi-revamp-svg .rv-memory{animation-name:rv-memory}.orbi-revamp-svg .rv-lid{animation-name:rv-lid;transform-origin:left center}.orbi-revamp-svg .rv-block{animation-name:rv-block}.orbi-revamp-svg .rv-stake{animation-name:rv-stake;transform-origin:left center}.orbi-revamp-svg .rv-chain{animation-name:rv-chain}
+@keyframes rv-inflate{0%,100%{transform:scale(.8)}65%,85%{transform:scale(1.15)}}
+@keyframes rv-fall{0%,100%{transform:translateY(0);opacity:1}65%{transform:translateY(66px);opacity:1}78%,88%{transform:translateY(66px);opacity:0}}
+@keyframes rv-rise{0%,100%{transform:translateY(0);opacity:0}45%{transform:translateY(0);opacity:1}66%{transform:translateY(-20px);opacity:1}75%{opacity:0}}
+@keyframes rv-target{0%,100%{opacity:.25}40%,80%{opacity:1;stroke-width:2}}
+@keyframes rv-tap{0%,100%{transform:scale(1)}15%,30%,45%{transform:scale(.92)}22%,37%,52%{transform:scale(1)}}
+@keyframes rv-ripple{0%,100%{opacity:0;transform:scale(.65)}16%{opacity:.8;transform:scale(.85)}40%{opacity:0;transform:scale(1.25)}}
+@keyframes rv-dial{0%,100%{transform:rotate(0)}35%{transform:rotate(260deg)}65%,85%{transform:rotate(380deg)}}
+@keyframes rv-shape-a{0%,100%{opacity:1;transform:scale(1)}45%,75%{opacity:0;transform:scale(.75)}}
+@keyframes rv-shape-b{0%,100%{opacity:0;transform:scale(.75) rotate(30deg)}45%,75%{opacity:1;transform:scale(1) rotate(0)}}
+@keyframes rv-net{0%,100%{opacity:1}45%,80%{opacity:.4;transform:scale(.9)}}
+@keyframes rv-solid{0%,100%{opacity:.4;transform:rotate(-8deg)}50%,80%{opacity:1;transform:rotate(8deg)}}
+@keyframes rv-change{0%,100%{transform:rotate(0)}45%,80%{transform:rotate(90deg)}}
+@keyframes rv-reflect{0%,100%{transform:scaleX(1)}35%{transform:scaleX(.1)}65%{transform:scaleX(1)}}
+@keyframes rv-tumble{0%,100%{transform:rotate(0)}22%{transform:translateY(-12px) rotate(100deg)}50%,80%{transform:rotate(360deg)}}
+@keyframes rv-memory{0%,30%,100%{opacity:1}48%,80%{opacity:0}}
+@keyframes rv-lid{0%,100%{transform:rotate(0)}35%,65%{transform:rotate(-40deg)}}
+@keyframes rv-block{0%,100%{transform:translate(0)}35%{transform:translate(0,-22px)}65%{transform:translate(0,0)}}
+@keyframes rv-stake{0%,100%{transform:scaleX(1)}40%{transform:scaleX(2.3)}75%{transform:scaleX(1)}}
+@keyframes rv-chain{0%,100%{transform:translateX(0)}25%{transform:translateX(110px)}55%,80%{transform:translateX(220px)}}
