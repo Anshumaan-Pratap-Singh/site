@@ -66,7 +66,8 @@ function preparePage(type,url){
 }
 let activePage=initial;
 function setLinks(){
- for(const [a,hash] of sectionNames)a.setAttribute("href",current==="landing"?hash:landingURL.href+hash);
+ const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
+ for(const [a,hash] of sectionNames)a.setAttribute("href",base.href+hash);
 }
 function enter(page){
  if(reduced())return;
@@ -93,8 +94,9 @@ async function navigate(url,push=true,selected=null){
   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
   document.title=page.title;
   for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
-  current=type;activePage=page;setLinks();
+  current=type;activePage=page;
   if(push)history.pushState(null,"",url.href);
+  setLinks();
   if(current==="demo")window.OrbiDemo.mount();
   else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
   scrollToSection(url);enter(page);switching=false;queue();
