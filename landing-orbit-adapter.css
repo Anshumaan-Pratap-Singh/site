@@ -53,4 +53,4 @@ body.orbi-public{width:100%;min-width:0;max-width:100%;overflow-x:clip;overflow-
 
 /* The same-document public shell retains its actual rail; only the new
    content receives the dashboard-style entrance. Do not replay page-wide fallback. */
-html[data-orbi-route-fallback] body.orbi-public[data-orbi-shared-shell]{animation:none}
+html[data-orbi-route-fallback]:not([data-orbi-route-leaving]) body.orbi-public[data-orbi-shared-shell]{animation:none}
