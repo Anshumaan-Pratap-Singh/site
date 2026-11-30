@@ -173,7 +173,9 @@ function libraryInset(){
  const view=document.querySelector('#root .app>.view:not(:has(>.hero))');
  if(!view||innerWidth<1000)return;
  const buttons=[...document.querySelectorAll('#root .app>.top .tabs .tab')];
- const right=Math.max(0,...buttons.map(b=>{const r=b.getBoundingClientRect(),p=getComputedStyle(b,'::after');return r.right+(parseFloat(p.width)||0)+(parseFloat(p.paddingLeft)||0)+(parseFloat(p.paddingRight)||0)}));
+ // Reserve the same maximum label envelope, regardless of which tab is selected.
+ const labelWidth=innerWidth<=1220?75:Math.max(74,Math.min(innerWidth*.08,112));
+ const right=Math.max(0,...buttons.map(b=>b.getBoundingClientRect().right+labelWidth+24));
  const track=document.querySelector('#root .app>.top .tabs').getBoundingClientRect();
  const trackEnd=track.left+track.width*.72;
  const inset=Math.max(0,Math.ceil(Math.max(right,trackEnd)-view.getBoundingClientRect().left+16));
@@ -270,11 +272,30 @@ function observeLibraryOrbit(){
  if(map)queueLibraryOrbit();
 }
 window.addEventListener('resize',queueLibraryOrbit);
+ document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('.orb-lesson-topics'))queueLibraryOrbit()},{capture:true,passive:true});
 
 /* Keep the original eight tabs on the horizontal orbital rail. */
 const mobileNames=['Home','Trading','Coding','Lessons','Trainers','Games','Firms','Glossary'];
+let dockApp=null,dockTabs=null;
+function reserveDock(){
+ if(!dockApp||!dockTabs)return;
+ if(innerWidth>=1000){dockApp.style.removeProperty('--orb-nav-reservation');return}
+ const shell=dockApp.getBoundingClientRect(),rail=dockTabs.getBoundingClientRect();
+ if(!rail.height||!shell.height)return;
+ const reserve=Math.ceil(Math.max(rail.height,shell.bottom-rail.top)+14)+'px';
+ if(dockApp.style.getPropertyValue('--orb-nav-reservation')!==reserve)dockApp.style.setProperty('--orb-nav-reservation',reserve);
+}
+const dockObserver=new ResizeObserver(reserveDock);
+window.addEventListener('resize',reserveDock,{passive:true});
+window.visualViewport?.addEventListener('resize',reserveDock,{passive:true});
 function mobileDock(){
- const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
+ const tabs=document.querySelector('#root .app>.top .tabs'),app=tabs?.closest('.app');
+ if(tabs!==dockTabs||app!==dockApp){
+  dockObserver.disconnect();dockApp=app;dockTabs=tabs;
+  if(app&&tabs){dockObserver.observe(app);dockObserver.observe(tabs)}
+ }
+ if(!tabs)return;
+ reserveDock();
  [...tabs.querySelectorAll('.tab')].forEach((b,i)=>{if(b.dataset.mobileLabel!==mobileNames[i])b.dataset.mobileLabel=mobileNames[i]});
 }
 let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();glossary();question();dashboard();scrollShell();observeRightStack();prepareDashboard();libraryInset();observeLibraryOrbit()}
