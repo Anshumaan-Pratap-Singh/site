@@ -104,7 +104,7 @@ Draft pages are under legal/terms/, legal/privacy/ and legal/subscriptions/; the
 
 ### Launch eligibility and trader details
 
-The draft legal pages identify the individual trader and business support email. The commercial launch is UK-only, age 18+. Implement proportionate age and UK residency/billing eligibility checks and assess the likelihood of access by children under the ICO Children's Code; a terms-only age statement does not establish compliance. The full geographical address remains pending explicit publication approval because the room identifier is needed for postal delivery. Do not place residential details in the repository until approved. LEGAL_READY remains false; checkout consent recording and durable confirmation are also outstanding.
+The draft legal pages identify the individual trader and business support email. The commercial launch is UK-only, age 18+. Implement proportionate age and UK residency/billing eligibility checks and assess the likelihood of access by children under the ICO Children's Code; a terms-only age statement does not establish compliance. The full geographical address has been approved for publication by the owner and is included in the draft policies. LEGAL_READY remains false; checkout consent recording and durable confirmation are also outstanding.
 
 ### Checkout consent and trader address
 
