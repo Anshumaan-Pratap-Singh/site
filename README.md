@@ -179,3 +179,5 @@ The build generates `/demo/games.js` from the live React, math, shared game UI, 
 The primary dark-mode brand accent is `#6AA5FF`, sampled from the market-game timer ring. Light mode uses a consistent deeper blue (`#4C75B2`); game-specific semantic colours remain distinct.
 
 Authentication chart and mesh use theme-aware accent-derived colours; light mode no longer inverts the dark artwork. All primary light-mode controls share the same accent.
+
+The public landing navigator is generated from dashboard orbital CSS and shared icon/halo animation functions at build time. It retains the desktop side arc and mobile bottom dock with five public destinations. Only landing layout offsets and five-node positioning are adapted; protected app data and runtime are not included.
