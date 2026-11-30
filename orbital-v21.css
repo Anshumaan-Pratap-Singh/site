@@ -3039,3 +3039,88 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   grid-column:1/-1!important;grid-row:2!important;
  }
 }
+
+/* One geometry contract for all six library homes. A list's row count
+   must never affect its hub size, column or centre. */
+#root .app>.view.orb-lessons-home{
+ gap:12px!important;scrollbar-gutter:stable!important;
+}
+#root .app>.view.orb-lessons-home>.orb-lessons-tools{
+ box-sizing:border-box;flex:0 0 auto!important;height:64px;min-height:64px;
+ align-items:center!important;align-content:center!important;
+}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+ box-sizing:border-box;grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr)!important;
+ gap:clamp(20px,5vw,80px)!important;padding:8px 5px 12px!important;
+}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{
+ width:100%!important;max-width:380px!important;height:auto!important;
+ aspect-ratio:1!important;margin:0!important;justify-self:center!important;
+}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-connectors{pointer-events:none!important}
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{
+ min-width:0;min-height:0;box-sizing:border-box;
+}
+#root .app>.view.orb-lessons-home:has(.orb-runner-settings input)>.orb-lessons-tools{
+ height:auto;min-height:64px;
+}
+@media(min-width:1000px){
+ #root .app>.view.orb-lessons-home{
+  padding-top:4px!important;padding-bottom:14px!important;overflow-y:auto!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+  flex:1 1 0!important;min-height:340px!important;grid-template-rows:minmax(0,1fr)!important;
+  align-content:stretch!important;align-items:center!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{
+  max-width:min(380px,calc(100dvh - 240px))!important;align-self:center!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{
+  align-self:center!important;max-height:100%!important;overflow-y:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;
+ }
+ #root .app>.view.orb-lessons-home:has(.orb-runner-settings input)>.orb-lesson-orbit{
+  flex:1 0 auto!important;min-height:max(340px,calc(100dvh - 240px))!important;
+ }
+}
+@media(max-width:999px){
+ /* The app has one scrollport above the fixed rail, including Android's
+    native bottom inset. The measured reservation overrides the fallback. */
+ #root .app{
+  height:100%!important;max-height:100%!important;min-height:0!important;
+  padding-bottom:var(--orb-nav-reservation,calc(var(--orb-arc-height) + var(--orb-mobile-bottom) + 14px))!important;
+ }
+ #root .app>.top .tabs{--orb-arc-height:inherit}
+ #root .app>.view,#root .app>.view:not(:has(>.hero)),#root .app>.view:has(>.hero){
+  flex:1 1 0px!important;height:0!important;min-height:0!important;max-height:none!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  padding-bottom:24px!important;scroll-padding-bottom:24px!important;
+ }
+ #root .app>.view.orb-lessons-home{scrollbar-gutter:auto!important}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+  flex:0 0 auto!important;min-height:0!important;height:auto!important;
+  align-content:start!important;align-items:start!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{
+  align-self:start!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{
+  height:auto!important;max-height:none!important;grid-template-rows:none!important;overflow:visible!important;
+ }
+}
+@media(min-width:700px) and (max-width:999px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+  grid-template-rows:auto!important;gap:34px!important;padding:8px 5px 12px!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{max-width:330px!important}
+}
+@media(max-width:699px){
+ #root .app>.view.orb-lessons-home>.orb-lessons-tools{height:84px;min-height:84px;align-content:start!important}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+  grid-template-columns:minmax(0,1fr)!important;grid-template-rows:max-content max-content!important;
+  gap:26px!important;padding:12px 2px 16px!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{
+  width:min(76vw,270px)!important;max-width:100%!important;
+ }
+}
