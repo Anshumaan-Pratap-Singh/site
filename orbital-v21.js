@@ -288,14 +288,17 @@ new MutationObserver(schedule).observe(document.getElementById('root'),{childLis
 "use strict";
 const root=document.getElementById("root");if(!root)return;
 let enabled=false,offset=0,host=null,stage=null,controls=null,frame=0,signature="";
+let motionFrame=0,geometry=null,phase=-Math.PI/2,lastTick=0,paused=false,holdUntil=0;
 const cardSelector=":scope > .rd-card";
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
 const button=(cls,txt,label)=>{const b=make("button",cls,txt);b.type="button";if(label)b.setAttribute("aria-label",label);return b};
+function stopMotion(){cancelAnimationFrame(motionFrame);motionFrame=0;geometry=null;lastTick=0}
 function clearCards(grid){
+ stopMotion();
  if(!grid)return;
  grid.removeAttribute("data-firm-orbit");
- grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w")});
+ grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w");c.style.removeProperty("--firm-scale");c.style.removeProperty("--firm-depth");c.style.removeProperty("--firm-alpha")});
  grid.style.removeProperty("--firm-stage-height");
 }
 function teardown(){
@@ -307,8 +310,8 @@ function layout(){
  if(!stage||!enabled)return;
  const cards=[...stage.querySelectorAll(cardSelector)],n=cards.length;
  const width=stage.clientWidth;if(!width||!n)return;
- const wide=width>=780,medium=width>=500,slots=Math.min(n,wide?5:medium?3:2);
- const w=Math.min(wide?Math.floor(width*.285):medium?Math.floor(width*.45):Math.floor(width*.82),350);
+ const wide=width>=780,medium=width>=500,slots=Math.min(n,wide?5:medium?3:1);
+ const w=Math.min(wide?Math.floor(width*.26):medium?Math.floor(width*.39):Math.floor(width*.72),350);
  offset=((offset%n)+n)%n;
  const sig=[width,offset,n,slots,...cards.map(c=>c.querySelector("h3")?.textContent||c.textContent.slice(0,80))].join("|");
  if(sig===signature&&cards.every(c=>c.hasAttribute("data-orbit-visible")))return;signature=sig;
@@ -318,37 +321,60 @@ function layout(){
  const visible=Array.from({length:slots},(_,i)=>cards[(offset+i)%n]);
  for(const c of visible)c.setAttribute("data-orbit-visible","true");
  const h=Math.max(190,...cards.map(c=>c.offsetHeight)),hub=wide?150:medium?112:100;
- const height=wide?Math.ceil(3*h+hub+64):Math.ceil(2*h+hub+132);
+ const height=wide?Math.ceil(3.2*h+hub+64):Math.ceil(2.4*h+hub+132);
  stage.style.setProperty("--firm-stage-height",height+"px");
  const cx=width/2,cy=height/2;
- const positions=wide?[[cx,h/2+12],[width-w/2-12,cy-h*.36],[width-w/2-12,height-h/2-12],[w/2+12,height-h/2-12],[w/2+12,cy-h*.36]]:
- medium?[[cx,h/2+12],[width-w/2-8,height-h/2-12],[w/2+8,height-h/2-12]]:
- [[cx,h/2+12],[cx,height-h/2-12]];
  const decor=stage.querySelector(":scope > .firm-orbit-decor");
  decor.style.setProperty("--firm-hub-size",hub+"px");
  const svg=decor.querySelector("svg");svg.setAttribute("viewBox","0 0 "+width+" "+height);
  const ns="http://www.w3.org/2000/svg",shape=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
- const rx=Math.max(35,(width-w)/2-9),ry=Math.max(35,(height-h)/2-12);
- const paths=[shape("ellipse",{cx,cy,rx,ry,fill:"none",stroke:"currentColor","stroke-opacity":".40"}),shape("ellipse",{cx,cy,rx:rx*.78,ry:ry*.78,fill:"none",stroke:"currentColor","stroke-opacity":".24","stroke-dasharray":"4 8"})];
- visible.forEach((c,i)=>{
-  const [x,y]=positions[i];c.style.setProperty("--firm-x",x+"px");c.style.setProperty("--firm-y",y+"px");
-  paths.push(shape("path",{d:"M"+cx+" "+cy+" L"+x+" "+y,stroke:"currentColor","stroke-opacity":".25",fill:"none"}));
- });
+ const rx=Math.max(22,(width-w)/2-12),ry=Math.max(45,(height-h)/2-24);
+ const paths=[shape("ellipse",{cx,cy,rx,ry,fill:"none",stroke:"currentColor","stroke-opacity":".34"}),shape("ellipse",{cx,cy,rx:rx*.84,ry:ry*.84,fill:"none",stroke:"currentColor","stroke-opacity":".18","stroke-dasharray":"3 7"})];
  svg.replaceChildren(...paths);
+ geometry={visible,cx,cy,rx,ry};
+ decor.querySelector(".firm-orbit-count").textContent=String(n);
+ paintOrbit();
+ if(!motionFrame)motionFrame=requestAnimationFrame(tickOrbit);
  const status=decor.querySelector(".firm-orbit-status");status.textContent=slots+" of "+n+" firms · "+(offset+1)+"/"+n;
- decor.querySelectorAll("button").forEach(b=>b.disabled=n<=slots);
+ decor.querySelectorAll("button:not(.firm-orbit-pause)").forEach(b=>b.disabled=n<=slots);
+}
+function paintOrbit(){
+ if(!geometry)return;
+ const {visible,cx,cy,rx,ry}=geometry;
+ visible.forEach((card,i)=>{
+  const theta=phase+i*Math.PI*2/visible.length,depth=Math.sin(theta);
+  const scale=.88+.12*depth;
+  // Orthographic projection of a tilted orbital plane; cards face the viewer.
+  const x=cx+rx*Math.cos(theta),y=cy+ry*depth;
+  card.style.setProperty("--firm-x",x.toFixed(2)+"px");
+  card.style.setProperty("--firm-y",y.toFixed(2)+"px");
+  card.style.setProperty("--firm-scale",scale.toFixed(3));
+  card.style.setProperty("--firm-depth",String(depth<0?2:6+Math.round(depth*8)));
+  card.style.setProperty("--firm-alpha",String(.86+.14*(depth+1)/2));
+ });
+}
+function tickOrbit(now){
+ motionFrame=0;
+ if(!stage?.isConnected||!enabled||!geometry){stopMotion();return}
+ const dt=lastTick?Math.min(50,now-lastTick):0;lastTick=now;
+ if(!paused&&!reduced()&&!document.hidden&&now>holdUntil&&!stage.querySelector(".rd-card:focus-within")&&!stage.querySelector(".rd-card:hover")){
+  phase=(phase+dt*Math.PI*2/42000)%(Math.PI*2);paintOrbit();
+ }
+ motionFrame=requestAnimationFrame(tickOrbit);
 }
 function install(grid){
- stage=grid;signature="";
+ stage=grid;signature="";paused=false;
  const d=make("div","firm-orbit-decor");d.setAttribute("aria-label","Firm orbit controls");
  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("aria-hidden","true");d.append(svg);
- const hub=make("div","firm-orbit-hub");hub.append(make("span","firm-orbit-mark","▂▅▇"),make("b","","Trading Firms"));d.append(hub);
+ const hub=make("div","firm-orbit-hub");hub.append(make("span","firm-orbit-mark"),make("b","firm-orbit-count","0"),make("span","firm-orbit-label","Trading firms"));d.append(hub);
  const nav=make("div","firm-orbit-controls");
  const prev=button("firm-orbit-arrow","‹","Previous firms"),next=button("firm-orbit-arrow","›","Next firms");
  const status=make("span","firm-orbit-status");status.setAttribute("aria-live","polite");
- const move=dir=>{offset+=dir;signature="";layout()};
+ const pause=button("firm-orbit-arrow firm-orbit-pause","Ⅱ","Pause orbit");pause.setAttribute("aria-pressed","false");
+ pause.onclick=()=>{paused=!paused;pause.textContent=paused?"▶":"Ⅱ";pause.setAttribute("aria-label",paused?"Resume orbit":"Pause orbit");pause.setAttribute("aria-pressed",String(paused))};
+ const move=dir=>{offset+=dir;holdUntil=performance.now()+1200;signature="";layout()};
  prev.onclick=()=>move(-1);next.onclick=()=>move(1);
- nav.append(prev,status,next);d.append(nav);grid.append(d);
+ nav.append(prev,status,next,pause);d.append(nav);grid.append(d);
 }
 function refresh(){
  frame=0;
@@ -372,6 +398,7 @@ function refresh(){
  if(!grid.querySelector(":scope > .firm-orbit-decor"))install(grid);
  layout();
 }
+root.addEventListener("pointerdown",e=>{if(stage?.contains(e.target)&&e.target.closest(".rd-card"))holdUntil=performance.now()+5000},true);
 new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
 window.addEventListener("resize",()=>{signature="";schedule()});
 schedule();
