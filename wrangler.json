@@ -11,7 +11,8 @@
   "main": "worker/billing.mjs",
   "vars": {
     "PAYWALL_MODE": "off",
-    "STRIPE_MODE": "live"
+    "STRIPE_MODE": "live",
+    "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr"
   },
   "d1_databases": [
     {
