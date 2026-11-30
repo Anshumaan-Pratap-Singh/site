@@ -1,6 +1,6 @@
 /* Single OrbiTrading wordmark, using the existing Android app icon.
    Keep layout containers intact; only the brand artwork is shared. */
-:root{--orbi-wordmark-size:21px;--orbi-mark-width:32px;--orbi-mark-height:32px;--orbi-mark-gap:10px;--orbi-mark-color:var(--accent,#6aa5ff);--orbi-mark-art:url("icons/icon-source.svg") center/contain no-repeat}
+:root{--orbi-wordmark-size:21px;--orbi-mark-width:32px;--orbi-mark-height:32px;--orbi-mark-gap:10px;--orbi-mark-color:var(--accent,#6aa5ff);--orbi-mark-art:url("icons/icon-192.png") center/contain no-repeat}
 .orbi-public :is(.site-header,.site-footer) .brand,.orbi-public .demo-app-header .demo-logo,#root .app>.top .brand .logo,.au .au-brand-copy b{
  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
  font-size:var(--orbi-wordmark-size)!important;font-weight:700!important;letter-spacing:-.045em!important;line-height:1.2!important;white-space:nowrap!important;color:var(--text)!important;text-decoration:none!important;
