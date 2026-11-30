@@ -1,0 +1,44 @@
+const assert=require("node:assert/strict"),fs=require("node:fs");
+const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
+const origin="http://127.0.0.1:8765";
+const games=["trading","dice","events","etf","cards","board","fermi","hilo","oddsbet","cardmarket","superday"];
+const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook","bto","likelihood","intervals","prob","taskswitch","conflict","pincode","cube","codematch","gridrecall","intercept","holdfire","signal","boxsearch","dial","trust","hidden","pattern","target","pump","skyline","mystery","sweet","shapeshift","keypress","easyhard","decks","lengths","change","numreason","diagram","inductive"];
+(async()=>{
+ const browser=await browserType.launch({headless:true});
+ try{
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width:1024,height:768}});
+ for(const file of ["auth.js","cloud.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
+ // Local-only test hook exposes the registries, never present in the deployed bundle.
+ const bundle=fs.readFileSync("_site/app-orbital-v21.js","utf8");
+ const marker='(0,d6.createRoot)(document.getElementById("root"))';
+ assert.ok(bundle.includes(marker));
+ await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:bundle.replace(marker,'window.__orbiTestRegistry={games:_n.map(g=>g.id),trainers:Object.keys(TIP_TRAINERS.DEFS)};'+marker)}));
+ const p=await context.newPage();let errors=[];
+ p.on("pageerror",e=>errors.push(e.message));
+ await p.goto(origin+"/games/",{waitUntil:"domcontentloaded"});
+ await p.waitForFunction(()=>window.__orbiTestRegistry);
+ const registry=await p.evaluate(()=>window.__orbiTestRegistry);
+ assert.deepEqual([...new Set(registry.games)].sort(),[...games].sort());
+ assert.deepEqual(registry.trainers.sort(),[...trainers].sort());
+ const all=[...games.map(id=>["games",id]),...trainers.map(id=>["trainers",id])];
+ const results=[];
+ for(const [type,id] of all){
+   errors=[];
+   await p.evaluate(({type,id})=>{window.OrbiRoute.hash=type+"-"+id},{type,id});
+   await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
+   await p.locator(".tip-setup .tip-go").click();
+   await p.locator(".playing-view").waitFor({timeout:12000});
+   await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
+   await p.waitForTimeout(180);
+   assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
+   assert.deepEqual(errors,[],type+"/"+id);
+   if(id==="dial"){
+     const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");
+   }
+   await p.locator(".playing-view .hud-l button").first().click();
+   await p.locator(".tip-setup").waitFor();
+   results.push(type+"/"+id);console.log("Started and exited",type,id);
+ }
+ console.log("Verified start and exit across "+results.length+" game/trainer definitions");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});
