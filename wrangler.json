@@ -11,14 +11,41 @@
   "main": "worker/billing.mjs",
   "vars": {
     "PAYWALL_MODE": "off",
-    "STRIPE_MODE": "test"
+    "STRIPE_MODE": "live"
   },
   "d1_databases": [
     {
       "binding": "BILLING_DB",
-      "database_name": "orbitrading-billing",
-      "database_id": "d8ac834c-815f-45b9-924f-21e35df4f0cc"
+      "database_name": "orbitrading-billing-live",
+      "database_id": "67fb9cdb-4c5e-498e-a7f8-4f4523cdff24"
     }
   ],
-  "keep_vars": true
+  "keep_vars": true,
+  "env": {
+    "sandbox": {
+      "name": "orbitrading-paywall-test",
+      "main": "worker/billing.mjs",
+      "workers_dev": true,
+      "keep_vars": true,
+      "assets": {
+        "directory": "./_site",
+        "html_handling": "force-trailing-slash",
+        "not_found_handling": "404-page",
+        "binding": "ASSETS",
+        "run_worker_first": true
+      },
+      "vars": {
+        "PAYWALL_MODE": "enforced",
+        "STRIPE_MODE": "test",
+        "STRIPE_PRICE_ID": "price_1UhNQW37vDDIhHvRJbLQcCpf"
+      },
+      "d1_databases": [
+        {
+          "binding": "BILLING_DB",
+          "database_name": "orbitrading-billing",
+          "database_id": "d8ac834c-815f-45b9-924f-21e35df4f0cc"
+        }
+      ]
+    }
+  }
 }

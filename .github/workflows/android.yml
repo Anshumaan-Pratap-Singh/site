@@ -22,6 +22,8 @@ concurrency:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    env:
+      ORBI_REMOTE_ANDROID: ${{ vars.ORBI_REMOTE_ANDROID || 'false' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -101,8 +103,14 @@ jobs:
       - name: Pack the site into the app
         run: |
           D=android/app/src/main/assets/site
-          node scripts/build-pages.cjs "$D"
-          ls "$D"
+          if [ "$ORBI_REMOTE_ANDROID" = true ]; then
+            rm -rf "$D"
+            mkdir -p "$D"
+            echo "Remote paywall build: no premium files packaged"
+          else
+            node scripts/build-pages.cjs "$D"
+            ls "$D"
+          fi
 
       - name: Build installable debug APK when signing secrets are unavailable
         if: steps.keys.outputs.ok != 'true'
@@ -138,6 +146,9 @@ jobs:
           TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
           test -s "$APK"
           unzip -tq "$APK"
+          if [ "$ORBI_REMOTE_ANDROID" = true ]; then
+            if unzip -l "$APK" | grep -E "assets/site/(data/|app-orbital-v21\.js|pyodide/|clang/)"; then echo "::error::Premium content packaged in remote APK"; exit 1; fi
+          fi
           "$TOOLS/apksigner" verify --verbose --print-certs --min-sdk-version 24 "$APK" | tee apk-signature.txt
           "$TOOLS/zipalign" -c 4 "$APK"
           "$TOOLS/aapt" dump badging "$APK" | tee apk-metadata.txt
@@ -178,7 +189,9 @@ jobs:
           TAG: ${{ steps.v.outputs.tag }}
           SIGNED: ${{ steps.keys.outputs.ok }}
         run: |
-          NOTES="Automatic OrbiTrading Android build for commit $GITHUB_SHA. Includes the same site assets as this commit. Internet is required for sign-in and cloud sync."
+          NOTES="Automatic OrbiTrading Android build for commit $GITHUB_SHA. Internet is required for sign-in and cloud sync."
+          if [ "$ORBI_REMOTE_ANDROID" = true ]; then NOTES="$NOTES Remote paywall mode; no premium content is packaged."; else NOTES="$NOTES Contains bundled practice content for the pre-paywall version."; fi
+          NOTES="$NOTES"
           FLAGS=()
           if [ "$SIGNED" = true ]; then
             APK="orbitrading-$V.apk"

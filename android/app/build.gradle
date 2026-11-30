@@ -7,12 +7,14 @@ def vName = System.getenv("VERSION_NAME") ?: "1.0"
 android {
     namespace "com.anshumaan.tradingpractice"
     compileSdk 34
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId "com.anshumaan.tradingpractice"
         minSdk 24
         targetSdk 34
         versionCode vCode
         versionName vName
+        buildConfigField 'boolean', 'REMOTE_PAYWALL', (System.getenv('ORBI_REMOTE_ANDROID') == 'true' ? 'true' : 'false')
     }
     signingConfigs {
         release {

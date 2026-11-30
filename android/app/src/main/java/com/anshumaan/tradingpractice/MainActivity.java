@@ -47,7 +47,8 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final String START = "https://" + HOST + "/assets/index.html";
+    private static final String PAYWALL_HOST = "trading-practice.amsmzk07.workers.dev";
+    private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/" : "https://" + HOST + "/assets/index.html";
     private static final int REQ_FILES = 1, REQ_SAVE = 2;
 
     private WebView web;
@@ -84,7 +85,8 @@ public class MainActivity extends Activity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if (HOST.equals(u.getHost())) return false;
+                if ("https".equals(u.getScheme()) && (BuildConfig.REMOTE_PAYWALL ? PAYWALL_HOST.equals(u.getHost()) : HOST.equals(u.getHost()))) return false;
+                if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme()) && !"mailto".equals(u.getScheme())) return true;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* nothing to open it with */ }
                 return true;
             }
