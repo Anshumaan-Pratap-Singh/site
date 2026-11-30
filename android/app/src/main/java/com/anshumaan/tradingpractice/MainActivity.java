@@ -31,6 +31,9 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
 import java.util.concurrent.Executors;
 import androidx.webkit.WebViewAssetLoader;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
 
 import java.io.File;
 import java.io.IOException;
@@ -47,7 +50,8 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final String PAYWALL_HOST = "trading-practice.amsmzk07.workers.dev";
+    private static final String PAYWALL_HOST = BuildConfig.PAYWALL_HOST;
+    private static final String REMOTE_ORIGIN = "https://" + PAYWALL_HOST;
     private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/" : "https://" + HOST + "/assets/index.html";
     private static final int REQ_FILES = 1, REQ_SAVE = 2;
 
@@ -76,20 +80,34 @@ public class MainActivity extends Activity {
                 .addPathHandler("/assets/", new AssetHandler())
                 .build();
 
+        web.setBackgroundColor(android.graphics.Color.rgb(23,24,32));
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+                if (BuildConfig.REMOTE_PAYWALL) return null;
                 return loader.shouldInterceptRequest(req.getUrl());
             }
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
-                if ("https".equals(u.getScheme()) && (BuildConfig.REMOTE_PAYWALL ? PAYWALL_HOST.equals(u.getHost()) : HOST.equals(u.getHost()))) return false;
+                // Stripe uses cross-origin frames; never give them a native bridge or launch them as top-level pages.
+                if (BuildConfig.REMOTE_PAYWALL && !req.isForMainFrame()) return !"https".equals(u.getScheme());
+                if (BuildConfig.REMOTE_PAYWALL ? trusted(u, PAYWALL_HOST) : trusted(u, HOST)) return false;
                 if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme()) && !"mailto".equals(u.getScheme())) return true;
                 try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (ActivityNotFoundException e) { /* nothing to open it with */ }
                 return true;
             }
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (BuildConfig.REMOTE_PAYWALL && !trusted(Uri.parse(url), PAYWALL_HOST)) {
+                    view.stopLoading();
+                    view.loadUrl(START);
+                }
+            }
+            @Override
+            public void onPageFinished(WebView view, String url) { sendInsets(); }
         });
 
         web.setWebChromeClient(new WebChromeClient() {
@@ -101,10 +119,55 @@ public class MainActivity extends Activity {
             }
         });
 
-        web.addJavascriptInterface(new Bridge(), "WBAndroid");
+        if (BuildConfig.REMOTE_PAYWALL) {
+            // Do not expose addJavascriptInterface to third-party payment iframes.
+            if (!installScopedBridge()) {
+                android.widget.TextView notice = new android.widget.TextView(this);
+                notice.setText("Update Android System WebView and Chrome to use OrbiTrading.");
+                notice.setPadding(32,64,32,32);
+                setContentView(notice);
+                return;
+            }
+        } else web.addJavascriptInterface(new Bridge(), "WBAndroid");
         edgeAll();
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(START);
+        if (BuildConfig.REMOTE_PAYWALL || state == null || web.restoreState(state) == null) web.loadUrl(START);
+    }
+
+    private static boolean trusted(Uri uri, String host) {
+        return uri != null && "https".equals(uri.getScheme()) && host.equals(uri.getHost())
+            && (uri.getPort() == -1 || uri.getPort() == 443) && uri.getUserInfo() == null;
+    }
+
+    private boolean installScopedBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
+                || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return false;
+        final Bridge bridge = new Bridge();
+        WebViewCompat.addWebMessageListener(web, "OrbiNative", Collections.singleton(REMOTE_ORIGIN),
+            (view, message, sourceOrigin, isMainFrame, replyProxy) -> {
+                if (!isMainFrame || !trusted(sourceOrigin, PAYWALL_HOST)) return;
+                try {
+                    String raw = message.getData();
+                    if (raw == null || raw.length() > 16 * 1024 * 1024) return;
+                    JSONObject d = new JSONObject(raw);
+                    switch (d.optString("method")) {
+                        case "googleSignIn": bridge.googleSignIn(); break;
+                        case "saveFile": bridge.saveFile(d.optString("name", "orbitrading-backup.json"), d.optString("data")); break;
+                        case "setBars": case "setEdge": bridge.setBars(d.optBoolean("value")); break;
+                        case "openBillingBrowser":
+                            runOnUiThread(() -> {
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/"))); }
+                                catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
+                            });
+                            break;
+                    }
+                } catch (Exception ignored) { /* Ignore malformed messages. */ }
+            });
+        String script = "(function(){if(window.top!==window||!window.OrbiNative)return;"
+            + "const post=(method,args={})=>window.OrbiNative.postMessage(JSON.stringify({method,...args}));"
+            + "window.WBAndroid=Object.freeze({googleSignIn:()=>post('googleSignIn'),saveFile:(name,data)=>post('saveFile',{name,data}),"
+            + "setBars:value=>post('setBars',{value}),setEdge:value=>post('setEdge',{value}),openBillingBrowser:()=>post('openBillingBrowser')});})();";
+        WebViewCompat.addDocumentStartJavaScript(web, script, Collections.singleton(REMOTE_ORIGIN));
+        return true;
     }
 
     /* Files (backups, question packs); the camera is offered too when a page asks for images. */
@@ -223,7 +286,7 @@ public class MainActivity extends Activity {
 
     private void toPage(String fn, String arg) {
         final String js = "window." + fn + "&&window." + fn + "(" + JSONObject.quote(arg) + ")";
-        runOnUiThread(() -> web.evaluateJavascript(js, null));
+        runOnUiThread(() -> { if (!BuildConfig.REMOTE_PAYWALL || trusted(Uri.parse(web.getUrl() == null ? "" : web.getUrl()), PAYWALL_HOST)) web.evaluateJavascript(js, null); });
     }
 
     /* Serves the packed site from assets/site with the right content types (.wasm for the C++ compiler and Python). */
@@ -301,5 +364,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        if (BuildConfig.REMOTE_PAYWALL && web.getUrl() != null && trusted(Uri.parse(web.getUrl()), PAYWALL_HOST))
+            web.evaluateJavascript("window.dispatchEvent(new Event('orbi-app-resume'))", null);
     }
 }

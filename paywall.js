@@ -38,6 +38,7 @@
      actions.append(subscribe);
    }
    if(state?.hasCustomer)actions.append(button("Manage subscription",()=>redirect("portal"),state.existing?"primary":"secondary","Opening billing portal…"));
+   if(window.WBAndroid?.openBillingBrowser)actions.append(button("Continue in browser",()=>window.WBAndroid.openBillingBrowser(),"secondary"));
    actions.append(button("Refresh access",refresh,"secondary","Checking access…"),button("Sign out",signout,"text","Signing out…"));
    card.append(actions);main.append(card);wrap.append(main);root.append(wrap);
  }
@@ -195,6 +196,7 @@
    C().onChange(u=>{if(account&&u?.uid!==account&&opened)location.reload();});
    if(C().on){account=C().user.uid;await refresh();timer=setInterval(refresh,120000);}
    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&C()?.on)refresh();});
+   window.addEventListener("orbi-app-resume",()=>{if(C()?.on&&!paymentOpen)refresh();});
    if("serviceWorker" in navigator){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();if("caches" in window)for(const k of await caches.keys())if(k.startsWith("tip-"))await caches.delete(k);}
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();

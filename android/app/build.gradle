@@ -15,6 +15,10 @@ android {
         versionCode vCode
         versionName vName
         buildConfigField 'boolean', 'REMOTE_PAYWALL', (System.getenv('ORBI_REMOTE_ANDROID') == 'true' ? 'true' : 'false')
+        // Only two trusted deployment hosts are selectable at build time.
+        def channel = System.getenv('ORBI_ANDROID_CHANNEL') ?: 'sandbox'
+        if (!(channel in ['sandbox', 'production'])) throw new GradleException('Invalid Android channel')
+        buildConfigField 'String', 'PAYWALL_HOST', '"' + (channel == 'production' ? 'trading-practice.amsmzk07.workers.dev' : 'orbitrading-paywall-test.amsmzk07.workers.dev') + '"'
     }
     signingConfigs {
         release {
