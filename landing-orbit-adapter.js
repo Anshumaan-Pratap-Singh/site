@@ -81,7 +81,7 @@ function setLinks(){
 function enter(page){
  if(reduced())return;
  // Same whole-view entrance as Trading Questions / Coding Bank.
- for(const el of page.parts)if(el.animate)el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)"});
+ for(const el of page.parts)if(el.animate)el.animate([{opacity:0},{opacity:1}],{duration:240,easing:"cubic-bezier(.3,.7,.3,1)"});
 }
 function scrollToSection(url){
  const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
@@ -98,6 +98,12 @@ async function navigate(url,push=true,selected=null){
   const page=await preparePage(type,url);
   if(type==="demo")await prepareDemo();
   if(token!==serial)return;
+  if(!reduced()){
+   const outgoing=activePage.parts.filter(el=>el.animate).map(el=>el.animate([{opacity:1},{opacity:0}],{duration:140,easing:"ease-in",fill:"forwards"}));
+   await Promise.all(outgoing.map(a=>a.finished.catch(()=>{})));
+   outgoing.forEach(a=>a.cancel());
+   if(token!==serial)return;
+  }
   if(current==="demo")window.OrbiDemo?.unmount();
   for(const el of activePage.parts)el.remove();
   for(const {el} of activePage.styles)el.media="not all";
