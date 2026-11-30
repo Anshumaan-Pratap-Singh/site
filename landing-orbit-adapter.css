@@ -97,3 +97,10 @@ html[data-theme=light] .orbi-public :is(.site-header,.demo-app-header) a.button.
 @media(prefers-reduced-motion:reduce){
  .orbi-public .landing-orbit .tab::before,.orbi-public .landing-orbit .tab::after{transition:none!important}
 }
+
+/* The public canvas must remain opaque and themed even while route styles
+   are swapped and the outgoing/incoming content is transparent. */
+html:has(>body.orbi-public){background-color:#171820!important;color-scheme:dark;transition:none!important}
+html[data-theme="light"]:has(>body.orbi-public){background-color:#f5f6fa!important;color-scheme:light}
+html:has(>body.orbi-public) > body.orbi-public{background-color:#171820!important;transition:none!important;animation:none!important}
+html[data-theme="light"] > body.orbi-public{background-color:#f5f6fa!important}
