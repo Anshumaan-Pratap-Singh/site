@@ -274,38 +274,55 @@
   }
 })();
 
-/* ---------- SVG (SMIL) animations (27 Nov) ----------
-   Lessons, Trainers and Market Games cards carry ~900 <animate> elements in their illustrations. All
-   running at once made those pages, and opening the formula sheet, lag on phones. Now an animated <svg>
-   plays only while it is on screen (card art: at least half visible) and pauses during scrolling. */
+/* SVG artwork: observe only new illustrations; keep offscreen SVG clocks paused. */
 (function () {
   if (!('IntersectionObserver' in window)) return;
   var vis = new Set(), scrolling = false, t = 0;
-  function apply(s) { try { if (vis.has(s) && !scrolling) s.unpauseAnimations(); else s.pauseAnimations(); } catch (_) { } }
-  var io = new IntersectionObserver(function (es) {
-    es.forEach(function (e) { if (e.isIntersecting) vis.add(e.target); else vis.delete(e.target); apply(e.target); });
-  }, { threshold: 0.5 });
   var seen = new WeakSet();
-  function scan(root) {
-    var list = root.querySelectorAll('animate, animateTransform, animateMotion, set');
-    for (var i = 0; i < list.length; i++) {
-      var s = list[i].ownerSVGElement;
-      while (s && s.ownerSVGElement) s = s.ownerSVGElement;
-      if (!s || seen.has(s)) continue;
-      seen.add(s);
-      try { s.pauseAnimations(); } catch (_) { }
-      io.observe(s);
-    }
+  function apply(s) { try { if (vis.has(s) && !scrolling && !document.hidden) s.unpauseAnimations(); else s.pauseAnimations(); } catch (_) { } }
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) {
+      if (e.isIntersecting && e.target.isConnected) vis.add(e.target); else vis.delete(e.target);
+      apply(e.target);
+    });
+  }, { threshold: 0.5 });
+  var animationSelector='animate, animateTransform, animateMotion, set';
+  function register(el) {
+    var s=el.ownerSVGElement;
+    while(s && s.ownerSVGElement) s=s.ownerSVGElement;
+    if(!s || !s.isConnected || seen.has(s)) return;
+    seen.add(s);
+    try{s.pauseAnimations()}catch(_){}
+    io.observe(s);
   }
-  var pending = false;
-  new MutationObserver(function () {
-    if (pending) return; pending = true;
-    requestAnimationFrame(function () { pending = false; scan(document); });
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  function scan(node) {
+    if(node.nodeType===1 && node.matches(animationSelector)) register(node);
+    if(node.querySelectorAll) node.querySelectorAll(animationSelector).forEach(register);
+  }
+  var pending=false, added=new Set(), removed=new Set();
+  function flush(){
+    pending=false;
+    removed.forEach(function(node){
+      if(node.isConnected)return;
+      function forget(s){if(seen.has(s)&&!s.isConnected){io.unobserve(s);vis.delete(s);seen.delete(s);apply(s)}}
+      if(node.matches('svg'))forget(node);
+      node.querySelectorAll('svg').forEach(forget);
+    });
+    added.forEach(function(node){if(node.isConnected)scan(node)});
+    added.clear();removed.clear();
+  }
+  new MutationObserver(function(records){
+    records.forEach(function(m){
+      m.addedNodes.forEach(function(n){if(n.nodeType===1)added.add(n)});
+      m.removedNodes.forEach(function(n){if(n.nodeType===1)removed.add(n)});
+    });
+    if(!pending&&(added.size||removed.size)){pending=true;requestAnimationFrame(flush)}
+  }).observe(document.documentElement,{childList:true,subtree:true});
   scan(document);
-  window.addEventListener('scroll', function () {
-    if (!scrolling) { scrolling = true; vis.forEach(apply); }
+  document.addEventListener('visibilitychange',function(){vis.forEach(apply)});
+  window.addEventListener('scroll',function(){
+    if(!scrolling){scrolling=true;vis.forEach(apply)}
     clearTimeout(t);
-    t = setTimeout(function () { scrolling = false; vis.forEach(apply); }, 160);
-  }, { passive: true, capture: true });
+    t=setTimeout(function(){scrolling=false;vis.forEach(apply)},160);
+  },{passive:true,capture:true});
 })();
