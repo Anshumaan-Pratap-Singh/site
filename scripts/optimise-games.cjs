@@ -198,7 +198,7 @@ module.exports=function optimiseGames(s){
  const touchMarker='const [touch] = useState(isTouch);';
  const touchCount=s.split(touchMarker).length-1;
  if(touchCount<2)throw Error("Numeric keypad hook markers missing: "+touchCount);
- s=s.replaceAll(touchMarker,'const [touch,setTouch] = useState(()=>window.OrbiInputMode?.needsPad() ?? isTouch());\\n    useEffect(()=>window.OrbiInputMode?.subscribe(setTouch),[]);');
+ s=s.replaceAll(touchMarker,'const [touch,setTouch] = useState(()=>window.OrbiInputMode?.needsPad() ?? isTouch()); useEffect(()=>window.OrbiInputMode?.subscribe(setTouch),[]);');
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;
