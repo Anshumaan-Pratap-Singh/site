@@ -54,11 +54,6 @@ function waitForDemo(host){
   observer.observe(host,{childList:true,subtree:true});
  });
 }
-const paintReady=()=>new Promise(resolve=>{
- let done=false;const finish=()=>{if(!done){done=true;clearTimeout(timer);resolve()}};
- const timer=setTimeout(finish,100);
- requestAnimationFrame(()=>requestAnimationFrame(finish));
-});
 function preparePage(type,url){
  if(pageCache.has(type))return pageCache.get(type);
  const added=[];
@@ -112,49 +107,45 @@ async function navigate(url,push=true,selected=null){
  select(selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]));
  try{
   const page=await preparePage(type,url);
-  if(type==="demo")await prepareDemo();
-  if(token!==serial)return;
-  const swap=async()=>{
-   if(token!==serial)return;
-   const leavingDemo=current==="demo";
-   if(leavingDemo)window.OrbiDemo?.unmount();
-   for(const el of activePage.parts)el.remove();
-   if(leavingDemo)window.OrbiDemo?.mount(activePage.parts.find(el=>el.id==="demo-root"));
-   for(const {el,media} of page.styles)el.media=media;
-   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control|branding)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
-   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
-   document.title=page.title;
-   for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
-   current=type;activePage=page;
-   if(push)history.pushState(null,"",url.href);
-   setLinks();
-   if(current==="demo"){
-    window.OrbiDemo.mount();
-    const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
-   }
-   else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
-   scrollToSection(url);
-   // Force style resolution before the browser can capture the incoming frame.
-   if(current==="demo")await waitForDemo(document.getElementById("demo-root"));
-   for(const el of page.parts){getComputedStyle(el).display;el.getBoundingClientRect()}
-   await paintReady();
-   };
-  // Snapshot the existing styled view before changing the DOM. The browser
-  // composites both frames together rather than fading through an empty canvas.
-  if(!reduced()&&typeof document.startViewTransition==="function"){
-   document.documentElement.setAttribute("data-orbi-public-transition","");
-   const transition=document.startViewTransition(swap);
-   try{await transition.updateCallbackDone;await transition.finished.catch(()=>{});}
-   finally{document.documentElement.removeAttribute("data-orbi-public-transition");}
-  }else{
-   const shield=document.createElement("div");
-   shield.className="orbi-public-paint-shield";shield.setAttribute("aria-hidden","true");
-   document.body.append(shield);
-   try{await swap()}finally{shield.remove()}
-   if(token===serial&&!reduced())for(const el of page.parts)el.animate?.([{opacity:.85},{opacity:1}],{duration:160,easing:"ease-out"});
+  if(type==="demo"){
+   await prepareDemo();
+   const host=page.parts.find(el=>el.id==="demo-root");
+   window.OrbiDemo.mount(host);
+   await waitForDemo(host);
   }
   if(token!==serial)return;
+  // All resources and the React tree are ready. Commit the route in one
+  // synchronous task, before the browser can paint an intermediate DOM.
+  const previous=activePage,leavingDemo=current==="demo";
+  for(const {el,media} of page.styles)el.media=media;
+  for(const {el} of previous.styles)if(!/\/(?:landing-orbit|theme-control|branding)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
+  for(const el of previous.parts)el.remove();
+  document.body.className=page.bodyClass;
+  document.body.setAttribute("data-orbi-shared-shell","");
+  document.title=page.title;
+  for(const el of page.parts){
+   if(el.tagName==="HEADER")rail.before(el);else document.body.append(el);
+  }
+  current=type;activePage=page;
+  if(push)history.pushState(null,"",url.href);
+  setLinks();
+  const theme=document.getElementById(current==="demo"?"demo-theme":"theme");
+  if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
+  scrollToSection(url);
+  // Match motion-orbital-v21.js: .35 → 1, 200ms, same easing.
+  // No document snapshot, no opaque shield, no double exposure, no animation
+  // on the persistent rail or header. Start before the first visible paint.
+  for(const el of page.parts){
+   if(el.tagName==="HEADER")continue;
+   el.__publicEntrance?.cancel();
+   el.getBoundingClientRect();
+   if(!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
+  }
   switching=false;queue();
+  if(leavingDemo){
+   window.OrbiDemo.unmount();
+   window.OrbiDemo.mount(previous.parts.find(el=>el.id==="demo-root"));
+  }
  }catch(e){
   if(token!==serial)return;
   switching=false;
