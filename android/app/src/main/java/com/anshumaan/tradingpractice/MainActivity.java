@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String PAYWALL_HOST = BuildConfig.PAYWALL_HOST;
     private static final String REMOTE_ORIGIN = "https://" + PAYWALL_HOST;
-    private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/dashboard/" : "https://" + HOST + "/assets/index.html";
+    private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/" : "https://" + HOST + "/assets/landing/index.html";
     private static final int REQ_FILES = 1, REQ_SAVE = 2;
 
     private WebView web;
@@ -333,8 +333,9 @@ public class MainActivity extends Activity {
         @Override
         public WebResourceResponse handle(String path) {
             try {
-                InputStream in = getAssets().open("site/" + (path.isEmpty() ? "index.html" : path));
-                return new WebResourceResponse(mime(path), mime(path).startsWith("text") || mime(path).endsWith("json") || mime(path).endsWith("javascript") ? "utf-8" : null, in);
+                String file = path.isEmpty() ? "index.html" : path.endsWith("/") ? path + "index.html" : path;
+                InputStream in = getAssets().open("site/" + file);
+                return new WebResourceResponse(mime(file), mime(file).startsWith("text") || mime(file).endsWith("json") || mime(file).endsWith("javascript") ? "utf-8" : null, in);
             } catch (IOException e) {
                 return null;
             }

@@ -2943,3 +2943,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   --orb-type-subheading:12px;
  }
 }
+
+/* Selected tab alone reveals its label; accessible names and hit targets remain. */
+#root .app>.top .tabs .tab:not(.on)::after{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#root .app>.top .tabs .tab.on::after{opacity:1!important;visibility:visible!important}

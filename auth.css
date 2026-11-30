@@ -283,3 +283,8 @@ html[data-theme="light"] .au .au-pri{box-shadow:0 0 14px #4c75b21a}
 .au .au-terminal-art{--au-art-bg-start:color-mix(in srgb,var(--accent) 9%,var(--bg));--au-art-bg-mid:var(--bg);--au-art-bg-end:color-mix(in srgb,var(--accent) 12%,var(--bg));--au-art-highlight:color-mix(in srgb,var(--accent) 65%,white);--au-art-mid:var(--accent);--au-art-shade:color-mix(in srgb,var(--accent) 45%,var(--bg))}
 html[data-theme="light"] .au .au-terminal-art{--au-art-bg-start:color-mix(in srgb,var(--accent) 8%,var(--bg));--au-art-bg-mid:var(--bg);--au-art-bg-end:color-mix(in srgb,var(--accent) 12%,var(--bg));--au-art-highlight:var(--accent);--au-art-mid:color-mix(in srgb,var(--accent) 80%,var(--bg));--au-art-shade:color-mix(in srgb,var(--accent) 38%,var(--bg))}
 html[data-theme="light"] .au .au-brand-mark{color:var(--accent)}
+
+/* Return to the public site without changing auth state or bypassing billing. */
+.au .au-back{position:absolute;z-index:3;top:calc(max(env(safe-area-inset-top,0px),var(--sat,0px)) + 14px);left:calc(env(safe-area-inset-left,0px) + 16px);display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);text-decoration:none;font-size:13px;line-height:1.2}
+.au .au-back svg{width:18px;height:18px;flex:none}.au .au-back:hover{border-color:var(--accent);color:var(--accent)}.au .au-back:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){.au .au-main{padding-top:calc(max(env(safe-area-inset-top,0px),var(--sat,0px)) + 60px)!important;padding-bottom:calc(max(env(safe-area-inset-bottom,0px),var(--sab,0px)) + 14px)!important}}

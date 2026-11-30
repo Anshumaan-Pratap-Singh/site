@@ -33,6 +33,8 @@ execFileSync(process.execPath,["--check",path.join(out,"public-site.js")]);
 require("./build-demo.cjs")(root,out,html);
 require("./build-landing-orbit.cjs")(root,out);
 execFileSync(process.execPath,["--check",path.join(out,"landing-orbit.js")]);
+// Developer-only offline Android build: keep public absolute links within the asset loader scope.
+if(out===android){for(const p of ["landing/index.html","demo/index.html"]){const page=fs.readFileSync(path.join(out,p),"utf8").replace(/\b(href|src)="\/(?!\/)/g,'$1="/assets/');write(p,page);}}
 for(const tab of Object.keys(pages))write(tab+"/index.html",entry(tab,true));
 write("404.html",'<!doctype html><meta charset=utf-8><title>Page not found | OrbiTrading</title><h1>Page not found</h1><a href="/">Back to OrbiTrading</a>');
 write(".nojekyll","");

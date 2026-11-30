@@ -162,9 +162,15 @@
     return H("div", null, H("h2", null, "Check your email"), H("p", { class: "au-sub" }, "We sent a verification link to ", H("b", null, em), ". Open it on any device, then come back here."),
       note(), cont, again, H("p", { class: "au-center" }, "Can't find it? Check spam, or ", H("button", { type: "button", onclick: () => C().signOut().then(() => go("create")) }, "use a different email"), "."));
   }
+  function publicBackURL() {
+    const base=new URL(doc.baseURI),u=new URL(location.href);
+    let fromDemo=u.searchParams.get("from")==="demo";
+    try { const ref=new URL(doc.referrer); if(ref.origin===u.origin&&/\/demo(?:\/index\.html|\/)?$/.test(ref.pathname))fromDemo=true; } catch {}
+    return new URL(fromDemo?"demo/":"landing/",base).href;
+  }
   function draw() {
     hideLoading();
-    if (!root) { root = H("div", { class: "au" }); root.append(H("div", { class: "au-bg", "aria-hidden": "true" })); root.firstChild.innerHTML = backdrop(); root.append(H("main", { class: "au-main" })); doc.body.append(root); }
+    if (!root) { root = H("div", { class: "au" }); root.append(H("div", { class: "au-bg", "aria-hidden": "true" })); root.firstChild.innerHTML = backdrop(); root.append(H("a",{class:"au-back",href:publicBackURL(),"aria-label":"Back"},html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m7-7-7 7 7 7"/></svg>'),H("span",null,"Back"))); root.append(H("main", { class: "au-main" })); doc.body.append(root); }
     const focus = doc.activeElement && root.contains(doc.activeElement) ? [...root.querySelectorAll("input")].indexOf(doc.activeElement) : -1;
     const card = H("div", { class: "au-card" + (mode === "create" ? " au-compact" : "") },
       brand(), body());
