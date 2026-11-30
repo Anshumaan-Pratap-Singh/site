@@ -79,11 +79,15 @@ function preparePage(type,url){
    added.push({el,media});
   }
   await Promise.all(waits);
+  // Force CSSOM parsing during warmup, rather than on the first visible demo frame.
+  for(const {el} of added){try{void el.sheet.cssRules.length}catch{}}
   if(type==="demo"){
    await prepareDemo();
    const host=nodes.find(el=>el.id==="demo-root");
    window.OrbiDemo.mount(host);
    await waitForDemo(host);
+   const theme=nodes.find(el=>el.tagName==="HEADER")?.querySelector("#demo-theme");
+   if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
   }
   return {title:doc.title,bodyClass:doc.body.className,parts:nodes,styles:added};
  })().catch(e=>{for(const {el} of added)el.remove();pageCache.delete(type);throw e});
@@ -104,7 +108,10 @@ async function navigate(url,push=true,selected=null){
  const type=kind(url);if(!type)return;
  if(type===current){if(switching){serial++;switching=false;queue()}return}
  const token=++serial;switching=true;
- select(selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]));
+ const destination=selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]);
+ // Keep the current selection until the target is ready; never animate the
+ // navigator ahead of a cold demo load.
+ if(type!=="demo")select(destination);
  try{
   const page=await preparePage(type,url);
   if(type==="demo"){
@@ -117,6 +124,9 @@ async function navigate(url,push=true,selected=null){
   // All resources and the React tree are ready. Commit the route in one
   // synchronous task, before the browser can paint an intermediate DOM.
   const previous=activePage,leavingDemo=current==="demo";
+  const deferDemoEntrance=type==="demo"&&!reduced();
+  const entranceParts=page.parts.filter(el=>el.tagName!=="HEADER");
+  if(deferDemoEntrance)for(const el of entranceParts){el.__publicEntrance?.cancel();el.style.opacity=".35";el.style.willChange="opacity";}
   for(const {el,media} of page.styles)el.media=media;
   for(const {el} of previous.styles)if(!/\/(?:landing-orbit|theme-control|branding)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
   for(const el of previous.parts)el.remove();
@@ -135,13 +145,23 @@ async function navigate(url,push=true,selected=null){
   // Match motion-orbital-v21.js: .35 → 1, 200ms, same easing.
   // No document snapshot, no opaque shield, no double exposure, no animation
   // on the persistent rail or header. Start before the first visible paint.
-  for(const el of page.parts){
-   if(el.tagName==="HEADER")continue;
-   el.__publicEntrance?.cancel();
-   el.getBoundingClientRect();
-   if(!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
-  }
-  switching=false;queue();
+  const animateEntrance=()=>{
+   for(const el of entranceParts){
+    el.__publicEntrance?.cancel();
+    el.style.removeProperty("opacity");
+    el.style.removeProperty("will-change");
+    if(!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
+   }
+  };
+  if(deferDemoEntrance){
+   // Hold the initial opacity until after layout and a compositor frame.
+   // Safari must not consume the animation while it activates demo styles.
+   requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(token===serial&&current==="demo"){select(destination);animateEntrance();}
+    else for(const el of entranceParts){el.style.removeProperty("opacity");el.style.removeProperty("will-change")}
+   }));
+  }else animateEntrance();
+  switching=false;if(!deferDemoEntrance)queue();
   if(leavingDemo){
    window.OrbiDemo.unmount();
    window.OrbiDemo.mount(previous.parts.find(el=>el.id==="demo-root"));
