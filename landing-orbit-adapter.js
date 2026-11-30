@@ -29,6 +29,13 @@ function update(){
  for(const {a,el} of list)if(el.getBoundingClientRect().top<=innerHeight*.38)selected=a;
  if(innerHeight+window.scrollY>=document.documentElement.scrollHeight-3&&list.length)selected=list.at(-1).a;
  select(selected);
+ // The scroll-selected section must also be the actual URL, so refresh,
+ // sharing and browser history do not silently return to Overview.
+ const hash=sectionNames.get(selected);
+ if(hash&&location.hash!==hash&&(hash!=="#overview"||location.hash)){
+  const url=new URL(location.href);url.hash=hash;
+  history.replaceState(history.state,"",url.href);
+ }
 }
 function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
 function loadScript(url){return new Promise((resolve,reject)=>{const el=document.createElement("script");el.src=url;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error("Cannot load public demo script"))};document.head.append(el)})}
@@ -143,4 +150,18 @@ function warm(){
  preparePage(type,url).catch(()=>{});
 }
 warm();
-setLinks();if(current==="landing"&&location.hash)scrollToSection(new URL(location.href));queue();
+setLinks();
+if(current==="landing"&&[...sectionNames.values()].includes(location.hash)){
+ const entryURL=new URL(location.href);
+ // Restore the section again after the initial layout settles, since a
+ // browser's own reload scroll restoration can otherwise override it.
+ scrollToSection(entryURL);
+ const restore=()=>{
+  if(current==="landing"&&!switching&&scrollLock&&location.href===entryURL.href)
+   scrollToSection(entryURL);
+ };
+ if(document.readyState==="complete")requestAnimationFrame(restore);
+ else window.addEventListener("load",()=>requestAnimationFrame(restore),{once:true});
+ window.addEventListener("pageshow",e=>{if(!e.persisted)requestAnimationFrame(restore)},{once:true});
+}
+queue();
