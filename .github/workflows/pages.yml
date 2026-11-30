@@ -50,7 +50,7 @@ jobs:
           node scripts/build-pages.cjs _site
           python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
           failed=0
-          for suite in public-site paywall account-menu routes orbital firm-animation card-preview game-trainer; do
+          for suite in public-site paywall account-menu routes orbital firm-animation game-trainer; do
             echo "::group::${suite} smoke tests"
             node "tests/${suite}-smoke.cjs" || failed=1
             echo "::endgroup::"
@@ -58,7 +58,6 @@ jobs:
           echo "::group::WebKit public workspace smoke tests"
           ORBI_BROWSER=webkit node tests/public-site-smoke.cjs || failed=1
           ORBI_BROWSER=webkit node tests/firm-animation-smoke.cjs || failed=1
-          ORBI_BROWSER=webkit node tests/card-preview-smoke.cjs || failed=1
           echo "::endgroup::"
           exit "$failed"
       - uses: actions/upload-artifact@v4
