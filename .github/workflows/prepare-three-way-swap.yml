@@ -23,7 +23,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git read-tree "$expected"
-          git rm -r --cached --ignore-unmatch .github/workflows
+          git rm -rf --cached --ignore-unmatch .github/workflows
           git checkout "$parent" -- .github/workflows
           staged=$(git write-tree)
           new=$(printf '%s\n' 'Prepare source tree while retaining workflow permissions' | git commit-tree "$staged" -p "$parent")
