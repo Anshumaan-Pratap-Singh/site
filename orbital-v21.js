@@ -282,18 +282,53 @@ function schedule(){if(!pending){pending=true;requestAnimationFrame(refresh)}}
 new MutationObserver(schedule).observe(document.getElementById('root'),{childList:true,subtree:true});schedule();
 })();
 
+
+/* Precomputed 3D transforms, interpolated by the browser. No per-frame JS,
+   layout changes or SVG path generation. One smooth, seamless 64s cycle. */
+const OrbiOrbitMotion=(()=>{
+ const TAU=Math.PI*2,duration=64000,samples=256;
+ const frames=fn=>Array.from({length:samples+1},(_,i)=>fn(i/samples));
+ function orientation(t,compact){
+  const pitch=compact?.48+.32*Math.sin(t*TAU):.64+.58*Math.sin(t*TAU);
+  const yaw=(compact?.43:.70)*Math.sin(t*TAU*2+.4);
+  const roll=(compact?.20:.24)*Math.sin(t*TAU);
+  return {pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+ }
+ function project(theta,o,focal){
+  const a=Math.cos(theta),b=Math.sin(theta),y=b*o.cp,z=b*o.sp;
+  const xx=a*o.cy+z*o.sy,zz=z*o.cy-a*o.sy;
+  return {x:xx*o.cr-y*o.sr,y:xx*o.sr+y*o.cr,z:zz,p:focal/(focal-zz)};
+ }
+ function ring(o,rx,ry,focal){
+  const {cp,sp,cy,sy,cr,sr}=o;
+  const m=[cr*cy,ry/rx*sr*cy,0,sy/(focal*rx),rx/ry*(cr*sp*sy-sr*cp),sr*sp*sy+cr*cp,0,-sp*cy/(focal*ry),0,0,1,0,0,0,0,1];
+  return "translate(-50%,-50%) matrix3d("+m.map(v=>v.toFixed(7)).join(",")+")";
+ }
+ function animate(el,keys){return el.animate(keys,{duration,iterations:Infinity,easing:"linear",fill:"both"})}
+ function depth(el,keys){
+  const changes=keys.filter((k,i)=>i===0||i===keys.length-1||k.zIndex!==keys[i-1].zIndex);
+  return animate(el,changes.map(k=>({...k,easing:"steps(1,end)"})));
+ }
+ function running(list,run){for(const a of list){if(run&&a.playState==="paused")a.play();else if(!run&&a.playState!=="paused")a.pause()}}
+ function synchronize(list,clock){for(const a of list)a.currentTime=clock%duration}
+ return {TAU,duration,orientation,project,ring,frames,animate,depth,running,synchronize};
+})();
 /* Experimental firm orbit: presentation only; React owns every firm card,
    filter, favourite and guide action. No cloned cards or alternate data. */
 (function(){
 "use strict";
 const root=document.getElementById("root");if(!root)return;
 let enabled=false,offset=0,host=null,stage=null,controls=null,frame=0,signature="";
-let motionFrame=0,geometry=null,phase=-Math.PI/2,orbitTime=0,lastTick=0,paused=false,holdUntil=0;
+let animations=[],geometry=null,paused=false,holdUntil=0,holdTimer=0,orbitClock=0,hovering=false,focused=false,onscreen=true;
+const motionMedia=matchMedia("(prefers-reduced-motion: reduce)");
+const intersection=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??true;syncMotion()});
 const cardSelector=":scope > .rd-card";
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
 const button=(cls,txt,label)=>{const b=make("button",cls,txt);b.type="button";if(label)b.setAttribute("aria-label",label);return b};
-function stopMotion(){cancelAnimationFrame(motionFrame);motionFrame=0;geometry=null;lastTick=0}
+function stopMotion(){if(animations[0])orbitClock=Number(animations[0].currentTime)||0;for(const a of animations)a.cancel();animations=[];geometry=null;clearTimeout(holdTimer)}
+function syncMotion(){OrbiOrbitMotion.running(animations,!paused&&!reduced()&&!document.hidden&&onscreen&&!hovering&&!focused&&performance.now()>=holdUntil)}
+function hold(ms){holdUntil=performance.now()+ms;clearTimeout(holdTimer);syncMotion();holdTimer=setTimeout(syncMotion,ms+20)}
 function clearCards(grid){
  stopMotion();
  if(!grid)return;
@@ -302,7 +337,7 @@ function clearCards(grid){
  grid.style.removeProperty("--firm-stage-height");
 }
 function teardown(){
- clearCards(stage);controls?.remove();stage?.querySelector(":scope > .firm-orbit-decor")?.remove();
+ intersection.disconnect();clearCards(stage);controls?.remove();stage?.querySelector(":scope > .firm-orbit-decor")?.remove();
  host=null;stage=null;controls=null;signature="";
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
@@ -327,90 +362,44 @@ function layout(){
  const cx=width/2,cy=(height-58)/2;
  const decor=stage.querySelector(":scope > .firm-orbit-decor");
  decor.style.setProperty("--firm-hub-size",hub+"px");decor.style.setProperty("--firm-hub-y",cy+"px");
- const svg=decor.querySelector("svg");svg.setAttribute("viewBox","0 0 "+width+" "+height);
- const ns="http://www.w3.org/2000/svg",shape=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
  const rx=Math.max(22,(width-w)/2-12),ry=Math.max(45,(height-h-58)/2-16);
- // The orbit is a circle in 3D space, viewed through a perspective camera.
- const paths=[shape("path",{fill:"none",stroke:"currentColor","stroke-opacity":".42","stroke-width":"1.3"}),shape("path",{fill:"none",stroke:"currentColor","stroke-opacity":".20","stroke-dasharray":"3 7"})];
- svg.replaceChildren(...paths);
- geometry={visible,cx,cy,rx,ry,paths,w,h};
+ stopMotion();
+ geometry={visible,cx,cy,rx,ry,w,h,ring:decor.querySelector(".firm-orbit-ring")};
  decor.querySelector(".firm-orbit-count").textContent=String(n);
- paintOrbit();
- if(!motionFrame)motionFrame=requestAnimationFrame(tickOrbit);
+ buildMotion();
  const status=decor.querySelector(".firm-orbit-status");status.textContent=slots+" of "+n+" firms · "+(offset+1)+"/"+n;
  decor.querySelectorAll("button:not(.firm-orbit-pause)").forEach(b=>b.disabled=n<=slots);
 }
-function paintOrbit(){
+function buildMotion(){
  if(!geometry)return;
- const {visible,cx,cy,rx,ry,paths,w,h}=geometry;
- // Independent pitch, yaw and roll continuously change the plane in XYZ space.
- // A perspective divide, rather than a sinusoidal size approximation, gives
- // genuine foreshortening and front/back movement.
- const t=orbitTime/1000;
- const pitch=.64+.58*Math.sin(t*Math.PI*2/19);
- const yaw=.70*Math.sin(t*Math.PI*2/27+0.4);
- const roll=.24*Math.sin(t*Math.PI*2/33);
- const cp=Math.cos(pitch),sp=Math.sin(pitch),cyaw=Math.cos(yaw),syaw=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll);
- const focal=3.4, norm=1.32;
- function project(theta,radius=1){
-  const a=Math.cos(theta)*radius,b=Math.sin(theta)*radius;
-  const x=a,y=b*cp,z=b*sp;
-  const xx=x*cyaw+z*syaw,zz=z*cyaw-x*syaw;
-  const xxx=xx*cr-y*sr,yyy=xx*sr+y*cr;
-  const perspective=focal/(focal-zz);
-  return {x:cx+rx*xxx*perspective/norm,y:cy+ry*yyy*perspective/norm,z:zz,scale:perspective*.86};
- }
- // Render the orbital tracks from exactly the same 3D transform as the cards.
- for(let i=0;i<paths.length;i++){
-  let d="";
-  for(let j=0;j<=72;j++){
-   const p=project(j*Math.PI*2/72,i===0?1:.82);
-   d+=(j?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1);
-  }
-  paths[i].setAttribute("d",d+"Z");
- }
- const points=visible.map((card,i)=>{
-  const theta=phase+i*Math.PI*2/visible.length;
-  return {card,theta,...project(theta)};
+ const {visible,cx,cy,rx,ry,w,h,ring}=geometry,M=OrbiOrbitMotion,focal=3.4,norm=1.32;
+ ring.style.left=cx+"px";ring.style.top=cy+"px";ring.style.width=2*rx/norm+"px";ring.style.height=2*ry/norm+"px";
+ animations.push(M.animate(ring,M.frames(t=>({transform:M.ring(M.orientation(t,false),rx/norm,ry/norm,focal)}))));
+ const series=visible.map((card,i)=>M.frames(t=>{
+   const o=M.orientation(t,false),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/visible.length,p=M.project(theta,o,focal),scale=p.p*.86;
+   const x=Math.max(w*scale/2+12,Math.min(cx*2-w*scale/2-12,cx+rx*p.x*p.p/norm))-cx;
+   const y=Math.max(h*scale/2+12,Math.min(cy*2-h*scale/2-12,cy+ry*p.y*p.p/norm))-cy;
+   return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateZ("+(o.roll*19+Math.cos(theta)*4).toFixed(2)+"deg) rotateY("+(Math.cos(theta)*26+o.yaw*16).toFixed(2)+"deg) rotateX("+(Math.sin(theta)*o.pitch*23).toFixed(2)+"deg)",opacity:(.90+.10*(p.z+1)/2).toFixed(3)};
+ }));
+ visible.forEach((card,i)=>{
+  card.style.setProperty("--firm-x",cx+"px");card.style.setProperty("--firm-y",cy+"px");
+  animations.push(M.animate(card,series[i].map(({transform,opacity})=>({transform,opacity}))));
+  animations.push(M.depth(card,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:12)+series.filter(row=>row[j].z<v.z).length)}))));
  });
- const sorted=[...points].sort((a,b)=>a.z-b.z);
- points.forEach(p=>{
-  const {card,theta,z,scale}=p;
-  // Keep the whole card inside the viewport, including its perspective size.
-  const x=Math.max(w*scale/2+8,Math.min(cx*2-w*scale/2-8,p.x));
-  const y=Math.max(h*scale/2+8,Math.min(cy*2-h*scale/2-8,p.y));
-  card.style.setProperty("--firm-x",x.toFixed(2)+"px");
-  card.style.setProperty("--firm-y",y.toFixed(2)+"px");
-  card.style.setProperty("--firm-scale",scale.toFixed(3));
-  card.style.setProperty("--firm-depth",String(z<0?1+sorted.indexOf(p):12+sorted.indexOf(p)));
-  card.style.setProperty("--firm-alpha",String(.90+.10*(z+1)/2));
-  // Cards themselves bank about both axes as they orbit. They never turn
-  // completely edge-on, so existing labels and buttons stay usable.
-  card.style.setProperty("--firm-rx",(Math.sin(theta)*pitch*23).toFixed(2)+"deg");
-  card.style.setProperty("--firm-ry",(Math.cos(theta)*26+yaw*16).toFixed(2)+"deg");
-  card.style.setProperty("--firm-rz",(roll*19+Math.cos(theta)*4).toFixed(2)+"deg");
- });
-}
-function tickOrbit(now){
- motionFrame=0;
- if(!stage?.isConnected||!enabled||!geometry){stopMotion();return}
- const dt=lastTick?Math.min(50,now-lastTick):0;lastTick=now;
- if(!paused&&!reduced()&&!document.hidden&&now>holdUntil&&!stage.querySelector(".rd-card:focus-within")&&!stage.querySelector(".rd-card:hover")){
-  orbitTime+=dt;phase=(phase+dt*Math.PI*2/32000)%(Math.PI*2);paintOrbit();
- }
- motionFrame=requestAnimationFrame(tickOrbit);
+ M.synchronize(animations,orbitClock);syncMotion();
+ if(performance.now()<holdUntil){clearTimeout(holdTimer);holdTimer=setTimeout(syncMotion,holdUntil-performance.now()+20)}
 }
 function install(grid){
- stage=grid;signature="";paused=false;
+ stage=grid;signature="";paused=false;hovering=false;focused=false;onscreen=true;intersection.disconnect();intersection.observe(grid);
  const d=make("div","firm-orbit-decor");d.setAttribute("aria-label","Firm orbit controls");
- const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("aria-hidden","true");d.append(svg);
+ const ring=make("div","firm-orbit-ring");ring.setAttribute("aria-hidden","true");d.append(ring);
  const hub=make("div","firm-orbit-hub");hub.append(make("span","firm-orbit-mark"),make("b","firm-orbit-count","0"),make("span","firm-orbit-label","Trading firms"));d.append(hub);
  const nav=make("div","firm-orbit-controls");
  const prev=button("firm-orbit-arrow","‹","Previous firms"),next=button("firm-orbit-arrow","›","Next firms");
  const status=make("span","firm-orbit-status");status.setAttribute("aria-live","polite");
  const pause=button("firm-orbit-arrow firm-orbit-pause","Ⅱ","Pause orbit");pause.setAttribute("aria-pressed","false");
- pause.onclick=()=>{paused=!paused;pause.textContent=paused?"▶":"Ⅱ";pause.setAttribute("aria-label",paused?"Resume orbit":"Pause orbit");pause.setAttribute("aria-pressed",String(paused))};
- const move=dir=>{offset+=dir;holdUntil=performance.now()+1200;signature="";layout()};
+ pause.onclick=()=>{paused=!paused;pause.textContent=paused?"▶":"Ⅱ";pause.setAttribute("aria-label",paused?"Resume orbit":"Pause orbit");pause.setAttribute("aria-pressed",String(paused));syncMotion()};
+ const move=dir=>{offset+=dir;hold(1200);signature="";layout()};
  prev.onclick=()=>move(-1);next.onclick=()=>move(1);
  nav.append(prev,status,next,pause);d.append(nav);grid.append(d);
 }
@@ -432,104 +421,82 @@ function refresh(){
  controls.children[1].setAttribute("aria-pressed",String(enabled));
  if(stage!==grid){clearCards(stage);stage?.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;signature=""}
  if(!grid)return;
- if(!enabled){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;return}
+ if(!enabled){intersection.disconnect();clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;return}
  if(!grid.querySelector(cardSelector)){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();signature="";return}
  if(!grid.querySelector(":scope > .firm-orbit-decor"))install(grid);
  layout();
 }
-root.addEventListener("pointerdown",e=>{if(stage?.contains(e.target)&&e.target.closest(".rd-card"))holdUntil=performance.now()+5000},true);
+root.addEventListener("pointerdown",e=>{if(stage?.contains(e.target)&&e.target.closest(".rd-card"))hold(5000)},true);
+function cardAt(el){return el instanceof Element&&stage?.contains(el)&&el.closest(".rd-card")}
+root.addEventListener("pointerover",e=>{if(e.pointerType!=="touch"&&cardAt(e.target)){hovering=true;syncMotion()}});
+root.addEventListener("pointerout",e=>{if(hovering&&!cardAt(e.relatedTarget)){hovering=false;syncMotion()}});
+root.addEventListener("focusin",e=>{focused=!!cardAt(e.target);syncMotion()});
+root.addEventListener("focusout",e=>{focused=!!cardAt(e.relatedTarget);syncMotion()});
+document.addEventListener("visibilitychange",syncMotion);
+motionMedia.addEventListener?.("change",syncMotion);
 new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
 window.addEventListener("resize",()=>{signature="";schedule()});
 schedule();
 })();
 
 
-/* Dashboard 3D orbit: project the existing live KPI satellites, never clone
-   their contents. The hub remains stationary and the layout stays bounded. */
+
+/* Dashboard: reuse the same compositor-driven 3D motion; keep the original
+   statistics, dimensions and centre. Rebuild only for actual size changes. */
 (function(){
 "use strict";
 const root=document.getElementById("root");if(!root)return;
-const selector=".app > .view:has(> .hero) .hero .grid4";
-const media=matchMedia("(prefers-reduced-motion: reduce)");
-let grid=null,track=null,raf=0,last=0,time=0,box=null;
-const ns="http://www.w3.org/2000/svg";
+const selector=".app > .view:has(> .hero) .hero .grid4",media=matchMedia("(prefers-reduced-motion: reduce)"),M=OrbiOrbitMotion;
+let grid=null,track=null,animations=[],signature="",clock=0,onscreen=true,focused=false,nodes=[];
+function cancel(){if(animations[0])clock=Number(animations[0].currentTime)||0;for(const a of animations)a.cancel();animations=[]}
+function running(){M.running(animations,onscreen&&!focused&&!document.hidden&&!media.matches)}
+const intersection=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??true;running()});
 const observer=new ResizeObserver(measure);
 function measure(){
- if(!grid)return;
- const nodes=[...grid.querySelectorAll(":scope > .stat")];
- if(nodes.length!==4){box=null;return}
- const w=grid.clientWidth,h=grid.clientHeight;
- if(!w||!h){box=null;return}
- const core=nodes[0].offsetWidth/2,side=Math.max(...nodes.slice(1).map(n=>Math.max(n.offsetWidth,n.offsetHeight)))/2;
- if(!core||!side){box=null;return}
- box={w,h,core,side,nodes};
- track.setAttribute("viewBox","0 0 "+w+" "+h);
- draw();
-}
-function draw(){
- if(!box||!grid)return;
- const {w,h,core,side,nodes}=box,cx=w/2,cy=h/2,D=Math.min(w,h),gap=Math.max(2,D*.008);
- const t=time/1000,phase=-Math.PI/2+t*Math.PI*2/32;
- const pitch=.48+.32*Math.sin(t*Math.PI*2/19);
- const yaw=.43*Math.sin(t*Math.PI*2/27+.4);
- const roll=.20*Math.sin(t*Math.PI*2/33);
- const cp=Math.cos(pitch),sp=Math.sin(pitch),cyaw=Math.cos(yaw),syaw=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll);
- function project(theta){
-  const a=Math.cos(theta),b=Math.sin(theta),x=a,y=b*cp,z=b*sp;
-  const xx=x*cyaw+z*syaw,zz=z*cyaw-x*syaw;
-  const px=xx*cr-y*sr,py=xx*sr+y*cr;
-  const perspective=3.8/(3.8-zz);
-  const len=Math.hypot(px,py)||1,ux=px/len,uy=py/len;
+ if(!grid||!track)return;
+ const current=[...grid.querySelectorAll(":scope > .stat")];
+ if(current.length!==4)return;
+ const w=grid.clientWidth,h=grid.clientHeight,core=current[0].offsetWidth/2,side=Math.max(...current.slice(1).map(n=>Math.max(n.offsetWidth,n.offsetHeight)))/2;
+ if(!w||!h||!core||!side)return;
+ const sig=[w,h,core,side].join("|");
+ if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
+ cancel();signature=sig;nodes=current;
+ const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(2,D*.008),radius=D*.37,focal=3.8;
+ track.style.width=track.style.height=2*radius+"px";
+ animations.push(M.animate(track,M.frames(t=>({transform:M.ring(M.orientation(t,true),radius,radius,focal)}))));
+ const series=nodes.slice(1).map((node,i)=>M.frames(t=>{
+  const o=M.orientation(t,true),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/3,p=M.project(theta,o,focal);
+  const len=Math.hypot(p.x,p.y)||1,ux=p.x/len,uy=p.y/len;
   const edge=Math.min(Math.abs(ux)>1e-5?cx/Math.abs(ux):Infinity,Math.abs(uy)>1e-5?cy/Math.abs(uy):Infinity);
-  // Preserve legibility and the original hub diameter. Reserve the full
-  // satellite radius plus a small gap at both the hub and the outer edge.
-  const scale=Math.max(.55,Math.min(1.03,.91*perspective,(edge-core-2*gap)/(2*side)));
-  const lo=core+side*scale+gap;
-  const hi=edge-side*scale-gap;
-  const radius=Math.max(lo,Math.min(hi,D*.37*len*perspective));
-  return {x:radius*ux,y:radius*uy,z:zz,scale};
- }
- let d="";
- for(let i=0;i<=64;i++){
-  const p=project(i*Math.PI*2/64);
-  d+=(i?"L":"M")+(cx+p.x).toFixed(2)+" "+(cy+p.y).toFixed(2);
- }
- track.firstElementChild.setAttribute("d",d+"Z");
- const points=nodes.slice(1).map((node,i)=>({node,...project(phase+i*Math.PI*2/3)}));
- const order=[...points].sort((a,b)=>a.z-b.z);
- for(const p of points){
-  p.node.style.setProperty("--dash-orbit-x",p.x.toFixed(2)+"px");
-  p.node.style.setProperty("--dash-orbit-y",p.y.toFixed(2)+"px");
-  p.node.style.setProperty("--dash-orbit-scale",p.scale.toFixed(4));
-  p.node.style.setProperty("--dash-orbit-depth",String(p.z<0?2:5+order.indexOf(p)));
-  p.node.style.setProperty("--dash-orbit-rx",(p.y/D*pitch*32).toFixed(2)+"deg");
-  p.node.style.setProperty("--dash-orbit-ry",(p.x/D*32+yaw*8).toFixed(2)+"deg");
- }
-}
-function tick(now){
- raf=0;
- if(!grid?.isConnected||media.matches){last=0;return}
- const dt=last?Math.min(50,now-last):0;last=now;
- if(!document.hidden&&!grid.matches(":focus-within")){time+=dt;draw()}
- raf=requestAnimationFrame(tick);
+  const scale=Math.max(.55,Math.min(1.03,.91*p.p,(edge-core-2*gap)/(2*side)));
+  const lo=core+side*scale+gap,hi=edge-side*scale-gap,r=Math.max(lo,Math.min(hi,radius*len*p.p));
+  const x=r*ux,y=r*uy;
+  return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateY("+(x/D*32+o.yaw*8).toFixed(2)+"deg) rotateX("+(y/D*o.pitch*32).toFixed(2)+"deg)"};
+ }));
+ nodes.slice(1).forEach((node,i)=>{
+  animations.push(M.animate(node,series[i].map(({transform})=>({transform}))));
+  animations.push(M.depth(node,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:5)+series.filter(row=>row[j].z<v.z).length)}))));
+ });
+ M.synchronize(animations,clock);running();
 }
 function detach(){
- cancelAnimationFrame(raf);raf=0;last=0;observer.disconnect();
- if(grid){grid.removeAttribute("data-dashboard-3d");for(const node of grid.querySelectorAll(":scope > .stat"))for(const k of ["x","y","scale","depth","rx","ry"])node.style.removeProperty("--dash-orbit-"+k)}
- track?.remove();track=null;grid=null;box=null;
+ cancel();observer.disconnect();intersection.disconnect();
+ if(grid)grid.removeAttribute("data-dashboard-3d");
+ track?.remove();track=null;grid=null;signature="";nodes=[];clock=0;
 }
 function sync(){
  const next=root.querySelector(selector);
- if(next===grid&&(!grid||track?.isConnected))return;
+ if(next===grid&&(!grid||track?.isConnected)){if(grid&&nodes.some(n=>!grid.contains(n)))measure();return}
  detach();if(!next||media.matches)return;
- grid=next;time=0;
- track=document.createElementNS(ns,"svg");track.setAttribute("class","dash-orbit-track");track.setAttribute("aria-hidden","true");
- const path=document.createElementNS(ns,"path");path.setAttribute("fill","none");path.setAttribute("stroke","currentColor");path.setAttribute("stroke-width","1.2");path.setAttribute("vector-effect","non-scaling-stroke");track.append(path);
+ grid=next;onscreen=true;focused=false;
+ track=document.createElement("div");track.className="dash-orbit-track";track.setAttribute("aria-hidden","true");
  grid.append(track);grid.setAttribute("data-dashboard-3d","");
- observer.observe(grid);measure();raf=requestAnimationFrame(tick);
+ observer.observe(grid);intersection.observe(grid);measure();
 }
 new MutationObserver(sync).observe(root,{childList:true,subtree:true});
 media.addEventListener?.("change",()=>{detach();sync()});
-window.addEventListener("resize",measure,{passive:true});
+document.addEventListener("visibilitychange",running);
+root.addEventListener("focusin",e=>{focused=!!grid?.contains(e.target);running()});
+root.addEventListener("focusout",e=>{focused=!!grid?.contains(e.relatedTarget);running()});
 sync();
 })();
