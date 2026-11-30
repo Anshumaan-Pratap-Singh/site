@@ -27,7 +27,7 @@
  function notify(oldURL,newURL){window.dispatchEvent(new HashChangeEvent("hashchange",{oldURL,newURL}));}
  if(!native){
    const initial=current();
-   if(parse(location.hash)||/(?:\/index\.html|\/dashboard\/?|\/dashboard\.html)$/.test(location.pathname))history.replaceState(history.state,"",address(initial));
+   if(parse(location.hash)||(location.hostname==="orbitrading.org"&&location.pathname==="/")||/(?:\/index\.html|\/dashboard\/?|\/dashboard\.html)$/.test(location.pathname))history.replaceState(history.state,"",address(initial));
    previousURL=location.href;previousKey=key(initial);title(initial);
    window.addEventListener("popstate",()=>{
      const r=current(),next=key(r),old=previousURL;

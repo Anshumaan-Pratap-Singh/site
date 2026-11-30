@@ -106,7 +106,7 @@ async function plan(env){
   if(!p.active||!p.recurring||p.type!=="recurring"||p.livemode!==(env.STRIPE_MODE==="live"))deny(503,"Subscription plan unavailable");
   return {currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count};
 }
-function checkoutURL(req){return new URL(req.url).origin+"/";}
+function checkoutURL(req){const u=new URL(req.url);return u.origin+(u.hostname==="orbitrading.org"?"/dashboard/":"/");}
 export function publishableKey(env){
   const key=env.STRIPE_PUBLISHABLE_KEY||"";
   const prefix=env.STRIPE_MODE==="test"?"pk_test_":env.STRIPE_MODE==="live"?"pk_live_":"";
@@ -343,7 +343,7 @@ export default {async fetch(req,env){
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
-    if(u.hostname==="orbitrading.org"&&(p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return await env.ASSETS.fetch(new Request(landing,req));}
+    if(u.hostname==="orbitrading.org"&&(p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers}));}
     if(/^\/(?:landing|demo|study)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/robots.txt","/sitemap.xml"].includes(p))return await env.ASSETS.fetch(req);
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
