@@ -1,3 +1,19 @@
-/* OrbiTrading brand; preserve the existing orbital geometry. */
-#root .app>.top .brand .logo::after{content:"QUANT INTERVIEW PREPARATION"!important;letter-spacing:.08em!important}
-.au-brand-copy b{overflow-wrap:normal;word-break:normal;font-size:clamp(24px,4vw,42px)!important;letter-spacing:-.055em}
+/* Single OrbiTrading wordmark, matching the public landing header.
+   Keep layout containers intact; only the brand artwork is shared. */
+:root{--orbi-wordmark-size:21px;--orbi-mark-width:21px;--orbi-mark-height:25px;--orbi-mark-gap:10px;--orbi-mark-color:var(--accent,#6aa5ff);--orbi-mark-art:linear-gradient(var(--orbi-mark-color),var(--orbi-mark-color)) 0 100%/5px 11px no-repeat,linear-gradient(var(--orbi-mark-color),var(--orbi-mark-color)) 8px 100%/5px 18px no-repeat,linear-gradient(var(--orbi-mark-color),var(--orbi-mark-color)) 16px 100%/5px 25px no-repeat}
+.orbi-public :is(.site-header,.site-footer) .brand,.orbi-public .demo-app-header .demo-logo,#root .app>.top .brand .logo,.au .au-brand-copy b{
+ font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif!important;
+ font-size:var(--orbi-wordmark-size)!important;font-weight:700!important;letter-spacing:-.045em!important;line-height:1.2!important;white-space:nowrap!important;color:var(--text)!important;text-decoration:none!important;
+}
+.orbi-public :is(.site-header,.site-footer) .brand,.orbi-public .demo-app-header .demo-logo{display:inline-flex;align-items:center;gap:var(--orbi-mark-gap);flex:none}
+.orbi-public .brand .mark,.orbi-public .demo-logo .mark,.au .au-brand-mark,#root .app>.top .brand .logo::before{
+ display:block!important;flex:0 0 var(--orbi-mark-width)!important;width:var(--orbi-mark-width)!important;height:var(--orbi-mark-height)!important;margin:0!important;background:var(--orbi-mark-art)!important;transform:none!important;
+}
+.orbi-public :is(.brand,.demo-logo) .mark i,.au .au-brand-mark i{display:none!important}
+#root .app>.top .brand .logo{position:relative!important;width:auto!important;max-width:none!important;padding-left:calc(var(--orbi-mark-width) + var(--orbi-mark-gap))!important;min-height:var(--orbi-mark-height);display:flex;align-items:center}
+#root .app>.top .brand .logo::before{content:""!important;position:absolute!important;left:0!important;top:50%!important;transform:translateY(-50%)!important}
+#root .app>.top .brand .logo::after,.au .au-brand-sub{display:none!important;content:none!important}
+.au .au-top{align-items:center!important;gap:var(--orbi-mark-gap)!important}
+.au .au-brand-copy{display:flex;flex:1;min-width:0;gap:0!important}
+@media(max-width:650px){:root{--orbi-wordmark-size:17px;--orbi-mark-gap:8px}}
+@media(max-width:350px){:root{--orbi-wordmark-size:15px;--orbi-mark-gap:6px}}
