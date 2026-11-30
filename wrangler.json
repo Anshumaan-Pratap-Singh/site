@@ -13,7 +13,8 @@
     "PAYWALL_MODE": "enforced",
     "STRIPE_MODE": "live",
     "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr",
-    "LEGAL_READY": "false"
+    "LEGAL_READY": "false",
+    "LIVE_CHECKOUT_ENABLED": "true"
   },
   "d1_databases": [
     {

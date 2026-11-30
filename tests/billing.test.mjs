@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord} from "../worker/billing.mjs";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord,checkoutEnabled} from "../worker/billing.mjs";
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
@@ -106,3 +106,6 @@ test("contract download routes require verified authentication and same-origin r
 
 
 test("wallet checkout stays card compatible and includes PayPal only after explicit activation",()=>{const e={STRIPE_PRICE_ID:"price_Test"};const f=elementCheckoutFields(e,{uid:"u"},"cus_test","https://example.com/");assert.equal(f["payment_method_types[0]"],"card");assert.equal(f["payment_method_types[1]"],undefined);assert.equal(f["metadata[orbi_wallets]"],"card-wallets-v1");const q=elementCheckoutFields({...e,STRIPE_PAYPAL_ENABLED:"true"},{uid:"u"},"cus_test","https://example.com/");assert.equal(q["payment_method_types[1]"],"paypal");assert.equal(q["metadata[orbi_wallets]"],"card-paypal-v1");});
+
+
+test("live checkout requires explicit owner launch switch and enforced paywall",()=>{assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"enforced",LEGAL_READY:"true"}),false);assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"enforced",LIVE_CHECKOUT_ENABLED:"true"}),true);assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"off",LIVE_CHECKOUT_ENABLED:"true"}),false);assert.equal(checkoutEnabled({STRIPE_MODE:"test",PAYWALL_MODE:"enforced"}),true);});

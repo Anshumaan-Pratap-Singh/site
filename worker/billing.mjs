@@ -126,8 +126,9 @@ export function elementCheckoutFields(env,user,id,origin){
     "subscription_data[billing_mode][type]":"flexible",
     return_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}"};
 }
+export function checkoutEnabled(env){return env.PAYWALL_MODE==="enforced"&&(env.STRIPE_MODE==="test"||(env.STRIPE_MODE==="live"&&env.LIVE_CHECKOUT_ENABLED==="true"));}
 async function checkout(req,env,user){
-  if(env.STRIPE_MODE==="live"&&env.LEGAL_READY!=="true")deny(503,"Subscriptions are not available yet.");
+  if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
   let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
   if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
   if(env.STRIPE_MODE==="live"&&req.cf?.country!=="GB")deny(403,"Subscriptions are available in the UK only.");
@@ -262,7 +263,7 @@ async function livePreflight(env){
       const price=await plan(env);
       await stmt(env,"SELECT COUNT(*) AS n FROM entitlements").first();
       const ready=price.currency==="gbp"&&price.amount===999&&price.interval==="month"&&price.intervalCount===1;
-      preflight={ready,paymentsEnabled:false};
+      preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env)};
     }catch(e){preflight={ready:false,paymentsEnabled:false};}
     preflightUntil=now()+60000;return preflight;
   })().finally(()=>{preflightPending=null;});
@@ -307,7 +308,7 @@ async function api(req,env,p){
   if(p==="/api/billing/session"){
     const id=await customer(env,user.uid),state=await sync(env,user.uid,id);
     const price=await plan(env);
-    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)&&(env.STRIPE_MODE==="test"||env.LEGAL_READY==="true"),launchPending:env.STRIPE_MODE==="live"&&env.LEGAL_READY!=="true",policyVersion:POLICY_VERSION},200,{"set-cookie":await session(req,env,user,state)});
+    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)&&checkoutEnabled(env),launchPending:!checkoutEnabled(env),policyVersion:POLICY_VERSION},200,{"set-cookie":await session(req,env,user,state)});
   }
   if(p==="/api/billing/checkout")return checkout(req,env,user);
   if(p==="/api/billing/overview")return managementOverview(env,user);
@@ -330,7 +331,7 @@ export default {async fetch(req,env){
   try{
     const p=new URL(req.url).pathname;
     if(env.STRIPE_MODE==="test" && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
-    if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"&&env.LEGAL_READY!=="true"){
+    if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
     if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
