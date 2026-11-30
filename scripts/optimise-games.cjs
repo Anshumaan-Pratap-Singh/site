@@ -199,6 +199,9 @@ module.exports=function optimiseGames(s){
  const touchCount=s.split(touchMarker).length-1;
  if(touchCount<2)throw Error("Numeric keypad hook markers missing: "+touchCount);
  s=s.replaceAll(touchMarker,'const [touch,setTouch] = useState(()=>window.OrbiInputMode?.needsPad() ?? isTouch()); useEffect(()=>window.OrbiInputMode?.subscribe(setTouch),[]);');
+ // Keep the shared settings leaderboard limited to five, including older generated bundles.
+ s=s.replaceAll("Your top 10 sessions will show here.","Your top 5 sessions will show here.");
+ s=s.replace(/(const top = plays\.filter\([^\n]+?\.slice\(0,\s*)10(\);)/g,(_,a,b)=>a+"5"+b);
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;

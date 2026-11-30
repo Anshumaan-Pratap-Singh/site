@@ -80,3 +80,50 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 .playing-view>.oa-stage[data-orbi-measuring]>.oa-body{flex:none;justify-content:flex-start;}
 .playing-view>.oa-stage[data-orbi-measuring]>.oa-body>:is(.oa-q,.g2-focus){flex:none;justify-content:flex-start;}
 @media(min-width:700px) and (max-height:950px){.playing-view>.oa-stage .g2-focus:has(>.g2-dicehost):has(>.g2-qrow){align-content:space-evenly;justify-content:stretch;row-gap:clamp(6px,calc(6px + var(--orbi-stage-room,0px)*.035),16px);}}
+
+/* Compact settings workspace: consistent panel widths, no oversized empty charts. */
+#root .app>.view.tip-setup{max-width:1180px!important;gap:clamp(7px,1.1dvh,13px)!important;padding-block:4px 8px!important;justify-content:flex-start!important;align-items:stretch!important;}
+#root .app>.view.tip-setup>.tm-titlebar{flex:none;min-height:32px;gap:10px;}
+.tip-setup .tm-gname{font-size:clamp(19px,2.2vw,25px);line-height:1.2;margin:0;}
+.tip-setup .orbi-setup-tabs{display:flex;flex-wrap:wrap;gap:4px;flex:none;align-self:flex-start;padding:3px;border:1px solid var(--line);background:var(--surface);border-radius:12px;max-width:100%;}
+.orbi-setup-tabs button{border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 12px Inter,system-ui,sans-serif;min-height:32px;padding:6px 12px;cursor:pointer;}
+.orbi-setup-tabs button[hidden]{display:none!important}
+.orbi-setup-tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);}
+.orbi-setup-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+#root .app>.view.tip-setup>.tip-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(8px,1.2vw,16px);align-items:start;flex:none;min-width:0;zoom:var(--setup-fit,1);}
+.tip-setup .tip-grid>.tip-panel,.tip-setup .tip-side>.tip-panel,.tip-setup>.tip-lessons{padding:clamp(11px,1.5dvh,17px)!important;gap:clamp(5px,1dvh,10px)!important;border-radius:18px;min-width:0;}
+.tip-setup .tip-side{gap:clamp(7px,1.2dvh,12px);}
+.tip-setup .tip-h{font-size:17px;margin:0;line-height:1.25;}
+.tip-setup .tip-panel .lead{font-size:13px;line-height:1.4;margin:0;}
+.tip-setup .tip-lbl{margin-top:1px;}
+.tip-setup .tip-seg{padding:3px;gap:3px;}
+.tip-setup .tip-seg button{padding:8px 5px;min-height:32px;font-size:12px;}
+.tip-setup .tip-tiles{gap:7px;margin:0;}
+.tip-setup .tip-tile{padding:8px 10px;gap:3px;min-height:46px;}
+.tip-setup .tip-tile>b,.tip-setup .tip-num input,.tip-setup .tip-sel,.tip-setup .tip-toggle{font-size:16px;}
+.tip-setup .tip-tile>span:first-child{font-size:11px;line-height:1.25;}
+.tip-setup .tip-stat{padding:8px 9px;gap:3px;}
+.tip-setup .tip-stat b{font-size:clamp(17px,2vw,22px);}
+.tip-setup .tip-stat span{font-size:10px;letter-spacing:.035em;}
+.tip-setup .tip-stats{gap:6px;}
+.tip-setup .tip-empty,.tip-setup .tip-empty.small{min-height:40px;padding:5px;}
+.tip-setup .tip-cbox{padding:8px!important;gap:4px!important;}
+.tip-setup .tip-cbox svg{max-height:clamp(95px,17dvh,150px);}
+.tip-setup .tip-go{margin-top:3px;padding:10px 18px;min-height:42px;font-size:15px;}
+.tip-setup .tip-enter{margin-top:0;font-size:11px;}
+.tip-setup .note{margin:0;font-size:12px;line-height:1.4;}
+.tip-setup .tip-board li,.tip-setup .tip-hist li{padding:4px 2px;min-height:34px;gap:6px;}
+.tip-setup .tip-board .tip-rank{width:24px;height:24px;}
+.tip-setup .tip-who b,.tip-setup .tip-amt{font-size:13px;}
+.tip-setup .tip-who em{font-size:11px;}
+.tip-setup .tip-hist{max-height:none;}
+.tip-setup[data-setup-pane] .tip-side>[data-setup-panel]{display:none;}
+.tip-setup[data-setup-pane=overview] .tip-side>:is([data-setup-panel=stats],[data-setup-panel=best]),.tip-setup[data-setup-pane=progress] .tip-side>[data-setup-panel=progress],.tip-setup[data-setup-pane=history] .tip-side>[data-setup-panel=history]{display:flex;}
+.tip-setup[data-setup-pane]>.tip-lessons{display:none;}
+.tip-setup[data-setup-pane=lessons]>.tip-lessons{display:flex;zoom:var(--setup-fit,1);}
+.tip-setup[data-setup-pane=lessons]>.tip-grid{display:none!important;}
+#root .app>.view.tip-setup[data-setup-narrow]>.tip-grid{grid-template-columns:minmax(0,1fr);max-width:600px;align-self:center;width:100%;}
+.tip-setup[data-setup-narrow][data-setup-pane=settings] .tip-side,.tip-setup[data-setup-narrow]:not([data-setup-pane=settings]) .tip-grid>.tip-panel{display:none;}
+@media(min-width:1300px){.tip-setup .tip-grid>.tip-panel>.tip-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-height:720px){.tip-setup .tip-panel{gap:5px!important}.tip-setup .tip-tile{padding-block:6px;min-height:42px}.tip-setup .tip-go{min-height:40px}.tip-setup .tip-cbox svg{max-height:110px}}
+@media(max-width:999px){.tip-setup .orbi-setup-tabs{width:100%;justify-content:center}.orbi-setup-tabs button{flex:1;padding-inline:8px;white-space:nowrap}}

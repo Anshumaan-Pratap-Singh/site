@@ -411,7 +411,7 @@ var TIP = (function () {
                     </li>
                   ))}
                 </ol>
-              ) : <div className="tip-empty small">Your top 10 sessions will show here.</div>}
+              ) : <div className="tip-empty small">Your top 5 sessions will show here.</div>}
             </section>
             {plays.length ? (
               <section className="card tip-panel">

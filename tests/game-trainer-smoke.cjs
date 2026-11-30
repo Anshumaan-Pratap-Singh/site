@@ -40,6 +40,9 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    errors=[];
    await p.evaluate(({type,id})=>{window.OrbiRoute.hash=type+"-"+id},{type,id});
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
+   await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
+   const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,top5:!v.textContent.includes("top 10 sessions")}});
+   assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});

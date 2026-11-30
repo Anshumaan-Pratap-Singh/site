@@ -83,3 +83,61 @@
   doc.fonts?.ready.then(queue);
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+
+/* Settings are a responsive workspace, not an arbitrarily tall document.
+   Keep the existing React panels and history actions intact. Extra analytics
+   have their own pane; small screens use the same panes for settings. */
+(function(){
+ const doc=document,sel='#root .app>.view.tip-setup', mq=matchMedia('(max-width:999px)');
+ let active=null,nav=null,pane='overview',raf=0,grid=null,ro=null;const geometry=new WeakMap();
+ const tabs=[['settings','Settings'],['overview','Overview'],['progress','Progress'],['history','Recent sessions'],['lessons','Lessons']];
+ const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};
+ function classify(v){
+   const side=v.querySelector('.tip-side');
+   if(side)for(const el of side.children){
+      const title=el.querySelector('.tip-h')?.textContent?.trim().toLowerCase()||'';
+      const type=title==='statistics'?'stats':title==='your best sessions'?'best':title==='progress'?'progress':title==='recent sessions'?'history':'';
+      if(type&&el.dataset.setupPanel!==type)el.dataset.setupPanel=type;
+   }
+   return side;
+ }
+ function update(){
+   raf=0;const v=doc.querySelector(sel);
+   if(v!==active){nav?.remove();ro?.disconnect();active=v;nav=null;grid=null;pane='overview';}
+   if(!v)return;
+   const side=classify(v),g=v.querySelector(':scope > .tip-grid'),title=v.querySelector(':scope > .tm-titlebar');
+   if(!side||!g||!title)return;
+   if(grid!==g){grid=g;ro?.disconnect();ro=typeof ResizeObserver==='function'?new ResizeObserver(es=>{let dirty=false;for(const e of es){const k=e.contentRect.width.toFixed(1)+'/'+e.contentRect.height.toFixed(1);if(geometry.get(e.target)!==k){geometry.set(e.target,k);dirty=true;}}if(dirty)schedule()}):null;[v,g,title].forEach(el=>ro?.observe(el));}
+   // Choose panes by available content width (including orbital navigation).
+   const mobile=v.clientWidth<690;
+   if(mobile&&pane==='overview'&&!nav)pane='settings';
+   if(!mobile&&pane==='settings')pane='overview';
+   const has={settings:mobile,overview:true,progress:!!side.querySelector('[data-setup-panel="progress"]'),history:!!side.querySelector('[data-setup-panel="history"]'),lessons:!!v.querySelector(':scope > .tip-lessons')};
+   if(!has[pane])pane=mobile?'settings':'overview';
+   if(!nav?.isConnected){
+     nav=doc.createElement('div');nav.className='orbi-setup-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Settings and session statistics');
+     for(const [id,label] of tabs){const b=doc.createElement('button');b.type='button';b.dataset.pane=id;b.setAttribute('role','tab');b.textContent=label;b.onclick=()=>{pane=id;v.scrollTop=0;schedule()};nav.append(b);}
+     title.after(nav);
+   }
+   v.dataset.setupPane=pane;v.toggleAttribute('data-setup-narrow',mobile);
+   for(const b of nav.children){b.hidden=!has[b.dataset.pane];b.setAttribute('aria-selected',String(pane===b.dataset.pane));}
+   const target=pane==='lessons'?v.querySelector(':scope > .tip-lessons'):g;
+   if(!target)return;
+   // Restore natural geometry for measuring. Compact spacing and columns come
+   // first; scaling is bounded for accessibility and never affects dialogs.
+   v.style.removeProperty('--setup-fit');
+   const rect=target.getBoundingClientRect(),vr=v.getBoundingClientRect();
+   const available=Math.min(vr.bottom,window.visualViewport?.height??innerHeight)-rect.top-v.scrollTop-10;
+   const intrinsic=Math.max(rect.height,target.scrollHeight);
+   if(available>0&&intrinsic>available+2){
+      const factor=Math.max(.78,Math.floor(available/intrinsic*1000)/1000);
+      v.style.setProperty('--setup-fit',String(factor));
+   }
+   const final=target.getBoundingClientRect();
+   v.toggleAttribute('data-setup-overflow',final.bottom>Math.min(vr.bottom,window.visualViewport?.height??innerHeight)+2);
+ }
+ const mo=new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&(r.target.closest?.(sel)||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.tip-setup')||n.querySelector?.('.tip-setup'))))))schedule()});
+ const start=()=>{mo.observe(doc.body,{subtree:true,childList:true,characterData:true});schedule()};
+ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
+ window.addEventListener('resize',schedule,{passive:true});window.visualViewport?.addEventListener('resize',schedule,{passive:true});mq.addEventListener?.('change',schedule);
+})();
