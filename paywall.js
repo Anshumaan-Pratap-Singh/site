@@ -40,7 +40,7 @@
    if(state?.hasCustomer)actions.append(button("Manage subscription",()=>redirect("portal"),state.existing?"primary":"secondary","Opening billing portal…"));
    if(window.WBAndroid?.openBillingBrowser)actions.append(button("Continue in browser",()=>window.WBAndroid.openBillingBrowser(),"secondary"));
    actions.append(button("Refresh access",refresh,"secondary","Checking access…"),button("Sign out",signout,"text","Signing out…"));
-   card.append(actions);main.append(card);wrap.append(main);root.append(wrap);
+   const legal=el("nav","","orbi-legal-links");legal.setAttribute("aria-label","Legal information");for(const [label,path] of [["Terms","terms"],["Privacy","privacy"],["Subscriptions & refunds","subscriptions"]]){const link=el("a",label);link.href=new URL("legal/"+path+"/",document.baseURI).href;legal.append(link);}card.append(actions,legal);main.append(card);wrap.append(main);root.append(wrap);
  }
  function stripeScript(){
    if(typeof window.Stripe==="function")return Promise.resolve(window.Stripe);

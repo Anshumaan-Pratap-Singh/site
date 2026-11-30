@@ -12,7 +12,8 @@
   "vars": {
     "PAYWALL_MODE": "off",
     "STRIPE_MODE": "live",
-    "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr"
+    "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr",
+    "LEGAL_READY": "false"
   },
   "d1_databases": [
     {

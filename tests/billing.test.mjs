@@ -90,3 +90,9 @@ test("staged live preflight fails closed when credentials are absent, without en
  const r=await worker.fetch(request("/api/billing/preflight"),e);assert.equal(r.status,503);assert.deepEqual(await r.json(),{ready:false,paymentsEnabled:false});
  assert.equal((await worker.fetch(request("/api/billing/checkout",{method:"POST",headers:{origin:"https://example.com"}}),e)).status,503);
 });
+
+
+test("legal policy assets are public in enforced mode",async()=>{
+ for(const path of ["/legal/terms/","/legal/privacy/","/legal/subscriptions/","/legal/legal.css"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,200,path);}
+ assert.equal((await worker.fetch(request("/legal/private.json"),env)).status,403);
+});

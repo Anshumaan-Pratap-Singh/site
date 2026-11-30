@@ -245,3 +245,6 @@ html.au-gate #root{display:none}
 .orbi-loading-copy p{font-size:13px;color:var(--orbi-dark-text-2);margin:0;line-height:1.5}
 @keyframes orbi-loading-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.orbi-loading-ring{animation:none}}
+
+.orbi-legal-links{display:flex;justify-content:center;flex-wrap:wrap;gap:5px 14px;font-size:11px;line-height:1.5;margin-top:12px;color:var(--orbi-dark-muted)}
+.orbi-legal-links a{color:var(--orbi-dark-text-2);text-decoration:underline;text-underline-offset:2px}

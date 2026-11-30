@@ -19,7 +19,7 @@ for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.
 }
 execFileSync(process.execPath,["--check",path.join(out,"routing.js")]);
 execFileSync(process.execPath,["--check",path.join(out,"paywall.js")]);
-for(const dir of ["data","cards","icons","logos","clang","pyodide"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
+for(const dir of ["data","cards","icons","logos","clang","pyodide","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
 function entry(tab,folder){
  let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")
    .replace('<script src="app-orbital-v21.js"></script>','<script src="routing.js"></script>\n<script src="app-orbital-v21.js"></script>');

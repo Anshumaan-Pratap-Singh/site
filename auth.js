@@ -168,6 +168,7 @@
     const focus = doc.activeElement && root.contains(doc.activeElement) ? [...root.querySelectorAll("input")].indexOf(doc.activeElement) : -1;
     const card = H("div", { class: "au-card" + (mode === "create" ? " au-compact" : "") },
       brand(), body());
+    card.append(html("<nav class=\"orbi-legal-links\" aria-label=\"Legal information\"><a href=\"legal/terms/\">Terms</a><a href=\"legal/privacy/\">Privacy</a><a href=\"legal/subscriptions/\">Subscriptions &amp; refunds</a></nav>"));
     root.lastChild.replaceChildren(card); rules();
     if (focus >= 0) { const i = root.querySelectorAll("input")[focus]; if (i) { i.focus(); i.setSelectionRange && i.type !== "email" && i.setSelectionRange(i.value.length, i.value.length); } }
   }
@@ -217,6 +218,7 @@
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : null,
+          action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,()=>{close();return C().signOut();}),inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
