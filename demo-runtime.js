@@ -12,12 +12,11 @@ function DemoApp(){
  const G=game.component;return TH("div",{className:"view game-view playing-view tip-play"},TH("div",{className:"hud"},TH("div",{className:"hud-l"},TH("button",{className:"ghost sm",onClick:cancel},"← Settings"),TH("span",{className:"tag"},game.name),TH("span",{className:"tag dim"},"Easy")),TH("div",{className:"tm-clock clock"}),TH("div",{className:"hud-r"},TH("button",{className:"link",onClick:start},"Restart"))),TH("div",{className:"bar tm-bar",key:"bar"+run}),count>0?TH("div",{className:"card tip-cd-stage","aria-hidden":"true"}):TH(G,{key:run,settings:{...game.presets.Easy},diff:"Easy",onRestart:start,onFinish:()=>{}}),count>0?TH("div",{className:"tip-cd",role:"status","aria-live":"assertive"},TH("div",{className:"tip-cd-lbl"},"Get ready"),TH("div",{className:"tip-cd-n",key:count},count),TH("button",{className:"ghost tip-cd-q",onClick:cancel},"Cancel")):null);
 }
 let publicDemoRoot=null;
-function mountPublicDemo(){
- const host=document.getElementById("demo-root");
+function mountPublicDemo(host=document.getElementById("demo-root")){
  if(!host||publicDemoRoot)return;
  const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
  publicDemoRoot=oe(a5()).createRoot(host);
- publicDemoRoot.render(TH(DemoApp));
+ oe(a5()).flushSync ? oe(a5()).flushSync(()=>publicDemoRoot.render(TH(DemoApp))) : publicDemoRoot.render(TH(DemoApp));
 }
 function unmountPublicDemo(){if(publicDemoRoot){publicDemoRoot.unmount();publicDemoRoot=null}}
 window.OrbiDemo=Object.freeze({mount:mountPublicDemo,unmount:unmountPublicDemo});
