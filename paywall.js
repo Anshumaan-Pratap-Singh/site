@@ -55,7 +55,7 @@
    try{
      const [Stripe,data]=await Promise.all([stripeScript(),call("checkout")]);
      if(!data.clientSecret||!data.publishableKey)throw Error("Payment form unavailable.");
-     const stripe=Stripe(data.publishableKey);
+     const stripe=Stripe(data.publishableKey,{developerTools:{assistant:{enabled:false}}});
      // Stripe runs inside its own iframe: resolve the shared CSS tokens before passing them to Appearance API.
      const style=getComputedStyle(card),token=name=>style.getPropertyValue("--orbi-dark-"+name).trim();
      const field=token("field"),border=token("field-line"),accent=token("accent"),ink=token("text"),muted=token("text-2"),placeholder=token("muted"),danger=token("danger");
@@ -88,8 +88,8 @@
      paymentElement.mount(mount);
      form.onsubmit=async e=>{e.preventDefault();if(confirming)return;confirming=true;submit.disabled=true;back.disabled=true;message("");const label=submit.textContent;submit.textContent="Confirming payment…";
        try{
-         const options={};if(C()?.user?.email)options.email=C().user.email;
-         const confirmation=await actions.confirm(options);
+         // The authenticated Stripe Customer already supplies the email. Passing it again causes Stripe to reject confirmation.
+         const confirmation=await actions.confirm();
          if(confirmation.type==="error")throw Error(confirmation.error?.message||"Payment could not be confirmed.");
          // Stripe may navigate to the return URL. Never unlock content on the browser result.
          location.replace(location.origin+"/?billing=success");

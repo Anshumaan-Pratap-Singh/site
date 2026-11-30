@@ -70,3 +70,6 @@ Use the same base colours throughout OrbiTrading's dashboard, question banks, le
 - Check new screens on desktop, tablet and mobile for matching colours, consistent typography and spacing, and no clipping. `tests/paywall-smoke.cjs` includes a regression check for the Stripe input border, field background and accent.
 - For future visual changes, retain the established layout unless a redesign is specifically requested.
 
+### Checkout confirmation and sandbox presentation
+
+The server creates the Stripe Customer with the verified Firebase email. Do not pass `email` again to `actions.confirm()` for that Checkout Session. The Stripe.js testing assistant is disabled through `developerTools.assistant.enabled: false` in the Stripe constructor. This hides only the development overlay, not payment consent, validation or bank authentication. Regression tests exercise both settings.
