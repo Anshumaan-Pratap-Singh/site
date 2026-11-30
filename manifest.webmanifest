@@ -2,7 +2,7 @@
   "name": "OrbiTrading",
   "short_name": "OrbiTrading",
   "description": "Trading interview practice: questions, trainers, market-making games and firm guides. Works offline.",
-  "start_url": "./",
+  "start_url": "./dashboard/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#171820",

@@ -12,7 +12,7 @@ Note: firm logos in `logos/` are the firms' trademarks, used here for personal p
 
 ## Multi-page web build
 
-Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/, /firms/ and /glossary/. Dashboard canonicalizes to root. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
+Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/, /firms/ and /glossary/. The public Worker root serves the landing page; the application dashboard canonicalizes to /dashboard/. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
 
 Cloudflare Worker **trading-practice**: connect this repo's main branch in Workers & Pages, set build command `node scripts/build-pages.cjs _site` and deploy command `npx wrangler deploy`. Review existing Worker bindings/settings before replacing a deployed configuration. GitHub Actions builds and tests the artifact; it does not itself deploy to Cloudflare.
 
@@ -166,7 +166,7 @@ Login, registration, paywall, inline checkout and billing dialogs use the same `
 
 ### Public launch
 
-The custom-domain homepage serves the redesigned public landing page. /dashboard/ enters the existing app; the legacy Worker host remains the direct app entry for Android and webhooks. /demo/ offers original public trading, coding, mental maths and simulated market-making samples; no Premium bank is loaded. The separate study planner and its navigation have been removed. Theme menus use the dashboard Light / Dark / System selector style and the same preference. Demo history is browser-local. Health checks and SEO remain. Verify physical devices and real payment appearance before launch.
+All Worker hostnames and the custom-domain homepage serve the public landing page. /dashboard/ enters the existing app, including new Android releases; legacy Android clients and old hash links are redirected from the homepage into the app. Existing webhook URLs are unchanged. /demo/ offers original public trading, coding, mental maths and simulated market-making samples; no Premium bank is loaded. The separate study planner and its navigation have been removed. Theme menus use the dashboard Light / Dark / System selector style and the same preference. Demo history is browser-local. Health checks and SEO remain. Verify physical devices and real payment appearance before launch.
 
 ### Support email
 

@@ -115,3 +115,10 @@ test("hosted wallet checkout retains subscription price and customer, and only t
 
 
 test("payment UI and authentication scripts are not cached by the browser or APK",async()=>{for(const p of ["/paywall.js","/paywall.css","/auth.js","/cloud.js"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);}});
+
+ test("all website hostnames default to public landing; app and billing return paths retain gated shell",async()=>{
+ const mock={...env,ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/landing/"?"<html><body>PUBLIC LANDING</body></html>":'<html><body><script src="app-orbital-v21.js"></script></body></html>',{headers:{"content-type":"text/html"}})}};
+ for(const host of ["orbitrading.org","orbitrading.amsmzk07.workers.dev","orbitrading-paywall-test.amsmzk07.workers.dev"]){
+ const root="https://"+host;const publicPage=await worker.fetch(new Request(root+"/"),mock);assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/PUBLIC LANDING/);
+ for(const p of ["/dashboard/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),mock);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
+ });

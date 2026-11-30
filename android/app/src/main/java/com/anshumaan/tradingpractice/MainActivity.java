@@ -53,7 +53,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String PAYWALL_HOST = BuildConfig.PAYWALL_HOST;
     private static final String REMOTE_ORIGIN = "https://" + PAYWALL_HOST;
-    private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/" : "https://" + HOST + "/assets/index.html";
+    private static final String START = BuildConfig.REMOTE_PAYWALL ? "https://" + PAYWALL_HOST + "/dashboard/" : "https://" + HOST + "/assets/index.html";
     private static final int REQ_FILES = 1, REQ_SAVE = 2;
 
     private WebView web;
@@ -169,7 +169,7 @@ public class MainActivity extends Activity {
                             break;
                         case "openBillingBrowser":
                             runOnUiThread(() -> {
-                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/"))); }
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/dashboard/"))); }
                                 catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
                             });
                             break;

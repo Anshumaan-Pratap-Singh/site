@@ -17,7 +17,7 @@
  }
  const key=r=>"#"+r.tab+(r.sub?"-"+r.sub:"");
  function address(r){
-   const u=new URL(r.tab==="dashboard"?(location.hostname==="orbitrading.org"?"dashboard/":""):r.tab+"/",root);
+   const u=new URL(r.tab+"/",root);
    u.search=location.search;
    if(r.sub)u.searchParams.set("view",r.sub);else u.searchParams.delete("view");
    return u;
@@ -27,7 +27,7 @@
  function notify(oldURL,newURL){window.dispatchEvent(new HashChangeEvent("hashchange",{oldURL,newURL}));}
  if(!native){
    const initial=current();
-   if(parse(location.hash)||(location.hostname==="orbitrading.org"&&location.pathname==="/")||/(?:\/index\.html|\/dashboard\/?|\/dashboard\.html)$/.test(location.pathname))history.replaceState(history.state,"",address(initial));
+   if(parse(location.hash)||(location.pathname==="/")||/(?:\/index\.html|\/dashboard\/?|\/dashboard\.html)$/.test(location.pathname))history.replaceState(history.state,"",address(initial));
    previousURL=location.href;previousKey=key(initial);title(initial);
    window.addEventListener("popstate",()=>{
      const r=current(),next=key(r),old=previousURL;
