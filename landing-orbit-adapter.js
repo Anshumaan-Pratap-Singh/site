@@ -42,8 +42,9 @@ function preparePage(type,url){
  const added=[];
  const promise=(async()=>{
   const source=new URL(url.href);source.hash="";
-  const res=await fetch(source,{credentials:"same-origin"});if(!res.ok)throw Error("Public page unavailable");
-  const doc=new DOMParser().parseFromString(await res.text(),"text/html");
+  const peer=document.getElementById("orbi-public-peer");
+  if(!peer)throw Error("Shared public view missing");
+  const doc=new DOMParser().parseFromString(JSON.parse(peer.textContent),"text/html");
   if(!doc.body.classList.contains("orbi-public")||!doc.querySelector(".landing-orbit"))throw Error("Unexpected public document");
   const nodes=parts(doc).map(el=>document.importNode(el,true));
   if(!nodes.some(el=>el.matches(type==="demo"?"#demo-root":".landing-main")))throw Error("Public view missing");
@@ -117,16 +118,21 @@ document.addEventListener("click",e=>{
  const a=e.target.closest?.("a[href]");if(!a||a.hasAttribute("download")||(a.target&&a.target!=="_self"))return;
  const url=new URL(a.href,location.href),type=kind(url);
  if(url.origin!==location.origin||!type)return;
- if(type===current){if(switching){serial++;switching=false;queue()}return}
+ if(type===current){
+  if(switching){serial++;switching=false;queue()}
+  e.preventDefault();
+  if(url.href!==location.href)history.pushState(null,"",url.href);
+  scrollToSection(url);queue();return;
+ }
  e.preventDefault();navigate(url,true,links.includes(a)?a:null);
 },true);
-window.addEventListener("popstate",()=>{const url=new URL(location.href);if(kind(url)&&kind(url)!==current)navigate(url,false);else{if(switching){serial++;switching=false}queue()}});
+window.addEventListener("popstate",()=>{const url=new URL(location.href);if(kind(url)&&kind(url)!==current)navigate(url,false);else{if(switching){serial++;switching=false}scrollToSection(url);queue()}});
 window.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",queue,{passive:true});window.addEventListener("hashchange",queue);
 function warm(){
- if(navigator.connection?.saveData)return;
+ 
  const type=current==="landing"?"demo":"landing";
  const url=type==="demo"?new URL(demoLink.href):landingURL;
  preparePage(type,url).catch(()=>{});
 }
-if("requestIdleCallback" in window)requestIdleCallback(warm,{timeout:1500});else setTimeout(warm,500);
+warm();
 setLinks();queue();
