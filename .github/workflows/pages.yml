@@ -22,10 +22,7 @@ jobs:
           node --check app-orbital-v21.js
           node --check sw.js
           grep -q '<title>OrbiTrading</title>' index.html
-          mkdir -p _site
-          cp *.html *.css *.js *.webmanifest _site/
-          cp -r data cards icons logos clang pyodide _site/
-          touch _site/.nojekyll
+          node scripts/build-pages.cjs _site
       - name: Upload private web build
         uses: actions/upload-artifact@v4
         with:
@@ -48,7 +45,9 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Test desktop and tablet viewports
         run: |
-          python3 -m http.server 8765 >/tmp/orbital-server.log 2>&1 &
+          node scripts/build-pages.cjs _site
+          python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
+          node tests/routes-smoke.cjs
           node tests/orbital-smoke.cjs
       - uses: actions/upload-artifact@v4
         if: always()

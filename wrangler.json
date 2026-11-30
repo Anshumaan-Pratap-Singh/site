@@ -1,0 +1,9 @@
+{
+  "name": "trading-practice",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./_site",
+    "html_handling": "force-trailing-slash",
+    "not_found_handling": "404-page"
+  }
+}

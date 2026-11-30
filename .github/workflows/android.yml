@@ -101,11 +101,8 @@ jobs:
       - name: Pack the site into the app
         run: |
           D=android/app/src/main/assets/site
-          mkdir -p "$D"
-          cp index.html *.css *.js *.webmanifest "$D"/
-          cp -r data cards logos clang pyodide icons "$D"/
-          rm -f "$D/cards/court/SOURCES.md"
-          ls -R "$D" | head -40
+          node scripts/build-pages.cjs "$D"
+          ls "$D"
 
       - name: Build installable debug APK when signing secrets are unavailable
         if: steps.keys.outputs.ok != 'true'

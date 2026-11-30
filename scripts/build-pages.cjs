@@ -1,0 +1,43 @@
+/* Generate separate HTML entry points without changing the shared animated runtime. */
+const fs=require("node:fs"),path=require("node:path"),{execFileSync}=require("node:child_process");
+const root=path.resolve(__dirname,".."),out=path.resolve(root,process.argv[2]||"_site");
+const android=path.join(root,"android/app/src/main/assets/site");
+if(out!==path.join(root,"_site")&&out!==android)throw Error("Unsupported output directory");
+const pages={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms",glossary:"Glossary"};
+const read=p=>fs.readFileSync(path.join(root,p),"utf8"),write=(p,s)=>{const f=path.join(out,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,s)};
+fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
+const html=read("index.html");
+const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
+const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
+for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.js"])){
+ if(file.endsWith(".js")&&file!=="routing.js"){
+   let s=read(file);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
+   if(file==="app-orbital-v21.js"&&n<2)throw Error("App routing changed; review adapter");
+   write(file,s.replace(re,"window.OrbiRoute.hash"));execFileSync(process.execPath,["--check",path.join(out,file)]);
+   if(n)console.log(file+": adapted "+n+" route references");
+ }else fs.copyFileSync(path.join(root,file),path.join(out,file));
+}
+execFileSync(process.execPath,["--check",path.join(out,"routing.js")]);
+for(const dir of ["data","cards","icons","logos","clang","pyodide"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
+function entry(tab,folder){
+ let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")
+   .replace('<script src="app-orbital-v21.js"></script>','<script src="routing.js"></script>\n<script src="app-orbital-v21.js"></script>');
+ if(tab!=="dashboard")page=page.replace("<title>OrbiTrading</title>","<title>"+pages[tab]+" | OrbiTrading</title>");
+ if(!page.includes('src="routing.js"')||!page.includes("<base "))throw Error("Entry template changed");
+ return page;
+}
+write("index.html",entry("dashboard",false));
+for(const tab of Object.keys(pages))write(tab+"/index.html",entry(tab,true));
+write("404.html",'<!doctype html><meta charset=utf-8><title>Page not found | OrbiTrading</title><h1>Page not found</h1><a href="/">Back to OrbiTrading</a>');
+write(".nojekyll","");
+const all=[];
+function walk(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,f.name);if(f.isDirectory())walk(p);else if(!f.name.startsWith("."))all.push(path.relative(out,p).split(path.sep).join("/"));}}
+walk(out);
+const big=all.filter(p=>/^(clang|pyodide)\//.test(p)).sort(),core=["./",...all.filter(p=>!big.includes(p)).sort()];
+const crypto=require("node:crypto"),digest=files=>{const h=crypto.createHash("sha256");for(const f of files){h.update(f);h.update(fs.readFileSync(path.join(out,f)))}return h.digest("hex").slice(0,12)};
+let sw=read("src/sw.template.js.txt").replace("__CORE__",JSON.stringify(core)).replace("__BIG__",JSON.stringify(big)).replace("__CORE_V__",digest(core.slice(1))).replace("__BIG_V__",digest(big));
+sw=sw.replace(/    const old = await caches.match\(u\);\n    if \(old && name === CORE_CACHE\) \{ await cache.put\(u, old\); continue; \}\n/,"")
+ .replace("if (req.mode === 'navigate') return e.respondWith(core(req, url('./')));",
+ "if (req.mode === 'navigate') { const relative=u.pathname.slice(new URL(self.registration.scope).pathname.length); const page=relative.replace(/\\/$/,'').replace(/\\/index\\.html$/,''); const entry=page && /^[a-z]+$/.test(page) && coreSet.has(url(page+'/index.html')) ? url(page+'/index.html') : url('./'); return e.respondWith(fetch(req).catch(()=>core(req,entry))); }");
+write("sw.js",sw);execFileSync(process.execPath,["--check",path.join(out,"sw.js")]);
+console.log("Built "+Object.keys(pages).length+" pages in "+out);
