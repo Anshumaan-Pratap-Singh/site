@@ -137,3 +137,7 @@ The Android plan screen now offers a Google Pay / wallet checkout action after t
 ### Safari and iPad wallet display
 
 Apple Pay and Google Pay are requested with Stripe Express Checkout paymentMethods set to always, including Safari-based browsers. Stripe still decides device, currency and wallet eligibility. A separate hosted Stripe wallet checkout action is available on the web plan and card screens; the same server-side consent, customer and subscription checks apply. Do not claim actual wallet availability until tested on a compatible physical device.
+
+### Inline wallet checkout (supersedes previous hosted-button UI)
+
+The purchase window uses Stripe Express Checkout above “or pay with card”, no browser wallet buttons. The Checkout-specific SDK supports ready, loaderror and confirm; the unsupported availablepaymentmethodschange event was removed. Tests reject unknown Stripe events and check DOM geometry. Android WebView Payment Request is enabled on supported versions with AndroidX WebKit 1.14 and payment app discovery queries. Google Pay WebView production approval in Google Pay & Wallet Console and current Google Play services/WebView are prerequisites; physical-device payment support is not yet verified. Existing subscription management remains available for existing subscriptions and through the account menu.
