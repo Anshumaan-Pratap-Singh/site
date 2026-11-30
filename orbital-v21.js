@@ -281,3 +281,98 @@ let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons()
 function schedule(){if(!pending){pending=true;requestAnimationFrame(refresh)}}
 new MutationObserver(schedule).observe(document.getElementById('root'),{childList:true,subtree:true});schedule();
 })();
+
+/* Experimental firm orbit: presentation only; React owns every firm card,
+   filter, favourite and guide action. No cloned cards or alternate data. */
+(function(){
+"use strict";
+const root=document.getElementById("root");if(!root)return;
+let enabled=false,offset=0,host=null,stage=null,controls=null,frame=0,signature="";
+const cardSelector=":scope > .rd-card";
+const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
+const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
+const button=(cls,txt,label)=>{const b=make("button",cls,txt);b.type="button";if(label)b.setAttribute("aria-label",label);return b};
+function clearCards(grid){
+ if(!grid)return;
+ grid.removeAttribute("data-firm-orbit");
+ grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w")});
+ grid.style.removeProperty("--firm-stage-height");
+}
+function teardown(){
+ clearCards(stage);controls?.remove();stage?.querySelector(":scope > .firm-orbit-decor")?.remove();
+ host=null;stage=null;controls=null;signature="";
+}
+function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
+function layout(){
+ if(!stage||!enabled)return;
+ const cards=[...stage.querySelectorAll(cardSelector)],n=cards.length;
+ const width=stage.clientWidth;if(!width||!n)return;
+ const wide=width>=780,medium=width>=500,slots=Math.min(n,wide?5:medium?3:2);
+ const w=Math.min(wide?Math.floor(width*.285):medium?Math.floor(width*.45):Math.floor(width*.82),350);
+ offset=((offset%n)+n)%n;
+ const sig=[width,offset,n,slots,...cards.map(c=>c.querySelector("h3")?.textContent||c.textContent.slice(0,80))].join("|");
+ if(sig===signature)return;signature=sig;
+ stage.setAttribute("data-firm-orbit","");
+ for(const c of cards){c.style.setProperty("--firm-w",w+"px");c.setAttribute("data-orbit-visible","false")}
+ // Measure real card heights instead of clipping existing text or actions.
+ const visible=Array.from({length:slots},(_,i)=>cards[(offset+i)%n]);
+ for(const c of visible)c.setAttribute("data-orbit-visible","true");
+ const h=Math.max(190,...visible.map(c=>c.offsetHeight)),hub=wide?150:medium?112:100;
+ const height=wide?Math.ceil(3*h+hub+64):Math.ceil(2*h+hub+70);
+ stage.style.setProperty("--firm-stage-height",height+"px");
+ const cx=width/2,cy=height/2;
+ const positions=wide?[[cx,h/2+12],[width-w/2-12,cy-h*.36],[width-w/2-12,height-h/2-12],[w/2+12,height-h/2-12],[w/2+12,cy-h*.36]]:
+ medium?[[cx,h/2+12],[width-w/2-8,height-h/2-12],[w/2+8,height-h/2-12]]:
+ [[cx,h/2+12],[cx,height-h/2-12]];
+ const decor=stage.querySelector(":scope > .firm-orbit-decor");
+ decor.style.setProperty("--firm-hub-size",hub+"px");
+ const svg=decor.querySelector("svg");svg.setAttribute("viewBox","0 0 "+width+" "+height);
+ const ns="http://www.w3.org/2000/svg",shape=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
+ const rx=Math.max(35,(width-w)/2-9),ry=Math.max(35,(height-h)/2-12);
+ const paths=[shape("ellipse",{cx,cy,rx,ry,fill:"none",stroke:"currentColor","stroke-opacity":".40"}),shape("ellipse",{cx,cy,rx:rx*.78,ry:ry*.78,fill:"none",stroke:"currentColor","stroke-opacity":".24","stroke-dasharray":"4 8"})];
+ visible.forEach((c,i)=>{
+  const [x,y]=positions[i];c.style.setProperty("--firm-x",x+"px");c.style.setProperty("--firm-y",y+"px");
+  paths.push(shape("path",{d:"M"+cx+" "+cy+" L"+x+" "+y,stroke:"currentColor","stroke-opacity":".25",fill:"none"}));
+ });
+ svg.replaceChildren(...paths);
+ const status=decor.querySelector(".firm-orbit-status");status.textContent=(offset+1)+"–"+((offset+slots-1)%n+1)+" of "+n+" firms";
+ decor.querySelectorAll("button").forEach(b=>b.disabled=n<=slots);
+}
+function install(grid){
+ stage=grid;signature="";
+ const d=make("div","firm-orbit-decor");d.setAttribute("aria-label","Firm orbit controls");
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("aria-hidden","true");d.append(svg);
+ const hub=make("div","firm-orbit-hub");hub.append(make("span","firm-orbit-mark","▂▅▇"),make("b","","Trading Firms"));d.append(hub);
+ const nav=make("div","firm-orbit-controls");
+ const prev=button("firm-orbit-arrow","‹","Previous firms"),next=button("firm-orbit-arrow","›","Next firms");
+ const status=make("span","firm-orbit-status");status.setAttribute("aria-live","polite");
+ const move=dir=>{offset+=dir;signature="";layout()};
+ prev.onclick=()=>move(-1);next.onclick=()=>move(1);
+ nav.append(prev,status,next);d.append(nav);grid.append(d);
+}
+function refresh(){
+ frame=0;
+ const view=root.querySelector(".app > .view.rd-view:has(> .rd-head)");
+ const grid=view?.querySelector(":scope > .rd-cards");
+ if(!view){if(host)teardown();return}
+ if(host!==view){teardown();host=view}
+ if(!controls||!controls.isConnected){
+  controls=make("div","firm-orbit-tabs");controls.setAttribute("role","group");controls.setAttribute("aria-label","Firm display");
+  const normal=button("firm-orbit-tab","Firms"),test=button("firm-orbit-tab","Orbit Test");
+  test.append(make("small","","Experimental"));
+  const set=v=>{enabled=v;offset=0;signature="";refresh()};
+  normal.onclick=()=>set(false);test.onclick=()=>set(true);
+  controls.append(normal,test);view.querySelector(":scope > .rd-head").after(controls);
+ }
+ controls.children[0].setAttribute("aria-pressed",String(!enabled));
+ controls.children[1].setAttribute("aria-pressed",String(enabled));
+ if(stage!==grid){clearCards(stage);stage?.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;signature=""}
+ if(!grid)return;
+ if(!enabled){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;return}
+ if(!grid.querySelector(":scope > .firm-orbit-decor"))install(grid);
+ layout();
+}
+new MutationObserver(schedule).observe(root,{childList:true,subtree:true});
+window.addEventListener("resize",()=>{signature="";schedule()});
+schedule();
+})();
