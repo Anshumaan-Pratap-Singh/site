@@ -311,14 +311,14 @@ function layout(){
  const w=Math.min(wide?Math.floor(width*.285):medium?Math.floor(width*.45):Math.floor(width*.82),350);
  offset=((offset%n)+n)%n;
  const sig=[width,offset,n,slots,...cards.map(c=>c.querySelector("h3")?.textContent||c.textContent.slice(0,80))].join("|");
- if(sig===signature)return;signature=sig;
+ if(sig===signature&&cards.every(c=>c.hasAttribute("data-orbit-visible")))return;signature=sig;
  stage.setAttribute("data-firm-orbit","");
  for(const c of cards){c.style.setProperty("--firm-w",w+"px");c.setAttribute("data-orbit-visible","false")}
  // Measure real card heights instead of clipping existing text or actions.
  const visible=Array.from({length:slots},(_,i)=>cards[(offset+i)%n]);
  for(const c of visible)c.setAttribute("data-orbit-visible","true");
- const h=Math.max(190,...visible.map(c=>c.offsetHeight)),hub=wide?150:medium?112:100;
- const height=wide?Math.ceil(3*h+hub+64):Math.ceil(2*h+hub+70);
+ const h=Math.max(190,...cards.map(c=>c.offsetHeight)),hub=wide?150:medium?112:100;
+ const height=wide?Math.ceil(3*h+hub+64):Math.ceil(2*h+hub+132);
  stage.style.setProperty("--firm-stage-height",height+"px");
  const cx=width/2,cy=height/2;
  const positions=wide?[[cx,h/2+12],[width-w/2-12,cy-h*.36],[width-w/2-12,height-h/2-12],[w/2+12,height-h/2-12],[w/2+12,cy-h*.36]]:
@@ -335,7 +335,7 @@ function layout(){
   paths.push(shape("path",{d:"M"+cx+" "+cy+" L"+x+" "+y,stroke:"currentColor","stroke-opacity":".25",fill:"none"}));
  });
  svg.replaceChildren(...paths);
- const status=decor.querySelector(".firm-orbit-status");status.textContent=(offset+1)+"–"+((offset+slots-1)%n+1)+" of "+n+" firms";
+ const status=decor.querySelector(".firm-orbit-status");status.textContent=slots+" of "+n+" firms · "+(offset+1)+"/"+n;
  decor.querySelectorAll("button").forEach(b=>b.disabled=n<=slots);
 }
 function install(grid){
