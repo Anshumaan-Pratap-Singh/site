@@ -138,6 +138,15 @@ module.exports=function optimiseGames(s){
   k=change(k,'const top = plays.filter((p) => typeof valOf(p) === "number").slice().sort((a, b) => valOf(b) - valOf(a)).slice(0, 5);','const top = useMemo(()=>plays.filter(p=>typeof valOf(p)==="number").sort((a,b)=>valOf(b)-valOf(a)).slice(0,5),[plays,metric]);');
   return k;
  });
+
+ // Reuse committed hotkey closures instead of rebinding on every render.
+ const hotkeys=/useEffect\(\(\) => \{\n\s+const h = \(e\) => \{([\s\S]{0,2500}?)\n\s+\};\n\s+window\.addEventListener\("keydown", h\);\n\s+return \(\) => window\.removeEventListener\("keydown", h\);\n\s+\}\);/g;
+ const begin=s.indexOf("var TIP_G2 ="),finish=s.indexOf("var TIP_READY =",begin);
+ if(begin<0||finish<0)throw Error("Keyboard lifecycle region");
+ let region=s.slice(begin,finish),listenerCount=0;
+ region=region.replace(hotkeys,(_m,body)=>{listenerCount++;return "K.useKeyHandler((e) => {"+body+"\n    });"});
+ if(listenerCount!==7)throw Error("Review game listener count: "+listenerCount);
+ s=s.slice(0,begin)+region+s.slice(finish);
  return s;
 })(s);
 };
