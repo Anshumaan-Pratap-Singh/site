@@ -62,6 +62,8 @@ function preparePage(type,url){
    const href=new URL(original.getAttribute("href"),base);
    // External web fonts must never block a public route transition.
    if(href.origin!==location.origin||/^\/https?:\/\//.test(href.pathname))continue;
+   const shared=[...document.head.querySelectorAll('link[rel="stylesheet"]')].find(el=>el.href===href.href&&/\/(?:landing-orbit|theme-control)\.css$/.test(href.pathname));
+   if(shared)continue;
    const el=document.importNode(original,true),media=el.media;
    el.href=href.href;el.media="not all";
    waits.push(new Promise((resolve,reject)=>{el.onload=resolve;el.onerror=()=>reject(Error("Public stylesheet unavailable"));document.head.append(el)}));
@@ -106,8 +108,8 @@ async function navigate(url,push=true,selected=null){
   }
   if(current==="demo")window.OrbiDemo?.unmount();
   for(const el of activePage.parts)el.remove();
-  for(const {el} of activePage.styles)el.media="not all";
   for(const {el,media} of page.styles)el.media=media;
+  for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
   document.title=page.title;
   for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
@@ -121,7 +123,9 @@ async function navigate(url,push=true,selected=null){
   if(token!==serial)return;
   switching=false;
   // Keep direct URLs as the reliable fallback if assets or fetch are unavailable.
-  if(push)location.assign(url.href);else location.reload();
+  console.error("Public navigation failed",e);
+  select(current==="demo"?demoLink:links[0]);
+  queue();
  }
 }
 document.addEventListener("click",e=>{
