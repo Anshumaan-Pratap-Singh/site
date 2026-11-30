@@ -40,42 +40,38 @@
   function sync(){
     const next=[...doc.querySelectorAll(selector)].find(el=>el.getClientRects().length&&el.closest('[hidden]')===null);
     if(next===stage)return;
-    if(stage){stage.style.removeProperty('--orbi-stage-fit');stage.style.removeProperty('--orbi-stage-collapse');stage.removeAttribute('data-orbi-transform-fit');}
+    if(stage){stage.style.removeProperty('--orbi-stage-fit');stage.style.removeProperty('--orbi-stage-collapse');stage.removeAttribute('data-orbi-transform-fit');stage.style.removeProperty('--orbi-stage-height');stage.style.removeProperty('--orbi-stage-room');}
     ro?.disconnect();stage=next||null;view=stage?.closest('.playing-view')||null;
     scrollBox=view?.closest('#root')?view:view?.closest('.orbi-public-scroll')||null;
     fit=1;
-    if(stage){[stage,view,scrollBox].filter(Boolean).forEach(el=>ro?.observe(el));queue();}
+    if(stage){[stage,view,scrollBox,stage.querySelector('.oa-body'),...stage.querySelectorAll('.oa-body > *')].filter(Boolean).forEach(el=>ro?.observe(el));queue();}
   }
   function measure(){
     raf=0;sync();
     if(!stage||!view||!stage.isConnected)return;
+    stage.setAttribute('data-orbi-measuring','');
     const r=stage.getBoundingClientRect(),box=scrollBox?.getBoundingClientRect();
-    if(!r.height||!r.width)return;
-    const viewportBottom=vv?vv.offsetTop+vv.height:window.innerHeight;
-    const bottom=Math.min(viewportBottom,box?.bottom??viewportBottom);
-    const scrollTop=scrollBox?.scrollTop||0;
+    const bottom=Math.min(vv?vv.offsetTop+vv.height:innerHeight,box?.bottom??innerHeight);
     const pad=scrollBox?parseFloat(getComputedStyle(scrollBox).paddingBottom)||0:8;
-    const available=bottom-r.top-scrollTop-pad-12;
-    if(available<=0)return;
-    // No arbitrary 80% floor: measure the complete intrinsic console and fit
-    // its actual rendered height into the space left below Settings/Restart.
-    // Fallback for WebKit versions without layout-aware CSS zoom.
-    const natural=Math.max(stage.offsetHeight,stage.scrollHeight,r.height/fit);
-    if(!natural)return;
-    const desired=Math.min(1,Math.max(.05,Math.floor(available/natural*1000)/1000));
-    const next=desired<fit?desired:(available-r.height>24?desired:fit);
-    if(!useZoom){
-      stage.setAttribute('data-orbi-transform-fit','');
-      const collapse=-(1-next)*natural+'px';
-      if(stage.style.getPropertyValue('--orbi-stage-collapse')!==collapse)stage.style.setProperty('--orbi-stage-collapse',collapse);
-    }
-    if(Math.abs(next-fit)<.002&&r.height<=available+1)return;
-    if(next===fit&&stage.style.getPropertyValue('--orbi-stage-fit'))return;
-    fit=next;stage.style.setProperty('--orbi-stage-fit',String(fit));
+    const available=Math.floor(bottom-r.top-(scrollBox?.scrollTop||0)-pad-5);
+    const natural=Math.ceil(Math.max(r.height,stage.scrollHeight,stage.offsetHeight));
+    if(available<=0||!natural||!r.width){stage.removeAttribute('data-orbi-measuring');return;}
+    fit=Math.max(.05,Math.min(1,Math.floor(available/natural*1000)/1000));
+    const set=(k,v)=>{if(stage.style.getPropertyValue(k)!==v)stage.style.setProperty(k,v);};
+    const apply=room=>{
+      const h=Math.floor(available/fit);
+      set('--orbi-stage-fit',String(fit));set('--orbi-stage-height',h+'px');set('--orbi-stage-room',room+'px');
+      if(!useZoom){stage.setAttribute('data-orbi-transform-fit','');set('--orbi-stage-collapse',-(1-fit)*h+'px');}
+    };
+    apply(Math.max(0,available-natural));
+    stage.removeAttribute('data-orbi-measuring');
+    if(stage.getBoundingClientRect().height>available+2){apply(0);const shown=stage.getBoundingClientRect().height;if(shown>available+2){fit=Math.max(.05,Math.floor(fit*available/shown*1000)/1000);apply(0);}}
+
   }
   // Only discover replacement stages on structural changes, not clock updates.
   const mo=new MutationObserver(records=>{
-    if(stage&&!stage.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.playing-view,.oa-stage')||n.querySelector?.(selector))))){sync();queue();}
+    if(stage&&!stage.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.playing-view,.oa-stage')||n.querySelector?.(selector))))){sync();queue();return;}
+    if(stage&&records.some(r=>stage.contains(r.target)&&r.target.closest?.('.oa-body')&&!r.target.closest?.('svg,canvas,.d3-wrap')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches?.('svg *,canvas'))))queue();
   });
   function start(){
     mo.observe(doc.body,{childList:true,subtree:true});

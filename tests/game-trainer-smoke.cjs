@@ -58,6 +58,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      console.log("Viewport",type,id,JSON.stringify(layout));
      assert.ok(layout.stageOverflow<=3,type+"/"+id+" clips its own stage");
      assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
+     assert.ok(layout.viewBottom-layout.stageBottom<=25,type+"/"+id+" leaves unused viewport space");
      if(id==="mmt")assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
    if(id==="dial"){
