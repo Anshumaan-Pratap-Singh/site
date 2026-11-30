@@ -22,6 +22,11 @@ execFileSync(process.execPath,["--check",path.join(out,"paywall.js")]);
 for(const dir of ["data","cards","icons","logos","clang","pyodide","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
 // Keep website wordmarks tied to the actual Android launcher asset.
 fs.copyFileSync(path.join(root,"android/app/src/main/res/drawable-nodpi/ic_launcher_legacy.png"),path.join(out,"icons/icon-192.png"));
+// Derive the transparent in-page mark from the existing launcher vector.
+const launcherArt=read("icons/icon-source.svg");
+const transparentArt=launcherArt.replace(/<rect width="500" height="500" fill="#081020"\s*\/>/,"");
+if(transparentArt===launcherArt)throw Error("Launcher background changed; review transparent wordmark");
+write("icons/icon-wordmark.svg",transparentArt);
 function entry(tab,folder){
  let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")
    .replace('<script src="app-orbital-v21.js"></script>','<script src="routing.js"></script>\n<script src="app-orbital-v21.js"></script>');
