@@ -1,0 +1,30 @@
+name: Stage exact file swap
+on:
+  push:
+    branches: [prepare-three-way-swap-20261130]
+permissions:
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch and verify source tree
+        run: |
+          set -euo pipefail
+          parent=e0e901295e5e18af95fa0b5d3c30dffa9631afa9
+          source=33f365607debe2505d50dde4f1013a2f40ec0863
+          expected=467359381f80706b2396bb6e23ebb260b45982b4
+          git -c http.extraheader= fetch --no-tags https://github.com/Anshumaan-Pratap-Singh/trading-practice-orbital.git "$source"
+          test "$(git rev-parse FETCH_HEAD)" = "$source"
+          test "$(git rev-parse FETCH_HEAD^{tree})" = "$expected"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git read-tree "$expected"
+          git rm -r --cached --ignore-unmatch .github/workflows
+          git checkout "$parent" -- .github/workflows
+          staged=$(git write-tree)
+          new=$(printf '%s\n' 'Prepare source tree while retaining workflow permissions' | git commit-tree "$staged" -p "$parent")
+          git push origin "$new:refs/heads/three-way-swap-ready-20261130"
