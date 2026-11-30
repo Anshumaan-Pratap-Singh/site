@@ -288,7 +288,7 @@ new MutationObserver(schedule).observe(document.getElementById('root'),{childLis
 "use strict";
 const root=document.getElementById("root");if(!root)return;
 let enabled=false,offset=0,host=null,stage=null,controls=null,frame=0,signature="";
-let motionFrame=0,geometry=null,phase=-Math.PI/2,lastTick=0,paused=false,holdUntil=0;
+let motionFrame=0,geometry=null,phase=-Math.PI/2,orbitTime=0,lastTick=0,paused=false,holdUntil=0;
 const cardSelector=":scope > .rd-card";
 const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;
 const make=(tag,cls,txt)=>{const e=document.createElement(tag);e.className=cls;if(txt)e.textContent=txt;return e};
@@ -298,7 +298,7 @@ function clearCards(grid){
  stopMotion();
  if(!grid)return;
  grid.removeAttribute("data-firm-orbit");
- grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w");c.style.removeProperty("--firm-scale");c.style.removeProperty("--firm-depth");c.style.removeProperty("--firm-alpha")});
+ grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w");c.style.removeProperty("--firm-scale");c.style.removeProperty("--firm-depth");c.style.removeProperty("--firm-alpha");c.style.removeProperty("--firm-rx");c.style.removeProperty("--firm-ry");c.style.removeProperty("--firm-rz")});
  grid.style.removeProperty("--firm-stage-height");
 }
 function teardown(){
@@ -330,9 +330,10 @@ function layout(){
  const svg=decor.querySelector("svg");svg.setAttribute("viewBox","0 0 "+width+" "+height);
  const ns="http://www.w3.org/2000/svg",shape=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
  const rx=Math.max(22,(width-w)/2-12),ry=Math.max(45,(height-h-58)/2-16);
- const paths=[shape("ellipse",{cx,cy,rx,ry,fill:"none",stroke:"currentColor","stroke-opacity":".34"}),shape("ellipse",{cx,cy,rx:rx*.84,ry:ry*.84,fill:"none",stroke:"currentColor","stroke-opacity":".18","stroke-dasharray":"3 7"})];
+ // The orbit is a circle in 3D space, viewed through a perspective camera.
+ const paths=[shape("path",{fill:"none",stroke:"currentColor","stroke-opacity":".42","stroke-width":"1.3"}),shape("path",{fill:"none",stroke:"currentColor","stroke-opacity":".20","stroke-dasharray":"3 7"})];
  svg.replaceChildren(...paths);
- geometry={visible,cx,cy,rx,ry};
+ geometry={visible,cx,cy,rx,ry,paths,w,h};
  decor.querySelector(".firm-orbit-count").textContent=String(n);
  paintOrbit();
  if(!motionFrame)motionFrame=requestAnimationFrame(tickOrbit);
@@ -341,17 +342,53 @@ function layout(){
 }
 function paintOrbit(){
  if(!geometry)return;
- const {visible,cx,cy,rx,ry}=geometry;
- visible.forEach((card,i)=>{
-  const theta=phase+i*Math.PI*2/visible.length,depth=Math.sin(theta);
-  const scale=.88+.12*depth;
-  // Orthographic projection of a tilted orbital plane; cards face the viewer.
-  const x=cx+rx*Math.cos(theta),y=cy+ry*depth;
+ const {visible,cx,cy,rx,ry,paths,w,h}=geometry;
+ // Independent pitch, yaw and roll continuously change the plane in XYZ space.
+ // A perspective divide, rather than a sinusoidal size approximation, gives
+ // genuine foreshortening and front/back movement.
+ const t=orbitTime/1000;
+ const pitch=.64+.58*Math.sin(t*Math.PI*2/19);
+ const yaw=.70*Math.sin(t*Math.PI*2/27+0.4);
+ const roll=.24*Math.sin(t*Math.PI*2/33);
+ const cp=Math.cos(pitch),sp=Math.sin(pitch),cyaw=Math.cos(yaw),syaw=Math.sin(yaw),cr=Math.cos(roll),sr=Math.sin(roll);
+ const focal=3.4, norm=1.32;
+ function project(theta,radius=1){
+  const a=Math.cos(theta)*radius,b=Math.sin(theta)*radius;
+  const x=a,y=b*cp,z=b*sp;
+  const xx=x*cyaw+z*syaw,zz=z*cyaw-x*syaw;
+  const xxx=xx*cr-y*sr,yyy=xx*sr+y*cr;
+  const perspective=focal/(focal-zz);
+  return {x:cx+rx*xxx*perspective/norm,y:cy+ry*yyy*perspective/norm,z:zz,scale:perspective*.86};
+ }
+ // Render the orbital tracks from exactly the same 3D transform as the cards.
+ for(let i=0;i<paths.length;i++){
+  let d="";
+  for(let j=0;j<=72;j++){
+   const p=project(j*Math.PI*2/72,i===0?1:.82);
+   d+=(j?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1);
+  }
+  paths[i].setAttribute("d",d+"Z");
+ }
+ const points=visible.map((card,i)=>{
+  const theta=phase+i*Math.PI*2/visible.length;
+  return {card,theta,...project(theta)};
+ });
+ const sorted=[...points].sort((a,b)=>a.z-b.z);
+ points.forEach(p=>{
+  const {card,theta,z,scale}=p;
+  // Keep the whole card inside the viewport, including its perspective size.
+  const x=Math.max(w*scale/2+8,Math.min(cx*2-w*scale/2-8,p.x));
+  const y=Math.max(h*scale/2+8,Math.min(cy*2-h*scale/2-8,p.y));
   card.style.setProperty("--firm-x",x.toFixed(2)+"px");
   card.style.setProperty("--firm-y",y.toFixed(2)+"px");
   card.style.setProperty("--firm-scale",scale.toFixed(3));
-  card.style.setProperty("--firm-depth",String(depth<0?2:6+Math.round(depth*8)));
-  card.style.setProperty("--firm-alpha",String(.86+.14*(depth+1)/2));
+  card.style.setProperty("--firm-depth",String(z<0?1+sorted.indexOf(p):12+sorted.indexOf(p)));
+  card.style.setProperty("--firm-alpha",String(.90+.10*(z+1)/2));
+  // Cards themselves bank about both axes as they orbit. They never turn
+  // completely edge-on, so existing labels and buttons stay usable.
+  card.style.setProperty("--firm-rx",(Math.sin(theta)*pitch*23).toFixed(2)+"deg");
+  card.style.setProperty("--firm-ry",(Math.cos(theta)*26+yaw*16).toFixed(2)+"deg");
+  card.style.setProperty("--firm-rz",(roll*19+Math.cos(theta)*4).toFixed(2)+"deg");
  });
 }
 function tickOrbit(now){
@@ -359,7 +396,7 @@ function tickOrbit(now){
  if(!stage?.isConnected||!enabled||!geometry){stopMotion();return}
  const dt=lastTick?Math.min(50,now-lastTick):0;lastTick=now;
  if(!paused&&!reduced()&&!document.hidden&&now>holdUntil&&!stage.querySelector(".rd-card:focus-within")&&!stage.querySelector(".rd-card:hover")){
-  phase=(phase+dt*Math.PI*2/42000)%(Math.PI*2);paintOrbit();
+  orbitTime+=dt;phase=(phase+dt*Math.PI*2/32000)%(Math.PI*2);paintOrbit();
  }
  motionFrame=requestAnimationFrame(tickOrbit);
 }
