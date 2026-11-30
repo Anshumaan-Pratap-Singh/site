@@ -288,6 +288,8 @@ new MutationObserver(schedule).observe(document.getElementById('root'),{childLis
 const OrbiOrbitMotion=(()=>{
  const TAU=Math.PI*2,duration=64000,samples=256;
  const frames=fn=>Array.from({length:samples+1},(_,i)=>fn(i/samples));
+ const cache=new Map();
+ function cached(key,build){if(cache.has(key)){const value=cache.get(key);cache.delete(key);cache.set(key,value);return value}const value=build();cache.set(key,value);if(cache.size>8)cache.delete(cache.keys().next().value);return value}
  function orientation(t,compact){
   const pitch=compact?.48+.32*Math.sin(t*TAU*3):.64+.58*Math.sin(t*TAU*3);
   const yaw=(compact?.43:.70)*Math.sin(t*TAU*2+.4);
@@ -311,7 +313,7 @@ const OrbiOrbitMotion=(()=>{
  }
  function running(list,run){for(const a of list){if(run&&a.playState==="paused")a.play();else if(!run&&a.playState!=="paused")a.pause()}}
  function synchronize(list,clock){for(const a of list)a.currentTime=clock%duration}
- return {TAU,duration,orientation,project,ring,frames,animate,depth,running,synchronize};
+ return {TAU,duration,orientation,project,ring,frames,animate,depth,running,synchronize,cached};
 })();
 /* Experimental firm orbit: presentation only; React owns every firm card,
    filter, favourite and guide action. No cloned cards or alternate data. */
@@ -332,7 +334,7 @@ function hold(ms){holdUntil=performance.now()+ms;clearTimeout(holdTimer);syncMot
 function clearCards(grid){
  stopMotion();
  if(!grid)return;
- grid.removeAttribute("data-firm-orbit");grid.removeAttribute("data-orbit-inactive");
+ grid.removeAttribute("data-firm-orbit");grid.removeAttribute("data-orbit-offscreen");grid.removeAttribute("data-orbit-inactive");
  grid.querySelectorAll(cardSelector).forEach(c=>{c.removeAttribute("data-orbit-visible");c.style.removeProperty("--firm-x");c.style.removeProperty("--firm-y");c.style.removeProperty("--firm-w");c.style.removeProperty("--firm-scale");c.style.removeProperty("--firm-depth");c.style.removeProperty("--firm-alpha");c.style.removeProperty("--firm-rx");c.style.removeProperty("--firm-ry");c.style.removeProperty("--firm-rz")});
  grid.style.removeProperty("--firm-stage-height");
 }
@@ -350,7 +352,7 @@ function layout(){
  const w=Math.min(wide?Math.floor(width*.26):medium?Math.floor(width*.39):Math.floor(width*.72),350);
  offset=((offset%n)+n)%n;
  const sig=[width,offset,n,slots,...cards.map(c=>c.querySelector("h3")?.textContent||c.textContent.slice(0,80))].join("|");
- if(sig===signature&&cards.every(c=>c.hasAttribute("data-orbit-visible")))return;signature=sig;
+ if(sig===signature&&cards.every(c=>c.hasAttribute("data-orbit-visible"))&&geometry?.visible.every(c=>c.isConnected&&stage.contains(c)))return;signature=sig;
  stage.setAttribute("data-firm-orbit","");
  for(const c of cards){c.style.setProperty("--firm-w",w+"px");c.setAttribute("data-orbit-visible","false")}
  // Measure real card heights instead of clipping existing text or actions.
@@ -374,13 +376,14 @@ function buildMotion(){
  if(!geometry)return;
  const {visible,cx,cy,rx,ry,w,h,ring}=geometry,M=OrbiOrbitMotion,focal=3.4,norm=1.32;
  ring.style.left=cx+"px";ring.style.top=cy+"px";ring.style.width=2*rx/norm+"px";ring.style.height=2*ry/norm+"px";
- animations.push(M.animate(ring,M.frames(t=>({transform:M.ring(M.orientation(t,false),rx/norm,ry/norm,focal)}))));
- const series=visible.map((card,i)=>M.frames(t=>{
+ const key=["firms",cx,cy,rx,ry,w,h,visible.length].join("|");
+ const {ringFrames,series}=M.cached(key,()=>({ringFrames:M.frames(t=>({transform:M.ring(M.orientation(t,false),rx/norm,ry/norm,focal)})),series:visible.map((card,i)=>M.frames(t=>{
    const o=M.orientation(t,false),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/visible.length,p=M.project(theta,o,focal),scale=p.p*.86;
    const x=Math.max(w*scale/2+12,Math.min(cx*2-w*scale/2-12,cx+rx*p.x*p.p/norm))-cx;
    const y=Math.max(h*scale/2+12,Math.min(cy*2-h*scale/2-12,cy+ry*p.y*p.p/norm))-cy;
    return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateZ("+(o.roll*19+Math.cos(theta)*4).toFixed(2)+"deg) rotateY("+(Math.cos(theta)*26+o.yaw*16).toFixed(2)+"deg) rotateX("+(Math.sin(theta)*o.pitch*23).toFixed(2)+"deg)",opacity:(.90+.10*(p.z+1)/2).toFixed(3)};
- }));
+ }))}));
+ animations.push(M.animate(ring,ringFrames));
  visible.forEach((card,i)=>{
   card.style.setProperty("--firm-x",cx+"px");card.style.setProperty("--firm-y",cy+"px");
   animations.push(M.animate(card,series[i].map(({transform,opacity})=>({transform,opacity}))));
@@ -449,7 +452,7 @@ const root=document.getElementById("root");if(!root)return;
 const selector=".app > .view:has(> .hero) .hero .grid4",media=matchMedia("(prefers-reduced-motion: reduce)"),M=OrbiOrbitMotion;
 let grid=null,track=null,animations=[],signature="",clock=0,onscreen=true,focused=false,nodes=[];
 function cancel(){if(animations[0])clock=Number(animations[0].currentTime)||0;for(const a of animations)a.cancel();animations=[]}
-function running(){M.running(animations,onscreen&&!focused&&!document.hidden&&!media.matches)}
+function running(){const visible=onscreen&&!document.hidden;grid?.toggleAttribute("data-orbit-offscreen",!visible);M.running(animations,visible&&!focused&&!media.matches)}
 const intersection=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??true;running()});
 const observer=new ResizeObserver(measure);
 function measure(){
@@ -463,8 +466,7 @@ function measure(){
  cancel();signature=sig;nodes=current;
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(2,D*.008),radius=D*.37,focal=3.8;
  track.style.width=track.style.height=2*radius+"px";
- animations.push(M.animate(track,M.frames(t=>({transform:M.ring(M.orientation(t,true),radius,radius,focal)}))));
- const series=nodes.slice(1).map((node,i)=>M.frames(t=>{
+ const {ringFrames,series}=M.cached("dashboard|"+sig,()=>({ringFrames:M.frames(t=>({transform:M.ring(M.orientation(t,true),radius,radius,focal)})),series:nodes.slice(1).map((node,i)=>M.frames(t=>{
   const o=M.orientation(t,true),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/3,p=M.project(theta,o,focal);
   const len=Math.hypot(p.x,p.y)||1,ux=p.x/len,uy=p.y/len;
   const edge=Math.min(Math.abs(ux)>1e-5?cx/Math.abs(ux):Infinity,Math.abs(uy)>1e-5?cy/Math.abs(uy):Infinity);
@@ -472,7 +474,8 @@ function measure(){
   const lo=core+side*scale+gap,hi=edge-side*scale-gap,r=Math.max(lo,Math.min(hi,radius*len*p.p));
   const x=r*ux,y=r*uy;
   return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateY("+(x/D*32+o.yaw*8).toFixed(2)+"deg) rotateX("+(y/D*o.pitch*32).toFixed(2)+"deg)"};
- }));
+ }))}));
+ animations.push(M.animate(track,ringFrames));
  nodes.slice(1).forEach((node,i)=>{
   animations.push(M.animate(node,series[i].map(({transform})=>({transform}))));
   animations.push(M.depth(node,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:5)+series.filter(row=>row[j].z<v.z).length)}))));
@@ -481,7 +484,7 @@ function measure(){
 }
 function detach(){
  cancel();observer.disconnect();intersection.disconnect();
- if(grid)grid.removeAttribute("data-dashboard-3d");
+ if(grid){grid.removeAttribute("data-dashboard-3d");grid.removeAttribute("data-orbit-offscreen")}
  track?.remove();track=null;grid=null;signature="";nodes=[];clock=0;
 }
 function sync(){
