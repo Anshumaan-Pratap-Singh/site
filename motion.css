@@ -216,3 +216,11 @@ html { scrollbar-gutter: stable; }
 @media(prefers-reduced-motion:reduce){
  #root .app .firm-orbit-ring,#root .app .dash-orbit-track{will-change:auto}
 }
+
+/* Off-screen artwork is not visible, so suspend it until the orbit returns. */
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card,
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *,
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *::before,
+#root .app>.view.rd-view:has(>.rd-head)>.rd-cards[data-firm-orbit][data-orbit-inactive]>.rd-card *::after{
+ animation-play-state:paused!important;
+}
