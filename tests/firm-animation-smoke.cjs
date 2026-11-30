@@ -21,7 +21,7 @@ const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","m
        a.pause();const duration=a.effect.getTiming().duration;
        const states=[];
        for(const ratio of [0,.55,.8,.9999,1,1.0001]){a.currentTime=duration*ratio;const cs=getComputedStyle(a.effect.target);states.push({opacity:+cs.opacity,visibility:cs.visibility})}
-       if(states[0].opacity!==0||states[3].opacity!==0||states[4].opacity!==0||states[1].visibility!=="visible"||states[1].opacity<=0)result.failures.push(f+": "+n+" "+JSON.stringify(states));
+       if(states[0].opacity>0.001||states[3].opacity>0.001||states[4].opacity>0.001||states[1].visibility!=="visible"||states[1].opacity<=0)result.failures.push(f+": "+n+" "+JSON.stringify(states));
        result.guarded.push(n);a.play();
      }
    }

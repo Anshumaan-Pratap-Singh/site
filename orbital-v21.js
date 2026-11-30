@@ -137,6 +137,7 @@ function animateNavigation(tabs,force=false){
  state.animation=animation;
  animation.onfinish=()=>{if(state.animation===animation)state.animation=null;};
 }
+let observedTabs=null;const navResizeObserver=new ResizeObserver(()=>{if(observedTabs?.isConnected)animateNavigation(observedTabs,true)});
 function hookOrbitalMotion(force=false){
  const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
  if(!navMotionStates.has(tabs)){
@@ -144,8 +145,9 @@ function hookOrbitalMotion(force=false){
    const state={halo,active:null,x:0,y:0,animation:null};navMotionStates.set(tabs,state);
    state.observer=new MutationObserver(()=>animateNavigation(tabs));
    state.observer.observe(tabs,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
-   const resizeObserver=new ResizeObserver(()=>{if(tabs.isConnected)animateNavigation(tabs,true)});resizeObserver.observe(tabs);
+
  }
+ if(tabs!==observedTabs){navResizeObserver.disconnect();observedTabs=tabs;navResizeObserver.observe(tabs)}
  animateNavigation(tabs,force);
 }
 window.addEventListener('resize',()=>hookOrbitalMotion(true));
@@ -214,12 +216,12 @@ function drawLibraryOrbit(){
  if(!svg||!hub||!rows.length||getComputedStyle(svg).display==='none')return;
  const box=svg.getBoundingClientRect(),h=hub.getBoundingClientRect();if(!box.width||!box.height)return;
  const cx=h.left+h.width/2-box.left,cy=h.top+h.height/2-box.top,r=h.width*.465;
+ const rects=rows.map(row=>row.getBoundingClientRect());
  svg.setAttribute('viewBox','0 0 '+box.width+' '+box.height);
  const ns='http://www.w3.org/2000/svg';
  let defs=svg.querySelector('defs');if(!defs){defs=document.createElementNS(ns,'defs');svg.prepend(defs)}
  let gradient=defs.querySelector('linearGradient');
  if(!gradient){gradient=document.createElementNS(ns,'linearGradient');gradient.id='orb-practice-line';defs.append(gradient);for(const [offset,opacity] of [['0%',.33],['55%',.8],['100%',.5]]){const stop=document.createElementNS(ns,'stop');stop.setAttribute('offset',offset);stop.setAttribute('stop-color','currentColor');stop.setAttribute('stop-opacity',opacity);gradient.append(stop)}}
- const rects=rows.map(row=>row.getBoundingClientRect());
  const first=rects[0],stacked=first.top>=h.bottom-4;
  gradient.setAttribute('gradientUnits','userSpaceOnUse');
  gradient.setAttribute('x1',stacked?cx-r*.6:cx+r*.48);gradient.setAttribute('x2',first.left-box.left+2);
