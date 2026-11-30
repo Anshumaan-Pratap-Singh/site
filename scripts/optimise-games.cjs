@@ -147,6 +147,31 @@ module.exports=function optimiseGames(s){
  region=region.replace(hotkeys,(_m,body)=>{listenerCount++;return "K.useKeyHandler((e) => {"+body+"\n    });"});
  if(listenerCount!==7)throw Error("Review game listener count: "+listenerCount);
  s=s.slice(0,begin)+region+s.slice(finish);
+
+ // Cancel pending feedback callbacks only on session exit/unmount.
+ section("var TIP_KIT =","var TIP_ART =",k=>{
+  k=change(k,"  function useLatest(value)","  function useDelay(){const pending=useRef(null);if(!pending.current)pending.current=new Set();useEffect(()=>()=>{pending.current.forEach(clearTimeout);pending.current.clear()},[]);return (fn,ms)=>{const id=setTimeout(()=>{pending.current.delete(id);fn()},ms);pending.current.add(id);return id}}\n  function useLatest(value)");
+  return change(k,"useCountdown, useLatest, useKeyHandler,","useCountdown, useLatest, useKeyHandler, useDelay,");
+ });
+ const feedback=[
+ ["pump",["setTimeout(next, 1e3)","setTimeout(next, 800)"]],
+ ["gridrecall",["setTimeout(() => {\n          if (trial + 1"]],
+ ["boxsearch",["setTimeout(() => setShow","setTimeout(() => {\n        const nf"]],
+ ["trust",["setTimeout(() => {\n        setFb(null)"]],
+ ["holdfire",["setTimeout(() => setFlash(null), 250)"]],
+ ["easyhard",["setTimeout(() => {\n        setMsg(null)"]]
+ ];
+ for(const [id,markers] of feedback){
+  const at=s.indexOf('id: "'+id+'"'),a=s.lastIndexOf("(function() {",at),b=s.indexOf("})();",at)+5;
+  let k=s.slice(a,b);
+  const last=k.indexOf(markers[0]);
+  const component=[...k.slice(0,last).matchAll(/  function \w+\(\{ settings: s, onFinish, onRestart \}\) \{/g)].at(-1);
+  if(!component||last<0)throw Error("Feedback component: "+id);
+  const lineEnd=component.index+component[0].length;
+  k=k.slice(0,lineEnd)+"\n    const delay=K.useDelay();"+k.slice(lineEnd);
+  for(const m of markers)k=change(k,m,m.replace("setTimeout","delay"));
+  s=s.slice(0,a)+k+s.slice(b);
+ }
  return s;
 })(s);
 };
