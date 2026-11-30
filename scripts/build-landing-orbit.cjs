@@ -17,9 +17,12 @@ module.exports=function(root,out){
  // Embed the alternate public document as inert JSON in both entry points.
  // No route fetch is needed; only the public game runtime is loaded on demand.
  const landingPath=path.join(out,"landing/index.html"),landing=fs.readFileSync(landingPath,"utf8");
+ // Inline the theme canvas before any external stylesheet can paint.
+ const bootstrap='<style>html{background:#171820;color-scheme:dark}html[data-theme="light"]{background:#f5f6fa;color-scheme:light}body.orbi-public{background:#171820}html[data-theme="light"] body.orbi-public{background:#f5f6fa}</style><script>(function(){var t;try{t=localStorage.getItem("tradermath-theme")}catch(e){}document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";})();</script>';
+ const early=page=>page.replace("<head>","<head>"+bootstrap);
  const embed=(page,other)=>page.replace("</body>",'<script type="application/json" id="orbi-public-peer">'+JSON.stringify(other).replace(/</g,"\\u003c")+'</script></body>');
- fs.writeFileSync(demoPath,embed(finalDemo,landing));
- fs.writeFileSync(landingPath,embed(landing,finalDemo));
+ fs.writeFileSync(demoPath,embed(early(finalDemo),landing));
+ fs.writeFileSync(landingPath,embed(early(landing),finalDemo));
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
