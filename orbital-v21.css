@@ -3010,3 +3010,32 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  border-radius:50%;opacity:.75;pointer-events:none;z-index:0;
  transform:translate(-50%,-50%);will-change:transform;
 }
+
+/* Firms landing: Lessons-style options, without any orbital geometry.
+   Override the shared library's offset/height rules for this plain list. */
+#root .app>.view.orb-firms-home>.firm-home-topics{
+ width:100%!important;margin:0 auto!important;max-width:850px;
+ align-self:center!important;grid-template-columns:minmax(0,1fr);
+ grid-template-rows:none!important;grid-auto-rows:minmax(56px,auto);
+ min-height:0;height:auto!important;max-height:none!important;overflow:visible!important;
+}
+#root .app>.view.orb-firms-home>.firm-home-topics>.orb-lesson-topic{
+ transform:none!important;min-width:0;box-sizing:border-box;
+}
+#root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-child(3):last-child){
+ grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,1.45fr)!important;
+}
+#root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-child(3):last-child)>.search{
+ grid-column:3;grid-row:1;
+}
+#root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library)>.orb-lesson-breadcrumb{
+ flex:none;position:relative;top:auto;margin:0;min-height:38px;
+}
+@media(max-width:999px){
+ #root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-child(3):last-child){
+  grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ }
+ #root .app>.view.rd-view.firm-category-library>.fbar:has(>.tf-row:nth-child(3):last-child)>.search{
+  grid-column:1/-1!important;grid-row:2!important;
+ }
+}
