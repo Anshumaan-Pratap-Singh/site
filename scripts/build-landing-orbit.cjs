@@ -14,15 +14,44 @@ module.exports=function(root,out){
  const demoNav=nav.replace(/href="#([^"]+)"/g,'href="/landing/#$1"').replace('class="tab on"','class="tab"').replace(' aria-current="location"','').replace('href="/demo/" class="tab"','href="/demo/" class="tab on" aria-current="page"');
  const finalDemo=demo.replace("<!-- PUBLIC_ORBIT_NAV -->",demoNav);
  if(!/<main\s+id="demo-root"\s+aria-label="Market games">/.test(finalDemo))throw Error("Demo game mount element missing or malformed");
- // Embed the alternate public document as inert JSON in both entry points.
- // No route fetch is needed; only the public game runtime is loaded on demand.
+ // Both public URLs now build the same workspace, with only an initial view
+ // selection. All CSS and the public-only demo runtime are loaded once.
  const landingPath=path.join(out,"landing/index.html"),landing=fs.readFileSync(landingPath,"utf8");
- // Inline the theme canvas before any external stylesheet can paint.
  const bootstrap='<style>html{background:#171820;color-scheme:dark}html[data-theme="light"]{background:#f5f6fa;color-scheme:light}body.orbi-public{background:#171820}html[data-theme="light"] body.orbi-public{background:#f5f6fa}</style><script>(function(){var t;try{t=localStorage.getItem("tradermath-theme")}catch(e){}document.documentElement.dataset.theme=t==="dark"||t==="light"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";})();</script>';
- const early=page=>page.replace("<head>","<head>"+bootstrap);
- const embed=(page,other)=>page.replace("</body>",'<script type="application/json" id="orbi-public-peer">'+JSON.stringify(other).replace(/</g,"\\u003c")+'</script></body>');
- fs.writeFileSync(demoPath,embed(early(finalDemo),landing));
- fs.writeFileSync(landingPath,embed(early(landing),finalDemo));
+ const element=(page,tag)=>{const m=page.match(new RegExp("<"+tag+"\\b[^>]*>[\\s\\S]*?<\\/"+tag+">"));if(!m)throw Error("Public "+tag+" missing");return m[0]};
+ const withView=(markup,view,active)=>markup.replace(/^<([a-z]+)\b/,"<$1 data-public-view-part=\""+view+"\""+(active?"":" hidden"));
+ const landingHeader=element(landing,"header");
+ const header=landingHeader.replace('<div class="header-actions">','<span class="demo-label" data-public-view-part="demo" hidden>Free demo · Easy</span><div class="header-actions">');
+ const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
+ links.push("/public-site.css","/demo-games.css","/landing-orbit.css");
+ const sheetMarkup=links.map(href=>'<link rel="stylesheet" href="'+href+'">').join("");
+ const scripts='<script defer src="/public-site.js"></script><script defer src="/demo/dice3d.js"></script><script defer src="/demo/games.js"></script><script defer src="/landing-orbit.js"></script>';
+ function workspace(page,active){
+  const head=page.slice(0,page.indexOf("</head>")).replace("<head>","<head>"+bootstrap)
+   .replace(/<link rel="stylesheet" href="[^"]+">/g,"")
+   .replace(/<script defer src="\/(?:public-site|landing-orbit)\.js"><\/script>/g,"");
+  const sharedHeader=active==="demo"?header.replace('data-public-view-part="demo" hidden','data-public-view-part="demo"').replace('href="/dashboard/"','href="/dashboard/?from=demo"'):header;
+  return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
+   (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
+   withView(element(landing,"main"),"landing",active==="landing")+withView(element(landing,"footer"),"landing",active==="landing")+
+   withView(element(finalDemo,"main"),"demo",active==="demo")+withView(element(finalDemo,"footer"),"demo",active==="demo")+
+   '</div></body></html>';
+ }
+ fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));
+ fs.writeFileSync(landingPath,workspace(landing,"landing"));
+ // Scope landing-only component rules to its persistent view. Root theme
+ // tokens stay common and demo game styles keep their original selectors.
+ function scopeLanding(src){return rules(src).map(([head,body])=>{
+  if(/^@(media|supports|container)\b/.test(head))return head+"{"+scopeLanding(body)+"}";
+  if(head.startsWith("@"))return head+"{"+body+"}";
+  const list=selectors(head).map(s=>{
+   if(/^(?:html|body|:root)(?:\b|[.:\[])/.test(s)||s==="html"||s==="body"||s===":root")return s;
+   if(/^\.(?:landing-main|site-header|site-footer|demo-main)\b/.test(s))return ".orbi-public "+s;
+   return ".orbi-public :where(.landing-main,.site-header,.site-footer) "+s;
+  });
+  return list.join(",")+"{"+body+"}";
+ }).join("\n")}
+ write("public-site.css",scopeLanding(read("public-site.css")));
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));

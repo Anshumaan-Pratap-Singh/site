@@ -15,6 +15,7 @@
   if(!a||a.hasAttribute("download")||(a.target&&a.target!=="_self")||!(document.body.classList.contains("orbi-public")||a.classList.contains("au-back")))return;
   const u=new URL(a.href,location.href);
   if(u.origin!==location.origin||!route(u.pathname)||u.pathname===location.pathname)return;
+  if(document.body.hasAttribute("data-orbi-shared-shell")&&(/\/(?:landing|demo)(?:\/index\.html|\/)?$/.test(u.pathname)||u.pathname==="/"))return;
   e.preventDefault();if(leaving)return;leaving=true;
   root.setAttribute("data-orbi-route-leaving","");
   setTimeout(()=>location.assign(u.href),160);

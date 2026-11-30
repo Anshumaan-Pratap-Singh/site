@@ -8,13 +8,10 @@ const demoLink=links.find(a=>/\/demo(?:\/index\.html|\/)?$/.test(new URL(a.href)
 const landingURL=new URL("../landing/",demoLink.href);
 const sectionNames=new Map(links.filter(a=>a!==demoLink).map(a=>[a,new URL(a.href).hash]));
 const kind=u=>/\/(?:assets\/)?demo(?:\/index\.html|\/)?$/.test(u.pathname)?"demo":((u.pathname==="/"&&!u.search)||/\/(?:assets\/)?landing(?:\/index\.html|\/)?$/.test(u.pathname))?"landing":null;
-let current=document.body.classList.contains("orbi-game-demo")?"demo":"landing";
+const scrollport=document.querySelector(".orbi-public-scroll");
+const views={landing:[...document.querySelectorAll('[data-public-view-part="landing"]')],demo:[...document.querySelectorAll('[data-public-view-part="demo"]')]};
+let current=document.body.dataset.publicView||"landing";
 let switching=false,serial=0,pending=false,scrollLock=null;
-const parts=doc=>[...doc.body.children].filter(el=>/^(HEADER|MAIN|FOOTER)$/.test(el.tagName));
-const styles=doc=>[...doc.head.querySelectorAll('link[rel="stylesheet"]')];
-const pageCache=new Map();
-const initial={title:document.title,bodyClass:document.body.className,parts:parts(document),styles:styles(document).map(el=>({el,media:el.media}))};
-pageCache.set(current,Promise.resolve(initial));
 function select(link){
  if(!link)return;
  for(const a of links){a.classList.toggle("on",a===link);if(a===link)a.setAttribute("aria-current",a===demoLink?"page":"location");else a.removeAttribute("aria-current");}
@@ -27,7 +24,7 @@ function update(){
  if(scrollLock){select(scrollLock);return}
  let selected=links[0];const list=sections();
  for(const {a,el} of list)if(el.getBoundingClientRect().top<=innerHeight*.38)selected=a;
- if(innerHeight+window.scrollY>=document.documentElement.scrollHeight-3&&list.length)selected=list.at(-1).a;
+ if(scrollport.clientHeight+scrollport.scrollTop>=scrollport.scrollHeight-3&&list.length)selected=list.at(-1).a;
  select(selected);
  // The scroll-selected section must also be the actual URL, so refresh,
  // sharing and browser history do not silently return to Overview.
@@ -38,15 +35,10 @@ function update(){
  }
 }
 function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
-function loadScript(url){return new Promise((resolve,reject)=>{const el=document.createElement("script");el.src=url;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error("Cannot load public demo script"))};document.head.append(el)})}
-let demoReady=null;
-function prepareDemo(){
- if(window.OrbiDemo)return Promise.resolve();
- if(!demoReady)demoReady=loadScript(new URL("dice3d.js",demoLink.href).href).then(()=>loadScript(new URL("games.js",demoLink.href).href)).then(()=>{if(!window.OrbiDemo)throw Error("Demo runtime missing")}).catch(e=>{demoReady=null;throw e});
- return demoReady;
-}
-// React may commit asynchronously, even when all scripts are already cached.
-function waitForDemo(host){
+// The demo has a single React root in the live document. Its list is mounted
+// before the first click; a cold click waits without changing the current view.
+function waitForDemo(){
+ const host=document.getElementById("demo-root");
  if(host.querySelector(".demo-game-list"))return Promise.resolve();
  return new Promise((resolve,reject)=>{
   const observer=new MutationObserver(()=>{if(host.querySelector(".demo-game-list")){clearTimeout(timer);observer.disconnect();resolve()}});
@@ -54,46 +46,8 @@ function waitForDemo(host){
   observer.observe(host,{childList:true,subtree:true});
  });
 }
-function preparePage(type,url){
- if(pageCache.has(type))return pageCache.get(type);
- const added=[];
- const promise=(async()=>{
-  const source=new URL(url.href);source.hash="";
-  const peer=document.getElementById("orbi-public-peer");
-  if(!peer)throw Error("Shared public view missing");
-  const doc=new DOMParser().parseFromString(JSON.parse(peer.textContent),"text/html");
-  if(!doc.body.classList.contains("orbi-public")||!doc.querySelector(".landing-orbit"))throw Error("Unexpected public document");
-  const nodes=parts(doc).map(el=>document.importNode(el,true));
-  if(!nodes.some(el=>el.matches(type==="demo"?"#demo-root":".landing-main")))throw Error("Public view missing");
-  const base=doc.querySelector("base[href]")?new URL(doc.querySelector("base[href]").getAttribute("href"),source):source;
-  const waits=[];
-  for(const original of styles(doc)){
-   const href=new URL(original.getAttribute("href"),base);
-   // External web fonts must never block a public route transition.
-   if(href.origin!==location.origin||/^\/https?:\/\//.test(href.pathname))continue;
-   const shared=[...document.head.querySelectorAll('link[rel="stylesheet"]')].find(el=>el.href===href.href&&/\/(?:landing-orbit|theme-control|branding)\.css$/.test(href.pathname));
-   if(shared)continue;
-   const el=document.importNode(original,true),media=el.media;
-   el.href=href.href;el.media="not all";
-   waits.push(new Promise((resolve,reject)=>{el.onload=resolve;el.onerror=()=>reject(Error("Public stylesheet unavailable"));document.head.append(el)}));
-   added.push({el,media});
-  }
-  await Promise.all(waits);
-  // Force CSSOM parsing during warmup, rather than on the first visible demo frame.
-  for(const {el} of added){try{void el.sheet.cssRules.length}catch{}}
-  if(type==="demo"){
-   await prepareDemo();
-   const host=nodes.find(el=>el.id==="demo-root");
-   window.OrbiDemo.mount(host);
-   await waitForDemo(host);
-   const theme=nodes.find(el=>el.tagName==="HEADER")?.querySelector("#demo-theme");
-   if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
-  }
-  return {title:doc.title,bodyClass:doc.body.className,parts:nodes,styles:added};
- })().catch(e=>{for(const {el} of added)el.remove();pageCache.delete(type);throw e});
- pageCache.set(type,promise);return promise;
-}
-let activePage=initial;
+let demoReady=waitForDemo();
+demoReady.catch(()=>{});
 function setLinks(){
  const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
  for(const [a,hash] of sectionNames)a.setAttribute("href",base.href+hash);
@@ -102,78 +56,40 @@ function scrollToSection(url){
  const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
  scrollLock=current==="landing"?([...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]):null;
  if(scrollLock)select(scrollLock);
- if(target)target.scrollIntoView({behavior:"instant",block:"start"});else window.scrollTo({top:0,behavior:"instant"});
+ if(target)target.scrollIntoView({behavior:"instant",block:"start"});else scrollport.scrollTo({top:0,behavior:"instant"});
 }
 async function navigate(url,push=true,selected=null){
  const type=kind(url);if(!type)return;
  if(type===current){if(switching){serial++;switching=false;queue()}return}
  const token=++serial;switching=true;
  const destination=selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]);
- // Keep the current selection until the target is ready; never animate the
- // navigator ahead of a cold demo load.
- if(type!=="demo")select(destination);
  try{
-  const page=await preparePage(type,url);
-  if(type==="demo"){
-   await prepareDemo();
-   const host=page.parts.find(el=>el.id==="demo-root");
-   window.OrbiDemo.mount(host);
-   await waitForDemo(host);
-  }
+  if(type==="demo"&&!document.querySelector("#demo-root .demo-game-list"))await demoReady;
   if(token!==serial)return;
-  // All resources and the React tree are ready. Commit the route in one
-  // synchronous task, before the browser can paint an intermediate DOM.
-  const previous=activePage,leavingDemo=current==="demo";
-  const deferDemoEntrance=type==="demo"&&!reduced();
-  const entranceParts=page.parts.filter(el=>el.tagName!=="HEADER");
-  if(deferDemoEntrance)for(const el of entranceParts){el.__publicEntrance?.cancel();el.style.opacity=".35";el.style.willChange="opacity";}
-  for(const {el,media} of page.styles)el.media=media;
-  for(const {el} of previous.styles)if(!/\/(?:landing-orbit|theme-control|branding)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
-  for(const el of previous.parts)el.remove();
-  document.body.className=page.bodyClass;
-  document.body.setAttribute("data-orbi-shared-shell","");
-  document.title=page.title;
-  for(const el of page.parts){
-   if(el.tagName==="HEADER")rail.before(el);else document.body.append(el);
-  }
-  current=type;activePage=page;
+  const previous=current;
+  // Same state switch as a dashboard tab: one live shell, no HTML import,
+  // no stylesheet change, no remount, no browser snapshot or document scroll.
+  for(const el of views[previous]){el.__publicEntrance?.cancel();el.hidden=true}
+  for(const el of views[type])el.hidden=false;
+  current=type;document.body.dataset.publicView=type;
+  document.title=type==="demo"?"Free Market Games | OrbiTrading":"Trading & Quant Interview Preparation | OrbiTrading";
   if(push)history.pushState(null,"",url.href);
+  const signin=document.querySelector(".site-header .button.compact");
+  if(signin)signin.href=type==="demo"?"/dashboard/?from=demo":"/dashboard/";
   setLinks();
-  const theme=document.getElementById(current==="demo"?"demo-theme":"theme");
-  if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
   scrollToSection(url);
-  // Match motion-orbital-v21.js: .35 → 1, 200ms, same easing.
-  // No document snapshot, no opaque shield, no double exposure, no animation
-  // on the persistent rail or header. Start before the first visible paint.
-  const animateEntrance=()=>{
-   for(const el of entranceParts){
-    el.__publicEntrance?.cancel();
-    el.style.removeProperty("opacity");
-    el.style.removeProperty("will-change");
-    if(!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
-   }
-  };
-  if(deferDemoEntrance){
-   // Hold the initial opacity until after layout and a compositor frame.
-   // Safari must not consume the animation while it activates demo styles.
-   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(token===serial&&current==="demo"){select(destination);animateEntrance();switching=false;queue();}
-    else for(const el of entranceParts){el.style.removeProperty("opacity");el.style.removeProperty("will-change")}
-   }));
-  }else animateEntrance();
-  if(!deferDemoEntrance){switching=false;queue();}
-  if(leavingDemo){
-   window.OrbiDemo.unmount();
-   window.OrbiDemo.mount(previous.parts.find(el=>el.id==="demo-root"));
+  select(destination);
+  // Exactly the dashboard's whole-view entrance, applied before first paint.
+  for(const el of views[type])if(el.matches("main,footer")&&!reduced()&&el.animate)el.__publicEntrance=el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
+  switching=false;queue();
+  if(previous==="demo"&&!document.querySelector("#demo-root .demo-game-list")){
+   // Dispose a running game when leaving, while retaining the persistent root.
+   window.OrbiDemo.reset();
+   demoReady=waitForDemo();demoReady.catch(()=>{});
   }
  }catch(e){
   if(token!==serial)return;
-  switching=false;
-  // Keep direct URLs as the reliable fallback if assets or fetch are unavailable.
-  for(const el of activePage.parts)el.style.removeProperty("visibility");
-  console.error("Public navigation failed",e);
-  select(current==="demo"?demoLink:links[0]);
-  queue();
+  switching=false;console.error("Public navigation failed",e);queue();
  }
 }
 document.addEventListener("click",e=>{
@@ -200,14 +116,7 @@ window.addEventListener("keydown",e=>{
  if(!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName||"")&&
  ["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(e.key))releaseScrollLock();
 });
-window.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",queue,{passive:true});window.addEventListener("hashchange",queue);
-function warm(){
- 
- const type=current==="landing"?"demo":"landing";
- const url=type==="demo"?new URL(demoLink.href):landingURL;
- preparePage(type,url).catch(()=>{});
-}
-warm();
+scrollport.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",queue,{passive:true});window.addEventListener("hashchange",queue);
 setLinks();
 if(current==="landing"&&[...sectionNames.values()].includes(location.hash)){
  const entryURL=new URL(location.href);
