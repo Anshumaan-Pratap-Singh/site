@@ -126,9 +126,42 @@
   function redirectLogin() {
     const url = new URL(location.href); url.searchParams.set("auth","redirect"); url.searchParams.set("start_google","1"); location.assign(url.href);
   }
+  // Google Identity Services authenticates directly with Google; Firebase only receives the verified credential.
+  const GOOGLE_CLIENT_ID="671680895091-olrct43e9ui7sc9o27qd0278t8v420tc.apps.googleusercontent.com";
+  let gisPromise=null,gisInitialized=false,oneTapShown=false;
+  function gisLoad(){
+    if(window.google?.accounts?.id)return Promise.resolve(window.google.accounts.id);
+    if(!gisPromise)gisPromise=new Promise((resolve,reject)=>{
+      const script=doc.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;
+      script.onload=()=>window.google?.accounts?.id?resolve(window.google.accounts.id):reject(Error("Google sign-in could not load."));
+      script.onerror=()=>reject(Error("Google sign-in could not load."));doc.head.append(script);
+    }).catch(e=>{gisPromise=null;throw e;});
+    return gisPromise;
+  }
+  async function acceptGoogle(response){
+    if(busy||C().on||!response?.credential)return;
+    busy=true;err="";info="Signing in with Google…";showLoading(info);
+    try{
+      await C().googleCredential(response.credential);
+      if(C().on&&!doc.documentElement.hasAttribute("data-orbi-paywall"))location.reload();
+    }catch(e){err=msg(e);info="";draw();}
+    finally{busy=false;if(!C().on){hideLoading();draw();}}
+  }
+  async function renderGoogle(mount,verb){
+    try{
+      const id=await gisLoad();if(!mount.isConnected||C().on)return;
+      if(!gisInitialized){id.initialize({client_id:GOOGLE_CLIENT_ID,callback:acceptGoogle,auto_select:false,use_fedcm_for_button:true,use_fedcm_for_prompt:true,itp_support:true,button_auto_select:false});gisInitialized=true;}
+      mount.replaceChildren();id.renderButton(mount,{type:"standard",theme:"filled_black",size:"large",shape:"pill",text:verb==="Sign up"?"signup_with":"continue_with",logo_alignment:"left",width:Math.min(400,Math.max(200,Math.floor(mount.clientWidth)))});
+      let optedOut=false;try{optedOut=sessionStorage.getItem("orbi-google-signed-out")==="1";}catch{}
+      if(!oneTapShown&&!optedOut&&mode==="login"){oneTapShown=true;id.prompt();}
+    }catch(e){if(mount.isConnected)mount.replaceChildren(H("p",{class:"au-note"},"Google sign-in is unavailable. Use the same-tab option or email."));}
+  }
   function sso(verb) {
-    const g = H("button", { type: "button", class: "au-sso", onclick: googleLogin }); g.append(html(G), busy ? "Waiting for Google…" : verb + " with Google"); if (busy) g.disabled = true;
-    const redirect = sandboxRedirect && !window.WBAndroid?.googleSignIn ? H("p", { class:"au-center" }, H("button", { type:"button", onclick:redirectLogin }, "Try in this tab instead")) : null;
+    const native=!!window.WBAndroid?.googleSignIn;
+    let g;
+    if(native||!sandboxRedirect){g=H("button",{type:"button",class:"au-sso",onclick:googleLogin});g.append(html(G),busy?"Waiting for Google…":verb+" with Google");g.disabled=busy;}
+    else{g=H("div",{class:"au-google-mount"},H("span",{class:"au-note"},"Loading Google sign-in…"));requestAnimationFrame(()=>renderGoogle(g,verb));}
+    const redirect = sandboxRedirect && !native ? H("p", { class:"au-center" }, H("button", { type:"button", onclick:redirectLogin }, "Sign in with Google in this tab")) : null;
     const m = H("button", { type: "button", class: "au-sso", onclick: () => { info = "Microsoft sign-in is coming soon. Use Google or email for now."; err = ""; draw(); } }); m.append(html(MS), verb + " with Microsoft", H("span", { class: "au-coming" }, "Coming soon"));
     return [g, redirect, m, H("div", { class: "au-or" }, "or with email")];
   }
@@ -189,6 +222,7 @@
   window.OrbiLoading=Object.freeze({show:showLoading,hide:hideLoading});
   function splash() { showLoading("Signing in…"); }
   function open() {
+    window.google?.accounts?.id?.cancel();
     doc.documentElement.classList.remove("au-gate"); if (root) { root.remove(); root = null; }
     if(doc.documentElement.hasAttribute("data-orbi-paywall")&&C()?.on)showLoading("Checking your access…");else hideLoading();
     accountBtn();
@@ -245,7 +279,7 @@
         info = "Opening Google sign-in in this tab…"; draw();
         C().googleRedirect().catch(e => { err = msg(e); info = ""; draw(); });
       } else {
-        if (window.__orbiRedirectError) err = msg({code:window.__orbiRedirectError,message:"Google redirect sign-in did not finish. Try the popup in Chrome or Safari."});
+        if (window.__orbiRedirectError) err = msg({code:window.__orbiRedirectError,message:"Google sign-in did not finish. Try again or use email."});
         draw();
       }
       C().onChange(() => { if (C().on) { if (doc.documentElement.hasAttribute("data-orbi-paywall")) { open(); window.dispatchEvent(new Event("orbi-auth-ready")); } else location.reload(); } else if (C().needsVerify()) { if (mode !== "verify") go("verify"); } });

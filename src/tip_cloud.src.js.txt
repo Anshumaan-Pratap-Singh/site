@@ -160,6 +160,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     try {
       Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps").forEach(k => localStorage.removeItem(k));
     } catch (e) {}
+    try { window.google?.accounts?.id?.disableAutoSelect(); sessionStorage.setItem("orbi-google-signed-out","1"); } catch (e) {}
     await signOut(auth);
     if (uid) location.reload();
   }
@@ -182,6 +183,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     resendVerification: () => sendEmailVerification(auth.currentUser),
     async checkVerified() { await reload(auth.currentUser); user = auth.currentUser; return usable(user); },
     google,
+    googleCredential: token => signInWithCredential(auth, GoogleAuthProvider.credential(token)),
     googleRedirect: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     signOut: out,
     resync
