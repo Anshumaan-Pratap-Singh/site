@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Trading Interview Practice</title>
+<title>OrbiTrading</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Trading Practice">
+<meta name="apple-mobile-web-app-title" content="OrbiTrading">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#254068">
 <script>
@@ -28,19 +28,22 @@ try{document.documentElement.setAttribute('data-size',localStorage.getItem('tip-
 <link rel="stylesheet" href="motion.css">
 <link rel="stylesheet" href="lesson.css">
 <link rel="stylesheet" href="auth.css">
+<link rel="stylesheet" href="orbital-v21.css">
+<link rel="stylesheet" href="branding.css">
 </head>
 <body>
 <div id="root"></div>
 <script src="dice3d.js"></script>
 <script src="cloud.js"></script>
 <script src="auth.js"></script>
-<script src="app.js"></script>
+<script src="app-orbital-v21.js"></script>
 <script src="anim.js"></script>
-<script src="motion.js"></script>
+<script src="motion-orbital-v21.js"></script>
+<script src="orbital-v21.js"></script>
 <script>
 /* offline Home Screen app: only on the GitHub Pages site (and local testing), never in the Claude artifact or the Android app */
 if ('serviceWorker' in navigator && /(^|\.)github\.io$|^localhost$|^127\.0\.0\.1$/.test(location.hostname))
-  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).catch(function () {}); });
 </script>
 <script>
 /* Android app: edge to edge everywhere; light bar icons on the navy sign-in screens and in dark mode, dark icons otherwise (27 Nov) */

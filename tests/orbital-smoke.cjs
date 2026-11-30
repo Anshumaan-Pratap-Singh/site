@@ -1,0 +1,370 @@
+// Browser smoke test uses a local, device-only copy. It never touches a real account.
+const { chromium } = require('playwright');
+(async () => {
+  const browser = await chromium.launch({headless:true});
+  try {
+    for (const [width,height] of [[1366,850],[1194,748],[1024,768]]) {
+      const context = await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
+      await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      const page=await context.newPage();
+      page.on('pageerror',e=>console.log('page error:',e.message));
+      await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      await page.locator('.hero .tip-ring').waitFor({timeout:30000});
+      await page.waitForFunction(()=>document.querySelector('.hero .tip-ring svg')?.hasAttribute('viewBox'));
+      await page.locator('.hero[data-orb-ready]').waitFor();
+      await page.waitForTimeout(700);
+      await page.screenshot({path:'smoke-'+width+'-dashboard.png'});
+      const check=await page.evaluate(()=>({width:innerWidth,height:innerHeight,body:document.documentElement.scrollHeight,app:document.querySelector('.app').getBoundingClientRect().height,build:getComputedStyle(document.querySelector('.brand .logo'),'::after').content,ring:document.querySelector('.hero .tip-ring svg').getAttribute('viewBox')}));
+      console.log(JSON.stringify(check));
+      if(check.body>height+2||check.app>height+2||!check.build.includes('21')||!check.ring)throw Error('Orbital viewport or build check failed');
+      const satellite=await page.evaluate(()=>[...document.querySelectorAll('.hero .grid4>.stat')].slice(1).map(el=>{const a=el.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return {label:el.querySelector('.stat-lbl').textContent,overflow:Math.max(0,b.bottom-a.bottom)}}));console.log('satellite bounds',JSON.stringify(satellite));if(satellite.some(x=>x.overflow>2))throw Error('Satellite text overflow');
+      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.animationName==='orb-phone-satellite'));if(animations.some(a=>!a))return {missing:true};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*875);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
+      await checkOrbit();
+      const dashboardProportions=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),main=grid.querySelector('.stat'),g=grid.getBoundingClientRect(),m=main.getBoundingClientRect();const key=[...document.querySelectorAll('.hero .tip-key-i')].map(row=>{const label=row.querySelector('span'),count=row.querySelector('b');if(!label||!count)return 0;return count.getBoundingClientRect().left-label.getBoundingClientRect().right});return {core:m.width/g.width,legendGap:Math.max(...key)};});
+      if(dashboardProportions.core<.43||dashboardProportions.legendGap>15)throw Error('Dashboard core or key spacing '+JSON.stringify(dashboardProportions));
+
+      const nativeScale=await page.locator('.app>.view').evaluate(el=>({scale:getComputedStyle(el).scale,width:el.getBoundingClientRect().width,layout:el.offsetWidth}));
+      if(nativeScale.scale!=='1'&&nativeScale.scale!=='none'||Math.abs(nativeScale.width-nativeScale.layout)>2)throw Error('Dashboard must not shrink to fit '+JSON.stringify(nativeScale));
+      const spacing=await page.evaluate(()=>{const m=document.querySelector('.rd-mist,.orb-empty-mist').getBoundingClientRect(),a=document.querySelector('.view:has(>.hero)>.tip-dash2:not(.rd-dash)').getBoundingClientRect(),w=document.querySelector('.view:has(>.hero)>.tip-weakcard:not(.rd-mist)').getBoundingClientRect();return {gap:a.top-m.bottom,ratio:(a.top-m.top)/m.width,actionsOverlapWeak:a.bottom-w.top}});console.log('right stack',JSON.stringify(spacing));if(spacing.gap<0||spacing.actionsOverlapWeak>2)throw Error('Right stack spacing differs from reference');
+      const readBrand=()=>page.locator('.top .brand .logo').evaluate(el=>{const s=getComputedStyle(el),before=getComputedStyle(el,'::before'),after=getComputedStyle(el,'::after'),r=el.getBoundingClientRect();return {text:el.textContent,position:[r.x,r.y,r.width,r.height].map(v=>Math.round(v*10)/10),padding:s.paddingLeft,font:s.fontSize,line:s.lineHeight,mark:before.display,markImage:before.backgroundImage,subtitle:after.content};});
+      const brandReference=await readBrand();
+      if(brandReference.mark==='none'||brandReference.markImage==='none')throw Error('Missing common brand logo');
+      const checkBrand=async label=>{const next=await readBrand();if(JSON.stringify(next)!==JSON.stringify(brandReference))throw Error(label+' changes top-left branding '+JSON.stringify({expected:brandReference,actual:next}));};
+      const navGeometry=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+      const sizeControl=await page.locator('.top>.orb-hide-text-size').count();if(!sizeControl||await page.locator('.top>.orb-hide-text-size:visible').count())throw Error('Text enlargement control is not hidden');
+      const navCheck=await page.evaluate(()=>{const tabs=[...document.querySelectorAll('.top .tabs .tab')],controls=[...document.querySelectorAll('.top>.orb-settings-control')];return {labels:tabs.map(b=>b.getAttribute('aria-label')),controls:controls.map(b=>({right:innerWidth-b.getBoundingClientRect().right,top:b.getBoundingClientRect().top})),daily:document.querySelector('.rd-daily').getBoundingClientRect().height}});console.log('navigation',JSON.stringify(navCheck));if(navCheck.labels.some(x=>!x)||navCheck.controls.some(x=>x.right>180||x.top>30))throw Error('Navigation or control position failed');
+      for(const theme of ['dark','light']){
+        await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+        await page.waitForTimeout(250);
+        const detail=await page.evaluate(()=>{const ss=[...document.querySelectorAll('.hero .grid4>.stat')].slice(1),d=document.querySelector('.rd-daily'),b=d.querySelector('.btn').getBoundingClientRect(),w=document.querySelector('.view:has(>.hero)>.tip-weakcard:not(.rd-mist)').getBoundingClientRect();return {rimBars:ss.map(s=>getComputedStyle(s,'::before').display),fermiGauge:getComputedStyle(ss[1].querySelector(':scope > svg')).display,guideMask:getComputedStyle(document.querySelector('.hero .grid4'),'::before').maskImage,buttonClearance:w.top-b.bottom,buttonVisible:b.bottom<=d.getBoundingClientRect().bottom+1,headingGap:d.querySelector('.tip-act-h b').getBoundingClientRect().top-document.querySelector('.hero .grid4>.stat').getBoundingClientRect().bottom,weakWidth:w.width,viewWidth:document.querySelector('.app>.view').clientWidth,weakBottom:w.bottom,viewBottom:document.querySelector('.app').getBoundingClientRect().bottom,dashboardScroll:document.querySelector('.app>.view').scrollTop,overflow:getComputedStyle(document.querySelector('.app>.view')).overflowY}});
+        console.log(theme+' dashboard detail',JSON.stringify(detail));if(detail.rimBars.some(x=>x!=='none')||detail.fermiGauge==='none'||detail.buttonClearance<8||!detail.buttonVisible||detail.weakWidth<detail.viewWidth*.65||detail.dashboardScroll!==0)throw Error(theme+' dashboard decoration or challenge clearance failed');
+        await page.screenshot({path:'smoke-'+width+'-dashboard-'+theme+'.png'});
+      }
+      await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
+      for(const tab of ['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms','Glossary']){
+        await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
+        await page.waitForTimeout(100);
+        if(tab==='Trading Questions'){
+          const motion=await page.evaluate(()=>{const h=document.querySelector('.orb-nav-halo');return {running:h?.getAnimations().some(a=>a.playState==='running'),mask:getComputedStyle(document.querySelector('.top .tabs'),'::after').maskImage}});
+          console.log('orbit motion',JSON.stringify(motion));if(!motion.running||!motion.mask.includes('to right'))throw Error('Orbital guide mask or navigation animation missing');
+        }
+        await page.waitForTimeout(600);
+        await checkBrand(tab);
+        const clearance=await page.evaluate(()=>{const t=document.querySelector('.top .tabs').getBoundingClientRect(),v=document.querySelector('.app>.view'),r=v.getBoundingClientRect();return r.left+parseFloat(getComputedStyle(v).paddingLeft)-t.left-t.width*.72});
+        if(clearance<10)throw Error(tab+' navigation arc intersects content gutter');
+        const nextNav=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+        if(nextNav.some((r,i)=>r.some((v,j)=>Math.abs(v-navGeometry[i][j])>1)))throw Error(tab+' changes sidebar geometry');
+        if(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+2))throw Error(tab+' has outer scrolling');
+        const shelf=await page.evaluate(async()=>{const v=document.querySelector('#root .app>.view'),f=v?.querySelector(':scope > .fbar');if(!v||!f)return null;v.scrollTop=0;await new Promise(requestAnimationFrame);const y=f.getBoundingClientRect().top;v.scrollTop=160;await new Promise(requestAnimationFrame);const delta=f.getBoundingClientRect().top-y;const scrolled=v.scrollTop;v.scrollTop=0;return {delta,scrolled,position:getComputedStyle(f).position}});console.log(tab+' filter shelf',JSON.stringify(shelf));if(shelf&&(shelf.position==='sticky'||(shelf.scrolled>5&&Math.abs(shelf.delta+shelf.scrolled)>2)))throw Error(tab+' search/filter shelf fails to scroll with results');
+        const header=await page.evaluate(()=>{const view=document.querySelector('#root .app>.view'),bar=document.querySelector('#root .app>.stats-top'),controls=[...document.querySelectorAll('.top>.orb-settings-control')];if(!view)return null;view.scrollTop=160;const v=view.getBoundingClientRect(),b=bar.getBoundingClientRect();const bottom=Math.max(b.bottom,...controls.map(el=>el.getBoundingClientRect().bottom));const hit=document.elementFromPoint(v.left+v.width/2,b.bottom-3);return {viewTop:v.top,headerBottom:bottom,scrollTop:view.scrollTop,contentInBar:!!hit?.closest('.view')}});console.log(tab+' header clearance',JSON.stringify(header));if(header&&(header.viewTop<header.headerBottom+4||header.contentInBar))throw Error(tab+' overlaps fixed header');
+        if(tab==='Coding Bank'||tab==='Trading Questions'||tab==='Lessons'||tab==='Trainers')await page.screenshot({path:'smoke-'+width+'-'+tab.replaceAll(' ','-')+'-scrolled.png'});
+        await page.evaluate(()=>{const view=document.querySelector('#root .app>.view');if(view)view.scrollTop=0});
+      }
+      await page.waitForTimeout(300);await page.screenshot({path:'smoke-'+width+'-glossary.png'});
+      // Sample from before the navigation click, including the very first
+      // visible animation frame. No large-to-small flash is permitted.
+      for(const from of ['Glossary','Trading Questions']){
+        await page.locator('.top .tabs .tab').filter({hasText:from}).click();
+        await page.locator('.app>.view:not(:has(>.hero))').waitFor();
+        await page.waitForTimeout(300);
+        await page.evaluate(()=>{
+          window.__orbReturnFrames=[];
+          window.__orbReturnDone=false;
+          const started=performance.now();
+          let first=null;
+          function sample(now){
+            const v=document.querySelector('.app>.view:has(>.hero)'),hero=v?.querySelector('.hero'),main=hero?.querySelector('.grid4>.stat');
+            if(v&&main&&getComputedStyle(v).visibility==='visible'&&Number(getComputedStyle(v).opacity)>0.015){
+              if(first===null)first=now;
+              const r=main.getBoundingClientRect(),d=v.querySelector('.rd-daily')?.getBoundingClientRect(),w=v.querySelector('.tip-weakcard:not(.rd-mist)')?.getBoundingClientRect();
+              window.__orbReturnFrames.push({width:r.width,x:r.x,y:r.y,daily:d?.top,weak:w?.top,ready:hero.hasAttribute('data-orb-ready')});
+            }
+            if((first!==null&&now-first>650)||now-started>2500){window.__orbReturnDone=true;return}
+            requestAnimationFrame(sample);
+          }
+          requestAnimationFrame(sample);
+        });
+        await page.locator('.top .tabs .tab').filter({hasText:'Dashboard'}).click();
+        await page.waitForFunction(()=>window.__orbReturnDone===true);
+        const frames=await page.evaluate(()=>window.__orbReturnFrames);
+        if(frames.length<5||frames.some(f=>!f.ready))throw Error('Dashboard not gated before reveal');
+        const first=frames[0],last=frames[frames.length-1];
+        const drift=Math.max(...frames.flatMap(f=>['width','x','y','daily','weak'].map(k=>Math.abs(f[k]-last[k]))));
+        console.log('Dashboard return from '+from,JSON.stringify({first,last,drift,frames:frames.length}));
+        if(drift>2)throw Error('Dashboard changes geometry after first visible frame');
+      }
+      await page.locator('.top .tabs .tab').filter({hasText:'Lessons'}).click();
+      await page.locator('.orb-lesson-topic').first().waitFor();
+      if(await page.locator('.orb-lesson-topic').count()!==9)throw Error('Lesson groups missing');
+      await page.waitForTimeout(350);
+      await page.screenshot({path:'smoke-'+width+'-lessons-overview.png'});
+
+      const checkHeaderPalette=async()=>{const result=await page.locator('.orb-qbanner,.orb-lesson-library>.orb-topic-header').first().evaluate(el=>{const root=document.documentElement,original=root.getAttribute('data-theme'),results=[];try{for(const theme of ['light','dark']){root.setAttribute('data-theme',theme);const style=getComputedStyle(el);results.push({theme,bg:style.backgroundImage,tint:style.getPropertyValue('--orb-topic-tint').trim(),border:style.borderTopColor});}}finally{if(original===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',original);}return results;});if(result.some(r=>!r.bg.startsWith('linear-gradient(112deg')||!r.tint)||result[0].bg===result[1].bg)throw Error('Topic title palette missing '+JSON.stringify(result));};
+      const checkTopicHeader=async()=>{
+        await checkHeaderPalette();
+        const result=await page.locator('.orb-lesson-library>.orb-topic-header').evaluate(el=>{
+          const s=getComputedStyle(el),h=el.querySelector('h2'),d=h.querySelector('.orb-topic-dot'),b=el.previousElementSibling.lastElementChild,p=el.querySelector('.orb-topic-progress');
+          return {radius:s.borderTopLeftRadius,border:s.borderTopWidth,dot:getComputedStyle(d).display,crumb:getComputedStyle(b).fontWeight,separator:getComputedStyle(b,'::before').content,progress:!!p&&p.getBoundingClientRect().height>0,width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollHeight,viewport:innerHeight};
+        });
+        if(result.radius!=='20px'||result.border!=='1px'||result.dot!=='none'||Number(result.crumb)<600||!result.separator.includes('›')||!result.progress||result.width<200||result.scroll>result.viewport+2)throw Error('Shared topic header failed '+JSON.stringify(result));
+      };
+      await page.locator('[data-lesson-group="prob"]').click();
+      await page.locator('.orb-lesson-row .tart-svg').first().waitFor();
+      if(await page.locator('.orb-lesson-row').count()!==3||await page.locator('.orb-lesson-row .tart-svg').count()!==3)throw Error('Original probability artwork or lessons missing');
+      await page.waitForTimeout(350);
+      await checkTopicHeader();
+      await page.screenshot({path:'smoke-'+width+'-lessons-topic.png'});
+      await page.locator('[data-lesson-id="counting"] .start').click();
+      await page.locator('.orb-lesson-detail .wb-lh h2').waitFor();
+      if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art .tart-svg').count()!==1)throw Error('Original detail or art missing');
+      await page.waitForTimeout(350);
+      await page.screenshot({path:'smoke-'+width+'-lesson-detail.png'});
+      await page.locator('.orb-lesson-back').click();
+      await page.locator('[data-lesson-id="counting"]').waitFor();
+      await page.locator('.orb-lesson-back').click();
+      await page.locator('[data-lesson-group="prob"]').waitFor();
+      await page.evaluate(()=>document.documentElement.setAttribute('data-theme','light'));
+      await page.screenshot({path:'smoke-'+width+'-lessons-overview-light.png'});
+
+      // Refined shared orbital artwork: all navigator and hub glyphs are custom.
+      const iconCheck=await page.evaluate(()=>({nav:[...document.querySelectorAll('.top .tabs .tab svg')].filter(s=>s.getAttribute('data-orb-art')==='aero-32-v8'&&s.getAttribute('viewBox')==='0 0 32 32'&&s.querySelectorAll('path').length>=2&&!!s.querySelector('path[fill="currentColor"]')).length,hub:!!document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon'),dots:[...document.querySelectorAll('.orb-lesson-topic>.orb-topic-dot')].every(d=>getComputedStyle(d).display==='none'),guide:getComputedStyle(document.querySelector('.top .tabs'),'::after').backgroundImage}));
+      if(iconCheck.nav!==8||!iconCheck.hub||!iconCheck.dots||iconCheck.guide.includes('%3Ccircle'))throw Error('Refined orbital artwork missing '+JSON.stringify(iconCheck));
+      const backplates=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.every(b=>{const s=getComputedStyle(b.querySelector('svg')),p=getComputedStyle(b,'::before');return s.backgroundImage==='none'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&s.filter==='none'&&p.borderRadius==='50%'}));if(!backplates)throw Error('Navigation glyph has non-circular backplate');
+      const checkPaintedNav=async()=>{const result=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(b=>{const p=getComputedStyle(b,'::before');return {image:p.backgroundImage,size:p.backgroundSize,visible:p.visibility}}));if(result.length!==8||result.some(x=>!x.image.includes('data:image/svg+xml')||x.visible!=='visible')||new Set(result.map(x=>x.image)).size!==8)throw Error('Missing painted navigation glyph '+JSON.stringify(result));};
+      for(const theme of ['dark','light']){await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);await checkPaintedNav();}
+      const neon=await page.locator('.top .tabs .tab.on').evaluate(b=>getComputedStyle(b,'::before').boxShadow);if(neon==='none')throw Error('Selected orbital neon glow missing');
+      const checkSharedIcon=async()=>{const snapshot=await page.evaluate(()=>{const hub=document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon');const active=document.querySelector('.top .tabs .tab.on');const nav=active?.querySelector('svg');const paths=s=>s?[...s.querySelectorAll('path')].map(p=>['d','fill','stroke','fill-opacity','stroke-width','opacity'].map(k=>p.getAttribute(k))):[];return {hubLabel:hub?.getAttribute('data-orb-icon'),navLabel:active?.getAttribute('aria-label'),hubArt:hub?.getAttribute('data-orb-art'),navArt:nav?.getAttribute('data-orb-art'),same:!!hub&&!!nav&&JSON.stringify(paths(hub))===JSON.stringify(paths(nav))}});if(snapshot.hubLabel!==snapshot.navLabel||snapshot.hubArt!=='aero-32-v8'||snapshot.navArt!=='aero-32-v8'||!snapshot.same)throw Error('Shared icon mismatch '+JSON.stringify(snapshot));};
+      const checkLinks=async count=>{
+        await page.waitForTimeout(350);
+        await checkSharedIcon();
+        await checkPaintedNav();
+        const colorCards=await page.locator('.orb-lesson-topic').evaluateAll(rows=>rows.map(b=>({bg:getComputedStyle(b).backgroundImage,dot:b.querySelector('.orb-topic-dot')?getComputedStyle(b.querySelector('.orb-topic-dot')).display:'none'})));if(colorCards.some(x=>x.bg==='none'||x.dot!=='none')||new Set(colorCards.map(x=>x.bg)).size<2)throw Error('Missing category-specific card colours');
+        const links=await page.evaluate(()=>{const m=document.querySelector('.orb-lesson-orbit'),s=m.querySelector('svg.orb-lesson-connectors'),b=s.getBoundingClientRect(),rows=[...m.querySelectorAll('.orb-lesson-topic')];return [...s.querySelectorAll('path')].map((p,i)=>{const end=p.getPointAtLength(p.getTotalLength()),r=rows[i].getBoundingClientRect();return {length:p.getTotalLength(),dy:Math.abs(end.y-(r.top+r.height/2-b.top)),dx:Math.abs(end.x-(r.left-b.left+3)),paint:getComputedStyle(p).stroke,units:s.querySelector('linearGradient')?.getAttribute('gradientUnits')}})});
+        if(links.length!==count||links.some(x=>x.length<10||x.dx>2||x.dy>2||x.paint==='none'||x.units!=='userSpaceOnUse'))throw Error('Orbital connectors incomplete '+JSON.stringify(links));
+      };
+      await checkLinks(9);
+      for(const [label,key,count,group,id] of [['Trainers','trainers',5,'mental','mmt'],['Market Games','games',4,'make','trading']]){
+        await page.locator('.top .tabs .tab').filter({hasText:label}).click();
+        await page.locator('.orb-practice-home[data-orb-library="'+key+'"]').waitFor();
+        await checkLinks(count);
+        await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
+        await page.locator('[data-practice-group="'+group+'"]').click();
+        await page.locator('[data-practice-id="'+id+'"] .tart-svg').waitFor();
+        const cards=await page.locator('.orb-practice-library .orb-lesson-row').count(),art=await page.locator('.orb-practice-library .tart-svg').count();
+        if(cards!==(key==='trainers'?4:3)||cards!==art)throw Error('Original animated cards missing for '+key);
+        await page.waitForTimeout(300);
+        await checkTopicHeader();
+        await page.screenshot({path:'smoke-'+width+'-'+key+'-topic.png'});
+        await page.locator('[data-practice-id="'+id+'"] .start').click();
+        await page.locator('.view.game-view').waitFor();
+        await page.locator('.view .tm-titlebar button').first().click();
+        await page.locator('[data-practice-id="'+id+'"]').waitFor();
+        await page.locator('.orb-lesson-back').click();
+        await page.locator('.orb-practice-home').waitFor();
+      }
+      // Trading Questions: topic navigation, stationary results, answer view and return.
+      await page.locator('.top .tabs .tab').filter({hasText:'Trading Questions'}).click();
+      await page.locator('.orb-trading-home').waitFor();
+      await checkLinks(await page.locator('[data-trading-topic]').count());
+      await page.screenshot({path:'smoke-'+width+'-trading-overview.png'});
+      await page.locator('[data-trading-topic="Probability"]').click();
+      await page.locator('.orb-trading-library .orb-question-row').first().waitFor();
+      await page.waitForTimeout(350);
+      await checkHeaderPalette();
+      const bounds=await page.evaluate(()=>{const v=document.querySelector('.orb-trading-library'),s=v.querySelector('.orb-qscroll'),f=v.querySelector('.orb-qfilters'),r=s.getBoundingClientRect();return {outer:document.documentElement.scrollHeight,view:v.scrollHeight-v.clientHeight,scroll:s.scrollHeight-s.clientHeight,bottom:r.bottom,filterBottom:f.getBoundingClientRect().bottom,top:r.top}});
+      if(bounds.outer>height+2||bounds.view>2||bounds.scroll<=0||bounds.bottom>height+1||bounds.filterBottom>bounds.top+1)throw Error('Question library viewport fit failed '+JSON.stringify(bounds));
+      const firstTitle=await page.locator('.orb-question-row .qt').first().innerText();
+      await page.screenshot({path:'smoke-'+width+'-trading-probability.png'});
+      await page.locator('.orb-question-row').first().click();
+      await page.locator('.orb-qdetail-card .prob').waitFor();
+      if(!(await page.locator('.orb-qdetail-header h3').innerText()).includes(firstTitle))throw Error('Wrong question opened');
+      const detailBounds=await page.locator('.orb-qdetail-card').boundingBox();
+      if(!detailBounds||detailBounds.y+detailBounds.height>height+1)throw Error('Question detail viewport fit failed');
+      await page.screenshot({path:'smoke-'+width+'-trading-question.png'});
+      await page.locator('.orb-question-back').click();
+      await page.locator('.orb-question-row').first().waitFor();
+      await page.locator('.orb-lesson-back').click();
+      await page.locator('.orb-trading-home').waitFor();
+
+      // Coding Bank: same orbital navigation and independent question list.
+      await page.locator('.top .tabs .tab').filter({hasText:'Coding Bank'}).click();
+      await page.locator('.orb-coding-home').waitFor();
+      await checkLinks(await page.locator('[data-coding-topic]').count());
+      await page.screenshot({path:'smoke-'+width+'-coding-overview.png'});
+      await page.locator('[data-coding-topic]').first().click();
+      await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
+      await page.waitForTimeout(250);
+      await checkHeaderPalette();
+      const codingBounds=await page.evaluate(()=>{const v=document.querySelector('.orb-coding-library'),s=v.querySelector('.orb-qscroll'),f=v.querySelector('.orb-qfilters'),r=s.getBoundingClientRect();const before=f.getBoundingClientRect().top;s.scrollTop=140;const drift=Math.abs(f.getBoundingClientRect().top-before);s.scrollTop=0;return {outer:document.documentElement.scrollHeight,view:v.scrollHeight-v.clientHeight,bottom:r.bottom,height:r.height,drift,overflow:getComputedStyle(s).overflowY}});
+      if(codingBounds.outer>height+2||codingBounds.view>2||codingBounds.bottom>height+1||codingBounds.height<120||codingBounds.drift>1||codingBounds.overflow!=='auto')throw Error('Coding library viewport fit failed '+JSON.stringify(codingBounds));
+      await page.getByRole('textbox',{name:'Search problems'}).fill('zzzznotarealproblemzzzz');
+      await page.getByText('No problems match these filters.').waitFor();
+      await page.getByRole('textbox',{name:'Search problems'}).fill('');
+      await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
+      await page.screenshot({path:'smoke-'+width+'-coding-topic.png'});
+      await page.locator('.orb-coding-library .orb-question-row').first().click();
+      await page.locator('.orb-coding-detail .editor textarea').waitFor();
+      await page.screenshot({path:'smoke-'+width+'-coding-question.png'});
+      await page.getByRole('button',{name:'Back to problems'}).click();
+      await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
+      await page.locator('.orb-coding-library .orb-lesson-back').click();
+      await page.locator('.orb-coding-home').waitFor();
+
+      // Firms retain real names and animations, with the banner and cards sharing one scrollport.
+      await page.locator('.top .tabs .tab').filter({hasText:'Firms'}).click();
+      await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
+      await page.waitForTimeout(400);
+      const firmsFit=await page.evaluate(()=>{
+        const view=document.querySelector('.rd-view:has(>.rd-head)'),grid=view.querySelector('.rd-cards'),header=view.querySelector('.rd-head'),filters=view.querySelector('.fbar'),seg=view.querySelector('.trk-seg'),cards=[...grid.querySelectorAll('.rd-card')],nav=document.querySelector('.top .tabs'),toolbar=document.querySelector('.app>.stats-top');
+        view.scrollTop=0;
+        const moving=[header,filters,seg,grid],fixed=[nav,toolbar],before=moving.map(el=>el.getBoundingClientRect().top),fixedBefore=fixed.map(el=>el.getBoundingClientRect().top);
+        view.scrollTop=240;const distance=view.scrollTop;
+        const drift=Math.max(...moving.map((el,i)=>Math.abs(before[i]-el.getBoundingClientRect().top-distance)));
+        const fixedDrift=Math.max(...fixed.map((el,i)=>Math.abs(fixedBefore[i]-el.getBoundingClientRect().top)));
+        view.scrollTop=0;
+        return {count:cards.length,names:cards.every(c=>c.querySelector('.tbody h3')?.textContent.trim()),logos:cards.every(c=>c.querySelector('.lgx i')),radius:getComputedStyle(header).borderRadius,outer:document.documentElement.scrollHeight,viewport:innerHeight,scroll:getComputedStyle(view).overflowY,gridScroll:getComputedStyle(grid).overflowY,distance,drift,fixedDrift};
+      });
+      if(firmsFit.count<50||!firmsFit.names||!firmsFit.logos||firmsFit.radius!=='20px'||firmsFit.outer>height+2||firmsFit.scroll!=='auto'||firmsFit.gridScroll!=='visible'||firmsFit.distance<200||firmsFit.drift>2||firmsFit.fixedDrift>1)throw Error('Firms shared scroll failed '+JSON.stringify(firmsFit));
+      const motifs=await page.locator('.rd-view>.rd-cards .rd-card').evaluateAll(cards=>{const rows=cards.map(c=>{const style=getComputedStyle(c),art=c.querySelector('.rd-art'),logo=c.querySelector('.lgx');return {id:logo.className,motif:style.getPropertyValue('--firm-motif').trim(),pattern:style.getPropertyValue('--firm-pattern').trim(),mask:getComputedStyle(art,'::before').maskImage,animated:[...logo.querySelectorAll('i')].some(el=>getComputedStyle(el).animationName!=='none')}});return {count:rows.length,unique:new Set(rows.map(r=>r.pattern)).size,types:new Set(rows.map(r=>r.motif)).size,all:rows.every(r=>r.pattern.includes('data:image/svg+xml')&&r.mask.includes('data:image/svg+xml')),animations:rows.some(r=>r.animated),imc:rows.find(r=>r.id.includes('lgx-imc'))?.motif,citadel:rows.find(r=>r.id.split(' ').includes('lgx-citadel'))?.motif,citsec:rows.find(r=>r.id.includes('lgx-citsec'))?.motif,tower:rows.find(r=>r.id.includes('lgx-tower'))?.motif,flow:rows.find(r=>r.id.includes('lgx-flow'))?.motif,complex:rows.every(r=>r.pattern.length>2000)}});
+      if(!motifs.all||!motifs.complex||motifs.tower!=='stacked-blocks'||motifs.flow!=='offset-tiles'||motifs.unique!==motifs.count||motifs.types!==motifs.count||!motifs.animations||motifs.imc!=='dot-matrix'||motifs.citadel!=='fortress-blocks'||motifs.citsec!=='ascending-bars')throw Error('Firm motifs missing '+JSON.stringify(motifs));
+      // Compare actual resolved theme colours for every firm, in both themes.
+      const colorMismatch=await page.locator('.rd-view>.rd-cards').evaluate(grid=>{
+        const root=document.documentElement,original=root.getAttribute('data-theme'),errors=[];
+        for(const theme of ['light','dark']){
+          root.setAttribute('data-theme',theme);
+          for(const card of grid.querySelectorAll('.rd-card')){
+            const logo=card.querySelector('.lgx'),probe=document.createElement('span');
+            logo.appendChild(probe);
+            probe.style.color='var(--tc)';const animation=getComputedStyle(probe).color;
+            probe.style.color='var(--firm-glow)';const background=getComputedStyle(probe).color;
+            probe.remove();
+            if(animation!==background)errors.push({theme,firm:card.querySelector('h3').textContent,animation,background});
+          }
+        }
+        if(original===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',original);
+        return errors;
+      });
+      if(colorMismatch.length)throw Error('Firm motif colour mismatches '+JSON.stringify(colorMismatch));
+      const artOpacity=await page.locator('.rd-view>.rd-cards .rd-card .rd-art').first().evaluate(art=>{
+        const root=document.documentElement,original=root.getAttribute('data-theme'),values={};
+        for(const theme of ['light','dark']){
+          root.setAttribute('data-theme',theme);
+          values[theme]=Number(getComputedStyle(art,'::before').opacity);
+        }
+        if(original===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',original);
+        return values;
+      });
+      if(Math.abs(artOpacity.light-.43)>.001||Math.abs(artOpacity.dark-.49)>.001)throw Error('Firm artwork opacity mismatch '+JSON.stringify(artOpacity));
+      await page.screenshot({path:'smoke-'+width+'-firms-redesign.png'});
+      await page.locator('.rd-view>.rd-cards .rd-card .start').first().click();
+      await page.locator('.rd-view .tm-titlebar .tm-gname').waitFor();
+      await page.locator('.rd-view .tm-titlebar button').first().click();
+      await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
+      await page.getByRole('tab',{name:'Tracker',exact:true}).click();
+      const typeBar=page.locator('.trk2-sec>.trk2-h').first();
+      await typeBar.waitFor();
+      const initial=await typeBar.getAttribute('aria-expanded');
+      await typeBar.click();
+      await page.waitForTimeout(550);
+      const firstState=await typeBar.evaluate(el=>({open:el.getAttribute('aria-expanded'),opacity:Number(getComputedStyle(el,'::before').opacity),duration:parseFloat(getComputedStyle(el,'::before').transitionDuration),mask:getComputedStyle(el,'::before').maskImage}));
+      await typeBar.click();
+      await page.waitForTimeout(550);
+      const secondState=await typeBar.evaluate(el=>({open:el.getAttribute('aria-expanded'),opacity:Number(getComputedStyle(el,'::before').opacity)}));
+      if(firstState.open===initial||secondState.open!==initial||firstState.duration<=0||!firstState.mask.includes('data:image/svg+xml')||Math.abs(firstState.opacity-secondState.opacity)<.3)throw Error('Tracker accordion artwork transition failed '+JSON.stringify({firstState,secondState}));
+      const originalTrackerTheme=await page.evaluate(()=>document.documentElement.getAttribute('data-theme'));
+      for(const [theme,expected] of [['light','rgb(0, 0, 0)'],['dark','rgb(255, 255, 255)']]){
+        await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+        for(let state=0;state<2;state++){
+          await page.waitForTimeout(400);
+          const actual=await page.locator('.trk2-sec>.trk2-h').evaluateAll(nodes=>nodes.flatMap(h=>[h,...h.querySelectorAll('b,.trk-chev,.small.muted')].map(n=>({label:n.textContent.trim(),color:getComputedStyle(n).color}))));
+          if(!actual.length||actual.some(x=>x.color!==expected))throw Error('Tracker '+theme+' accordion text contrast failed '+JSON.stringify(actual));
+          await typeBar.click();
+        }
+      }
+      await page.evaluate(t=>{if(t===null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)},originalTrackerTheme);
+      await page.screenshot({path:'smoke-'+width+'-tracker-accordion.png'});
+      await page.getByRole('tab',{name:'Trading firms',exact:true}).click();
+      await page.locator('.rd-view>.rd-cards .rd-card').first().waitFor();
+      await context.close();
+    }
+    // Phone and small-tablet layouts: all eight nodes on the curved bottom rail.
+    for(const [width,height] of [[360,800],[390,844],[430,932],[844,390],[820,1180]]){
+      const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',colorScheme:'dark'});
+      await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      await page.locator('.hero[data-orb-ready]').waitFor({timeout:30000});
+      const labels=['Dashboard','Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms','Glossary'];
+      for(const [i,tab] of labels.entries()){
+        const btn=page.locator('.top .tabs .tab').filter({hasText:tab});
+        await btn.waitFor({state:'visible'});
+        await btn.click();await page.waitForTimeout(350);
+        const phone=await page.evaluate(()=>{const dock=document.querySelector('.top .tabs'),v=document.querySelector('.app>.view'),r=dock.getBoundingClientRect(),vr=v.getBoundingClientRect(),buttons=[...dock.querySelectorAll('.tab')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none');return {dock:getComputedStyle(dock).position,buttonCount:buttons.length,visible:visible.length,icons:visible.every(b=>getComputedStyle(b,'::before').backgroundImage.includes('data:image/svg+xml')),allInView:visible.every(b=>{const q=b.getBoundingClientRect();return q.left>=-1&&q.right<=innerWidth+1&&q.top>=0&&q.bottom<=innerHeight+1}),contentFits:vr.bottom<=r.top+1&&vr.width<=innerWidth&&vr.height>30,bodyFits:document.documentElement.scrollWidth<=innerWidth+1,active:buttons.find(b=>b.classList.contains('on'))?.getAttribute('aria-label'),moreOpen:dock.classList.contains('orb-more-open'),arc: getComputedStyle(dock,'::after').backgroundImage.includes('data:image/svg+xml'),curve:buttons[3].getBoundingClientRect().top-buttons[0].getBoundingClientRect().top}});
+        if(phone.dock!=='fixed'||phone.buttonCount!==8||phone.visible!==8||!phone.icons||!phone.allInView||!phone.contentFits||!phone.bodyFits||phone.active!==tab||phone.moreOpen||!phone.arc||phone.curve<15)throw Error('Mobile '+width+' '+tab+' '+JSON.stringify(phone));
+        // Exercise native Android-style edge-to-edge insets as well as ordinary web.
+        await page.evaluate(()=>{document.documentElement.style.setProperty('--sat','28px');document.documentElement.style.setProperty('--sab','24px');});
+        const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
+        if(edges.gap<8||edges.hubTop!==null&&edges.hubTop<0||edges.hubSquare>2)throw Error('Native safe area / hub geometry '+JSON.stringify(edges));
+        if(tab==='Dashboard'){
+      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.animationName==='orb-phone-satellite'));if(animations.some(a=>!a))return {missing:true};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*875);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
+        await checkOrbit();
+
+          const satellite=page.locator('.hero .grid4>.stat').nth(1);
+          const before=await satellite.boundingBox();await page.waitForTimeout(700);const after=await satellite.boundingBox();
+          if(!before||!after||Math.hypot(before.x-after.x,before.y-after.y)<2)throw Error('Dashboard satellites do not orbit');
+        }
+        await page.evaluate(()=>{const v=document.querySelector('.app>.view');v.scrollTop=v.scrollHeight;});
+        const bottom=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),n=document.querySelector('.top .tabs');const last=document.querySelector('.orb-lesson-topic:last-child');return {remaining:v.scrollHeight-v.clientHeight-v.scrollTop,clearance:last?n.getBoundingClientRect().top-last.getBoundingClientRect().bottom:20};});
+        if(bottom.remaining>2||bottom.clearance<5)throw Error('Last card obscured '+JSON.stringify(bottom));
+        await page.evaluate(()=>{document.querySelector('.app>.view').scrollTop=0;});
+        await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'.png'});
+        const topic=page.locator('.orb-lesson-topic').first();
+        if(await topic.count()){
+          const orbit=await page.evaluate(()=>{const svg=document.querySelector('.orb-lesson-connectors'),rows=[...document.querySelectorAll('.orb-lesson-topic')];return {visible:!!svg&&getComputedStyle(svg).display!=='none',paths:svg?.querySelectorAll('path').length,rows:rows.length};});
+          if(!orbit.visible||orbit.paths!==orbit.rows)throw Error('Missing mobile orbital connectors '+JSON.stringify(orbit));
+          await topic.click();await page.waitForTimeout(250);
+          if(await page.locator('.orb-lesson-topic').count())throw Error('Mobile topic did not open: '+tab);
+          await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'-topic.png'});
+        }
+      }
+      await context.close();
+    }
+    // Isolated authentication previews: no real account or network authentication.
+    for(const [width,height] of [[1366,850],[1194,748],[390,844]]){
+      const context=await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
+      await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:"window.tipCloud={user:null,on:false,ready:()=>Promise.resolve(),needsVerify:()=>false,onChange:()=>{},signIn:()=>Promise.resolve(),google:()=>Promise.resolve(),resetPassword:()=>Promise.resolve(),signUp:()=>Promise.resolve()};"}));
+      const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      await page.locator('.au .au-card').waitFor();
+      const check=await page.evaluate(()=>{const a=document.querySelector('.au'),m=document.querySelector('.au-main'),c=document.querySelector('.au-card'),art=document.querySelector('.au-terminal-art'),root=document.querySelector('#root'),r=c.getBoundingClientRect();return {grid:getComputedStyle(a).display,art:!!art,hidden:getComputedStyle(root).display==='none',overflow:document.documentElement.scrollWidth>innerWidth+1,formFits:r.left>=0&&r.right<=innerWidth+1,controls:!!m.querySelector('input[type=email]')&&!!m.querySelector('input[type=password]')}});
+      if(check.grid!=='grid'||!check.art||!check.hidden||check.overflow||!check.formFits||!check.controls)throw Error('Quant terminal authentication layout failed '+JSON.stringify(check));
+      for(const theme of ['dark','light']){
+        await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
+        const appearance=await page.evaluate(()=>({palette:getComputedStyle(document.querySelector('.au')).getPropertyValue('--bg').trim(),width:document.querySelector('.au-card').getBoundingClientRect().width,dots:document.querySelectorAll('.au-terminal-mesh circle').length,chart:!!document.querySelector('.au-market-chart'),depth:!!document.querySelector('.au-order-depth'),artLabels:document.querySelectorAll('.au-terminal-art text').length,theme:document.documentElement.getAttribute('data-theme')}));
+        if(appearance.palette!=='#171820'||appearance.width>371||appearance.dots<2100||!appearance.chart||appearance.depth||appearance.artLabels!==0||appearance.theme!==theme)throw Error('Quant reference styling mismatch '+JSON.stringify(appearance));
+        await page.screenshot({path:'smoke-'+width+'-signin-'+theme+'.png'});
+      }
+      // Check filled fields retain the same rounded, dark paint and autocomplete semantics.
+      await page.locator('.au input[type=email]').fill('preview@example.invalid');
+      await page.locator('.au input[type=password]').fill('Preview123');
+      const fieldPaint=await page.locator('.au .au-inp input').evaluateAll(nodes=>nodes.map(n=>{const s=getComputedStyle(n),p=getComputedStyle(n.parentElement);return {radius:s.borderRadius,overflow:p.overflow,bg:p.backgroundColor,autocomplete:n.autocomplete};}));
+      if(fieldPaint.length!==2||fieldPaint.some(x=>x.radius!=='999px'||x.overflow!=='hidden'||x.bg!=='rgb(32, 33, 44)')||fieldPaint[0].autocomplete!=='email'||fieldPaint[1].autocomplete!=='current-password')throw Error('Auth field paint or autocomplete mismatch '+JSON.stringify(fieldPaint));
+      const cdp=await context.newCDPSession(page);
+      await cdp.send('DOM.enable');await cdp.send('CSS.enable');
+      const {root:authRoot}=await cdp.send('DOM.getDocument');
+      const {nodeIds:authInputs}=await cdp.send('DOM.querySelectorAll',{nodeId:authRoot.nodeId,selector:'.au .au-inp input'});
+      for(const nodeId of authInputs){
+        await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:['autofill']});
+      }
+      await page.screenshot({path:'smoke-'+width+'-signin-filled.png'});
+      for(const nodeId of authInputs)await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:[]});
+      await cdp.detach();
+      await page.locator('.au input[type=email]').fill('');
+      await page.locator('.au input[type=password]').fill('');
+      await page.getByRole('button',{name:'Create account',exact:true}).click();await page.getByRole('heading',{name:'Create your account'}).waitFor();
+      await page.getByRole('button',{name:'Sign in',exact:true}).click();await page.getByRole('button',{name:'Forgot password?'}).click();await page.getByRole('heading',{name:'Reset your password'}).waitFor();
+      await page.getByRole('button',{name:'Back to sign in'}).click();await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
+      await context.close();
+    }
+  } finally {await browser.close()}
+})().catch(e=>{console.error(e);process.exit(1)});

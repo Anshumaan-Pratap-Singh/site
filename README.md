@@ -1,6 +1,6 @@
-# Trading Interview Practice
+# OrbiTrading
 
-Static copy of the Trading Interview Practice app (trading interview question bank, lessons, trainers, market games, firm guides).
+Static copy of the OrbiTrading app (trading interview question bank, lessons, trainers, market games, firm guides).
 
 - `index.html`, `app.js`, `*.css`: the built app
 - `data/`: question banks

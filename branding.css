@@ -1,0 +1,3 @@
+/* OrbiTrading brand; preserve the existing orbital geometry. */
+#root .app>.top .brand .logo::after{content:"QUANT INTERVIEW PREPARATION"!important;letter-spacing:.08em!important}
+.au-brand-copy b{overflow-wrap:normal;word-break:normal;font-size:clamp(24px,4vw,42px)!important;letter-spacing:-.055em}

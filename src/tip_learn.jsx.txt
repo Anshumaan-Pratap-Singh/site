@@ -594,7 +594,6 @@ var TIP_LEARN = (function () {
     const { trading, progress, tipUpdate } = Lt();
     const lessons = useMemo(allLessons, []);
     const les = progress.les || {};
-    /* carry over lessons ticked off inside the trainers before they moved here */
     useEffect(() => {
       if (progress.lesMig) return;
       tipUpdate(G => {
@@ -603,82 +602,59 @@ var TIP_LEARN = (function () {
         G.lesMig = 1;
       });
     }, []);
-    useEffect(() => { try { window.scrollTo({ top: 0 }); } catch (e) {} }, [sub]);
+    TIP.R.useLayoutEffect(() => { const v=document.querySelector(".app>.view");if(v)v.scrollTop=0; }, [sub]);
     const L = sub && lessons.find(l => l.id === sub);
+    const group = D.GROUPS.find(g => sub === "group" + g.id);
+    const all = sub === "library";
     const doneAll = l => (les[l.id] || 0) === (1 << l.checks.length) - 1;
-    /* filter hook runs on every render (lesson page too) so the hook order never changes */
-    const [f, setF, resetF, active] = TIP.useFilters("lessons", { q: "", grp: [], st: "All" });
-    if (L) {
-      const idx = lessons.indexOf(L);
-      const ids = relatedIds(L, trading);
-      const rel = ids.map(id => trading.find(q => q.id === id));
-      const mark = k => tipUpdate(G => { G.les = G.les || {}; G.les[L.id] = (G.les[L.id] || 0) | (1 << k); });
-      const grp = D.GROUPS.find(g => g.id === L.group);
-      return (
-        <div className="view tip-lessonview">
-          <div className="row tm-titlebar">
-            <button className="ghost sm" onClick={() => go("lessons")}>{TH(se, { name: "left" })}All lessons</button>
-            <span className="small muted">{grp ? grp.title : ""}</span>
-          </div>
-          <article className="card tip-lesson tip-lesson-page" key={L.id}>
-            <LessonBody L={L} grp={grp} done={doneAll(L)} bits={les[L.id] || 0} mark={mark} />
-            {rel.length ? (
-              <div className="tip-rel">
-                <div className="row"><div className="tip-lbl" style={{ margin: 0 }}>Practise this in the bank · {rel.length} question{rel.length === 1 ? "" : "s"}</div><span className="sp"></span>
-                  <button className="btn sm primary" onClick={() => start({ mode: "practice", title: L.title, ids: practiceIds(ids, progress) })}>Practise 10</button></div>
-                <div className="tip-rel-list">{rel.slice(0, 12).map(q => { const a = progress.att && progress.att[q.id]; return (
-                  <button key={q.id} className="tip-rel-q" onClick={() => start({ mode: "practice", title: L.title, ids: [q.id] })}>
-                    <span className={"tip-gdot" + (a ? " tip-g-" + a.g : "")}></span><span className="grow">{q.title}</span><In d={q.difficulty} />
-                  </button>); })}</div>
-              </div>
-            ) : null}
-            <div className="row" style={{ marginTop: 14 }}>
-              <span className="sp"></span>
-              {idx > 0 ? <button className="ghost sm" onClick={() => go("lessons", lessons[idx - 1].id)}>Previous</button> : null}
-              {idx < lessons.length - 1 ? <button className="start sm" onClick={() => go("lessons", lessons[idx + 1].id)}>Next lesson</button> : null}
-            </div>
-          </article>
-        </div>
-      );
-    }
+    const [f, setF, resetF, active] = TIP.useFilters("orbital-lessons", { q: "", grp: [], st: "All" });
+    const colors = ["#65a5f1","#f18a65","#6bc993","#efbd59","#ed82ae","#a98aef","#6dbde9","#65c9cc","#b8a3f1"];
+    const colorOf = id => colors[Math.max(0,D.GROUPS.findIndex(g => g.id === id))];
+    const openGroup = id => { resetF();go("lessons","group"+id); };
+    const back = (label, action) => TH("button",{className:"orb-lesson-back ghost sm",onClick:action},TH(se,{name:"left"}),label);
     const total = lessons.length, nDone = lessons.filter(doneAll).length;
-    const bitsOf = l => les[l.id] || 0;
-    const status = l => doneAll(l) ? "Done" : bitsOf(l) ? "In progress" : "Not started";
-    const textOf = l => [l.title, l.desc, (D.GROUPS.find(g => g.id === l.group) || {}).title, l.intro, ...(l.sections || []).flatMap(x => [x.h, ...x.p]), ...(l.tags || [])].join(" ");
-    const shown = lessons.filter(l => TIP.inSel(f.grp, l.group) && (f.st === "All" || status(l) === f.st) && TIP.matches(f.q, textOf(l)));
-    return (
-      <div className="view tip-lessons-tab">
-        <div className="sec-h"><h2>Lessons</h2><span className="muted small">{nDone} of {total} done · full theory, worked examples and practice checks in every lesson</span></div>
-        <Sheet />
-        <TIP.FilterBar q={f.q} onQ={v => setF("q", v)} placeholder="Search lessons by title or content…" count={shown.length} noun="lesson" active={active} onReset={resetF}
-          rows={[
-            { label: "Group", multi: true, options: [{ value: "all", label: "All" }, ...D.GROUPS.map(g => ({ value: g.id, label: g.title }))], value: f.grp, onChange: v => setF("grp", v) },
-            { label: "Status", options: ["All", "Not started", "In progress", "Done"], value: f.st, onChange: v => setF("st", v) },
-          ]} />
-        {!shown.length ? <div className="card empty tip-fempty">No lessons match these filters.<div><button className="btn sm" onClick={resetF}>Clear filters</button></div></div> : null}
-        {D.GROUPS.map(g => {
-          const ls = shown.filter(l => l.group === g.id);
-          if (!ls.length) return null;
-          const all = lessons.filter(l => l.group === g.id);
-          return (
-            <section key={g.id} className="tip-lgroup">
-              <div className="tip-lgroup-h"><h3>{g.title}</h3><span className="small muted">{all.filter(doneAll).length} of {all.length}</span></div>
-              <div className="tgrid">{ls.map(l => {
-                const n = relatedIds(l, trading).length, bits = les[l.id] || 0, k = l.checks.filter((_, j) => bits & (1 << j)).length;
-                return TH(TIP_TRAINERS.Card, { key: l.id, name: l.title, blurb: lessonBlurb(l), rich: true, art: lessonArt(l), ready: true, done: doneAll(l), btn: doneAll(l) ? "Review" : k ? "Continue" : "Open",
-                  meta: (doneAll(l) ? "Done \u2713" : k + " of " + l.checks.length + " checks") + (n ? " \u00b7 " + n + " question" + (n === 1 ? "" : "s") : ""), onOpen: () => go("lessons", l.id) });
-              })}</div>
-            </section>
-          );
-        })}
-      </div>
-    );
+    const pct = total ? Math.round(nDone / total * 100) : 0;
+    const icon = TH("svg",{viewBox:"0 0 48 48",fill:"none",stroke:"currentColor",strokeWidth:2.5,strokeLinejoin:"round","aria-hidden":true},TH("path",{d:"M5 15 24 5l19 10-19 10L5 15Zm0 9 19 10 19-10M5 33l19 10 19-10"}));
+    if (L) {
+      const peers = lessons.filter(l => l.group === L.group);
+      const idx = peers.indexOf(L);
+      const ids = relatedIds(L,trading), rel = ids.map(id => trading.find(q => q.id === id)).filter(Boolean);
+      const mark = k => tipUpdate(G => { G.les=G.les||{};G.les[L.id]=(G.les[L.id]||0)|(1<<k); });
+      const grp = D.GROUPS.find(g => g.id === L.group);
+      return TH("div",{className:"view tip-lessonview orb-lesson-detail",style:{"--lesson-color":colorOf(L.group)}},
+        TH("div",{className:"orb-lesson-breadcrumb"},back(grp?.title||"Lessons",()=>go("lessons","group"+L.group)),TH("span",{className:"small muted"}, "Lessons / "+(grp?.title||""))),
+        TH("article",{className:"card tip-lesson tip-lesson-page",key:L.id},
+          TH("div",{className:"orb-lesson-detail-art tart"},TH(TIP_ART.Art,{id:lessonArt(L)})),
+          TH(LessonBody,{L,grp,done:doneAll(L),bits:les[L.id]||0,mark}),
+          rel.length ? TH("div",{className:"tip-rel"},
+            TH("div",{className:"row"},TH("div",{className:"tip-lbl",style:{margin:0}},"Practise this in the bank · "+rel.length+" question"+(rel.length===1?"":"s")),TH("span",{className:"sp"}),TH("button",{className:"btn sm primary",onClick:()=>start({mode:"practice",title:L.title,ids:practiceIds(ids,progress)})},"Practise 10")),
+            TH("div",{className:"tip-rel-list"},rel.slice(0,12).map(q=>{const a=progress.att&&progress.att[q.id];return TH("button",{key:q.id,className:"tip-rel-q",onClick:()=>start({mode:"practice",title:L.title,ids:[q.id]})},TH("span",{className:"tip-gdot"+(a?" tip-g-"+a.g:"")}),TH("span",{className:"grow"},q.title),TH(In,{d:q.difficulty}));}))) : null,
+          TH("div",{className:"row orb-lesson-footer"},idx>0?TH("button",{className:"ghost sm",onClick:()=>go("lessons",peers[idx-1].id)},"← Previous lesson"):null,TH("span",{className:"sp"}),idx<peers.length-1?TH("button",{className:"start sm",onClick:()=>go("lessons",peers[idx+1].id)},"Next lesson →"):null)));
+    }
+    if (sub === "formulas") return TH("div",{className:"view orb-lesson-formulas"},back("Lessons",()=>go("lessons")),TH("h2",null,"Formula sheet"),TH(Sheet,null));
+    if (!group && !all) {
+      return TH("div",{className:"view orb-lessons-home"},
+        TH("div",{className:"orb-lessons-tools"},TH("button",{className:"ghost sm",onClick:()=>{resetF();go("lessons","library");}},"Search all lessons"),TH("button",{className:"ghost sm",onClick:()=>go("lessons","formulas")},"Formula sheet")),
+        TH("div",{className:"orb-lesson-orbit"},
+          TH("svg",{className:"orb-lesson-connectors",viewBox:"0 0 1000 600",preserveAspectRatio:"none","aria-hidden":true},TH("defs",null,TH("linearGradient",{id:"orb-lesson-line",gradientUnits:"userSpaceOnUse",x1:"330",x2:"480",y1:"0",y2:"0"},TH("stop",{offset:"0",stopColor:"currentColor",stopOpacity:0.12}),TH("stop",{offset:"55%",stopColor:"currentColor",stopOpacity:0.65}),TH("stop",{offset:"100%",stopColor:"currentColor",stopOpacity:0.3}))),D.GROUPS.map((g,i)=>{const y=(i+.5)*600/D.GROUPS.length;return TH("path",{key:g.id,d:"M 330 300 C 420 300, 380 "+y+", 480 "+y,fill:"none",stroke:"url(#orb-lesson-line)",strokeWidth:1.15,vectorEffect:"non-scaling-stroke"});})),
+          TH("div",{className:"orb-lesson-hub"},
+            TH("svg",{className:"orb-lesson-ring",viewBox:"0 0 320 320","aria-hidden":true},TH("circle",{cx:160,cy:160,r:151,className:"orb-ring-outline"}),TH("circle",{cx:160,cy:160,r:137,className:"orb-ring-track"}),TH("circle",{cx:160,cy:160,r:137,pathLength:100,strokeDasharray:pct+" 100",className:"orb-ring-progress",style:{visibility:pct?"visible":"hidden"},transform:"rotate(-90 160 160)"})),
+            TH("div",{className:"orb-lesson-hub-text"},icon,TH("h1",null,"Lessons"),TH("p",null,"Core concepts and techniques for trading interviews."),TH("span",{className:"orb-lesson-hub-count"},nDone+" / "+total+" completed · "+pct+"%"))),
+          TH("div",{className:"orb-lesson-topics"},D.GROUPS.map((g,i)=>{const ls=lessons.filter(l=>l.group===g.id);return TH("button",{key:g.id,className:"orb-lesson-topic","data-lesson-group":g.id,style:{"--lesson-color":colors[i]},onClick:()=>openGroup(g.id)},TH("span",{className:"orb-topic-dot"}),TH("span",{className:"orb-topic-name"},g.title),TH("span",{className:"orb-topic-count"},ls.filter(doneAll).length+" / "+ls.length),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"));}))));
+    }
+    const pool = group ? lessons.filter(l=>l.group===group.id) : lessons;
+    const status = l => doneAll(l) ? "Done" : les[l.id] ? "In progress" : "Not started";
+    const textOf = l => [l.title,l.desc,(D.GROUPS.find(g=>g.id===l.group)||{}).title,l.intro,...(l.sections||[]).flatMap(x=>[x.h,...x.p]),...(l.tags||[])].join(" ");
+    const shown = pool.filter(l => (group || TIP.inSel(f.grp,l.group)) && (f.st==="All" || status(l)===f.st) && TIP.matches(f.q,textOf(l)));
+    const done = pool.filter(doneAll).length;
+    const rows = [...(all?[{label:"Group",multi:true,options:[{value:"all",label:"All"},...D.GROUPS.map(g=>({value:g.id,label:g.title}))],value:f.grp,onChange:v=>setF("grp",v)}]:[]),{label:"Status",options:["All","Not started","In progress","Done"],value:f.st,onChange:v=>setF("st",v)}];
+    return TH("div",{className:"view tip-lessons-tab orb-lesson-library",style:{"--lesson-color":group?colorOf(group.id):"var(--orb-purple)"}},
+      TH("div",{className:"orb-lesson-breadcrumb"},back("Lessons",()=>go("lessons")),TH("span",{className:"small muted"},group?group.title:"All lessons")),
+      TH("div",{className:"orb-topic-header"},TH("div",null,TH("h2",null,TH("span",{className:"orb-topic-dot"}),group?group.title:"All lessons"),TH("p",null,"Theory, worked examples and practice checks")),TH("div",{className:"orb-topic-progress"},TH("span",null,done+" of "+pool.length+" lessons completed"),TH("div",{className:"orb-topic-track"},TH("i",{style:{width:(pool.length?done/pool.length*100:0)+"%"}})))),
+      TH(TIP.FilterBar,{q:f.q,onQ:v=>setF("q",v),placeholder:"Search lessons by title or content…",count:shown.length,noun:"lesson",active,onReset:resetF,rows}),
+      !shown.length?TH("div",{className:"card empty tip-fempty"},"No lessons match these filters.",TH("div",null,TH("button",{className:"btn sm",onClick:resetF},"Clear filters"))):null,
+      TH("div",{className:"orb-lesson-list"},shown.map(l=>{const n=relatedIds(l,trading).length,bits=les[l.id]||0,k=l.checks.filter((_,j)=>bits&(1<<j)).length;return TH("div",{key:l.id,className:"orb-lesson-row",style:{"--lesson-color":colorOf(l.group)},"data-lesson-id":l.id},TH(TIP_TRAINERS.Card,{name:l.title,blurb:lessonBlurb(l),rich:true,art:lessonArt(l),ready:true,done:doneAll(l),btn:doneAll(l)?"Review":k?"Continue":"Open",meta:(doneAll(l)?"Done ✓":k+" of "+l.checks.length+" checks")+(n?" · "+n+" question"+(n===1?"":"s"):""),onOpen:()=>go("lessons",l.id)}));})));
   }
-
-
-  /* ---------- lesson cards: same card as Trainers and Market Games ---------- */
-  /* a lesson that is the same topic as a trainer or game shows that card's picture */
-  /* card art: TIP_ART picks the scene, and lessons on the same topic as a trainer or game share its scene */
   const lessonArt = l => l.id;
   const lessonBlurb = l => l.desc || "";
 
