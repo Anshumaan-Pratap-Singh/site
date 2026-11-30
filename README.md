@@ -129,3 +129,7 @@ On 30 November 2026 the owner explicitly requested live payment activation. Prod
 ### Android production channel
 
 Main-branch APK builds now always target the production host (orbitrading.amsmzk07.workers.dev) and no longer inherit a potentially stale repository channel variable. A manual Android workflow dispatch can explicitly select sandbox for a private prerelease. The build verifies the expected host in compiled DEX and rejects the alternate host or bundled website content. Existing sandbox APKs cannot switch hosts remotely; install the new signed production release. Export local progress before switching web storage origins and sign into the same Firebase account. No Stripe keys are embedded in the APK. The production server determines live checkout availability.
+
+### Android wallet checkout
+
+The Android plan screen now offers a Google Pay / wallet checkout action after the same three consent checkboxes. It creates a hosted Stripe Checkout Session for the authenticated Firebase customer and the same recurring price. The native bridge opens only an HTTPS checkout.stripe.com/c/pay/ URL in the external browser; no Firebase token is transferred. Session reuse and expiry prevent parallel payable hosted and custom sessions. Stripe selects eligible wallets; Apple Pay is not supported on Android. App resume rechecks the server entitlement. Physical-device wallet authorization and recurring renewal still require testing. Card checkout remains available in-app.

@@ -54,12 +54,14 @@
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
      const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v2",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
-     const subscribe=button("Subscribe",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
-     subscribe.disabled=true;
-     const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
+     const nativeWallet=typeof window.WBAndroid?.openWalletCheckout==="function";
+     const wallet=nativeWallet?button("Google Pay / wallet checkout",async()=>{const d=await call("checkout",{...consent(),checkoutMode:"hosted"});const url=new URL(d.checkoutUrl);if(url.origin!=="https://checkout.stripe.com"||!url.pathname.startsWith("/c/pay/"))throw Error("Secure checkout unavailable.");window.WBAndroid.openWalletCheckout(url.href);},"primary","Opening secure checkout…"):null;
+     const subscribe=button(nativeWallet?"Pay by card":"Subscribe",()=>showPayment(state,card,consent()),nativeWallet?"secondary":"primary","Loading secure payment…");
+     subscribe.disabled=true;if(wallet)wallet.disabled=true;
+     const update=()=>{const disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;subscribe.disabled=disabled;if(wallet)wallet.disabled=disabled;};
      checks.addEventListener("change",update);
      if(state.paymentFormReady===false){subscribe.disabled=true;const setup=el("p","Secure payment form is awaiting configuration.","pw-status");card.append(setup);}
-     actions.append(subscribe);
+     if(wallet){actions.append(wallet,el("p","Opens Stripe in your browser. Google Pay is offered when supported; return to the app after payment.","pw-secure-note"));}actions.append(subscribe);
    }
    if(state?.hasCustomer)actions.append(button("Contract confirmations",()=>showConfirmations(),"secondary"));
    if(state?.hasCustomer)actions.append(button("Manage subscription",()=>redirect("portal"),state.existing?"primary":"secondary","Opening billing portal…"));

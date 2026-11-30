@@ -153,6 +153,14 @@ public class MainActivity extends Activity {
                         case "googleSignIn": bridge.googleSignIn(); break;
                         case "saveFile": bridge.saveFile(d.optString("name", "orbitrading-backup.json"), d.optString("data")); break;
                         case "setBars": case "setEdge": bridge.setBars(d.optBoolean("value")); break;
+                        case "openWalletCheckout":
+                            Uri checkoutUri = Uri.parse(d.optString("url", ""));
+                            if (!"https".equals(checkoutUri.getScheme()) || !"checkout.stripe.com".equals(checkoutUri.getHost()) || checkoutUri.getUserInfo() != null || (checkoutUri.getPort() != -1 && checkoutUri.getPort() != 443) || checkoutUri.getPath() == null || !checkoutUri.getPath().startsWith("/c/pay/")) break;
+                            runOnUiThread(() -> {
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, checkoutUri)); }
+                                catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
+                            });
+                            break;
                         case "openBillingBrowser":
                             runOnUiThread(() -> {
                                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/"))); }
@@ -165,7 +173,7 @@ public class MainActivity extends Activity {
         String script = "(function(){if(window.top!==window||!window.OrbiNative)return;"
             + "const post=(method,args={})=>window.OrbiNative.postMessage(JSON.stringify({method,...args}));"
             + "window.WBAndroid=Object.freeze({googleSignIn:()=>post('googleSignIn'),saveFile:(name,data)=>post('saveFile',{name,data}),"
-            + "setBars:value=>post('setBars',{value}),setEdge:value=>post('setEdge',{value}),openBillingBrowser:()=>post('openBillingBrowser')});})();";
+            + "setBars:value=>post('setBars',{value}),setEdge:value=>post('setEdge',{value}),openBillingBrowser:()=>post('openBillingBrowser'),openWalletCheckout:url=>post('openWalletCheckout',{url})});})();";
         WebViewCompat.addDocumentStartJavaScript(web, script, Collections.singleton(REMOTE_ORIGIN));
         return true;
     }

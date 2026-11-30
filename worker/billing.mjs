@@ -126,11 +126,14 @@ export function elementCheckoutFields(env,user,id,origin){
     "subscription_data[billing_mode][type]":"flexible",
     return_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}"};
 }
+export function hostedCheckoutFields(env,user,id,origin){const f=elementCheckoutFields(env,user,id,origin);delete f.return_url;return {...f,ui_mode:"hosted",success_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}",cancel_url:origin+"?billing=cancelled"};}
+export function safeCheckoutUrl(url){try{const u=new URL(url);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&u.pathname.startsWith("/c/pay/")?u.href:null;}catch{return null;}}
 export function checkoutEnabled(env){return env.PAYWALL_MODE==="enforced"&&(env.STRIPE_MODE==="test"||(env.STRIPE_MODE==="live"&&env.LIVE_CHECKOUT_ENABLED==="true"));}
 async function checkout(req,env,user){
   if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
   let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
   if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
+  const hosted=body.checkoutMode==="hosted",uiMode=hosted?"hosted":"custom";
   if(env.STRIPE_MODE==="live"&&req.cf?.country!=="GB")deny(403,"Subscriptions are available in the UK only.");
   const key=publishableKey(env);
   if(!key)deny(503,"Payment form is not configured. Add the matching Stripe publishable key.");
@@ -143,15 +146,16 @@ async function checkout(req,env,user){
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
     const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
-    const existing=owned.find(s=>s.ui_mode==="custom"&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&s.client_secret);
+    const existing=owned.find(s=>s.ui_mode===uiMode&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id)).existing)deny(409,"A subscription already exists.");
-    if(existing)return json({clientSecret:existing.client_secret,publishableKey:key});
-    const s=await stripe(env,"checkout/sessions",{...elementCheckoutFields(env,user,id,checkoutURL(req)),...consentMetadata(now())},
+    if(existing)return json(hosted?{checkoutUrl:safeCheckoutUrl(existing.url)}:{clientSecret:existing.client_secret,publishableKey:key});
+    const fields=hosted?hostedCheckoutFields(env,user,id,checkoutURL(req)):elementCheckoutFields(env,user,id,checkoutURL(req));
+    const s=await stripe(env,"checkout/sessions",{...fields,...consentMetadata(now())},
       "orbi-elements-consent-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+POLICY_VERSION+":"+crypto.randomUUID()));
-    if(!s.client_secret||s.status!=="open")deny(503,"Payment form unavailable. Refresh access and try again.");
-    return json({clientSecret:s.client_secret,publishableKey:key});
+    if(s.status!=="open"||(hosted?!safeCheckoutUrl(s.url):!s.client_secret))deny(503,"Payment form unavailable. Refresh access and try again.");
+    return json(hosted?{checkoutUrl:safeCheckoutUrl(s.url)}:{clientSecret:s.client_secret,publishableKey:key});
   }finally{await stmt(env,"DELETE FROM checkout_locks WHERE uid=?",user.uid).run();}
 }
 // All billing mutations resolve the customer and subscription server-side from the verified UID.

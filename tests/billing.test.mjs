@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord,checkoutEnabled} from "../worker/billing.mjs";
+import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord,checkoutEnabled,hostedCheckoutFields,safeCheckoutUrl} from "../worker/billing.mjs";
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
@@ -109,3 +109,6 @@ test("wallet checkout stays card compatible and includes PayPal only after expli
 
 
 test("live checkout requires explicit owner launch switch and enforced paywall",()=>{assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"enforced",LEGAL_READY:"true"}),false);assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"enforced",LIVE_CHECKOUT_ENABLED:"true"}),true);assert.equal(checkoutEnabled({STRIPE_MODE:"live",PAYWALL_MODE:"off",LIVE_CHECKOUT_ENABLED:"true"}),false);assert.equal(checkoutEnabled({STRIPE_MODE:"test",PAYWALL_MODE:"enforced"}),true);});
+
+
+test("hosted wallet checkout retains subscription price and customer, and only trusts Stripe checkout URLs",()=>{const f=hostedCheckoutFields({STRIPE_PRICE_ID:"price_Test"},{uid:"u"},"cus_test","https://example.com/");assert.equal(f.ui_mode,"hosted");assert.equal(f.mode,"subscription");assert.equal(f.customer,"cus_test");assert.equal(f["line_items[0][price]"],"price_Test");assert.equal(f.return_url,undefined);assert.equal(f.success_url,"https://example.com/?billing=success&session_id={CHECKOUT_SESSION_ID}");assert.equal(safeCheckoutUrl("https://checkout.stripe.com/c/pay/cs_test_abc"),"https://checkout.stripe.com/c/pay/cs_test_abc");for(const bad of ["https://checkout.stripe.com.evil.test/c/pay/x","http://checkout.stripe.com/c/pay/x","https://checkout.stripe.com/other","https://evil@checkout.stripe.com/c/pay/x"])assert.equal(safeCheckoutUrl(bad),null);});
