@@ -54,3 +54,17 @@ body.orbi-public{width:100%;min-width:0;max-width:100%;overflow-x:clip;overflow-
 /* The same-document public shell retains its actual rail; only the new
    content receives the dashboard-style entrance. Do not replay page-wide fallback. */
 html[data-orbi-route-fallback]:not([data-orbi-route-leaving]) body.orbi-public[data-orbi-shared-shell]{animation:none}
+
+/* One sign-in button treatment for both public headers, including mobile. */
+.orbi-public :is(.site-header,.demo-app-header) a.button.compact{
+ --public-button-surface:#20222d;--public-button-line:#414353;--public-button-text:#f0f0f7;--public-button-hover:#292b38;--public-button-accent:#6aa5ff;
+ display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;gap:12px;min-height:40px;padding:7px 15px;border-radius:999px;border:1px solid var(--public-button-line);background:var(--public-button-surface);color:var(--public-button-text);font:600 13px/1.6 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;white-space:nowrap;text-decoration:none;transition:background .18s,border-color .18s,box-shadow .18s
+}
+html[data-theme=light] .orbi-public :is(.site-header,.demo-app-header) a.button.compact{
+ --public-button-surface:#fff;--public-button-line:#d2d9e3;--public-button-text:#232137;--public-button-hover:#eeedf5;--public-button-accent:#4c75b2
+}
+.orbi-public :is(.site-header,.demo-app-header) a.button.compact:hover{border-color:var(--public-button-accent);background:var(--public-button-hover);text-decoration:none}
+.orbi-public :is(.site-header,.demo-app-header) a.button.compact:focus-visible{outline:2px solid var(--public-button-accent);outline-offset:3px}
+@media(max-width:650px){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{min-height:36px;padding:7px 12px;font-size:12px}}
+@media(max-width:350px){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{padding:7px 9px}}
+@media(prefers-reduced-motion:reduce){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{transition:none!important}}
