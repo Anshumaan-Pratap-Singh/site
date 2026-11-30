@@ -1,0 +1,31 @@
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+ const context=await browser.newContext({serviceWorkers:"block"});
+ const origin="http://127.0.0.1:8765";
+ const html=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{window.signedOut=true}};</script><script src="paywall.js"></script></body>');
+ let fail=false;
+ await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
+ await context.route(origin+"/api/billing/session",r=>r.fulfill({status:fail?503:200,json:fail?{error:"Billing temporarily unavailable"}:{active:false,existing:false,hasCustomer:false,mode:"test",price:{amount:999,currency:"gbp",interval:"month",intervalCount:1}}}));
+ await context.route(origin+"/api/billing/checkout",r=>r.fulfill({status:503,json:{error:"Test checkout message"}}));
+ await context.route(origin+"/api/billing/logout",r=>r.fulfill({json:{ok:true}}));
+ const page=await context.newPage();
+ for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
+   await page.setViewportSize({width,height});await page.goto(origin+"/");
+   await page.getByRole("button",{name:"Subscribe",exact:true}).waitFor();
+   const bounds=await page.evaluate(()=>{const s=document.querySelector(".pw-screen"),c=document.querySelector(".pw-card"),a=document.querySelector(".pw-art"),r=c.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,scroll:s.scrollWidth,client:s.clientWidth,art:a.querySelector("svg")!==null,hidden:document.querySelector("[data-billing-message]").hidden};});
+   assert.ok(bounds.left>=0&&bounds.right<=width+1,JSON.stringify(bounds));assert.ok(bounds.scroll<=bounds.client+1);assert.ok(bounds.art&&bounds.hidden);
+   await page.getByRole("button",{name:"Sign out",exact:true}).scrollIntoViewIfNeeded();
+   await page.screenshot({path:"smoke-paywall-"+width+"x"+height+".png"});
+ }
+ await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByRole("alert").filter({hasText:"Test checkout message"}).waitFor({state:"visible"});
+ await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.locator("[data-billing-message]").waitFor({state:"hidden"});
+ fail=true;await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.getByRole("alert").filter({hasText:"Billing temporarily unavailable"}).waitFor({state:"visible"});
+ assert.equal(await page.getByRole("button",{name:"Subscribe",exact:true}).count(),0);
+ await page.getByRole("button",{name:"Sign out",exact:true}).click();await page.waitForFunction(()=>window.signedOut===true);
+ console.log("Paywall responsive layouts and checkout/refresh/error/sign-out controls passed at six viewports");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});

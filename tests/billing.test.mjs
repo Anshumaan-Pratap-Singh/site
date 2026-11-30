@@ -51,3 +51,6 @@ test("sandbox health reports safe billing failures without exposing Stripe respo
  const original=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({error:{code:"resource_missing",message:"sensitive internal diagnostic"}}),{status:404});
  try{const r=await worker.fetch(request("/api/billing/health"),env);assert.equal(r.status,503);assert.deepEqual(await r.json(),{ready:false,reason:"resource_missing"});const live=await worker.fetch(request("/api/billing/health"),{...env,STRIPE_MODE:"live",STRIPE_SECRET_KEY:"sk_live_fake"});assert.equal(live.status,405);}finally{globalThis.fetch=original;}
 });
+
+
+test("paywall stylesheet is publicly accessible without exposing protected assets",async()=>{assert.equal((await worker.fetch(request("/paywall.css"),env)).status,200);});
