@@ -210,20 +210,22 @@
 
   /* ---------- list rows / cards that appear after a search or filter change ---------- */
   var ROW = '.qrow, .tcard, .trk-acc, .trk2-r, .trk-det, .tip-gloss-sec, .trk2-sec, .trk-month';
-  var queued = [], qTimer = 0;
+  var queued = new Set(), qTimer = 0;
   function queueRow(n) {
     if (pageBusy) return;
-    queued.push(n);
+    queued.add(n);
     if (!qTimer) qTimer = requestAnimationFrame(function () {
       var k = 0, vh = window.innerHeight;
-      queued.forEach(function (el) {
-        if (!el.isConnected) return;
+      var visible = Array.from(queued).filter(function (el) {
+        if (!el.isConnected) return false;
         var r = el.getBoundingClientRect();
-        if (r.top > vh || r.bottom < 0) return;
+        return r.top <= vh && r.bottom >= 0;
+      });
+      visible.forEach(function (el) {
         el.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
           { duration: IN, delay: Math.min(k++, 10) * 18, easing: EASE, fill: 'backwards' });
       });
-      queued = []; qTimer = 0;
+      queued.clear(); qTimer = 0;
     });
   }
 

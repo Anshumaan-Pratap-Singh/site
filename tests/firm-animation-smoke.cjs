@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
-const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","maven","davinci","belvedere","ctc","peak6","fiverings","mako","wintermute","keyrock","jump","hrt","tower","xtx","virtu","geneva","graviton","twosigma","gresearch","deshaw","squarepoint","qrt","point72","marshallwace","man","brevan","balyasny","millennium","maverick","rothesay","citadel","capula","goldman","jpmorgan","morganstanley","bofa","citi","wellsfargo","barclays","deutsche","ubs","bnp","socgen","hsbc","nomura","natwest","lloyds","rbc","macquarie","stanchart","jefferies"],guarded={"maverick":["m1-draw"],"gresearch":["g-draw"],"jpmorgan":["nc-wipeL"],"jefferies":["nc-wipeD"],"rbc":["nc-rbG"],"twosigma":["t3-line"],"virtu":["v2-1","v2-2"],"wintermute":["wm-draw"],"deutsche":["nc-dbF","nc-dbS"],"deshaw":["x-rule3","x-name3"],"marshallwace":["w-print"],"citi":["nc-citA"]};
+const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","maven","davinci","belvedere","ctc","peak6","fiverings","mako","wintermute","keyrock","jump","hrt","tower","xtx","virtu","geneva","graviton","twosigma","gresearch","deshaw","squarepoint","qrt","point72","marshallwace","man","brevan","balyasny","millennium","maverick","rothesay","citadel","capula","goldman","jpmorgan","morganstanley","bofa","citi","wellsfargo","barclays","deutsche","ubs","bnp","socgen","hsbc","nomura","natwest","lloyds","rbc","macquarie","stanchart","jefferies"],guarded={"maverick":["m1-draw"],"gresearch":["g-draw"],"jpmorgan":["nc-wipeL"],"jefferies":["nc-wipeD"],"rbc":["nc-rbG"],"twosigma":["t3-line"],"virtu":["v2-1","v2-2"],"wintermute":["wm-draw"],"deutsche":["nc-dbF","nc-dbS"],"deshaw":["x-rule3","x-name3"],"marshallwace":["w-print"],"citi":["nc-citA"],"citadel":["x-wipe"],"citsec":["x-wipe"]};
 (async()=>{
  const browser=await browserType.launch({headless:true});
  try{
@@ -16,6 +16,15 @@ const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","m
      const card=document.querySelector(".lgx-"+f),an=card.getAnimations({subtree:true});
      result.firms.push(f);result.animations+=an.length;
      if(!an.length)result.failures.push(f+": missing animation");
+     if(f==="man"){
+       for(const name of ["mn-1","mn-2","mn-3","mn-full"]){
+         const a=an.find(x=>x.animationName===name);if(!a){result.failures.push("man: missing "+name);continue}
+         a.pause();a.currentTime=a.effect.getTiming().duration*.85;
+         const opacity=+getComputedStyle(a.effect.target).opacity;
+         if(name==="mn-full"?opacity<.99:opacity>.001)result.failures.push("man: repeated logo layer "+name+" "+opacity);
+         a.currentTime=0;a.play();
+       }
+     }
      for(const n of guarded[f]||[]){
        const a=an.find(x=>x.animationName===n);if(!a){result.failures.push(f+": "+n+" missing");continue}
        a.pause();const duration=a.effect.getTiming().duration;
