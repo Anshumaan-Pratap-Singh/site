@@ -6,7 +6,7 @@ const fs=require("node:fs");
  try{
  const context=await browser.newContext({serviceWorkers:"block",colorScheme:"dark"});
  const origin="http://127.0.0.1:8765";
- const html=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",email:"fixture@example.com",getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{window.signedOut=true}};</script><script src="paywall.js"></script></body>');
+ const html=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",email:"fixture@example.com",getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{window.signedOut=true}};</script><script src="paywall.js"></script></body>');
  let fail=false,checkoutSuccess=false;
  const accept=async page=>{for(const name of ["adultUk","acceptTerms","immediateAccess"])await page.locator("input[name="+name+"]").check();};
  await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));

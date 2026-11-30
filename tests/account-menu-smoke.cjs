@@ -3,7 +3,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  const browser=await chromium.launch({headless:true});
  try{
  const context=await browser.newContext({serviceWorkers:"block"}),origin="http://127.0.0.1:8765";
- const fixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",displayName:"Example Account",email:"example.long.email@example.com",providerData:[{providerId:"password"}],getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{},resetPassword:async()=>{}};</script><script src="auth.js"></script><script src="paywall.js"></script></body>');
+ const fixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",displayName:"Example Account",email:"example.long.email@example.com",providerData:[{providerId:"password"}],getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{},resetPassword:async()=>{}};</script><script src="auth.js"></script><script src="paywall.js"></script></body>');
  await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:fixture}));
  for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
@@ -31,7 +31,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.
  for(const native of [false,true]){
    const authPage=await context.newPage();
-   const authFixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:false,user:null,ready:async()=>{},needsVerify:()=>false,onChange:()=>{},googleRedirect:async()=>{window.authFlow="redirect";},google:async()=>{window.authFlow="native";}};'+(native?'window.WBAndroid={googleSignIn:()=>{}};':'')+'</script><script src="auth.js"></script></body>');
+   const authFixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:false,user:null,ready:async()=>{},needsVerify:()=>false,onChange:()=>{},googleRedirect:async()=>{window.authFlow="redirect";},google:async()=>{window.authFlow="native";}};'+(native?'window.WBAndroid={googleSignIn:()=>{}};':'')+'</script><script src="auth.js"></script></body>');
    await authPage.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:authFixture}));
    await authPage.goto(origin+"/");
    const google=authPage.getByRole("button",{name:"Continue with Google",exact:true}),microsoft=authPage.getByRole("button",{name:/Continue with Microsoft/});
