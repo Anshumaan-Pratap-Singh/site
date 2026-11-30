@@ -28,5 +28,18 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
+ // Verify the actual sign-in control dispatches the correct auth flow, not a popup.
+ for(const native of [false,true]){
+   const authPage=await context.newPage();
+   const authFixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:false,user:null,ready:async()=>{},needsVerify:()=>false,onChange:()=>{},googleRedirect:async()=>{window.authFlow="redirect";},google:async()=>{window.authFlow="native";}};'+(native?'window.WBAndroid={googleSignIn:()=>{}};':'')+'</script><script src="auth.js"></script></body>');
+   await authPage.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:authFixture}));
+   await authPage.goto(origin+"/");
+   const google=authPage.getByRole("button",{name:"Continue with Google",exact:true}),microsoft=authPage.getByRole("button",{name:/Continue with Microsoft/});
+   await google.waitFor();assert.equal(await google.getAttribute("class"),await microsoft.getAttribute("class"));
+   assert.equal(await authPage.locator(".au-google-mount, iframe[src*='accounts.google.com']").count(),0);
+   await google.click();await authPage.waitForFunction(expected=>window.authFlow===expected,native?"native":"redirect");
+   await authPage.close();
+ }
+ console.log("Matching Google/Microsoft buttons and same-tab web/native Android auth dispatch passed");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

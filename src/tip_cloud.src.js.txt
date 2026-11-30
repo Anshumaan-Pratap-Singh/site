@@ -14,7 +14,7 @@ import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } from "fi
 
 const CONFIG = {
   apiKey: "AIzaSyCKMStv9jPN_1xMAMXvIhsleYg-nBcfKBU",
-  authDomain: ["orbitrading.amsmzk07.workers.dev","orbitrading-paywall-test.amsmzk07.workers.dev"].includes(location.hostname)&&new URLSearchParams(location.search).get("auth")==="redirect"?location.hostname:"trading-practice-aps.firebaseapp.com",
+  authDomain: ["orbitrading.amsmzk07.workers.dev","orbitrading-paywall-test.amsmzk07.workers.dev"].includes(location.hostname)?location.hostname:"trading-practice-aps.firebaseapp.com",
   projectId: "trading-practice-aps",
   storageBucket: "trading-practice-aps.firebasestorage.app",
   messagingSenderId: "671680895091",
