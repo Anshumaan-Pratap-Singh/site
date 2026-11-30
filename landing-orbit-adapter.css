@@ -68,3 +68,32 @@ html[data-theme=light] .orbi-public :is(.site-header,.demo-app-header) a.button.
 @media(max-width:650px){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{min-height:36px;padding:7px 12px;font-size:12px}}
 @media(max-width:350px){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{padding:7px 9px}}
 @media(prefers-reduced-motion:reduce){.orbi-public :is(.site-header,.demo-app-header) a.button.compact{transition:none!important}}
+
+/* Public anchors must behave like the workspace's native tab buttons.
+   Suppress the browser's rectangular touch overlay and selection, not the
+   circular selected-state artwork or keyboard focus. */
+.orbi-public .landing-orbit,
+.orbi-public .landing-orbit .tab,
+.orbi-public .landing-orbit .tab::before,
+.orbi-public .landing-orbit .tab::after,
+.orbi-public .landing-orbit .tab svg{
+ -webkit-tap-highlight-color:transparent!important;
+ -webkit-user-select:none!important;user-select:none!important;
+ -webkit-touch-callout:none;
+}
+.orbi-public .landing-orbit .tab:nth-of-type(n){
+ -webkit-appearance:none;appearance:none;touch-action:manipulation;
+ background:transparent!important;box-shadow:none!important;filter:none!important;
+}
+.orbi-public .landing-orbit .tab:focus:not(:focus-visible){outline:none!important}
+.orbi-public .landing-orbit .tab:focus-visible{outline:none!important}
+.orbi-public .landing-orbit .tab:focus-visible::before{outline:2px solid var(--accent);outline-offset:3px}
+.orbi-public .landing-orbit .tab svg{pointer-events:none}
+@media(max-width:999px){
+ .orbi-public .landing-orbit>.tab:nth-of-type(n){min-height:44px!important;height:44px!important}
+ .orbi-public .landing-orbit>.tab::after{pointer-events:auto}
+ .orbi-public .landing-orbit>.tab:not(.on):active::before{transform:translate(-50%,-50%) scale(.94)}
+}
+@media(prefers-reduced-motion:reduce){
+ .orbi-public .landing-orbit .tab::before,.orbi-public .landing-orbit .tab::after{transition:none!important}
+}
