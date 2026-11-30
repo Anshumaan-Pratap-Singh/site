@@ -1,3 +1,9 @@
+/* Shared dark interface palette: application, authentication and Stripe checkout. */
+:root{
+ --orbi-dark-bg:#171820;--orbi-dark-surface:#20222d;--orbi-dark-field:#20212c;--orbi-dark-surface-2:#292b38;
+ --orbi-dark-line:#414353;--orbi-dark-field-line:#464257;--orbi-dark-text:#f0f0f7;--orbi-dark-text-2:#c5c7d7;
+ --orbi-dark-muted:#a6a8bb;--orbi-dark-accent:#b9a6f6;--orbi-dark-danger:#ef849e;
+}
 /* sign-in screens and account menu (27 Nov), copied from the Maths Workbook (ma.css) + backdrop C */
 .au{position:fixed;inset:0;display:flex;background:radial-gradient(1200px 800px at 30% 10%,#2d5384,#1f3a5f 50%,#0f2036);color:#1a2433;font:15px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
 .au *{box-sizing:border-box}
@@ -132,8 +138,8 @@ html.au-gate #root{display:none}
 /* 21.23 — match the selected dark Quant Terminal concept, independent of
    the saved in-app theme. Do not change the document theme or its storage. */
 .au,.au-splash{
- --bg:#171820;--surface:#20222d;--surface-2:#292b38;--line:#414353;
- --text:#f0f0f7;--text-2:#c5c7d7;--muted:#a6a8bb;--accent:#b9a6f6;
+ --bg:var(--orbi-dark-bg);--surface:var(--orbi-dark-surface);--surface-2:var(--orbi-dark-surface-2);--line:var(--orbi-dark-line);
+ --text:var(--orbi-dark-text);--text-2:var(--orbi-dark-text-2);--muted:var(--orbi-dark-muted);--accent:var(--orbi-dark-accent);
  --on-accent:#171820;--orb-purple:#b6a5fb;--orb-green:#77d6a2;--orb-pink:#ef849e;
  color-scheme:dark;
 }
@@ -148,7 +154,7 @@ html.au-gate #root{display:none}
 .au .au-brand-sub{font-size:9px;letter-spacing:.18em}
 .au h2,.au .au-compact h2{font-size:26px;letter-spacing:-.035em;margin-bottom:20px}
 .au .au-sub,.au .au-compact .au-sub{margin-top:-12px;margin-bottom:19px;font-size:13px}
-.au .au-sso,.au .au-inp,.au .au-sec,.au .au-compact .au-sso,.au .au-compact .au-inp{height:42px;min-height:42px;background:linear-gradient(105deg,#20212c,#1d1e29);border-color:#464257}
+.au .au-sso,.au .au-inp,.au .au-sec,.au .au-compact .au-sso,.au .au-compact .au-inp{height:42px;min-height:42px;background:linear-gradient(105deg,#20212c,#1d1e29);border-color:var(--orbi-dark-field-line)}
 .au .au-sso{font-weight:500;font-size:13px;margin-bottom:9px}
 .au .au-or,.au .au-compact .au-or{margin:18px 0}
 .au .au-f,.au .au-compact .au-f{margin-bottom:12px}
@@ -178,7 +184,7 @@ html.au-gate #root{display:none}
    A solid, matching inset paint covers WebKit's native yellow autofill fill.
    Keep autocomplete and password-manager integration enabled. */
 .au .au-inp,.au .au-compact .au-inp{
- --au-field-fill:#20212c;
+ --au-field-fill:var(--orbi-dark-field);
  background:var(--au-field-fill);
  overflow:hidden;
 }

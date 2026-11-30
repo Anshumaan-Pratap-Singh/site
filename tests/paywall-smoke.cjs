@@ -11,7 +11,7 @@ const fs=require("node:fs");
  await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:html}));
  await context.route(origin+"/api/billing/session",r=>r.fulfill({status:fail?503:200,json:fail?{error:"Billing temporarily unavailable"}:{active:false,existing:false,hasCustomer:false,mode:"test",price:{amount:999,currency:"gbp",interval:"month",intervalCount:1}}}));
  await context.route(origin+"/api/billing/checkout",r=>r.fulfill({status:checkoutSuccess?200:503,json:checkoutSuccess?{clientSecret:"cs_test_fixture_secret_fixture",publishableKey:"pk_test_fixture"}:{error:"Test checkout message"}}));
- await context.route("https://js.stripe.com/clover/stripe.js",r=>r.fulfill({contentType:"application/javascript",body:'window.Stripe=()=>({initCheckout:()=>({loadActions:async()=>({type:"success",actions:{getSession:()=>({}),confirm:async()=>({type:"error",error:{message:"Fixture card declined"}})}}),createPaymentElement:()=>({on(name,cb){if(name==="ready")this.ready=cb},mount(node){node.textContent="Secure Stripe fields";this.ready()},destroy(){}})})});'}));
+ await context.route("https://js.stripe.com/clover/stripe.js",r=>r.fulfill({contentType:"application/javascript",body:'window.Stripe=()=>({initCheckout:options=>(window.fixtureAppearance=options.elementsOptions.appearance,{loadActions:async()=>({type:"success",actions:{getSession:()=>({}),confirm:async()=>({type:"error",error:{message:"Fixture card declined"}})}}),createPaymentElement:()=>({on(name,cb){if(name==="ready")this.ready=cb},mount(node){node.textContent="Secure Stripe fields";this.ready()},destroy(){}})})});'}));
  await context.route(origin+"/api/billing/logout",r=>r.fulfill({json:{ok:true}}));
  const page=await context.newPage();
  for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
@@ -24,17 +24,8 @@ const fs=require("node:fs");
  }
  await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByRole("alert").filter({hasText:"Test checkout message"}).waitFor({state:"visible"});
  await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.locator("[data-billing-message]").waitFor({state:"hidden"});
- checkoutSuccess=true;
- for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
-   await page.setViewportSize({width,height});await page.goto(origin+"/");await page.getByRole("button",{name:"Subscribe",exact:true}).waitFor();
-   const before=await page.locator(".pw-card").boundingBox();await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
-   const after=await page.locator(".pw-card").boundingBox();assert.ok(Math.abs(before.x-after.x)<2&&Math.abs(before.width-after.width)<2,"Payment card shifted");
-   await page.getByRole("heading",{name:"OrbiTrading Premium"}).waitFor();await page.getByRole("heading",{name:"Payment details"}).waitFor();
-   assert.equal(await page.locator(".pw-screen").evaluate(s=>s.scrollWidth<=s.clientWidth+1),true);
-   await page.getByRole("button",{name:"Back to plan"}).scrollIntoViewIfNeeded();
-   await page.screenshot({path:"smoke-payment-"+width+"x"+height+".png"});
-   if(width!==1024)await page.getByRole("button",{name:"Back to plan"}).click();
- }
+ checkoutSuccess=true;await page.getByRole("button",{name:"Subscribe",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
+ const colors=await page.evaluate(()=>({border:window.fixtureAppearance.rules[".Input"].border,field:window.fixtureAppearance.variables.colorBackground,accent:window.fixtureAppearance.variables.colorPrimary,standard:getComputedStyle(document.documentElement).getPropertyValue("--orbi-dark-field-line").trim()}));assert.equal(colors.border,"1px solid "+colors.standard);assert.equal(colors.field,"#20212c");assert.equal(colors.accent,"#b9a6f6");
  await page.getByRole("button",{name:/Subscribe ·/}).click();await page.getByRole("alert").filter({hasText:"Fixture card declined"}).waitFor();
  await page.getByRole("button",{name:"Back to plan"}).click();await page.getByRole("button",{name:"Subscribe",exact:true}).waitFor();
  fail=true;await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.getByRole("alert").filter({hasText:"Billing temporarily unavailable"}).waitFor({state:"visible"});

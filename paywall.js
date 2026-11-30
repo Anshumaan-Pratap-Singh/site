@@ -56,24 +56,32 @@
      const [Stripe,data]=await Promise.all([stripeScript(),call("checkout")]);
      if(!data.clientSecret||!data.publishableKey)throw Error("Payment form unavailable.");
      const stripe=Stripe(data.publishableKey);
-     const appearance={theme:"night",labels:"above",variables:{
-       colorPrimary:"#bba6f6",colorBackground:"#211f30",colorText:"#f5f3fc",colorTextSecondary:"#bfc0d2",colorTextPlaceholder:"#a6a4b9",colorDanger:"#ff9db3",fontFamily:"Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",fontSizeBase:"16px",fontWeightNormal:"400",fontWeightMedium:"500",borderRadius:"12px",spacingUnit:"4px"},
-       rules:{".Input":{border:"1px solid #615576",boxShadow:"none",padding:"11px 13px",backgroundColor:"#211f30"},".Input:focus":{border:"1px solid #bba6f6",boxShadow:"0 0 0 2px #bba6f633"},".Label":{color:"#d1cde2",fontSize:"13px",fontWeight:"500",marginBottom:"6px"},".Block":{border:"1px solid #615576",boxShadow:"none",backgroundColor:"#211f30"},".AccordionItem":{border:"1px solid #615576",boxShadow:"none",backgroundColor:"#211f30"},".Error":{color:"#ffb9c9",fontSize:"13px"}}};
+     // Stripe runs inside its own iframe: resolve the shared CSS tokens before passing them to Appearance API.
+     const style=getComputedStyle(card),token=name=>style.getPropertyValue("--orbi-dark-"+name).trim();
+     const field=token("field"),border=token("field-line"),accent=token("accent"),ink=token("text"),muted=token("text-2"),placeholder=token("muted"),danger=token("danger");
+     const appearance={theme:"night",labels:"above",variables:{colorPrimary:accent,colorBackground:field,colorText:ink,colorTextSecondary:muted,colorTextPlaceholder:placeholder,colorDanger:danger,fontFamily:"Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif",fontSizeBase:"16px",fontWeightNormal:"400",fontWeightMedium:"500",borderRadius:"12px",spacingUnit:"4px"},rules:{
+       ".Input":{border:"1px solid "+border,boxShadow:"none",backgroundColor:field},
+       ".Input:focus":{border:"1px solid "+accent,boxShadow:"0 0 0 3px "+accent+"24"},
+       ".Label":{color:muted,fontSize:"13px",fontWeight:"500"},
+       ".Block":{border:"1px solid "+border,boxShadow:"none",backgroundColor:field},
+       ".AccordionItem":{border:"1px solid "+border,boxShadow:"none",backgroundColor:field},
+       ".Error":{color:danger,fontSize:"13px"}
+     }};
      const checkout=stripe.initCheckout({clientSecret:data.clientSecret,elementsOptions:{appearance,fonts:[{cssSrc:"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"}]}});
      const result=await checkout.loadActions();
      if(result.type!=="success")throw Error(result.error?.message||"Payment form could not load.");
      const actions=result.actions, session=actions.getSession();
-     card.classList.add("pw-checkout");
+     const title=card.querySelector(".pw-title");title.replaceChildren(el("span","Secure checkout"));
+     card.querySelector(".pw-sub").textContent="Complete your OrbiTrading Premium subscription.";
      card.querySelector(".pw-features")?.remove();card.querySelector(".pw-actions")?.remove();
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
-     const heading=el("h2","Payment details","pw-payment-heading");heading.id="pw-payment-heading";form.setAttribute("aria-labelledby",heading.id);
      const amount=session.total?.total?.amount||card.querySelector(".pw-price strong")?.textContent||"";
      const renewal=el("p","Your subscription renews automatically. You can cancel from your account menu.","pw-renewal");
      const submit=el("button",amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
-     const back=el("button","Back to plan","pw-button pw-text");back.type="button";back.onclick=()=>{if(!confirming)panel(state);};
+     const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming)panel(state);};
      const note=el("p","Secure payments powered by Stripe. Card details are handled by Stripe.","pw-secure-note");
-     form.append(heading,mount,renewal,error,submit,back,note);card.append(form);
+     form.append(mount,renewal,submit,back,note);card.append(form);
      paymentElement=checkout.createPaymentElement({layout:"accordion"});
      paymentElement.on("ready",()=>{submit.disabled=false;});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
