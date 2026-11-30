@@ -14,7 +14,12 @@ module.exports=function(root,out){
  const demoNav=nav.replace(/href="#([^"]+)"/g,'href="/landing/#$1"').replace('class="tab on"','class="tab"').replace(' aria-current="location"','').replace('href="/demo/" class="tab"','href="/demo/" class="tab on" aria-current="page"');
  const finalDemo=demo.replace("<!-- PUBLIC_ORBIT_NAV -->",demoNav);
  if(!/<main\s+id="demo-root"\s+aria-label="Market games">/.test(finalDemo))throw Error("Demo game mount element missing or malformed");
- fs.writeFileSync(demoPath,finalDemo);
+ // Embed the alternate public document as inert JSON in both entry points.
+ // No route fetch is needed; only the public game runtime is loaded on demand.
+ const landingPath=path.join(out,"landing/index.html"),landing=fs.readFileSync(landingPath,"utf8");
+ const embed=(page,other)=>page.replace("</body>",'<script type="application/json" id="orbi-public-peer">'+JSON.stringify(other).replace(/</g,"\\u003c")+'</script></body>');
+ fs.writeFileSync(demoPath,embed(finalDemo,landing));
+ fs.writeFileSync(landingPath,embed(landing,finalDemo));
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
