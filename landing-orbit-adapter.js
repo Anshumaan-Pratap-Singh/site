@@ -157,11 +157,11 @@ async function navigate(url,push=true,selected=null){
    // Hold the initial opacity until after layout and a compositor frame.
    // Safari must not consume the animation while it activates demo styles.
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(token===serial&&current==="demo"){select(destination);animateEntrance();}
+    if(token===serial&&current==="demo"){select(destination);animateEntrance();switching=false;queue();}
     else for(const el of entranceParts){el.style.removeProperty("opacity");el.style.removeProperty("will-change")}
    }));
   }else animateEntrance();
-  switching=false;if(!deferDemoEntrance)queue();
+  if(!deferDemoEntrance){switching=false;queue();}
   if(leavingDemo){
    window.OrbiDemo.unmount();
    window.OrbiDemo.mount(previous.parts.find(el=>el.id==="demo-root"));
