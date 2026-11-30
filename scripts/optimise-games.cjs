@@ -172,6 +172,30 @@ module.exports=function optimiseGames(s){
   for(const m of markers)k=change(k,m,m.replace("setTimeout","delay"));
   s=s.slice(0,a)+k+s.slice(b);
  }
+
+ // Formula layout only needs remeasurement when equations, width, fonts, or
+ // text-size preferences change. Ignore unrelated live game mutations.
+ section("var TIP =","var TIP_KIT =",k=>{
+   const a=k.indexOf("  (function fitMath() {"),b=k.indexOf("  const Tex =",a);
+   if(a<0||b<0)throw Error("Formula fitter markers");
+   k=k.slice(0,a)+
+   "  (function fitMath() {\n"+
+   "    let q=0;const selector='.katex-display',pending=new Set(),known=new Set();\n"+
+   "    const widths=new WeakMap();\n"+
+   "    const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{for(const {target} of entries){const w=target.clientWidth;if(widths.get(target)!==w){widths.set(target,w);enqueue(target)}}}):null;\n"+
+   "    const run=()=>{q=0;const batch=[...pending].filter(d=>d.isConnected&&d.clientWidth);pending.clear();for(const d of batch)d.style.fontSize='';const sizes=batch.map(d=>d.scrollWidth>d.clientWidth+1?Math.max(.62,(d.clientWidth-2)/d.scrollWidth).toFixed(3)+'em':'');batch.forEach((d,i)=>{if(sizes[i])d.style.fontSize=sizes[i]})};\n"+
+   "    function enqueue(d){if(!d)return;pending.add(d);if(!q)q=requestAnimationFrame(run)}\n"+
+   "    function add(d){if(!known.has(d)){known.add(d);widths.set(d,d.clientWidth);ro?.observe(d)}enqueue(d)}\n"+
+   "    function visit(node,fn){if(node.nodeType!==1)return;if(node.matches(selector))fn(node);node.querySelectorAll(selector).forEach(fn)}\n"+
+   "    function remove(d){if(d.isConnected)return;known.delete(d);pending.delete(d);ro?.unobserve(d)}\n"+
+   "    const all=()=>known.forEach(enqueue);\n"+
+   "    try{document.querySelectorAll(selector).forEach(add);new MutationObserver(records=>{for(const m of records){if(m.type==='attributes'){all();continue}const d=m.target.nodeType===1?m.target.closest(selector):m.target.parentElement?.closest(selector);if(d)enqueue(d);m.addedNodes.forEach(n=>visit(n,add));m.removedNodes.forEach(n=>visit(n,remove))}}).observe(document.documentElement,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['data-size']});window.addEventListener('resize',all);document.fonts?.ready.then(all);document.fonts?.addEventListener('loadingdone',all)}catch(e){}\n"+
+   "  })();\n"+k.slice(b);
+   const old='const Tex = ({ t, d, cls }) => /* @__PURE__ */ TH("span", { className: "tip-tex" + (d ? " d" : "") + (cls ? " " + cls : ""), dangerouslySetInnerHTML: { __html: bg(String(t), !!d) } });';
+   return change(k,old,old.replace('= (','= R.memo((').replace(' });',' }));'));
+ });
+ // The public demo extracts Tex but does not include the fitter.
+ // Reuse unchanged formula output there as well via the same memo component.
  return s;
 })(s);
 };
