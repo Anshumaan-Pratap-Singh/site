@@ -38,7 +38,13 @@ async function stripe(env,path,fields,idem){
   let options={headers};
   if(fields){options.method="POST";headers["content-type"]="application/x-www-form-urlencoded";options.body=new URLSearchParams(fields);}
   const r=await fetch("https://api.stripe.com/v1/"+path,options),data=await r.json();
-  if(!r.ok){console.warn("Stripe API request failed",r.status,data.error?.code||"unknown");deny(503,"Billing temporarily unavailable");}
+  if(!r.ok){
+    const code=data.error?.code||"unknown";
+    const reason=r.status===401?"invalid_key":r.status===403?"permission_denied":code==="resource_missing"?"resource_missing":code==="invalid_request_error"||data.error?.type==="invalid_request_error"?"invalid_request":r.status===429?"rate_limited":"stripe_unavailable";
+    console.warn("Stripe API request failed",r.status,code,path.split("?")[0].split("/")[0]);
+    const error=new HttpError(503,env.STRIPE_MODE==="test"?(reason==="resource_missing"?"Billing setup: test price or customer not found in the connected Stripe sandbox.":reason==="invalid_key"?"Billing setup: Stripe rejected the sandbox secret key.":reason==="permission_denied"?"Billing setup: Stripe key lacks required permissions.":"Billing temporarily unavailable ("+reason+")."):"Billing temporarily unavailable");
+    error.billingReason=reason;throw error;
+  }
   return data;
 }
 const stmt=(e,q,...args)=>e.BILLING_DB.prepare(q).bind(...args);
@@ -144,7 +150,21 @@ async function webhook(req,env){
   await stmt(env,"INSERT OR IGNORE INTO webhook_events(id,processed_at) VALUES(?,?)",event.id,now()).run();
   return json({received:true});
 }
+let healthResult=null,healthUntil=0,healthPending=null;
+async function billingHealth(env){
+  if(!config(env))return {ready:false,reason:"configuration_missing"};
+  if(healthUntil>now()&&healthResult)return healthResult;
+  if(!healthPending)healthPending=(async()=>{
+    try{await plan(env);healthResult={ready:true,mode:"test"};}
+    catch(e){healthResult={ready:false,reason:e.billingReason||"plan_validation_failed"};}
+    healthUntil=now()+60000;return healthResult;
+  })().finally(()=>{healthPending=null;});
+  return healthPending;
+}
 async function api(req,env,p){
+  if(p==="/api/billing/health"&&env.STRIPE_MODE==="test"&&req.method==="GET"){
+    const status=await billingHealth(env);return json(status,status.ready?200:503);
+  }
   if(!config(env))deny(503,"Subscription billing is not configured");
   if(req.method!=="POST")deny(405,"POST required");
   if(p==="/api/billing/webhook")return webhook(req,env);

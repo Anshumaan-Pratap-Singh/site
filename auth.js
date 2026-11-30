@@ -120,7 +120,7 @@
   async function googleLogin() {
     if (busy) return;
     err = ""; info = "Opening Google sign-in… If no window appears, use Chrome or Safari."; busy = true; draw();
-    const timeout = setTimeout(() => { info = "Still waiting for Google. If the window did not open, return to a normal browser tab or use the full-page option below."; draw(); }, 6000);
+    const timeout = setTimeout(() => { info = "Still waiting for Google. If the window did not open, return to a normal browser tab or use the alternative link below."; draw(); }, 6000);
     try { await C().google(); } catch(e) { err = msg(e); info = ""; } finally { clearTimeout(timeout); busy = false; draw(); }
   }
   function redirectLogin() {
@@ -128,7 +128,7 @@
   }
   function sso(verb) {
     const g = H("button", { type: "button", class: "au-sso", onclick: googleLogin }); g.append(html(G), busy ? "Waiting for Google…" : verb + " with Google"); if (busy) g.disabled = true;
-    const redirect = sandboxRedirect ? H("button", { type:"button", class:"au-sso", onclick:redirectLogin }, "Google sign-in (full page)") : null;
+    const redirect = sandboxRedirect && (err || info.startsWith("Still waiting")) ? H("p", { class:"au-center" }, H("button", { type:"button", onclick:redirectLogin }, "Try in this tab instead")) : null;
     const m = H("button", { type: "button", class: "au-sso", onclick: () => { info = "Microsoft sign-in is coming soon. Use Google or email for now."; err = ""; draw(); } }); m.append(html(MS), verb + " with Microsoft", H("span", { class: "au-coming" }, "Coming soon"));
     return [g, redirect, m, H("div", { class: "au-or" }, "or with email")];
   }

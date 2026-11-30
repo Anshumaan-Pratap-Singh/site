@@ -45,3 +45,9 @@ test("auth helper is restricted to fixed Firebase origin and test environment",a
  globalThis.fetch=async (url,options)=>{seen={url:String(url),headers:options.headers};return new Response("helper",{status:200});};
  try{const r=await worker.fetch(request("/__/auth/handler?apiKey=test",{headers:{cookie:"private",authorization:"Bearer private"}}),env);assert.equal(r.status,200);assert.equal(seen.url,"https://trading-practice-aps.firebaseapp.com/__/auth/handler?apiKey=test");assert.equal(seen.headers.has("cookie"),false);assert.equal(seen.headers.has("authorization"),false);assert.equal((await worker.fetch(request("/__/auth/handler"),{...env,STRIPE_MODE:"live"})).status,403);assert.equal((await worker.fetch(request("/__/auth/handler",{method:"PUT"}),env)).status,405);}finally{globalThis.fetch=original;}
 });
+
+
+test("sandbox health reports safe billing failures without exposing Stripe response",async()=>{
+ const original=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({error:{code:"resource_missing",message:"sensitive internal diagnostic"}}),{status:404});
+ try{const r=await worker.fetch(request("/api/billing/health"),env);assert.equal(r.status,503);assert.deepEqual(await r.json(),{ready:false,reason:"resource_missing"});const live=await worker.fetch(request("/api/billing/health"),{...env,STRIPE_MODE:"live",STRIPE_SECRET_KEY:"sk_live_fake"});assert.equal(live.status,405);}finally{globalThis.fetch=original;}
+});
