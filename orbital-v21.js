@@ -309,7 +309,8 @@ function schedule(){if(!frame)frame=requestAnimationFrame(refresh)}
 function layout(){
  if(!stage||!enabled)return;
  const cards=[...stage.querySelectorAll(cardSelector)],n=cards.length;
- const width=stage.clientWidth;if(!width||!n)return;
+ const width=stage.clientWidth;if(!width)return;
+ if(!n){clearCards(stage);stage.querySelector(":scope > .firm-orbit-decor")?.remove();signature="";return}
  const wide=width>=780,medium=width>=500,slots=Math.min(n,wide?5:medium?3:1);
  const w=Math.min(wide?Math.floor(width*.26):medium?Math.floor(width*.39):Math.floor(width*.72),350);
  offset=((offset%n)+n)%n;
@@ -320,15 +321,15 @@ function layout(){
  // Measure real card heights instead of clipping existing text or actions.
  const visible=Array.from({length:slots},(_,i)=>cards[(offset+i)%n]);
  for(const c of visible)c.setAttribute("data-orbit-visible","true");
- const h=Math.max(190,...cards.map(c=>c.offsetHeight)),hub=wide?150:medium?112:100;
+ const h=Math.max(190,...cards.map(c=>c.offsetHeight)),hub=wide?Math.min(224,Math.round(width*.23)):medium?146:124;
  const height=wide?Math.ceil(3.2*h+hub+64):Math.ceil(2.4*h+hub+132);
  stage.style.setProperty("--firm-stage-height",height+"px");
- const cx=width/2,cy=height/2;
+ const cx=width/2,cy=(height-58)/2;
  const decor=stage.querySelector(":scope > .firm-orbit-decor");
- decor.style.setProperty("--firm-hub-size",hub+"px");
+ decor.style.setProperty("--firm-hub-size",hub+"px");decor.style.setProperty("--firm-hub-y",cy+"px");
  const svg=decor.querySelector("svg");svg.setAttribute("viewBox","0 0 "+width+" "+height);
  const ns="http://www.w3.org/2000/svg",shape=(tag,attrs)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e};
- const rx=Math.max(22,(width-w)/2-12),ry=Math.max(45,(height-h)/2-24);
+ const rx=Math.max(22,(width-w)/2-12),ry=Math.max(45,(height-h-58)/2-16);
  const paths=[shape("ellipse",{cx,cy,rx,ry,fill:"none",stroke:"currentColor","stroke-opacity":".34"}),shape("ellipse",{cx,cy,rx:rx*.84,ry:ry*.84,fill:"none",stroke:"currentColor","stroke-opacity":".18","stroke-dasharray":"3 7"})];
  svg.replaceChildren(...paths);
  geometry={visible,cx,cy,rx,ry};
@@ -395,6 +396,7 @@ function refresh(){
  if(stage!==grid){clearCards(stage);stage?.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;signature=""}
  if(!grid)return;
  if(!enabled){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();stage=null;return}
+ if(!grid.querySelector(cardSelector)){clearCards(grid);grid.querySelector(":scope > .firm-orbit-decor")?.remove();signature="";return}
  if(!grid.querySelector(":scope > .firm-orbit-decor"))install(grid);
  layout();
 }
