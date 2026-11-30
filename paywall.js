@@ -43,8 +43,8 @@
      const state=await call("session");
      if(!state.active){if(opened){location.reload();return;}panel(state);return;}
      if(!opened){
+       window.OrbiBilling=Object.freeze({manage:async()=>{const d=await call("portal");const u=new URL(d.url);if(u.protocol!=="https:"||u.hostname!=="billing.stripe.com")throw Error("Invalid billing link.");location.assign(u.href);}});
        root.replaceChildren();for(const file of files)await load(file);opened=true;
-       const b=el("button","Manage subscription","btn");b.type="button";b.style.cssText="position:fixed;bottom:12px;right:12px;z-index:100";b.onclick=async()=>{try{const d=await call("portal");const u=new URL(d.url);if(u.protocol==="https:"&&u.hostname==="billing.stripe.com")location.assign(u.href);}catch(e){alert(e.message);}};document.body.append(b);
      }
    }catch(e){if(opened)location.reload();else panel(null,e.message);}
    finally{busy=false;}

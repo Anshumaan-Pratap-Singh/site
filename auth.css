@@ -209,3 +209,17 @@ html.au-gate #root{display:none}
  caret-color:var(--text)!important;
  box-shadow:0 0 0 1000px var(--au-field-fill) inset!important;
 }
+
+
+/* Account popover: one consistent inset, no empty status row, viewport-safe width. */
+#root .au-acc .au-menu{box-sizing:border-box;width:min(270px,calc(100vw - 24px));min-width:0;max-width:calc(100vw - 24px);padding:7px;top:calc(100% + 9px);right:0;left:auto;text-align:left;border-radius:16px;box-shadow:0 14px 36px #00000045;overflow:hidden}
+#root .au-acc .au-who{display:grid;gap:3px;min-width:0;padding:10px 11px 12px;margin:0 0 5px;border-bottom:1px solid var(--line);line-height:1.35;text-align:left}
+#root .au-acc .au-who b{font-size:14px;font-weight:650;line-height:1.4;overflow-wrap:anywhere}
+#root .au-acc .au-who span{font-size:12px;line-height:1.4;color:var(--muted,var(--text-2));opacity:1;overflow-wrap:anywhere}
+#root .au-acc .au-menu-action{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;min-height:40px;padding:9px 11px;margin:0;font-size:13px;font-weight:500;line-height:1.4;border-radius:9px;text-align:left;white-space:normal}
+#root .au-acc .au-menu-action svg{width:17px;height:17px;flex:0 0 17px;color:var(--text-2,var(--text))}
+#root .au-acc .au-menu-action span{min-width:0;flex:1;text-align:left}
+#root .au-acc .au-menu-action:disabled{opacity:.65;cursor:wait}
+#root .au-acc .au-menu-action:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#root .au-acc .au-minfo{padding:8px 11px 5px;font-size:12px;line-height:1.45;overflow-wrap:anywhere;color:var(--text-2);opacity:1}
+#root .au-acc .au-minfo[hidden]{display:none!important}

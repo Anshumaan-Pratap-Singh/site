@@ -184,10 +184,21 @@
       const close = () => { if (menu) { menu.remove(); menu = null; btn.setAttribute("aria-expanded", "false"); } };
       btn.onclick = () => {
         if (menu) return close();
-        const inf = H("div", { class: "au-minfo" });
-        menu = H("div", { class: "theme-menu au-menu", role: "menu" }, H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email)),
-          pw ? H("button", { type: "button", class: "theme-opt", onclick: () => C().resetPassword(u.email).then(() => inf.textContent = "Password reset link sent to your email.").catch(e => inf.textContent = msg(e)) }, H("span", null, "Change password")) : null,
-          inf, H("button", { type: "button", class: "theme-opt", onclick: () => { close(); C().signOut(); } }, H("span", null, "Sign out")));
+        const inf = H("div", { class: "au-minfo", role:"status", hidden:"" });
+        const report = text => { inf.textContent = text; inf.hidden = !text; };
+        const action = (label, svg, handler) => {
+          const b = H("button", { type:"button", class:"theme-opt au-menu-action", role:"menuitem" }, html(svg), H("span",null,label));
+          b.onclick = async () => { b.disabled=true; b.setAttribute("aria-busy","true"); report(""); try{await handler();}catch(e){report(msg(e));}finally{b.disabled=false;b.removeAttribute("aria-busy");} };
+          return b;
+        };
+        const billingIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>';
+        const lockIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+        const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
+        menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
+          H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
+          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>window.OrbiBilling.manage()) : null,
+          pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
+          action("Sign out",exitIcon,()=>{close();return C().signOut();}),inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
       };
       doc.addEventListener("pointerdown", e => { if (!(e.target.closest && e.target.closest(".au-acc"))) close(); });

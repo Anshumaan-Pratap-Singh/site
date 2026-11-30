@@ -1,0 +1,28 @@
+const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=require("node:fs");
+(async()=>{
+ const browser=await chromium.launch({headless:true});
+ try{
+ const context=await browser.newContext({serviceWorkers:"block"}),origin="http://127.0.0.1:8765";
+ const fixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",displayName:"Example Account",email:"example.long.email@example.com",providerData:[{providerId:"password"}],getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{},resetPassword:async()=>{}};</script><script src="auth.js"></script><script src="paywall.js"></script></body>');
+ await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:fixture}));
+ for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
+ await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
+ await context.route(origin+"/api/billing/session",r=>r.fulfill({json:{active:true,existing:true,hasCustomer:true,mode:"test"}}));
+ let portalCalls=0;
+ await context.route(origin+"/api/billing/portal",r=>{portalCalls++;return r.fulfill({status:503,json:{error:"Portal test error"}});});
+ const page=await context.newPage();
+ for(const [width,height] of [[1440,900],[1180,820],[390,844],[320,568]]){
+   await page.setViewportSize({width,height});await page.goto(origin+"/");await page.waitForFunction(()=>typeof window.OrbiBilling?.manage==="function"&&!!document.querySelector(".au-acc"));
+   await page.getByRole("button",{name:"Account",exact:true}).click();
+   const menu=page.getByRole("menu",{name:"Account options"});await menu.waitFor();
+   assert.equal(await page.getByText("Manage subscription",{exact:true}).count(),1);
+   assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
+   assert.equal(await menu.locator(".au-minfo").isVisible(),false);
+   const bounds=await menu.boundingBox();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
+   await menu.getByRole("menuitem",{name:"Manage subscription"}).click();await menu.getByRole("status").filter({hasText:"Portal test error"}).waitFor();
+   await menu.getByRole("menuitem",{name:"Change password"}).click();await menu.getByRole("status").filter({hasText:"Password reset link sent"}).waitFor();
+   await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
+ }
+ assert.equal(portalCalls,4);console.log("Account menu: one billing action, aligned viewport-safe layout and portal/password feedback passed at four viewports");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
