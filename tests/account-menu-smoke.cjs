@@ -21,7 +21,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
    assert.equal(await menu.locator(".au-minfo").isVisible(),false);
    const bounds=await menu.boundingBox();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
-   await menu.getByRole("menuitem",{name:"Manage subscription"}).click();const dialog=page.getByRole("dialog",{name:"Manage subscription"});await dialog.getByText("Current plan").waitFor();
+   await menu.getByRole("menuitem",{name:"Manage subscription"}).click();const dialog=page.getByRole("dialog",{name:"Manage subscription"});await dialog.getByText("Current plan").waitFor();await dialog.getByText("December 2029",{exact:true}).waitFor();
    await dialog.getByRole("button",{name:"Cancel subscription",exact:true}).click();await dialog.getByRole("button",{name:"Confirm cancellation"}).click();await dialog.getByRole("button",{name:"Resume subscription"}).click();await dialog.getByRole("button",{name:"Cancel subscription",exact:true}).waitFor();
    assert.equal(page.url(),origin+"/");await dialog.getByRole("button",{name:"Close subscription settings"}).click();await page.locator(".au-acc .au-av").click();
    await menu.getByRole("menuitem",{name:"Change password"}).click();await menu.getByRole("status").filter({hasText:"Password reset link sent"}).waitFor();

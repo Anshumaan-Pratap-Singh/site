@@ -136,7 +136,7 @@
      }
      const payment=section("Payment method");
      row(payment,"Card",data.card?data.card.brand.toUpperCase()+" •••• "+data.card.last4:"No card on file");
-     if(data.card)row(payment,"Expires",String(data.card.expMonth).padStart(2,"0")+"/"+data.card.expYear);
+     if(data.card)row(payment,"Expires",new Intl.DateTimeFormat("en-GB",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(Date.UTC(data.card.expYear,data.card.expMonth-1,1))));
      if(data.canUpdate)payment.append(action("Update card",async()=>{
        const [Stripe,d]=await Promise.all([stripeScript(),call("card-setup")]);
        if(!dialog.open)return;
