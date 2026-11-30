@@ -25,7 +25,7 @@ module.exports=function buildDemo(root,out,html){
  const stub='const R=oe(vt()),TH=R.createElement,TF=R.Fragment,oi=R;const still=()=>matchMedia("(prefers-reduced-motion: reduce)").matches,typing=e=>/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName||"");';
  const finish=between("function Jt(","function Zt(");
  const ui=fs.readFileSync(path.join(root,"demo-runtime.js"),"utf8");
- const runtime=[react,math,rng,fermi,stub,textHelpers,'const TIP={R,TH,TF,still,typing,Tex,FT};',finish,kit,easyOnly(engines),easyOnly(extra),ui,"\n})();"].join("\n");
+ const runtime=[react,math,rng,fermi,stub,textHelpers,'const TIP={R,TH,TF,still,typing,Tex,FT};window.TIP=TIP;',finish,kit,easyOnly(engines),easyOnly(extra),ui,"\n})();"].join("\n");
  if(!runtime.includes("id: \"trading\"")||!runtime.includes("id: \"oddsbet\"")||runtime.includes("presets: { Easy:")===false)throw Error("Demo game extraction failed");
  const dir=path.join(out,"demo");fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,"games.js"),runtime);
