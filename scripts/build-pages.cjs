@@ -20,6 +20,8 @@ for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.
 execFileSync(process.execPath,["--check",path.join(out,"routing.js")]);
 execFileSync(process.execPath,["--check",path.join(out,"paywall.js")]);
 for(const dir of ["data","cards","icons","logos","clang","pyodide","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,filter:p=>!p.endsWith("SOURCES.md")});
+// Keep website wordmarks tied to the actual Android launcher asset.
+fs.copyFileSync(path.join(root,"android/app/src/main/res/drawable-nodpi/ic_launcher_legacy.png"),path.join(out,"icons/icon-192.png"));
 function entry(tab,folder){
  let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")
    .replace('<script src="app-orbital-v21.js"></script>','<script src="routing.js"></script>\n<script src="app-orbital-v21.js"></script>');
