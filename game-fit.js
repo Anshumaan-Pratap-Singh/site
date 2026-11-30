@@ -12,7 +12,7 @@
   let hardwareSeen=false,needsPad;
   const touchCapable=()=>navigator.maxTouchPoints>0||coarse.matches;
   const updateInput=()=>{
-    const next=touchCapable()&&!hardwareSeen;
+    const next=touchCapable()&&!fine.matches&&!hardwareSeen;
     root.toggleAttribute('data-orbi-hardware-keyboard',!next);
     if(next!==needsPad){needsPad=next;listeners.forEach(fn=>fn(next));queue();}
   };
