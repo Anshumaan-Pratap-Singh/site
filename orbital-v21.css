@@ -861,17 +861,17 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   pointer-events:none;overflow:visible!important;
  }
  #root .app>.top .tabs::after{
-  inset:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 680' preserveAspectRatio='none'%3E%3Cpath d='M392 0 A328 340 0 0 0 392 680' fill='none' stroke='%23888aa7' stroke-opacity='.58' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat!important;
+  inset:0!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 680' preserveAspectRatio='none'%3E%3Cpath d='M-158.064 0 A328 340 0 0 1 -158.064 680' fill='none' stroke='%23888aa7' stroke-opacity='.58' stroke-width='1.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat!important;
   mask-image:linear-gradient(to bottom,transparent,#000 9%,#000 91%,transparent);
  }
- #root .app>.top .tabs .tab:nth-of-type(1){--nav-x:33.511%;--nav-y:19.118%}
-#root .app>.top .tabs .tab:nth-of-type(2){--nav-x:23.750%;--nav-y:28.782%}
-#root .app>.top .tabs .tab:nth-of-type(3){--nav-x:18.220%;--nav-y:38.445%}
-#root .app>.top .tabs .tab:nth-of-type(4){--nav-x:16.059%;--nav-y:48.109%}
-#root .app>.top .tabs .tab:nth-of-type(5){--nav-x:16.997%;--nav-y:57.773%}
-#root .app>.top .tabs .tab:nth-of-type(6){--nav-x:21.148%;--nav-y:67.437%}
-#root .app>.top .tabs .tab:nth-of-type(7){--nav-x:29.090%;--nav-y:77.101%}
-#root .app>.top .tabs .tab:nth-of-type(8){--nav-x:42.425%;--nav-y:86.765%}
+ #root .app>.top .tabs .tab:nth-of-type(1){--nav-x:24.973%;--nav-y:19.118%}
+#root .app>.top .tabs .tab:nth-of-type(2){--nav-x:34.734%;--nav-y:28.782%}
+#root .app>.top .tabs .tab:nth-of-type(3){--nav-x:40.264%;--nav-y:38.445%}
+#root .app>.top .tabs .tab:nth-of-type(4){--nav-x:42.425%;--nav-y:48.109%}
+#root .app>.top .tabs .tab:nth-of-type(5){--nav-x:41.487%;--nav-y:57.773%}
+#root .app>.top .tabs .tab:nth-of-type(6){--nav-x:37.336%;--nav-y:67.437%}
+#root .app>.top .tabs .tab:nth-of-type(7){--nav-x:29.394%;--nav-y:77.101%}
+#root .app>.top .tabs .tab:nth-of-type(8){--nav-x:16.059%;--nav-y:86.765%}
  #root .app>.top .tabs .tab:nth-of-type(n){width:clamp(35px,3.45vw,53px);height:clamp(35px,3.45vw,53px)}
  #root .app>.top .tabs .tab svg{padding:23%;border-color:color-mix(in srgb,var(--text-2) 35%,var(--line))}
  #root .app>.top .tabs .tab::after{
@@ -2217,17 +2217,17 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  :root{--orb-arc-height:112px}
  #root .app>.top .tabs{--orb-arc-height:112px}
  #root .app>.top .tabs::after{
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 112' preserveAspectRatio='none'%3E%3Cpath d='M0 36 Q400 116 800 36' fill='none' stroke='%23888aa7' stroke-opacity='.55' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat!important;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 112' preserveAspectRatio='none'%3E%3Cpath d='M0 86.51 Q400 6.51 800 86.51' fill='none' stroke='%23888aa7' stroke-opacity='.55' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center/100% 100% no-repeat!important;
  }
  #root .app>.top .tabs>.tab:nth-of-type(n){--orb-node:clamp(26px,8.25vw,40px);width:12%!important;max-width:70px!important}
- #root .app>.top .tabs>.tab:nth-of-type(1){--orb-x:7.50000%;--orb-y:0.420536}
- #root .app>.top .tabs>.tab:nth-of-type(2){--orb-x:19.64286%;--orb-y:0.546921}
- #root .app>.top .tabs>.tab:nth-of-type(3){--orb-x:31.78571%;--orb-y:0.631177}
- #root .app>.top .tabs>.tab:nth-of-type(4){--orb-x:43.92857%;--orb-y:0.673305}
- #root .app>.top .tabs>.tab:nth-of-type(5){--orb-x:56.07143%;--orb-y:0.673305}
- #root .app>.top .tabs>.tab:nth-of-type(6){--orb-x:68.21429%;--orb-y:0.631177}
- #root .app>.top .tabs>.tab:nth-of-type(7){--orb-x:80.35714%;--orb-y:0.546921}
- #root .app>.top .tabs>.tab:nth-of-type(8){--orb-x:92.50000%;--orb-y:0.420536}
+ #root .app>.top .tabs>.tab:nth-of-type(1){--orb-x:7.50000%;--orb-y:0.673305}
+ #root .app>.top .tabs>.tab:nth-of-type(2){--orb-x:19.64286%;--orb-y:0.546920}
+ #root .app>.top .tabs>.tab:nth-of-type(3){--orb-x:31.78571%;--orb-y:0.462664}
+ #root .app>.top .tabs>.tab:nth-of-type(4){--orb-x:43.92857%;--orb-y:0.420536}
+ #root .app>.top .tabs>.tab:nth-of-type(5){--orb-x:56.07143%;--orb-y:0.420536}
+ #root .app>.top .tabs>.tab:nth-of-type(6){--orb-x:68.21429%;--orb-y:0.462664}
+ #root .app>.top .tabs>.tab:nth-of-type(7){--orb-x:80.35714%;--orb-y:0.546920}
+ #root .app>.top .tabs>.tab:nth-of-type(8){--orb-x:92.50000%;--orb-y:0.673305}
  #root .app>.top .tabs>.tab::after{
   font-size:clamp(8px,2.15vw,11px);line-height:1.15;max-width:none!important;white-space:nowrap!important;overflow:visible!important;
   bottom:calc(50% + var(--orb-node)/2 + 5px);padding:2px 0;
