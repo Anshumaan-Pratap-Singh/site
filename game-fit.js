@@ -36,7 +36,8 @@
   fine.addEventListener?.('change',updateInput);
   updateInput();
   function queue(){if(!raf)raf=requestAnimationFrame(measure);}
-  const ro=typeof ResizeObserver==='function'?new ResizeObserver(queue):null;
+  const sizes=new WeakMap();
+  const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{let changed=false;for(const e of entries){const w=e.contentRect.width,h=e.contentRect.height,old=sizes.get(e.target);if(!old||Math.abs(old[0]-w)>1||Math.abs(old[1]-h)>1){sizes.set(e.target,[w,h]);changed=true;}}if(changed)queue();}):null;
   function sync(){
     const next=[...doc.querySelectorAll(selector)].find(el=>el.getClientRects().length&&el.closest('[hidden]')===null);
     if(next===stage)return;

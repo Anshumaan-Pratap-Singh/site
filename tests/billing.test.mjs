@@ -4,7 +4,7 @@ import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,ele
 const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
- for(const p of ["/data/trading.json","/app-orbital-v21.js","/app.js","/pyodide/pyodide.asm.wasm","/data%2ftrading.json","/sw.js","/src/tip_core.jsx.txt"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,403,p);}
+ for(const p of ["/data/trading.json","/card-preview.js","/app-orbital-v21.js","/app.js","/pyodide/pyodide.asm.wasm","/data%2ftrading.json","/sw.js","/src/tip_core.jsx.txt"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,403,p);}
 });
 test("public shell does not disclose protected script tags",async()=>{
  const r=await worker.fetch(request("/coding/"),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);const s=await r.text();assert.match(s,/paywall\.js/);assert.doesNotMatch(s,/app-orbital-v21\.js|dice3d\.js/);

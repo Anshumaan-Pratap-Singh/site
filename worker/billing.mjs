@@ -3,8 +3,8 @@ import {contractPdf} from "./contract-pdf.mjs";
 const enc=new TextEncoder(),dec=new TextDecoder();
 const PROJECT="trading-practice-aps",COOKIE="__Host-orbi_session",TTL=300,MAX_CHECK_AGE=300000;
 const PAGES=new Set(["dashboard","trading","coding","lessons","trainers","games","firms","glossary"]);
-const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
-const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
+const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","game-fit.css","card-preview.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
+const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js","card-preview.js"];
 const now=()=>Date.now(),hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,"0")).join("");
 const hash=async s=>hex(await crypto.subtle.digest("SHA-256",enc.encode(s)));
 function bytes(s){return Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/").padEnd(Math.ceil(s.length/4)*4,"=")),c=>c.charCodeAt(0));}
@@ -346,7 +346,7 @@ export default {async fetch(req,env){
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
     if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
-    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
+    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);
     if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
     const legacy=p.match(/^\/([a-z]+)\.html$/);if(legacy&&PAGES.has(legacy[1])){u.pathname="/"+legacy[1]+"/";return Response.redirect(u.href,308);}
