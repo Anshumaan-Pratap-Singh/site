@@ -70,7 +70,10 @@ function preparePage(type,url){
    added.push({el,media});
   }
   await Promise.all(waits);
-  if(type==="demo")await prepareDemo();
+  if(type==="demo"){
+   await prepareDemo();
+   window.OrbiDemo.mount(nodes.find(el=>el.id==="demo-root"));
+  }
   return {title:doc.title,bodyClass:doc.body.className,parts:nodes,styles:added};
  })().catch(e=>{for(const {el} of added)el.remove();pageCache.delete(type);throw e});
  pageCache.set(type,promise);return promise;
@@ -106,8 +109,10 @@ async function navigate(url,push=true,selected=null){
    outgoing.forEach(a=>a.cancel());
    if(token!==serial)return;
   }
-  if(current==="demo")window.OrbiDemo?.unmount();
+  const leavingDemo=current==="demo";
+  if(leavingDemo)window.OrbiDemo?.unmount();
   for(const el of activePage.parts)el.remove();
+  if(leavingDemo)window.OrbiDemo?.mount(activePage.parts.find(el=>el.id==="demo-root"));
   for(const {el,media} of page.styles)el.media=media;
   for(const {el} of activePage.styles)if(!/\/(?:landing-orbit|theme-control)\.css$/.test(new URL(el.href).pathname)&&!page.styles.some(s=>s.el===el))el.media="not all";
   document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
@@ -116,7 +121,10 @@ async function navigate(url,push=true,selected=null){
   current=type;activePage=page;
   if(push)history.pushState(null,"",url.href);
   setLinks();
-  if(current==="demo")window.OrbiDemo.mount();
+  if(current==="demo"){
+   window.OrbiDemo.mount();
+   const theme=document.getElementById("demo-theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button());
+  }
   else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
   scrollToSection(url);
   // Allow stylesheet media changes and the React demo mount to settle before revealing markup.
