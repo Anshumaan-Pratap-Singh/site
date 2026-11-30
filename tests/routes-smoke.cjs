@@ -22,5 +22,46 @@ const assert=require("node:assert/strict");
  assert.equal(new URL(page.url()).pathname,"/games/");assert.equal(new URL(page.url()).searchParams.get("view"),"groupmm");
  assert.equal(await page.evaluate(()=>window.OrbiRoute.hash),"#games-groupmm");
  console.log("All route entry points, history, legacy links and nested routes passed");
+ // These checks run independently of the legacy dashboard animation suite.
+ await context.close();
+ for(const [width,height] of [[1366,850],[1024,768],[820,1180],[390,844],[360,800],[844,390]]){
+   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",colorScheme:"dark",isMobile:width<1000,hasTouch:width<1000});
+   for(const file of ["auth.js","cloud.js"])await ctx.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
+   const p=await ctx.newPage();
+   await p.goto(origin+"/lessons/",{waitUntil:"domcontentloaded"});
+   if(width<1000)await p.evaluate(()=>{document.documentElement.style.setProperty("--sat","28px");document.documentElement.style.setProperty("--sab","24px")});
+   const nav=label=>p.locator(".top .tabs .tab").filter({hasText:label});
+   let reference;
+   for(const label of ["Lessons","Trainers","Trading Questions","Coding Bank","Firms","Market Games"]){
+     await nav(label).click();
+     await p.locator(".orb-lesson-hub").waitFor();
+     await p.waitForTimeout(700);
+     const rect=await p.evaluate(()=>{
+       const v=document.querySelector(".app>.view"),h=v.querySelector(".orb-lesson-hub"),n=document.querySelector(".top .tabs");
+       v.scrollTop=0;
+       const a=h.getBoundingClientRect(),b=v.getBoundingClientRect(),d=n.getBoundingClientRect();
+       return {hub:[a.x,a.y,a.width,a.height],gap:d.top-b.bottom};
+     });
+     if(!reference)reference=rect.hub;
+     assert.ok(rect.hub.every((x,i)=>Math.abs(x-reference[i])<=3),label+" hub drift at "+width+": "+JSON.stringify({reference,actual:rect.hub}));
+     if(width<1000){
+       assert.ok(rect.gap>=8,label+" dock overlaps scrollport "+JSON.stringify(rect));
+       const bottom=await p.evaluate(()=>{
+         const v=document.querySelector(".app>.view"),n=document.querySelector(".top .tabs");
+         v.scrollTop=v.scrollHeight;
+         const last=v.querySelector(".orb-lesson-topics > .orb-lesson-topic:last-child")||v.querySelector(".orb-lesson-topic:last-child");
+         return {remaining:v.scrollHeight-v.clientHeight-v.scrollTop,gap:last?n.getBoundingClientRect().top-last.getBoundingClientRect().bottom:null};
+       });
+       assert.ok(bottom.remaining<=2 && bottom.gap!==null && bottom.gap>=5,label+" bottom card hidden "+JSON.stringify(bottom));
+     }
+   }
+   await nav("Firms").click();
+   await p.getByRole("button",{name:/Market makers/}).click();
+   await p.locator(".firm-category-library .rd-card").first().waitFor({timeout:5000});
+   assert.match(await p.evaluate(()=>window.OrbiRoute.hash),/^#firms-.+-.+/,"full firm subroute");
+   await ctx.close();
+   console.log("Library hub alignment, first-click Firms and dock clearance passed at "+width+"x"+height);
+ }
+
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
