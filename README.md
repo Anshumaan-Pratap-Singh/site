@@ -93,3 +93,7 @@ All newly distributed APKs now use remote delivery and contain no website assets
 ### Live billing configuration (staged)
 
 Live Stripe product `orbitrading_premium`, monthly GBP 9.99 price `price_1UhPxF3q0YxabAGfNx6OWRFr`, and production subscription webhook are configured. `STRIPE_WEBHOOK_SECRET` is stored only in Cloudflare. Production remains `PAYWALL_MODE=off`. Add the matching live `STRIPE_SECRET_KEY` (secret) and `STRIPE_PUBLISHABLE_KEY` (public variable) before testing or activation. Confirm identity verification and Stripe account readiness, legal disclosures, tax obligations and secure delivery before changing the mode. The webhook is registered but cannot process events while the production gateway remains off.
+
+### Production host rename
+
+The production Worker and future production Android builds use `orbitrading.amsmzk07.workers.dev`. The live Stripe webhook has been updated to the new URL; its signing secret is unchanged. Add the new hostname to Firebase Authentication's authorised domains before launch. With `PAYWALL_MODE=off`, GET `/api/billing/preflight` only validates the live price, key configuration and database read access and reports a boolean readiness result. It never creates a customer, charge or subscription, does not verify Stripe identity or all write permissions, and cannot enable payments. The endpoint is disabled when the paywall is enforced.

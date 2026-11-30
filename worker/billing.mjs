@@ -228,6 +228,22 @@ async function webhook(req,env){
   await stmt(env,"INSERT OR IGNORE INTO webhook_events(id,processed_at) VALUES(?,?)",event.id,now()).run();
   return json({received:true});
 }
+// Read-only production preflight while payments are staged. No customer or payment is created.
+let preflight=null,preflightUntil=0,preflightPending=null;
+async function livePreflight(env){
+  if(!config(env)||!publishableKey(env))return {ready:false,paymentsEnabled:false};
+  if(preflightUntil>now()&&preflight)return preflight;
+  if(!preflightPending)preflightPending=(async()=>{
+    try{
+      const price=await plan(env);
+      await stmt(env,"SELECT COUNT(*) AS n FROM entitlements").first();
+      const ready=price.currency==="gbp"&&price.amount===999&&price.interval==="month"&&price.intervalCount===1;
+      preflight={ready,paymentsEnabled:false};
+    }catch(e){preflight={ready:false,paymentsEnabled:false};}
+    preflightUntil=now()+60000;return preflight;
+  })().finally(()=>{preflightPending=null;});
+  return preflightPending;
+}
 let healthResult=null,healthUntil=0,healthPending=null;
 async function billingHealth(env){
   if(!config(env))return {ready:false,reason:"configuration_missing"};
@@ -275,6 +291,9 @@ export default {async fetch(req,env){
   try{
     const p=new URL(req.url).pathname;
     if(env.STRIPE_MODE==="test" && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
+    if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"&&env.PAYWALL_MODE==="off"){
+      const result=await livePreflight(env);return json(result,result.ready?200:503);
+    }
     if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(env.PAYWALL_MODE!=="enforced")return env.ASSETS.fetch(req);
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
