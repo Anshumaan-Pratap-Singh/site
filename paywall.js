@@ -227,8 +227,10 @@
    await C().ready();
    const original=C().signOut.bind(C());
    C().signOut=async()=>{try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true});}catch{}return original();};
-   C().onChange(u=>{if(account&&u?.uid!==account&&opened)location.reload();});
-   if(C().on){account=C().user.uid;await refresh();timer=setInterval(refresh,120000);}
+   const signedIn=()=>{if(!C().on)return;const uid=C().user.uid;if(account&&uid!==account){location.reload();return;}account=uid;if(!timer)timer=setInterval(refresh,120000);refresh();};
+   C().onChange(u=>{if(account&&u?.uid!==account){location.reload();return;}signedIn();});
+   window.addEventListener("orbi-auth-ready",signedIn);
+   if(C().on)signedIn();
    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&C()?.on)refresh();});
    window.addEventListener("orbi-app-resume",()=>{if(C()?.on&&!paymentOpen)refresh();});
    if("serviceWorker" in navigator){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();if("caches" in window)for(const k of await caches.keys())if(k.startsWith("tip-"))await caches.delete(k);}

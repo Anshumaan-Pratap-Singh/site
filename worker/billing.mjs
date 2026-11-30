@@ -330,12 +330,12 @@ async function authHelper(req,p){
 export default {async fetch(req,env){
   try{
     const p=new URL(req.url).pathname;
-    if(env.STRIPE_MODE==="test" && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
+    if((env.STRIPE_MODE==="test"||env.STRIPE_MODE==="live") && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
     if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
-    if(env.PAYWALL_MODE!=="enforced")return env.ASSETS.fetch(req);
+    if(env.PAYWALL_MODE!=="enforced")deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
     if(isPage(p))return await shell(req,env);
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p))return await env.ASSETS.fetch(req);
