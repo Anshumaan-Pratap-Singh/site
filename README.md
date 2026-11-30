@@ -133,3 +133,7 @@ Main-branch APK builds now always target the production host (orbitrading.amsmzk
 ### Android wallet checkout
 
 The Android plan screen now offers a Google Pay / wallet checkout action after the same three consent checkboxes. It creates a hosted Stripe Checkout Session for the authenticated Firebase customer and the same recurring price. The native bridge opens only an HTTPS checkout.stripe.com/c/pay/ URL in the external browser; no Firebase token is transferred. Session reuse and expiry prevent parallel payable hosted and custom sessions. Stripe selects eligible wallets; Apple Pay is not supported on Android. App resume rechecks the server entitlement. Physical-device wallet authorization and recurring renewal still require testing. Card checkout remains available in-app.
+
+### Safari and iPad wallet display
+
+Apple Pay and Google Pay are requested with Stripe Express Checkout paymentMethods set to always, including Safari-based browsers. Stripe still decides device, currency and wallet eligibility. A separate hosted Stripe wallet checkout action is available on the web plan and card screens; the same server-side consent, customer and subscription checks apply. Do not claim actual wallet availability until tested on a compatible physical device.

@@ -55,13 +55,14 @@
      const notice=el("p","Read the legal policies below before subscribing. Contact support if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
      const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v2",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
      const nativeWallet=typeof window.WBAndroid?.openWalletCheckout==="function";
-     const wallet=nativeWallet?button("Google Pay / wallet checkout",async()=>{const d=await call("checkout",{...consent(),checkoutMode:"hosted"});const url=new URL(d.checkoutUrl);if(url.origin!=="https://checkout.stripe.com"||!url.pathname.startsWith("/c/pay/"))throw Error("Secure checkout unavailable.");window.WBAndroid.openWalletCheckout(url.href);},"primary","Opening secure checkout…"):null;
+     const hostedWallet=async()=>{const d=await call("checkout",{...consent(),checkoutMode:"hosted"});const url=new URL(d.checkoutUrl);if(url.origin!=="https://checkout.stripe.com"||url.username||url.password||!url.pathname.startsWith("/c/pay/"))throw Error("Secure checkout unavailable.");if(nativeWallet)window.WBAndroid.openWalletCheckout(url.href);else location.assign(url.href);};
+     const wallet=button(nativeWallet?"Google Pay / wallet checkout":"Apple Pay / Google Pay checkout",hostedWallet,nativeWallet?"primary":"secondary","Opening secure checkout…");
      const subscribe=button(nativeWallet?"Pay by card":"Subscribe",()=>showPayment(state,card,consent()),nativeWallet?"secondary":"primary","Loading secure payment…");
      subscribe.disabled=true;if(wallet)wallet.disabled=true;
      const update=()=>{const disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;subscribe.disabled=disabled;if(wallet)wallet.disabled=disabled;};
      checks.addEventListener("change",update);
      if(state.paymentFormReady===false){subscribe.disabled=true;const setup=el("p","Secure payment form is awaiting configuration.","pw-status");card.append(setup);}
-     if(wallet){actions.append(wallet,el("p","Opens Stripe in your browser. Google Pay is offered when supported; return to the app after payment.","pw-secure-note"));}actions.append(subscribe);
+     if(nativeWallet){actions.append(wallet,el("p","Opens Stripe in your browser. Google Pay is offered when supported; return to the app after payment.","pw-secure-note"),subscribe);}else{actions.append(subscribe,wallet);}
    }
    if(state?.hasCustomer)actions.append(button("Contract confirmations",()=>showConfirmations(),"secondary"));
    if(state?.hasCustomer)actions.append(button("Manage subscription",()=>redirect("portal"),state.existing?"primary":"secondary","Opening billing portal…"));
@@ -109,7 +110,7 @@
      const submit=el("button",amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
      const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming)panel(state);};
      const note=el("p","Secure payments powered by Stripe. Card details are handled by Stripe.","pw-secure-note");
-     const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay by card","pw-wallet-separator");express.hidden=true;express.append(walletMount,separator);form.append(express,mount,renewal,submit,back,note);if(window.WBAndroid?.openBillingBrowser)form.append(button("Use wallet in browser",()=>window.WBAndroid.openBillingBrowser(),"secondary"));card.append(form);
+     const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay by card","pw-wallet-separator");express.hidden=true;express.append(walletMount,separator);form.append(express,mount,renewal,submit,back,note);if(window.WBAndroid?.openBillingBrowser)form.append(button("Use wallet in browser",()=>window.WBAndroid.openBillingBrowser(),"secondary"));else form.append(button("Open Stripe wallet checkout",async()=>{if(confirming)return;confirming=true;submit.disabled=true;back.disabled=true;try{const d=await call("checkout",{...consent,checkoutMode:"hosted"});const u=new URL(d.checkoutUrl);if(u.origin!=="https://checkout.stripe.com"||u.username||u.password||!u.pathname.startsWith("/c/pay/"))throw Error("Secure checkout unavailable.");location.assign(u.href);}catch(e){confirming=false;submit.disabled=false;back.disabled=false;throw e;}},"secondary"));card.append(form);
      paymentElement=checkout.createPaymentElement({layout:"accordion"});
      paymentElement.on("ready",()=>{submit.disabled=false;});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
@@ -126,10 +127,10 @@
      form.onsubmit=e=>{e.preventDefault();return confirmPayment();};
      // Stripe decides which official wallet buttons are actually available. Never simulate wallet brands.
      if(typeof checkout.createExpressCheckoutElement==="function"&&!window.WBAndroid?.openBillingBrowser){try{
-       expressElement=checkout.createExpressCheckoutElement({buttonHeight:44,buttonTheme:{applePay:"white",googlePay:"white",paypal:"gold"},paymentMethodOrder:["apple_pay","google_pay","paypal"],paymentMethods:{applePay:"auto",googlePay:"auto",paypal:"auto",link:"never",amazonPay:"never",klarna:"never"},layout:{maxColumns:1,maxRows:3,overflow:"never"}});
+       expressElement=checkout.createExpressCheckoutElement({buttonHeight:44,paymentMethods:{applePay:"always",googlePay:"always",link:"never"},layout:{maxColumns:1,maxRows:3}});
        const visibility=e=>{express.hidden=!Object.values(e.availablePaymentMethods||{}).some(Boolean);};
        express.hidden=false;separator.hidden=true;expressElement.on("ready",e=>{visibility(e);separator.hidden=express.hidden;});expressElement.on("availablepaymentmethodschange",e=>{visibility(e);separator.hidden=express.hidden;});expressElement.on("loaderror",()=>{express.hidden=true;});expressElement.on("confirm",event=>confirmPayment(event));expressElement.mount(walletMount);
-     }catch(e){express.hidden=true;expressElement?.destroy();expressElement=null;}}
+     }catch(e){console.warn("Express checkout unavailable",e?.message||"unknown");express.hidden=true;expressElement?.destroy();expressElement=null;}}
    }catch(e){panel(state,e.message);}
  }
  function money(amount,currency){return new Intl.NumberFormat("en-GB",{style:"currency",currency:currency.toUpperCase()}).format(amount/100);}
