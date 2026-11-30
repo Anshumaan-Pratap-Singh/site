@@ -169,3 +169,5 @@ html { scrollbar-gutter: stable; }
  #root .app .firm-orbit-mark{transform:scale(.75);margin:-4px 0}
  #root .app .firm-orbit-hub{gap:3px}
 }
+
+#root .app .firm-orbit-hub{top:var(--firm-hub-y,50%)}
