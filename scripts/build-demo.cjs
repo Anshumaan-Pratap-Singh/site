@@ -36,7 +36,7 @@ module.exports=function buildDemo(root,out,html){
  const dir=path.join(out,"demo");fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,"games.js"),runtime);
  execFileSync(process.execPath,["--check",path.join(dir,"games.js")]);
- fs.copyFileSync(path.join(root,"dice3d.js"),path.join(dir,"dice3d.js"));
+ fs.writeFileSync(path.join(dir,"dice3d.js"),require("./optimise-dice.cjs")(fs.readFileSync(path.join(root,"dice3d.js"),"utf8")));
  const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>'<link rel="stylesheet" href="/'+m[1]+'">').join("\n");
  const demoHtml=fs.readFileSync(path.join(root,"demo/index.html"),"utf8").replace("<!-- APP_STYLES -->",links);
  fs.writeFileSync(path.join(dir,"index.html"),demoHtml);
