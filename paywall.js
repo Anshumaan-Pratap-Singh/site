@@ -126,7 +126,7 @@
      if(typeof checkout.createExpressCheckoutElement==="function"&&!window.WBAndroid?.openBillingBrowser){try{
        expressElement=checkout.createExpressCheckoutElement({buttonHeight:44,buttonTheme:{applePay:"white",googlePay:"white",paypal:"gold"},paymentMethodOrder:["apple_pay","google_pay","paypal"],paymentMethods:{applePay:"auto",googlePay:"auto",paypal:"auto",link:"never",amazonPay:"never",klarna:"never"},layout:{maxColumns:1,maxRows:3,overflow:"never"}});
        const visibility=e=>{express.hidden=!Object.values(e.availablePaymentMethods||{}).some(Boolean);};
-       expressElement.on("ready",visibility);expressElement.on("availablepaymentmethodschange",visibility);expressElement.on("loaderror",()=>{express.hidden=true;});expressElement.on("confirm",event=>confirmPayment(event));expressElement.mount(walletMount);
+       express.hidden=false;separator.hidden=true;expressElement.on("ready",e=>{visibility(e);separator.hidden=express.hidden;});expressElement.on("availablepaymentmethodschange",e=>{visibility(e);separator.hidden=express.hidden;});expressElement.on("loaderror",()=>{express.hidden=true;});expressElement.on("confirm",event=>confirmPayment(event));expressElement.mount(walletMount);
      }catch(e){express.hidden=true;expressElement?.destroy();expressElement=null;}}
    }catch(e){panel(state,e.message);}
  }
