@@ -4,13 +4,127 @@ const links=[...rail.querySelectorAll(".tab")];
 for(const link of links){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");paintSharedIcon(icon,link.dataset.orbIcon);link.prepend(icon);}
 const halo=document.createElement("span");halo.className="orb-nav-halo";halo.setAttribute("aria-hidden","true");rail.append(halo);
 navMotionStates.set(rail,{halo,active:null,x:0,y:0,animation:null});
-const demoPage=document.body.classList.contains("orbi-game-demo");
 const demoLink=links.find(a=>/\/demo(?:\/index\.html|\/)?$/.test(new URL(a.href).pathname));
-function select(link){for(const a of links){a.classList.toggle("on",a===link);if(a===link)a.setAttribute("aria-current",demoPage?"page":"location");else a.removeAttribute("aria-current");}animateNavigation(rail);}
-const sections=links.filter(a=>a.getAttribute("href").startsWith("#")).map(a=>({a,el:document.getElementById(a.hash.slice(1))})).filter(x=>x.el);
-let pending=false;
-function update(){pending=false;if(demoPage){select(demoLink);return}let selected=links[0];for(const {a,el} of sections){if(el.getBoundingClientRect().top<=innerHeight*.38)selected=a;}if(innerHeight+window.scrollY>=document.documentElement.scrollHeight-3&&sections.length)selected=sections.at(-1).a;select(selected);}
+const landingURL=new URL("../landing/",demoLink.href);
+const sectionNames=new Map(links.filter(a=>a!==demoLink).map(a=>[a,new URL(a.href).hash]));
+const kind=u=>/\/(?:assets\/)?demo(?:\/index\.html|\/)?$/.test(u.pathname)?"demo":((u.pathname==="/"&&!u.search)||/\/(?:assets\/)?landing(?:\/index\.html|\/)?$/.test(u.pathname))?"landing":null;
+let current=document.body.classList.contains("orbi-game-demo")?"demo":"landing";
+let switching=false,serial=0,pending=false;
+const parts=doc=>[...doc.body.children].filter(el=>/^(HEADER|MAIN|FOOTER)$/.test(el.tagName));
+const styles=doc=>[...doc.head.querySelectorAll('link[rel="stylesheet"]')];
+const pageCache=new Map();
+const initial={title:document.title,bodyClass:document.body.className,parts:parts(document),styles:styles(document).map(el=>({el,media:el.media}))};
+pageCache.set(current,Promise.resolve(initial));
+function select(link){
+ if(!link)return;
+ for(const a of links){a.classList.toggle("on",a===link);if(a===link)a.setAttribute("aria-current",a===demoLink?"page":"location");else a.removeAttribute("aria-current");}
+ animateNavigation(rail);
+}
+function sections(){return [...sectionNames].map(([a,hash])=>({a,el:document.getElementById(hash.slice(1))})).filter(x=>x.el)}
+function update(){
+ pending=false;if(switching)return;
+ if(current==="demo"){select(demoLink);return}
+ let selected=links[0];const list=sections();
+ for(const {a,el} of list)if(el.getBoundingClientRect().top<=innerHeight*.38)selected=a;
+ if(innerHeight+window.scrollY>=document.documentElement.scrollHeight-3&&list.length)selected=list.at(-1).a;
+ select(selected);
+}
 function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
-for(const a of links)a.addEventListener("click",e=>{if(demoPage&&a===demoLink){e.preventDefault();select(a);return}select(a)});
+function loadScript(url){return new Promise((resolve,reject)=>{const el=document.createElement("script");el.src=url;el.onload=resolve;el.onerror=()=>{el.remove();reject(Error("Cannot load public demo script"))};document.head.append(el)})}
+let demoReady=null;
+function prepareDemo(){
+ if(window.OrbiDemo)return Promise.resolve();
+ if(!demoReady)demoReady=loadScript(new URL("dice3d.js",demoLink.href).href).then(()=>loadScript(new URL("games.js",demoLink.href).href)).then(()=>{if(!window.OrbiDemo)throw Error("Demo runtime missing")}).catch(e=>{demoReady=null;throw e});
+ return demoReady;
+}
+function preparePage(type,url){
+ if(pageCache.has(type))return pageCache.get(type);
+ const added=[];
+ const promise=(async()=>{
+  const source=new URL(url.href);source.hash="";
+  const res=await fetch(source,{credentials:"same-origin"});if(!res.ok)throw Error("Public page unavailable");
+  const doc=new DOMParser().parseFromString(await res.text(),"text/html");
+  if(!doc.body.classList.contains("orbi-public")||!doc.querySelector(".landing-orbit"))throw Error("Unexpected public document");
+  const nodes=parts(doc).map(el=>document.importNode(el,true));
+  if(!nodes.some(el=>el.matches(type==="demo"?"#demo-root":".landing-main")))throw Error("Public view missing");
+  const base=doc.querySelector("base[href]")?new URL(doc.querySelector("base[href]").getAttribute("href"),source):source;
+  const waits=[];
+  for(const original of styles(doc)){
+   const href=new URL(original.getAttribute("href"),base);
+   // External web fonts must never block a public route transition.
+   if(href.origin!==location.origin||/^\/https?:\/\//.test(href.pathname))continue;
+   const el=document.importNode(original,true),media=el.media;
+   el.href=href.href;el.media="not all";
+   waits.push(new Promise((resolve,reject)=>{el.onload=resolve;el.onerror=()=>reject(Error("Public stylesheet unavailable"));document.head.append(el)}));
+   added.push({el,media});
+  }
+  await Promise.all(waits);
+  if(type==="demo")await prepareDemo();
+  return {title:doc.title,bodyClass:doc.body.className,parts:nodes,styles:added};
+ })().catch(e=>{for(const {el} of added)el.remove();pageCache.delete(type);throw e});
+ pageCache.set(type,promise);return promise;
+}
+let activePage=initial;
+function setLinks(){
+ for(const [a,hash] of sectionNames)a.setAttribute("href",current==="landing"?hash:landingURL.href+hash);
+}
+function enter(page){
+ if(reduced())return;
+ // Same whole-view entrance as Trading Questions / Coding Bank.
+ for(const el of page.parts)if(el.animate)el.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)"});
+}
+function scrollToSection(url){
+ const target=current==="landing"&&url.hash?document.getElementById(url.hash.slice(1)):null;
+ if(target)target.scrollIntoView({behavior:"instant",block:"start"});else window.scrollTo({top:0,behavior:"instant"});
+}
+async function navigate(url,push=true,selected=null){
+ const type=kind(url);if(!type)return;
+ if(type===current){if(switching){serial++;switching=false;queue()}return}
+ const token=++serial;switching=true;
+ select(selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]));
+ try{
+  const page=await preparePage(type,url);
+  if(type==="demo")await prepareDemo();
+  if(token!==serial)return;
+  if(current==="demo")window.OrbiDemo?.unmount();
+  for(const el of activePage.parts)el.remove();
+  for(const {el} of activePage.styles)el.media="not all";
+  for(const {el,media} of page.styles)el.media=media;
+  document.body.className=page.bodyClass;document.body.setAttribute("data-orbi-shared-shell","");
+  document.title=page.title;
+  for(const el of page.parts){if(el.tagName==="HEADER")rail.before(el);else document.body.append(el)}
+  current=type;activePage=page;setLinks();
+  if(push)history.pushState(null,"",url.href);
+  if(current==="demo")window.OrbiDemo.mount();
+  else {const theme=document.getElementById("theme");if(theme&&!theme.firstChild)theme.append(window.OrbiTheme.button())}
+  scrollToSection(url);enter(page);switching=false;queue();
+ }catch(e){
+  if(token!==serial)return;
+  switching=false;
+  // Keep direct URLs as the reliable fallback if assets or fetch are unavailable.
+  if(push)location.assign(url.href);else location.reload();
+ }
+}
+for(const a of links)a.addEventListener("click",e=>{
+ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ if(current==="demo"&&a===demoLink){e.preventDefault();select(a);return}
+ select(a);
+});
+document.addEventListener("click",e=>{
+ if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;
+ const a=e.target.closest?.("a[href]");if(!a||a.hasAttribute("download")||(a.target&&a.target!=="_self"))return;
+ const url=new URL(a.href,location.href),type=kind(url);
+ if(url.origin!==location.origin||!type)return;
+ if(type===current){if(switching){serial++;switching=false;queue()}return}
+ e.preventDefault();navigate(url,true,links.includes(a)?a:null);
+},true);
+window.addEventListener("popstate",()=>{const url=new URL(location.href);if(kind(url)&&kind(url)!==current)navigate(url,false);else{if(switching){serial++;switching=false}queue()}});
 window.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",queue,{passive:true});window.addEventListener("hashchange",queue);
-queue();
+function warm(){
+ if(navigator.connection?.saveData)return;
+ const type=current==="landing"?"demo":"landing";
+ const url=type==="demo"?new URL(demoLink.href):landingURL;
+ preparePage(type,url).catch(()=>{});
+}
+if("requestIdleCallback" in window)requestIdleCallback(warm,{timeout:1500});else setTimeout(warm,500);
+setLinks();queue();
