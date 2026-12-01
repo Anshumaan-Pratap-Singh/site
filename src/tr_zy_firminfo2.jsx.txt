@@ -195,12 +195,12 @@
       topics: [{ name: "Options market making", links: [L("options1", "Calls and puts"), T("options", "Options drills")] }, why("CTC")],
       sources: [S("CTC: Quant Trading Internship – Summer 2027", "https://job-boards.greenhouse.io/chicagotradingcampus/jobs/4718710005")] },
 
-    gresearch: { checked: "24 Nov 2026",
+    gresearch: { checked: "1 Dec 2026",
       programmes: [
         { id: "qr27", name: "Quant Research Internship 2027 (London)", who: "Students with a strong maths background", when: "10 weeks, 21 June – 27 August 2027, central London",
           apply: "Apply for one internship only; G-Research considers you across its research roles. Top performers are considered for full-time roles.", url: "https://www.brightnetwork.co.uk/graduate-jobs/g-research/quant-research-internship-2027" },
         { id: "sqf27", name: "Spring into Quant Finance 2027", who: "Quantitative students graduating in 2028 (bachelor's) or 2029 (master's or PhD). A first-year on a four-year MMath may qualify; a three-year BSc first-year does not.", when: "Week-long residential, 4 – 9 April 2027, French Riviera",
-          apply: "Applications are open now and close 30 Nov 2026.", url: "https://www.gresearch.com/spring-into-quant-finance", deadlines: [{ l: "Applications", at: "2026-11-30T23:59:00+00:00" }] },
+          apply: "Closed: the deadline was 30 Nov 2026.", url: "https://www.gresearch.com/spring-into-quant-finance", },
       ],
       stages: [
         { name: "Online assessment", detail: "A timed maths, statistics and probability test.", links: [...PROB, T("numreason", "Numerical Reasoning")] },
@@ -412,8 +412,8 @@
       topics: [{ name: "Market making and order books", links: [T("orderbook", "Orderbooks"), ...MM] }, why("Wintermute")],
       sources: [S("Wintermute: careers", "https://jobs.lever.co/wintermute-trading"), S("Wintermute: Algorithmic Trading Internship", "https://builtin.com/job/algorithmic-trading-internship-summer-2026/7057410")] },
 
-    keyrock: { checked: "28 Nov 2026",
-      programmes: [{ id: "car", name: "Internships and graduate roles", who: "See current postings", when: "Varies", apply: "No 2027 student programme found when checked; watch Keyrock's careers page.", url: "https://keyrock.com/careers/" }, { id: "qai27", name: "Quantitative Analyst Intern: Digital Assets Market Making (Brussels)", who: "Students with strong maths and coding", when: "About 6 months from 1 Mar 2027; paid, with accommodation. London possible after 1–2 months in Brussels.", apply: "Closes 30 Nov 2026 (date from a job aggregator, not Keyrock's own page).", url: "https://builtinlondon.uk/job/quantitative-analyst-intern-digital-assets-market-making-hft/11942415", deadlines: [{ l: "Applications", at: "2026-11-30T23:59:00+00:00" }] }],
+    keyrock: { checked: "1 Dec 2026",
+      programmes: [{ id: "car", name: "Internships and graduate roles", who: "See current postings", when: "Varies", apply: "No 2027 student programme found when checked; watch Keyrock's careers page.", url: "https://keyrock.com/careers/" }, { id: "qai27", name: "Quantitative Analyst Intern: Digital Assets Market Making (Brussels)", who: "Students with strong maths and coding", when: "About 6 months from 1 Mar 2027; paid, with accommodation. London possible after 1–2 months in Brussels.", apply: "Closed: the deadline was 30 Nov 2026 (date from a job aggregator, not Keyrock's own page).", url: "https://builtinlondon.uk/job/quantitative-analyst-intern-digital-assets-market-making-hft/11942415" }],
       stages: [{ name: "Interviews", detail: "Expect market-making, crypto and coding questions.", links: [...MM, CODE] }],
       topics: [{ name: "Crypto market making", links: MM }],
       sources: [S("Keyrock: careers", "https://keyrock.com/careers/")] },
