@@ -79,3 +79,42 @@ test("Futures leverage answers accept the displayed multiplication suffix",()=>{
  const q=d.spec.gen(rng,{topics:"trading"},0,[]);
  assert.equal(q.kind,"leverage");assert.equal(q.check(q.answer),true);assert.equal(q.check(q.answer.replace("×","x")),true);assert.equal(q.check(q.answer.replace("×","")),true);assert.equal(q.check("1×"),false);
 });
+
+test("seeded trainer generator audit: valid questions and unique correct choices across 25 drill trainers",()=>{
+ const region=out.slice(out.indexOf("var TIP_DRILL ="),out.indexOf("var TIP_READY ="));
+ const TH=(type,props,...children)=>({type,props,children}),TIP={TH,TF:"fragment",R:{memo:x=>x},FT:x=>x};
+ const K=new Proxy({money:(v,d)=>"$"+v.toFixed(d||0),signed:(v,d)=>v.toFixed(d||0),pct:v=>Math.round(v*100)+"%",rankName:v=>String(v),SUITS:["♠","♥","♦","♣"]},{get:(o,k)=>o[k]??(()=>null)});
+ const rng=new Function(raw.slice(raw.indexOf("function jt("),raw.indexOf("function xl("))+"return jt")();
+ const yv=new Function(raw.slice(raw.indexOf("function yv("),raw.indexOf("function m5("))+"return yv")();
+ const D=new Function("TIP","TIP_KIT","yv",region.slice(0,region.indexOf("var TIP_G2 ="))+"return TIP_DRILL")(TIP,K,yv);
+ const ids=["codematch","conflict","cube","frac","futures","inductive","options","pattern","pincode","pred","prob","scale","seq","signal","target","taskswitch","bto","likelihood","intervals","orderbook","shapeshift","lengths","change","numreason","diagram"];
+ const defs=new Map(),blocks=new Set();
+ const math=Object.create(Math);math.random=rng(2231);
+ for(const id of ids){
+  const match=[...region.matchAll(new RegExp('TIP_TRAINERS\\.register\\((?:trainer|course)\\(\\{[\\s\\S]{0,120}?id:\\s*"'+id+'"','g'))].at(-1);
+  assert.ok(match,id+" registration");
+  const a=region.lastIndexOf("(function() {",match.index),b=region.indexOf("})();",match.index)+5;
+  if(blocks.has(a))continue;blocks.add(a);
+  new Function("TIP","TIP_KIT","TIP_DRILL","TIP_TRAINERS","TIP_MM","Rt","jt","yv","Math","window",region.slice(a,b))(TIP,K,D,{register:x=>defs.set(x.id,x)},{Game:TH},TH,rng,yv,math,{});
+ }
+ let tested=0;
+ for(const id of ids){
+  const d=defs.get(id);assert.ok(d?.spec?.gen,id);
+  for(const [preset,settings] of Object.entries(d.presets)){
+   const r=rng(7123),hist=[];
+   for(let i=0;i<30;i++){
+    const q=d.spec.gen(r,settings,i,hist),label=id+"/"+preset+"/"+i+": "+q?.text;
+    assert.ok(q&&typeof q.check==="function",label);
+    if(q.input==="choice"){
+     assert.equal(q.choices.filter(c=>q.check(c.value)).length,1,label);
+     if(id==="prob")assert.equal(q.choices.length,5,label);
+    }else if(q.input==="num"){
+     const candidates=String(q.answer).split(" ≈ ");
+     assert.ok(candidates.some(v=>q.check(v)),label+" (displayed "+q.answer+")");
+    }else if(id==="target")assert.ok(q.check(q.answer.split(" = ")[0]),label);
+    hist.push({ok:i%2===0,kind:q.kind,text:q.text,answer:q.answer});tested++;
+   }
+  }
+ }
+ assert.equal(tested,2250);
+});

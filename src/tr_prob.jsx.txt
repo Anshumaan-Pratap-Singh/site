@@ -133,8 +133,20 @@
       if (isF) { const [n, d] = q.a.s.split("/").map(Number); const c = rr.pick([[n + 1, d], [n - 1, d], [n, d - 1], [n, d + 1], [n * 2, d], [d - n, d], [n, d * 2]]); return c[0] > 0 && c[1] > 0 && c[0] / c[1] <= (ans > 1 ? 100 : 1) ? c[0] / c[1] : null; }
       return Math.round((ans + rr.pick([-1, 1]) * ans * rr.pick([0.1, 0.2, 0.33, 0.5])) * 1000) / 1000;
     });
+    // Small denominators can exhaust the plausible error set. Fill to five
+    // with unique, valid numeric alternatives instead of showing fewer choices.
+    const unique=[ans];
+    const add=v=>{if(Number.isFinite(v)&&!unique.some(x=>Math.abs(x-v)<1e-12))unique.push(v);};
+    opts.forEach(add);
+    if(ans>=0&&ans<=1){
+      for(const v of [1/2,1/3,2/3,1/4,3/4,1/5,4/5,0,1]){if(unique.length>=5)break;add(v);}
+    }else{
+      const step=Math.max(.001,Math.abs(ans)*.15);
+      for(let i=1;unique.length<5&&i<=8;i++)add(Math.round((ans+(i%2?1:-1)*Math.ceil(i/2)*step)*1000)/1000);
+    }
+    const five=r.shuffle(unique.slice(0,5));
     const lab = v => { if (Math.abs(v - ans) < 1e-12) return q.a.s; if (isF) { for (let d = 1; d <= 2600; d++) { const n = Math.round(v * d); if (Math.abs(n / d - v) < 1e-12) return frac(n, d); } } return String(v); };
-    return { ...base, input: "choice", cols: 5, choices: opts.map(v => ({ value: v, label: lab(v), node: isF ? <TIP.Tex t={lab(v).replace(/^(\d+)\/(\d+)$/, "\\frac{$1}{$2}")} /> : <span>{lab(v)}</span> })), check: v => Math.abs(v - ans) < 1e-12 };
+    return { ...base, input: "choice", cols: 5, choices: five.map(v => ({ value: v, label: lab(v), node: isF ? <TIP.Tex t={lab(v).replace(/^(\d+)\/(\d+)$/, "\\frac{$1}{$2}")} /> : <span>{lab(v)}</span> })), check: v => Math.abs(v - ans) < 1e-12 };
   }
 
   TIP_TRAINERS.register(trainer({
