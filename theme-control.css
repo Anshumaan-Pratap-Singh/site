@@ -34,3 +34,5 @@ html[data-orbi-route-fallback][data-orbi-route-leaving] body.orbi-public,html[da
  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation-duration:0s!important}
  html[data-orbi-route-fallback] body.orbi-public,html[data-orbi-route-fallback] .au .au-main,html[data-orbi-route-fallback][data-orbi-route-leaving] body.orbi-public,html[data-orbi-route-fallback][data-orbi-route-leaving] .au{animation:none!important}
 }
+
+.orbi-theme-control .theme-opt{line-height:1.3;padding-block:8px;align-items:center}.orbi-theme-control .theme-opt>svg{display:block;align-self:center}.orbi-theme-control .theme-opt span{line-height:1.3}

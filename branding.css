@@ -26,13 +26,13 @@
 
 /* Shared optical alignment: compact controls only. Preserve intentional
    multi-line cards, equations, game artwork and orbital positioning. */
-:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-key-i,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close){
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close){
  align-items:center;box-sizing:border-box;line-height:1.3;
 }
-:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-key-i,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.pw-button,.pw-billing-button,.pw-billing-close){
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.pw-button,.pw-billing-button,.pw-billing-close){
  display:inline-flex;justify-content:center;text-align:center;
 }
-:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-key-i,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close) > :is(svg,img){
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing-dialog) :is(.btn,.start,.theme-btn,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close) > :is(svg,img){
  flex-shrink:0;align-self:center;vertical-align:middle;display:block;
 }
 :is(#root .app,#demo-root) :is(.btn.icon,.theme-btn:not(:first-child),.mt-key){
@@ -88,3 +88,9 @@ html .au .au-sso{justify-content:flex-start!important;text-align:left!important;
 .pw-billing-dialog .pw-billing-close{display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1}
 .pw-billing-dialog .pw-billing-button,.pw-screen .pw-button{display:inline-flex;align-items:center;justify-content:center;line-height:1.3}
 .orbi-public :is(.site-header,.site-footer,.legal-nav) a:has(>svg){display:inline-flex;align-items:center}
+
+/* All secondary navigation controls match the original Lessons breadcrumb. */
+#root .app :is(.orb-question-back,.orb-back,.orbi-back,.tm-titlebar>.ghost.sm,.orb-coding-detail>.row>.btn.sm,.orb-qcrumb>.orb-qcrumb-current.ghost){display:inline-flex!important;align-items:center;justify-content:center;gap:7px;padding:5px 10px!important;min-height:0;height:auto;width:auto;line-height:1.2;font-size:13px;font-weight:500;border:1px solid var(--line);border-radius:999px!important;background:var(--surface);color:var(--text);white-space:nowrap;box-sizing:border-box;box-shadow:none}
+#root .app :is(.orb-question-back,.orb-back,.orbi-back,.tm-titlebar>.ghost.sm,.orb-coding-detail>.row>.btn.sm,.orb-lesson-back)>svg{width:16px;height:16px;flex:none;display:block;align-self:center}
+#root .app :is(.orb-question-back,.orb-back,.orbi-back,.tm-titlebar>.ghost.sm,.orb-coding-detail>.row>.btn.sm):hover{background:var(--surface-2)}
+.au .au-sso{justify-content:flex-start;text-align:left}.au .au-coming{margin-left:auto}.au .au-back.orbi-back{line-height:1.2;justify-content:center}.pw-billing-dialog :is(.pw-billing-button,.pw-billing-close){display:inline-flex;align-items:center;justify-content:center;line-height:1.2}.pw-billing-dialog .pw-billing-close{padding:0}.pw-billing-dialog .pw-billing-button{padding-block:10px}

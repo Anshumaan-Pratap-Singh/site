@@ -170,7 +170,7 @@
   }
   function draw() {
     hideLoading();
-    if (!root) { root = H("div", { class: "au" }); root.append(H("div", { class: "au-bg", "aria-hidden": "true" })); root.firstChild.innerHTML = backdrop(); root.append(H("a",{class:"au-back",href:publicBackURL(),"aria-label":"Back"},html('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>'),H("span",null,"Back"))); root.append(H("main", { class: "au-main" })); doc.body.append(root); }
+    if (!root) { root = H("div", { class: "au" }); root.append(H("div", { class: "au-bg", "aria-hidden": "true" })); root.firstChild.innerHTML = backdrop(); root.append(H("a",{class:"au-back orbi-back",href:publicBackURL(),"aria-label":"Back"},html('<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>'),H("span",null,"Back"))); root.append(H("main", { class: "au-main" })); doc.body.append(root); }
     const focus = doc.activeElement && root.contains(doc.activeElement) ? [...root.querySelectorAll("input")].indexOf(doc.activeElement) : -1;
     const card = H("div", { class: "au-card" + (mode === "create" ? " au-compact" : "") },
       brand(), body());

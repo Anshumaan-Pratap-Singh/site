@@ -57,9 +57,37 @@ function clearLegacyDashboardFit(view){for(const key of ['--orb-dashboard-fit','
 // Gate the first visible frame on a settled layout. A fresh hero is initially
 // hidden by CSS, so neither the full-size frame nor the intermediate grid is painted.
 let presentedHero=null,readyFrame=0;
+// Measure an inert Trading Questions layout using its actual shared CSS, not a separate size table.
+let hubGeometryKey="",hubGeometry=null;
+function alignDashboardCore(){
+ const app=document.querySelector("#root .app"),view=app?.querySelector(":scope > .view:has(>.hero)"),grid=view?.querySelector(".hero .grid4");
+ if(!grid||!view)return;
+ const ar=app.getBoundingClientRect(),vr=view.getBoundingClientRect(),cs=getComputedStyle(app),track=app.querySelector(".top .tabs");
+ const contentWidth=app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
+ const key=[innerWidth,innerHeight,contentWidth,vr.top,vr.height,ar.left,cs.paddingLeft,cs.paddingRight,track?.getBoundingClientRect().width].join("|");
+ if(key!==hubGeometryKey){
+  const probe=document.createElement("div");probe.className="view orb-lessons-home orb-trading-home orb-trading-view";probe.setAttribute("aria-hidden","true");probe.inert=true;
+  probe.innerHTML='<div class="orb-lessons-tools"></div><div class="orb-lesson-orbit"><div class="orb-lesson-hub"></div><div class="orb-lesson-topics"></div></div>';
+  const width=Math.min(contentWidth,innerWidth>=1000?1140:contentWidth),left=ar.left+parseFloat(cs.paddingLeft)+(contentWidth-width)/2;
+  probe.style.cssText="position:fixed!important;visibility:hidden!important;pointer-events:none!important;left:"+left+"px!important;top:"+vr.top+"px!important;width:"+width+"px!important;height:"+vr.height+"px!important;max-height:none!important;min-height:0!important;flex:none!important;margin:0!important;transform:none!important;scale:1!important;";
+  if(innerWidth>=1000&&track){const tr=track.getBoundingClientRect(),label=innerWidth<=1220?75:Math.max(74,Math.min(innerWidth*.08,112)),right=Math.max(0,...[...track.querySelectorAll(".tab")].map(b=>b.getBoundingClientRect().right+label+24));probe.style.setProperty("--orb-library-inset",Math.max(0,Math.ceil(Math.max(right,tr.left+tr.width*.72)-left+16))+"px")}
+  // Attach outside React's view but within the same styled app; remove before paint.
+  app.append(probe);const h=probe.querySelector(".orb-lesson-hub").getBoundingClientRect();probe.remove();
+  hubGeometry={x:h.x+h.width/2,y:h.y+h.height/2,d:h.width};hubGeometryKey=key;
+ }
+ if(!hubGeometry?.d)return;
+ const set=(name,value)=>{if(grid.style.getPropertyValue(name)!==value)grid.style.setProperty(name,value)};
+ set("--orbi-reference-core",hubGeometry.d+"px");
+ const g=grid.getBoundingClientRect(),oldX=parseFloat(grid.style.getPropertyValue("--orbi-core-shift-x"))||0,oldY=parseFloat(grid.style.getPropertyValue("--orbi-core-shift-y"))||0;
+ const x=hubGeometry.x-(g.x+g.width/2-oldX),y=hubGeometry.y-(g.y+g.height/2-oldY)+view.scrollTop;
+ set("--orbi-core-shift-x",x.toFixed(2)+"px");set("--orbi-core-shift-y",y.toFixed(2)+"px");
+ view.querySelector(":scope > .hero")?.style.setProperty("--orbi-core-shift-y",y.toFixed(2)+"px");
+}
+window.addEventListener("resize",()=>requestAnimationFrame(alignDashboardCore),{passive:true});
 function prepareDashboard(){
  const view=document.querySelector('#root .app>.view:has(>.hero)');
  const hero=view?.querySelector(':scope > .hero');
+ if(hero)alignDashboardCore();
  if(hero===presentedHero)return;
  if(readyFrame){cancelAnimationFrame(readyFrame);readyFrame=0}
  if(presentedHero)presentedHero.removeAttribute('data-orb-ready');
@@ -418,7 +446,7 @@ function sync(){
  grid=next;onscreen=true;focused=false;
  track=document.createElement("div");track.className="dash-orbit-track";track.setAttribute("aria-hidden","true");
  grid.append(track);grid.setAttribute("data-dashboard-3d","");
- observer.observe(grid);intersection.observe(grid);measure();
+ observer.observe(grid);const core=grid.querySelector(':scope > .stat');if(core)observer.observe(core);intersection.observe(grid);measure();
 }
 new MutationObserver(records=>{if(grid&&!grid.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(".app,.view,.hero,.grid4,.stat")||n.querySelector(".hero .grid4")))))sync()}).observe(root,{childList:true,subtree:true});
 media.addEventListener?.("change",()=>{detach();sync()});

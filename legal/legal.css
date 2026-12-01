@@ -22,3 +22,5 @@ body.legal-page.orbi-public{display:flex;flex-direction:column;min-height:100dvh
 .legal-page .site-footer nav a{color:var(--text-2);text-decoration:none}
 .legal-page .site-footer nav a:hover{text-decoration:underline}
 @media(max-width:650px){.legal-page .site-header{height:64px;min-height:64px}.legal-page .legal-wrap{padding-inline:14px}}
+
+.legal-page .legal-back.orbi-back{display:inline-flex;justify-self:start;align-items:center;justify-content:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:500;line-height:1.2;text-decoration:none;width:max-content;max-width:100%;box-sizing:border-box}.legal-page .legal-back.orbi-back:hover{background:var(--surface-2);text-decoration:none}.legal-back.orbi-back svg{width:16px;height:16px;flex:none;display:block}.legal-page .site-header :is(a,button),.legal-page .legal-nav a{align-items:center;line-height:1.3}

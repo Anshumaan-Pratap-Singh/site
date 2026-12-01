@@ -55,6 +55,11 @@ const assert=require("node:assert/strict");
        assert.ok(bottom.remaining<=2 && bottom.gap!==null && bottom.gap>=5,label+" bottom card hidden "+JSON.stringify(bottom));
      }
    }
+   await nav("Trading Questions").click();await p.locator(".orb-lesson-hub").waitFor();await p.waitForTimeout(700);
+   const trading=await p.locator(".orb-lesson-hub").boundingBox();
+   await nav("Dashboard").click();await p.locator(".hero .grid4>.stat").first().waitFor();await p.waitForTimeout(700);
+   const core=await p.locator(".hero .grid4>.stat").first().boundingBox();
+   assert.ok(trading&&core&&["x","y","width","height"].every(k=>Math.abs(trading[k]-core[k])<=3),"Dashboard/Trading hub mismatch "+width+" "+JSON.stringify({trading,core}));
    // Explicit first-click regression on both practice categories.
    for(const [label,key,group,id] of [["Trainers","trainers","mental","mmt"],["Market Games","games","make","trading"]]){
      await nav(label).click();
