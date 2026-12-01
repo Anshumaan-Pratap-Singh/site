@@ -28,11 +28,16 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
   const app = initializeApp(CONFIG);
   const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence], popupRedirectResolver: browserPopupRedirectResolver });
   const fs = getFirestore(app);
-  let user = null, known = false;
+  let user = null, known = false, signingOut = false, generation = 0;
   const waiters = [], listeners = new Set();
   const usable = u => !!u && (u.emailVerified || !u.providerData.some(p => p.providerId === "password"));
   getRedirectResult(auth).catch(e => { window.__orbiRedirectError = e?.code || "auth/redirect-failed"; });
   onAuthStateChanged(auth, u => {
+    if ((user?.uid || null) !== (u?.uid || null)) {
+      generation++;
+      for (const key of Object.keys(seen)) delete seen[key];
+      clearTimeout(timer); timer = null;
+    }
     user = u || null; known = true;
     waiters.splice(0).forEach(f => f());
     listeners.forEach(f => { try { f(user); } catch (e) {} });
@@ -42,43 +47,59 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
 
   /* ---------- the database adapter app.js uses ---------- */
   const seen = {};                                             /* last ts this device read or wrote, per document */
-  const ref = name => doc(fs, "users", user.uid, "docs", name);
+  const scope = () => ({ uid: user?.uid, generation });
+  const current = owner => !signingOut && usable(user) && !!owner.uid && owner.uid === user.uid && owner.generation === generation;
+  const assertCurrent = owner => { if (!current(owner)) throw Error("Account changed during sync"); };
+  const ref = (owner, name) => { assertCurrent(owner); return doc(fs, "users", owner.uid, "docs", name); };
   const merge = (mine, theirs) => (window.__tipMerge ? window.__tipMerge(mine, theirs) : mine);
-  async function write(name, data) {
-    if (name !== "progress") { const ts = Date.now(); await setDoc(ref(name), { json: JSON.stringify(data), ts }); seen[name] = ts; return; }
-    /* progress: if another device saved since this one last looked, merge its copy in instead of overwriting it */
-    await runTransaction(fs, async tx => {
-      const s = await tx.get(ref(name));
+  async function write(owner, name, data) {
+    const target = ref(owner, name);
+    if (name !== "progress") {
+      const ts = Date.now(); await setDoc(target, {json: JSON.stringify(data), ts});
+      if (current(owner)) seen[name] = ts;
+      return;
+    }
+    const committed = await runTransaction(fs, async tx => {
+      assertCurrent(owner);
+      const s = await tx.get(target);
+      assertCurrent(owner);
       let out = data;
       if (s.exists() && (s.data().ts || 0) > (seen[name] || 0)) out = merge(data, JSON.parse(s.data().json));
-      const ts = Date.now();
-      tx.set(ref(name), { json: JSON.stringify(out), ts });
-      seen[name] = ts;
+      const ts = Math.max(Date.now(), (s.exists() ? Number(s.data().ts) || 0 : 0) + 1);
+      tx.set(target, {json: JSON.stringify(out), ts});
+      return ts;
     });
+    if (current(owner)) seen[name] = Math.max(seen[name] || 0, committed);
   }
-  const db = {
+  const database = owner => ({
     doc(path) {
       const name = String(path).split("/").pop();
       return {
         async get() {
-          const s = await getDoc(ref(name));
-          if (s.exists()) seen[name] = s.data().ts || 0;
-          return { exists: s.exists(), data: () => (s.exists() ? JSON.parse(s.data().json) : null) };
+          const s = await getDoc(ref(owner, name));
+          assertCurrent(owner);
+          if (s.exists()) seen[name] = Math.max(seen[name] || 0, s.data().ts || 0);
+          return {exists:s.exists(), data:() => (s.exists() ? JSON.parse(s.data().json) : null)};
         },
-        set: d => write(name, d),
-        delete: () => deleteDoc(ref(name))
+        set: d => write(owner, name, d),
+        delete: () => deleteDoc(ref(owner, name))
       };
     }
-  };
+  });
 
   /* back online or back in the app: send this device's latest progress (merged with the account's copy) */
   let busy = false;
   async function resync() {
-    if (busy || !usable(user) || navigator.onLine === false) return;
+    const owner = scope();
+    if (busy || !current(owner) || navigator.onLine === false) return;
     busy = true;
-    try { const v = localStorage.getItem(LOCAL + "progress"); if (v) await write("progress", JSON.parse(v)); } catch (e) {}
-    try { await pushSmall(); } catch (e) {}
-    busy = false;
+    try {
+      try { const v = localStorage.getItem(LOCAL + "progress"); if (v) await write(owner, "progress", JSON.parse(v)); } catch (e) {}
+      try { await pushSmall(owner); } catch (e) {}
+    } finally {
+      busy = false;
+      if (!current(owner) && current(scope())) void resync();
+    }
   }
   window.addEventListener("online", resync);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") resync(); });
@@ -91,7 +112,8 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     rawSet.call(this, k, v);
     if (this === window.localStorage && SMALL.test(k) && usable(user)) {
       stamps[k] = Date.now(); rawSet.call(localStorage, "tip-cloud-stamps", JSON.stringify(stamps));
-      clearTimeout(timer); timer = setTimeout(() => pushSmall().catch(() => {}), 1500);
+      const owner = scope();
+      clearTimeout(timer); timer = setTimeout(() => pushSmall(owner).catch(() => {}), 1500);
     }
   };
   const joinVal = (a, b) => {
@@ -111,10 +133,13 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SMALL.test(k)) out[k] = { v: localStorage.getItem(k), t: stamps[k] || 0 }; }
     return out;
   }
-  async function pushSmall() {
-    if (!usable(user)) return;
+  async function pushSmall(owner = scope()) {
+    if (!current(owner)) return;
+    const target = ref(owner, "small");
     await runTransaction(fs, async tx => {
-      const s = await tx.get(ref("small"));
+      assertCurrent(owner);
+      const s = await tx.get(target);
+      assertCurrent(owner);
       const remote = s.exists() ? JSON.parse(s.data().json) : {};
       const mine = localSmall(), out = { ...remote };
       for (const k in mine) {
@@ -122,13 +147,15 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
         if (!r) out[k] = mine[k];
         else { const j = joinVal(mine[k].v, r.v); out[k] = j != null ? { v: j, t: Math.max(mine[k].t, r.t) } : (mine[k].t >= r.t ? mine[k] : r); }
       }
-      tx.set(ref("small"), { json: JSON.stringify(out), ts: Date.now() });
+      tx.set(target, { json: JSON.stringify(out), ts: Date.now() });
     });
   }
   async function pullSmall() {
+    const owner = scope();
     try {
-      const s = await getDoc(ref("small"));
-      if (!s.exists()) return pushSmall();
+      const s = await getDoc(ref(owner, "small"));
+      assertCurrent(owner);
+      if (!s.exists()) return pushSmall(owner);
       const remote = JSON.parse(s.data().json);
       for (const k in remote) {
         if (!SMALL.test(k)) continue;
@@ -138,7 +165,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
         stamps[k] = Math.max(stamps[k] || 0, remote[k].t || 0);
       }
       rawSet.call(localStorage, "tip-cloud-stamps", JSON.stringify(stamps));
-      await pushSmall();
+      await pushSmall(owner);
     } catch (e) {}
   }
 
@@ -155,14 +182,20 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     return signInWithPopup(auth, p);
   }
   async function out() {
-    const uid = user && user.uid;
-    /* this device's copy of the account's data goes with the account */
+    if (signingOut) return;
+    const uid = user?.uid;
+    signingOut = true; generation++; clearTimeout(timer); timer = null;
     try {
-      Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps").forEach(k => localStorage.removeItem(k));
-    } catch (e) {}
-    try { window.google?.accounts?.id?.disableAutoSelect(); sessionStorage.setItem("orbi-google-signed-out","1"); } catch (e) {}
-    await signOut(auth);
-    if (uid) location.reload();
+      await signOut(auth);
+      if (user && user.uid !== uid) return;
+      /* Clear only after successful sign-out; never erase a failed sign-out's progress. */
+      try {
+        Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps").forEach(k => localStorage.removeItem(k));
+        stamps = {};
+      } catch (e) {}
+      try { window.google?.accounts?.id?.disableAutoSelect(); sessionStorage.setItem("orbi-google-signed-out","1"); } catch (e) {}
+      if (uid) location.reload();
+    } finally { signingOut = false; }
   }
 
   window.tipCloud = {
@@ -171,7 +204,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     needsVerify: () => !!user && !usable(user),
     ready,
     onChange: f => { listeners.add(f); return () => listeners.delete(f); },
-    async conn() { await ready(); return usable(user) ? { uid: user.uid, db } : null; },
+    async conn() { await ready(); const owner = scope(); return current(owner) ? {uid:owner.uid, db:database(owner)} : null; },
     signIn: (email, pw) => signInWithEmailAndPassword(auth, email.trim(), pw),
     async signUp(name, email, pw) {
       const c = await createUserWithEmailAndPassword(auth, email.trim(), pw);
