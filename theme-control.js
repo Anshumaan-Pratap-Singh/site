@@ -21,3 +21,6 @@
   setTimeout(()=>location.assign(u.href),160);
  });
 })();
+
+// Legal pages use the shared public header without the demo runtime.
+document.addEventListener("DOMContentLoaded",()=>{if(document.body.classList.contains("legal-page")){const slot=document.getElementById("theme");if(slot&&!slot.firstElementChild)slot.append(window.OrbiTheme.button())}});

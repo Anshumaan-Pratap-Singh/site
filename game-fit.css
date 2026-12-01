@@ -223,7 +223,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  #root .app>.view.playing-view{padding-bottom:8px!important;scroll-padding-bottom:8px!important}
  body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .landing-orbit{display:none!important}
  body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .orbi-public-scroll{bottom:var(--orb-mobile-bottom,0px)!important}
- body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .demo-app-footer{display:none}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) [data-public-demo-footer]{display:none!important}
  body.orbi-public[data-public-view="demo"] #demo-root:has(.playing-view){width:calc(100% - 16px);min-height:0;padding:6px 0}
  body.orbi-public[data-public-view="demo"] #demo-root .playing-view{min-height:0;display:flex;flex-direction:column;gap:6px!important}
  .playing-view>.oa-stage{zoom:1!important;transform:none!important;margin-bottom:0!important;min-height:0!important}

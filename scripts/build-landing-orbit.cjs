@@ -21,6 +21,8 @@ module.exports=function(root,out){
  const element=(page,tag)=>{const m=page.match(new RegExp("<"+tag+"\\b[^>]*>[\\s\\S]*?<\\/"+tag+">"));if(!m)throw Error("Public "+tag+" missing");return m[0]};
  const pane=(view,active,markup)=>'<div class="orbi-public-pane" data-public-view-pane="'+view+'" aria-hidden="'+String(!active)+'"'+(active?"":" inert")+'>'+markup+'</div>';
  const landingHeader=element(landing,"header");
+ const sharedFooter=element(landing,"footer");
+ if(!finalDemo.includes("<!-- PUBLIC_SITE_FOOTER -->"))throw Error("Demo footer placeholder missing");
  const header=landingHeader.replace('<div class="header-actions">','<span class="demo-label" data-public-view-part="demo" hidden>Free demo · Easy</span><div class="header-actions">');
  const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
  links.push("/public-site.css","/demo-games.css","/landing-orbit.css");
@@ -33,12 +35,26 @@ module.exports=function(root,out){
   const sharedHeader=active==="demo"?header.replace('data-public-view-part="demo" hidden','data-public-view-part="demo"').replace('href="/dashboard/"','href="/dashboard/?from=demo"'):header;
   return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
    (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
-   '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+element(landing,"footer"))+
-   pane("demo",active==="demo",element(finalDemo,"main")+element(finalDemo,"footer"))+
+   '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+sharedFooter)+
+   pane("demo",active==="demo",element(finalDemo,"main")+sharedFooter.replace('class="site-footer"','class="site-footer" data-public-demo-footer'))+
    '</div></div></body></html>';
  }
  fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));
  fs.writeFileSync(landingPath,workspace(landing,"landing"));
+ // Legal documents use the identical public brand, header and footer without
+ // loading the game runtime. Their actual policy text is never rewritten.
+ for(const slug of ["terms","privacy","subscriptions"]){
+  const file=path.join(out,"legal",slug,"index.html");
+  let page=fs.readFileSync(file,"utf8");
+  if(!page.includes('<body class="legal-page">')||!page.includes('<footer>OrbiTrading · Legal information</footer>'))throw Error("Legal shell changed: "+slug);
+  page=page.replace('</head>',bootstrap+'<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/legal/legal.css"><script defer src="/theme-control.js"></script></head>')
+   .replace('<body class="legal-page">','<body class="legal-page orbi-public">'+landingHeader)
+   .replace(/<div class="legal-brand">[\s\S]*?<\/div>/,'')
+   .replace('<footer>OrbiTrading · Legal information</footer></main>','</main>'+sharedFooter);
+  const links={terms:'../terms/',privacy:'../privacy/',subscriptions:'../subscriptions/'};
+  page=page.replace(new RegExp('<a href="'+links[slug].replaceAll('.','\\.')+'">','g'),'<a href="'+links[slug]+'" aria-current="page">');
+  fs.writeFileSync(file,page);
+ }
  // Scope landing-only component rules to its persistent view. Root theme
  // tokens stay common and demo game styles keep their original selectors.
  function scopeLanding(src){return rules(src).map(([head,body])=>{
