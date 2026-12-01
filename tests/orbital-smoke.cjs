@@ -111,14 +111,30 @@ const { chromium } = require('playwright');
         });
         if(result.radius!=='20px'||result.border!=='1px'||result.dot!=='none'||Number(result.crumb)<600||!result.separator.includes('›')||!result.progress||result.width<200||result.scroll>result.viewport+2)throw Error('Shared topic header failed '+JSON.stringify(result));
       };
+
+      // Resolve a fresh DOM node on every poll while React commits the route.
+      // This checks every original SVG, including cards initially offscreen.
+      const checkCardArt=async(selector,count)=>{
+        await page.waitForFunction(({selector,count})=>document.querySelectorAll(selector).length===count,{selector,count});
+        for(let i=0;i<count;i++){
+          await page.waitForFunction(({selector,i})=>{
+            const row=document.querySelectorAll(selector)[i];
+            if(!row||!row.isConnected)return false;
+            row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
+            const svg=row.querySelector('.tart-svg'),g=svg?.querySelector(':scope > g');
+            return !!g&&g.childElementCount>0&&svg.getBoundingClientRect().height>0;
+          },{selector,i},{timeout:15000});
+        }
+        await page.waitForFunction(selector=>{const row=document.querySelector(selector);if(!row)return false;row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true},selector);
+      };
       await page.locator('[data-lesson-group="prob"]').click();
-      await page.locator('.orb-lesson-row .tart-svg').first().waitFor();
-      if(await page.locator('.orb-lesson-row').count()!==3||await page.locator('.orb-lesson-row .tart-svg').count()!==3)throw Error('Original probability artwork or lessons missing');
+      await checkCardArt('.orb-lesson-library .orb-lesson-row',3);
       await page.waitForTimeout(350);
       await checkTopicHeader();
       await page.screenshot({path:'smoke-'+width+'-lessons-topic.png'});
       await page.locator('[data-lesson-id="counting"] .start').click();
       await page.locator('.orb-lesson-detail .wb-lh h2').waitFor();
+      await page.locator('.orb-lesson-detail-art .tart-svg').waitFor();
       if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art .tart-svg').count()!==1)throw Error('Original detail or art missing');
       await page.waitForTimeout(350);
       await page.screenshot({path:'smoke-'+width+'-lesson-detail.png'});
@@ -152,17 +168,9 @@ const { chromium } = require('playwright');
         await checkLinks(count);
         await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
         await page.locator('[data-practice-group="'+group+'"]').click();
-        const firstPractice=page.locator('[data-practice-id="'+id+'"]');await firstPractice.waitFor();await firstPractice.scrollIntoViewIfNeeded();await firstPractice.locator('.tart-svg').waitFor({state:'attached'});
-        const rows=page.locator('.orb-practice-library .orb-lesson-row'),cards=await rows.count();
-        if(cards!==(key==='trainers'?4:3))throw Error('Practice catalogue count changed for '+key+': '+cards);
-        // Artwork is intentionally lazy-loaded near the scrollport. Test every
-        // actual card by bringing it into view before checking its original SVG.
-        for(let i=0;i<cards;i++){
-          const row=rows.nth(i);await row.scrollIntoViewIfNeeded();
-          await row.locator('.tart-svg').waitFor({state:'attached',timeout:12000});
-          if(!await row.locator('.tart-svg > g').evaluate(el=>el.childElementCount>0))throw Error('Empty original card artwork: '+await row.getAttribute('data-practice-id'));
-        }
-        await rows.first().scrollIntoViewIfNeeded();
+        await page.waitForFunction(({key,group})=>window.OrbiRoute.hash==='#'+key+'-group'+group&&!!document.querySelector('.orb-practice-library[data-orb-library="'+key+'"]'),{key,group});
+        await checkCardArt('.orb-practice-library[data-orb-library="'+key+'"] .orb-lesson-row',key==='trainers'?4:3);
+        await page.locator('[data-practice-id="'+id+'"]').waitFor();
         await page.waitForTimeout(300);
         await checkTopicHeader();
         await page.screenshot({path:'smoke-'+width+'-'+key+'-topic.png'});
@@ -326,7 +334,7 @@ const { chromium } = require('playwright');
         const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
         if(edges.gap<8||edges.hubTop!==null&&edges.hubTop<0||edges.hubSquare>2)throw Error('Native safe area / hub geometry '+JSON.stringify(edges));
         if(tab==='Dashboard'){
-      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.animationName==='orb-phone-satellite'));if(animations.some(a=>!a))return {missing:true};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*875);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
+      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));if(animations.some(a=>!a))return {missing:true};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*64000/48);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
         await checkOrbit();
 
           const satellite=page.locator('.hero .grid4>.stat').nth(1);
@@ -341,9 +349,11 @@ const { chromium } = require('playwright');
         const topic=page.locator('.orb-lesson-topic').first();
         if(await topic.count()){
           const orbit=await page.evaluate(()=>{const svg=document.querySelector('.orb-lesson-connectors'),rows=[...document.querySelectorAll('.orb-lesson-topic')];return {visible:!!svg&&getComputedStyle(svg).display!=='none',paths:svg?.querySelectorAll('path').length,rows:rows.length};});
-          if(!orbit.visible||orbit.paths!==orbit.rows)throw Error('Missing mobile orbital connectors '+JSON.stringify(orbit));
-          await topic.click();await page.waitForTimeout(250);
-          if(await page.locator('.orb-lesson-topic').count())throw Error('Mobile topic did not open: '+tab);
+          if(tab==='Firms'){if(orbit.visible||orbit.rows!==5)throw Error('Firms must retain its five plain categories '+JSON.stringify(orbit));}
+          else if(!orbit.visible||orbit.paths!==orbit.rows)throw Error('Missing mobile orbital connectors '+JSON.stringify(orbit));
+          await topic.click();
+          await page.waitForFunction(()=>!document.querySelector('.orb-lesson-topic'));
+          if(tab==='Firms')await page.locator('.firm-category-library .rd-card').first().waitFor();
           await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'-topic.png'});
         }
       }

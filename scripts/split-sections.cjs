@@ -24,5 +24,10 @@ module.exports=function split(s,write){
  if(!s.includes(fetchMarker))throw Error("Question bank marker");
  s=s.replace(fetchMarker,'let G=orbiQuestionBank;let progressPromise=n5(H=>!U&&n(H));progressPromise.catch(()=>{});').replace('let Z=await n5(H=>!U&&n(H));','let Z=await progressPromise;');
  s=s.replace('function y5({children:e})','const orbiBankCache=new Map();function orbiQuestionBank(path){if(orbiBankCache.has(path))return orbiBankCache.get(path);const p=fetch(path).then(r=>{if(!r.ok)throw Error(path+" "+r.status);return r.json()}).catch(e=>{orbiBankCache.delete(path);throw e});orbiBankCache.set(path,p);return p}function y5({children:e})');
+ // A navigation click updates React immediately; the subsequent hashchange
+ // must not schedule a second equivalent state update during the page entrance.
+ const routeListener='let d=()=>l(c6());return window.addEventListener("hashchange",d)';
+ if(!s.includes(routeListener))throw Error("Route listener marker");
+ s=s.replace(routeListener,'let d=()=>{const next=c6();l(prev=>prev.tab===next.tab&&prev.sub===next.sub?prev:next)};return window.addEventListener("hashchange",d)');
  return s;
 };

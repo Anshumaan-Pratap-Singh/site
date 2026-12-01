@@ -57,6 +57,7 @@ const assert=require("node:assert/strict");
    }
    await nav("Firms").click();
    await p.locator(".firm-home-topics").waitFor();
+   assert.equal(await p.locator(".firm-home-topics .orb-lesson-topic").count(),5);
    assert.equal(await p.locator(".orb-lesson-hub").count(),0,"Firms deliberately has no orbital hub");
    await p.getByRole("button",{name:/Market makers/}).click();
    await p.locator(".firm-category-library .rd-card").first().waitFor({timeout:5000});
