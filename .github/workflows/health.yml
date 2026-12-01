@@ -21,6 +21,9 @@ jobs:
           grep -q 'href="/demo/" class="tab on" aria-current="page"' /tmp/orbi-demo.html
           curl -fsS --max-time 20 https://orbitrading.org/landing-orbit.js -o /dev/null
           curl -fsSI --max-time 20 https://orbitrading.org/dashboard/ -o /dev/null
+          for section in firms tracker art; do
+            test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/sections/$section.js)" = 403
+          done
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/data/trading.json)" = 403
           test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/app-orbital-v21.js)" = 403
           curl -fsS --max-time 20 https://orbitrading.org/demo/games.js -o /dev/null

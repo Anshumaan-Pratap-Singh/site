@@ -34,9 +34,15 @@ const launcherArt=read("icons/icon-source.svg");
 const transparentArt=launcherArt.replace(/<rect width="500" height="500" fill="#081020"\s*\/>/,"");
 if(transparentArt===launcherArt)throw Error("Launcher background changed; review transparent wordmark");
 write("icons/icon-wordmark.svg",transparentArt);
-function entry(tab,folder){
+// Preserve original cascade order; only premium workspace combines stylesheets.
+ const compact=require("./compact-css.cjs"),joined=styles.map(f=>fs.readFileSync(path.join(out,f),"utf8")).join("\n");
+ if(/@(?:import|charset|namespace)\b/i.test(joined))throw Error("Stylesheet ordering directive requires review");
+ const combined=compact(joined);write("workspace.css",combined);
+ console.log("Workspace CSS: "+styles.length+" requests -> 1; "+Buffer.byteLength(joined)+" -> "+Buffer.byteLength(combined)+" bytes");
+ function entry(tab,folder){
  let page=html.replace("<head>","<head>\n<base href=\""+(folder?"../":"./")+"\">")
    .replace('<script src="app-orbital-v21.js"></script>','<script src="routing.js"></script>\n<script src="app-orbital-v21.js"></script>');
+ let first=true;page=page.replace(/<link rel="stylesheet" href="([^"]+)">/g,(m,p)=>{if(!styles.includes(p))return m;if(!first)return "";first=false;return '<link rel="stylesheet" href="workspace.css">';});
  if(tab!=="dashboard")page=page.replace("<title>OrbiTrading</title>","<title>"+pages[tab]+" | OrbiTrading</title>");
  if(!page.includes('src="routing.js"')||!page.includes("<base "))throw Error("Entry template changed");
  return page;
@@ -62,4 +68,7 @@ sw=sw.replace(/    const old = await caches.match\(u\);\n    if \(old && name ==
  .replace("if (req.mode === 'navigate') return e.respondWith(core(req, url('./')));",
  "if (req.mode === 'navigate') { const relative=u.pathname.slice(new URL(self.registration.scope).pathname.length); const page=relative.replace(/\\/$/,'').replace(/\\/index\\.html$/,''); const entry=page && /^[a-z]+$/.test(page) && coreSet.has(url(page+'/index.html')) ? url(page+'/index.html') : url('./'); return e.respondWith(fetch(req).catch(()=>core(req,entry))); }");
 write("sw.js",sw);execFileSync(process.execPath,["--check",path.join(out,"sw.js")]);
-console.log("Built "+Object.keys(pages).length+" pages in "+out);
+const zlib=require("node:zlib");
+ const measure=files=>files.map(p=>{const b=fs.readFileSync(path.join(out,p));return {file:p,bytes:b.length,gzipBytes:zlib.gzipSync(b,{level:9}).length,brotliBytes:zlib.brotliCompressSync(b).length}});
+ console.log("Asset size report",JSON.stringify({startup:measure(["app-orbital-v21.js","workspace.css","cloud.js"]),deferred:measure(["dice3d.js","sections/art.js","sections/firms.js","sections/tracker.js"])}));
+ console.log("Built "+Object.keys(pages).length+" pages in "+out);

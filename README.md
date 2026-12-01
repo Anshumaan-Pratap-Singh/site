@@ -189,3 +189,8 @@ The free Fermi demo uses 23 representative production questions, not the full 21
 All website visits and new native app launches begin on the landing page. The Home Screen manifest starts at `/landing/`; sign-in has a Back link (returns to Demo when entered there). Shared cross-document view transitions retain the public orbital rail on compatible browsers; older browsers have a short entry animation. Navigator labels appear only for the selected tab; accessible labels remain available.
 
 Trading Questions, Coding Bank and Lessons share the same library hub diameter, column geometry and toolbar spacing. Expanded runner settings may increase content height to preserve access to controls.
+
+
+### Workspace performance and release validation
+
+The premium build extracts tracker, firm information and card art into on-demand JavaScript modules. The shared readiness model remains in the initial bundle. The 3D dice engine loads when a dice game mounts; its existing 2D fallback stays available. Original card art mounts near the viewport and long list rows use browser rendering containment. Question banks are deduplicated in memory only; protected responses remain no-store. Cloud and question initialization overlap. Original stylesheets are retained for maintenance and the public demo; the authenticated workspace combines them in original cascade order. The build prints raw, gzip and Brotli sizes. Historical bundles are retained until their references and rollback requirements are verified.
