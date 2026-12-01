@@ -32,7 +32,7 @@ const assert=require("node:assert/strict");
    if(width<1000)await p.evaluate(()=>{document.documentElement.style.setProperty("--sat","28px");document.documentElement.style.setProperty("--sab","24px")});
    const nav=label=>p.locator(".top .tabs .tab").filter({hasText:label});
    let reference;
-   for(const label of ["Lessons","Trainers","Trading Questions","Coding Bank","Market Games"]){
+   for(const label of ["Lessons","Trainers","Trading Questions","Coding Bank","Market Games","Firms"]){
      await nav(label).click();
      await p.locator(".orb-lesson-hub").waitFor();
      await p.waitForTimeout(700);
@@ -65,9 +65,9 @@ const assert=require("node:assert/strict");
      assert.equal(await p.evaluate(()=>window.OrbiRoute.hash),"#"+key+"-group"+group);
    }
    await nav("Firms").click();
-   await p.locator(".firm-home-topics").waitFor();
-   assert.equal(await p.locator(".firm-home-topics .orb-lesson-topic").count(),5);
-   assert.equal(await p.locator(".orb-lesson-hub").count(),0,"Firms deliberately has no orbital hub");
+   await p.locator(".orb-firms-map .orb-lesson-topics").waitFor();
+   assert.equal(await p.locator(".orb-firms-map .orb-lesson-topics .orb-lesson-topic").count(),5);
+   assert.equal(await p.locator(".orb-firms-map .orb-lesson-hub").count(),1,"Firms must share the library hub");assert.equal(await p.locator(".orb-firms-map .orb-lesson-connectors path").count(),5);
    await p.getByRole("button",{name:/Market makers/}).click();
    await p.locator(".firm-category-library .rd-card").first().waitFor({timeout:5000});
    assert.match(await p.evaluate(()=>window.OrbiRoute.hash),/^#firms-.+-.+/,"full firm subroute");
