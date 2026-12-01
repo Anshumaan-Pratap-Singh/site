@@ -33,7 +33,8 @@ module.exports=function buildDemo(root,out,html){
  const catalogue=between("function Card({ name, blurb","function View({ sub, go })",catalogueStart);
  const iconUI="const se=(()=>{"+between("var d0=oe(vt()),R=oe(Ne()),zv=","function yt(")+"return se;})();";
  const numberUI=between("function Be(","function jt(");
- const statsUI=between("function Er(","function $f(");
+ // The optimized statistics helper owns a WeakMap cache and its empty-array sentinel.
+ const statsUI=between("const orbiStats=new WeakMap()","function $f(");
 
  const engines=between("var TIP_G2 =","var TIP_SHAPES =");
  const extraFrom=src.lastIndexOf("(function() {",src.indexOf("const EVENTS ="));

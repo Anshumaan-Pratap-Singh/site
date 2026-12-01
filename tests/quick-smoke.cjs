@@ -2,10 +2,12 @@ const assert=require("node:assert/strict"),{chromium}=require("playwright");
 (async()=>{const b=await chromium.launch({headless:true});try{
  const origin="http://127.0.0.1:8765",ctx=await b.newContext({serviceWorkers:"block",viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  for(const f of ["auth.js","cloud.js"])await ctx.route("**/"+f,r=>r.fulfill({contentType:"application/javascript",body:""}));
- const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>{errors.push(e.message);console.error("Browser exception:",e.stack||e.message)});
  await p.goto(origin+"/landing/");await p.locator(".landing-orbit .tab").last().waitFor();
  await p.locator(".landing-orbit").getByRole("link",{name:"Demo",exact:true}).click();
- await p.locator(".demo-game-tile").first().waitFor();assert.equal(await p.locator(".demo-game-tile").count(),10);
+ await p.locator("#demo-root .orb-practice-home").waitFor();assert.equal(await p.locator("#demo-root [data-practice-group]").count(),4);
+ await p.getByRole("button",{name:"Search all games",exact:true}).click();await p.locator("#demo-root .orb-lesson-row").first().waitFor();assert.equal(await p.locator("#demo-root .orb-lesson-row").count(),10);
+ await p.locator("#demo-root [data-practice-id=trading] .start").click();await p.locator("#demo-root .tip-setup .tip-go").waitFor();assert.equal(await p.locator("#demo-root .tip-seg button:disabled").count(),3);assert.equal(await p.locator("#demo-root .tip-seg button:enabled").innerText(),"Easy");assert.deepEqual(errors,[]);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.goto(origin+"/dashboard/");await p.locator(".hero[data-orb-ready]").waitFor();
  await p.locator(".top .tabs .tab").filter({hasText:"Market Games"}).click();
