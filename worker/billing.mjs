@@ -131,7 +131,9 @@ export function elementCheckoutFields(env,user,id,origin){
 }
 export function hostedCheckoutFields(env,user,id,origin){const f=elementCheckoutFields(env,user,id,origin);delete f.return_url;return {...f,ui_mode:"hosted",success_url:origin+"?billing=success&session_id={CHECKOUT_SESSION_ID}",cancel_url:origin+"?billing=cancelled"};}
 export function safeCheckoutUrl(url){try{const u=new URL(url);return u.origin==="https://checkout.stripe.com"&&!u.username&&!u.password&&u.pathname.startsWith("/c/pay/")?u.href:null;}catch{return null;}}
-export function checkoutEnabled(env){return env.PAYWALL_MODE==="enforced"&&(env.STRIPE_MODE==="test"||(env.STRIPE_MODE==="live"&&env.LIVE_CHECKOUT_ENABLED==="true"));}
+export function paywallEnabled(env){return env.PAYWALL_MODE==="enabled"||env.PAYWALL_MODE==="enforced";}
+function paywallDisabled(env){return env.PAYWALL_MODE==="disabled";}
+export function checkoutEnabled(env){return paywallEnabled(env)&&(env.STRIPE_MODE==="test"||(env.STRIPE_MODE==="live"&&env.LIVE_CHECKOUT_ENABLED==="true"));}
 async function checkout(req,env,user){
   if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
   let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
@@ -305,6 +307,11 @@ async function api(req,env,p){
   if(p==="/api/billing/health"&&env.STRIPE_MODE==="test"&&req.method==="GET"){
     const status=await billingHealth(env);return json(status,status.ready?200:503);
   }
+  if(paywallDisabled(env)&&p==="/api/billing/checkout")deny(503,"New subscriptions are disabled");
+  if(paywallDisabled(env)&&p==="/api/billing/session"){
+    if(req.method!=="POST")deny(405,"POST required");originCheck(req);await identity(req);
+    return json({active:true,status:"free_access",existing:false,mode:env.STRIPE_MODE,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION},200,{"set-cookie":cookieHeader("",0)});
+  }
   if(!config(env))deny(503,"Subscription billing is not configured");
   if(req.method!=="POST")deny(405,"POST required");
   if(p==="/api/billing/webhook")return webhook(req,env);
@@ -312,7 +319,7 @@ async function api(req,env,p){
   if(p==="/api/billing/logout"){await revoke(req,env);return json({ok:true},200,{"set-cookie":cookieHeader("",0)});}
   const user=await identity(req);
   if(p.startsWith("/api/rankings/")){
-    if(!await entitled(req,env,user.uid))deny(403,"Subscription required");
+    if(!paywallDisabled(env)&&!await entitled(req,env,user.uid))deny(403,"Subscription required");
     return leaderboard(req,env,user,p.split("/").at(-1));
   }
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
@@ -345,8 +352,8 @@ export default {async fetch(req,env){
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
-    if(p.startsWith("/api/")){if(env.PAYWALL_MODE!=="enforced")deny(503,"Billing is not enabled");return await api(req,env,p);}
-    if(env.PAYWALL_MODE!=="enforced")deny(503,"Subscription gateway unavailable");
+    if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}
+    if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
@@ -358,7 +365,7 @@ export default {async fetch(req,env){
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
-    if(!config(env)||!await entitled(req,env))deny(403,"Subscription required");
+    if(!paywallDisabled(env)&&(!config(env)||!await entitled(req,env)))deny(403,"Subscription required");
     return uncached(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("OrbiTrading gateway failure",e?.name||"Error");return json({error:"Service temporarily unavailable"},503);}
 }};
