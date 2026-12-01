@@ -351,7 +351,7 @@ export default {async fetch(req,env){
     const u=new URL(req.url);
     if(p==="/healthz")return json({ok:true});
     if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
-    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
+    if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo-shared.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);
     if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
     const legacy=p.match(/^\/([a-z]+)\.html$/);if(legacy&&PAGES.has(legacy[1])){u.pathname="/"+legacy[1]+"/";return Response.redirect(u.href,308);}

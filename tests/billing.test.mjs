@@ -127,6 +127,8 @@ test("payment UI and authentication scripts are not cached by the browser or APK
  const mock={...env,ASSETS:{fetch:async req=>new Response(req.method==="HEAD"?null:new URL(req.url).pathname==="/dashboard/"?'<html><body><script src="app-orbital-v21.js"></script></body></html>':"public",{headers:{"content-type":"text/html","cache-control":"public, max-age=3600"}})}};
  const head=await worker.fetch(request("/dashboard/",{method:"HEAD"}),mock);assert.equal(head.status,200);assert.equal(await head.text(),"");assert.match(head.headers.get("cache-control"),/no-store/);
  const old=await worker.fetch(request("/dashboard.html?view=review"),mock);assert.equal(old.status,308);assert.equal(old.headers.get("location"),"https://example.com/dashboard/?view=review");
- for(const p of ["/","/demo/","/landing-orbit.js","/landing-orbit.css","/demo/games.js","/theme-control.js","/theme-control.css","/orbital-v21.css","/workspace.css","/icons/icon-512.png","/icons/icon-wordmark.svg"]){const r=await worker.fetch(request(p),mock);assert.equal(r.status,200,p);assert.match(r.headers.get("cache-control"),/must-revalidate/,p);}
+ for(const p of ["/","/demo/","/landing-orbit.js","/landing-orbit.css","/demo-shared.css","/demo/games.js","/theme-control.js","/theme-control.css","/orbital-v21.css","/workspace.css","/icons/icon-512.png","/icons/icon-wordmark.svg"]){const r=await worker.fetch(request(p),mock);assert.equal(r.status,200,p);assert.match(r.headers.get("cache-control"),/must-revalidate/,p);}
  for(const p of ["/app-orbital-v21.js","/data/coding.json","/src/sw.template.js.txt"]){assert.equal((await worker.fetch(request(p),mock)).status,403,p);}
  });
+
+test("all twelve court figures remain public; premium bundles stay gated",async()=>{for(const v of "JQK")for(const s of "SHDC"){const p="/cards/court/"+v+s+".svg";assert.equal((await worker.fetch(request(p),env)).status,200,p)}assert.equal((await worker.fetch(request("/app-orbital-v21.js"),env)).status,403);});
