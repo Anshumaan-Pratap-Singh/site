@@ -345,35 +345,38 @@ function measure(){
  cancel();signature=sig;nodes=current;
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375,focal=3.4;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-partial-occlusion-v3|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-precession-v4|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
-  // Preserve signed pitch, yaw and roll. Fit the common projected ring
-  // between the viewport and the core's partial-occlusion clearance.
+  // Solve one safe inclination and radius for the entire orbit, not for
+  // individual frames. The plane precesses continuously around the centre.
+  // Its inclination, physical radius and angular speed never jump.
+  const limits=tilt=>{
+   let lo=0,hi=D*.45;
+   const zMax=Math.sin(tilt);
+   for(let j=0;j<=128;j++){
+    const z=zMax*(j/64-1),p=focal/(focal-z),q=Math.sqrt(1-z*z)*p,size=side*.87*p;
+    lo=Math.max(lo,(core+.18*size+2)/q);
+    hi=Math.min(hi,(Math.min(cx,cy)-gap-size*1.05)/q);
+   }
+   return {lo,hi};
+  };
+  let lower=0,upper=.80;
+  for(let j=0;j<16;j++){const mid=(lower+upper)/2,v=limits(mid);if(v.hi-v.lo>=D*.012)lower=mid;else upper=mid}
+  const tilt=lower,lim=limits(tilt),r=Math.max(1,Math.min(lim.hi,(lim.lo+lim.hi)/2));
   M.frames(t=>{
-   const rawPitch=1.10*Math.sin(t*M.TAU*3+.35),rawYaw=1.02*Math.sin(t*M.TAU*2+.85),roll=.55*Math.sin(t*M.TAU);
-   const fit=amount=>{
-    const pitch=rawPitch*amount,yaw=rawYaw*amount;
-    const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
-    const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*2+i*M.TAU/3,o,focal)).map(p=>({...p,x:p.x*p.p,y:p.y*p.p,scale:.87*p.p}));
-    let hi=D*.45,lo=0;
-    for(let j=0;j<48;j++){const p=M.project(j*M.TAU/48,o,focal);hi=Math.min(hi,(cx-gap)/Math.max(1e-5,Math.abs(p.x*p.p)),(cy-gap)/Math.max(1e-5,Math.abs(p.y*p.p)))}
-    for(const p of pts){
-     const size=side*p.scale;
-     hi=Math.min(hi,(cx-gap-size*1.05)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-size*1.05)/Math.max(1e-5,Math.abs(p.y)));
-     // A satellite centre stays just outside the core silhouette:
-     // its outer half remains visible behind the core, and its front
-     // overlap is a crescent, never a full cover of the main statistic.
-     lo=Math.max(lo,(core+.18*size+2)/Math.max(1e-5,Math.hypot(p.x,p.y)));
-    }
-    return {o,pts,lo,hi};
-   };
-   let frame=fit(1);
-   if(frame.lo>frame.hi){let lo=0,hi=1;for(let j=0;j<12;j++){const m=(lo+hi)/2,v=fit(m);if(v.lo<=v.hi)lo=m;else hi=m}frame=fit(lo)}
-   const r=Math.max(0,Math.min(frame.hi,Math.max(frame.lo,radius)));
-   ringFrames.push({transform:M.ring(frame.o,r||1,r||1,focal)+" scale("+ (r/radius).toFixed(7)+")"});
-   frame.pts.forEach((p,i)=>{
-    series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+p.scale.toFixed(5)+")"});
-   });return null;
+   const phase=t*M.TAU;
+   const pitch=Math.asin(Math.sin(tilt)*Math.sin(phase));
+   const yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt));
+   const roll=.16*Math.sin(phase+.6);
+   const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+   ringFrames.push({transform:M.ring(o,r,r,focal)+" scale("+ (r/radius).toFixed(7)+")"});
+   for(let i=0;i<3;i++){
+    // Uniform angular travel; the gentle precession changes the viewing
+    // direction while the near/far perspective alone changes circle size.
+    const p=M.project(-Math.PI/2+t*M.TAU*3+i*M.TAU/3,o,focal);
+    series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x*p.p).toFixed(3)+"px,"+(r*p.y*p.p).toFixed(3)+"px,0) scale("+(.87*p.p).toFixed(5)+")"});
+   }
+   return null;
   });
   return {ringFrames,series};
  });

@@ -27,7 +27,25 @@ const { chromium } = require('playwright');
  if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
  const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
- if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
+ if(matrices.length<100||!signed(3)||!signed(7)||spread(3)<.0003||spread(7)<.0003)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ // Verify every precomputed sample, including the loop boundary: the
+ // projected satellites must keep moving in the same angular direction
+ // and adjacent velocity vectors must not develop sharp corners.
+ const smooth=transforms.map(a=>{
+  const pts=a.effect.getKeyframes().map(k=>/translate3d\(([-.\d]+)px,\s*([-.\d]+)px,\s*0(?:px)?\)/.exec(k.transform)).filter(Boolean).map(m=>[+m[1],+m[2]]);
+  if(pts.length<100)return {valid:false};
+  const end=pts.pop(),first=pts[0],loop=Math.hypot(end[0]-first[0],end[1]-first[1]);
+  let minAngle=Infinity,maxTurn=0,maxRatio=0;
+  for(let i=0;i<pts.length;i++){
+   const p=pts[(i+pts.length-1)%pts.length],q=pts[i],r=pts[(i+1)%pts.length],u=[q[0]-p[0],q[1]-p[1]],v=[r[0]-q[0],r[1]-q[1]],s=Math.hypot(...u),t=Math.hypot(...v);
+   minAngle=Math.min(minAngle,Math.atan2(q[0]*r[1]-q[1]*r[0],q[0]*r[0]+q[1]*r[1]));
+   maxTurn=Math.max(maxTurn,Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1])));
+   maxRatio=Math.max(maxRatio,s/Math.max(.001,t),t/Math.max(.001,s));
+  }
+  return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
+ });
+ if(smooth.some(x=>!x.valid))return {missing:true,smooth};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
@@ -390,7 +408,25 @@ const { chromium } = require('playwright');
  if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
  const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
- if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
+ if(matrices.length<100||!signed(3)||!signed(7)||spread(3)<.0003||spread(7)<.0003)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ // Verify every precomputed sample, including the loop boundary: the
+ // projected satellites must keep moving in the same angular direction
+ // and adjacent velocity vectors must not develop sharp corners.
+ const smooth=transforms.map(a=>{
+  const pts=a.effect.getKeyframes().map(k=>/translate3d\(([-.\d]+)px,\s*([-.\d]+)px,\s*0(?:px)?\)/.exec(k.transform)).filter(Boolean).map(m=>[+m[1],+m[2]]);
+  if(pts.length<100)return {valid:false};
+  const end=pts.pop(),first=pts[0],loop=Math.hypot(end[0]-first[0],end[1]-first[1]);
+  let minAngle=Infinity,maxTurn=0,maxRatio=0;
+  for(let i=0;i<pts.length;i++){
+   const p=pts[(i+pts.length-1)%pts.length],q=pts[i],r=pts[(i+1)%pts.length],u=[q[0]-p[0],q[1]-p[1]],v=[r[0]-q[0],r[1]-q[1]],s=Math.hypot(...u),t=Math.hypot(...v);
+   minAngle=Math.min(minAngle,Math.atan2(q[0]*r[1]-q[1]*r[0],q[0]*r[0]+q[1]*r[1]));
+   maxTurn=Math.max(maxTurn,Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1])));
+   maxRatio=Math.max(maxRatio,s/Math.max(.001,t),t/Math.max(.001,s));
+  }
+  return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
+ });
+ if(smooth.some(x=>!x.valid))return {missing:true,smooth};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
