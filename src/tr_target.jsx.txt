@@ -5,26 +5,43 @@
   const { trainer } = TIP_DRILL;
   const K = TIP_KIT;
   function solve(nums, target) {
+    const failed = new Set();
     const go = items => {
       if (items.length === 1) return Math.abs(items[0].v - target) < 1e-9 ? items[0].e : null;
+      const key = items.map(x => x.v).sort((a,b) => a-b).join(",");
+      if (failed.has(key)) return null;
       for (let i = 0; i < items.length; i++) for (let j = 0; j < items.length; j++) {
         if (i === j) continue;
         const a = items[i], b = items[j], rest = items.filter((_, k) => k !== i && k !== j);
-        const c = [{ v: a.v + b.v, e: `(${a.e} + ${b.e})` }, { v: a.v - b.v, e: `(${a.e} − ${b.e})` }, { v: a.v * b.v, e: `${a.e} × ${b.e}` }];
-        if (Math.abs(b.v) > 1e-9) c.push({ v: a.v / b.v, e: `${a.e} ÷ ${b.e}` });
-        for (const x of c) { const r = go([...rest, x]); if (r) return r; }
+        const c = [
+          {v:a.v+b.v,e:"("+a.e+" + "+b.e+")"},
+          {v:a.v-b.v,e:"("+a.e+" − "+b.e+")"},
+          {v:a.v*b.v,e:"("+a.e+" × "+b.e+")"}
+        ];
+        if (Math.abs(b.v)>1e-9) c.push({v:a.v/b.v,e:"("+a.e+" ÷ "+b.e+")"});
+        for (const x of c) {const result=go([...rest,x]);if(result)return result;}
       }
-      return null;
+      failed.add(key);return null;
     };
-    return go(nums.map(n => ({ v: n, e: String(n) })));
+    return go(nums.map(n=>({v:n,e:String(n)})));
   }
   function check(expr, nums, target) {
-    const t = String(expr).replace(/[×x*]/g, "*").replace(/[÷/]/g, "/").replace(/[−–]/g, "-").replace(/\s+/g, "");
-    if (!t || /[^0-9+\-*/()]/.test(t)) return { ok: false, why: "Use only the numbers, + − × ÷ and brackets." };
-    const used = (t.match(/\d+/g) || []).map(Number).sort((a, b) => a - b), want = nums.slice().sort((a, b) => a - b);
-    if (used.join(",") !== want.join(",")) return { ok: false, why: "Use each of the four numbers exactly once." };
-    let v; try { v = Function('"use strict";return (' + t + ")")(); } catch (e) { return { ok: false, why: "That expression doesn't parse." }; }
-    return Math.abs(v - target) < 1e-9 ? { ok: true } : { ok: false, why: `That makes ${Math.round(v * 1000) / 1000}, not ${target}.` };
+    const t=String(expr).replace(/[×x*]/g,"*").replace(/[÷/]/g,"/").replace(/[−–]/g,"-").trim();
+    if(!t||t.length>256||/[^0-9+\-*/()\s]/.test(t))return {ok:false,why:"Use only the numbers, + − × ÷ and brackets."};
+    const tokens=t.match(/\d+|[+\-*/()]/g)||[],used=[],want=nums.slice().sort((a,b)=>a-b);
+    let i=0;
+    const factor=()=>{
+      const token=tokens[i++];
+      if(token==="("){const value=sum();if(tokens[i++]!==")")throw Error("bracket");return value;}
+      if(!token||!/^\d+$/.test(token))throw Error("number");
+      const value=Number(token);if(!Number.isSafeInteger(value))throw Error("number");
+      used.push(value);return value;
+    };
+    const term=()=>{let v=factor();while(tokens[i]==="*"||tokens[i]==="/"){const op=tokens[i++],b=factor();if(op==="/"&&b===0)throw Error("division by zero");v=op==="*"?v*b:v/b;}return v;};
+    const sum=()=>{let v=term();while(tokens[i]==="+"||tokens[i]==="-"){const op=tokens[i++],b=term();v=op==="+"?v+b:v-b;}return v;};
+    let v;try{v=sum();if(i!==tokens.length||!Number.isFinite(v))throw Error("syntax");}catch{return {ok:false,why:"That expression doesn't parse."};}
+    if(used.sort((a,b)=>a-b).join(",")!==want.join(","))return {ok:false,why:"Use each of the four numbers exactly once."};
+    return Math.abs(v-target)<1e-9?{ok:true}:{ok:false,why:"That makes "+Math.round(v*1000)/1000+", not "+target+"."};
   }
   function gen(r, s) {
     for (let t = 0; t < 200; t++) {
