@@ -345,21 +345,33 @@ function measure(){
  cancel();signature=sig;nodes=current;
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375,focal=3.4;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-occlusion-v2|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-partial-occlusion-v3|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
+  // Preserve signed pitch, yaw and roll. Fit the common projected ring
+  // between the viewport and the core's partial-occlusion clearance.
   M.frames(t=>{
-   // Signed pitch, yaw and roll: turn in both directions around every axis.
-   const pitch=1.10*Math.sin(t*M.TAU*3+.35),yaw=1.02*Math.sin(t*M.TAU*2+.85),roll=.55*Math.sin(t*M.TAU);
-   const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
-   const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*2+i*M.TAU/3,o,focal)).map(p=>({...p,x:p.x*p.p,y:p.y*p.p,scale:.87*p.p}));
-   // Fit the ring and satellite silhouettes to the viewport, not to the core.
-   let r=radius;
-   for(let j=0;j<64;j++){const p=M.project(j*M.TAU/64,o,focal);r=Math.min(r,(cx-gap)/Math.max(1e-5,Math.abs(p.x*p.p)),(cy-gap)/Math.max(1e-5,Math.abs(p.y*p.p)))}
-   for(const p of pts){const size=side*1.05*p.scale;r=Math.min(r,(cx-gap-size)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-size)/Math.max(1e-5,Math.abs(p.y)))}
-   r=Math.max(0,r);
-   ringFrames.push({transform:M.ring(o,r||1,r||1,focal)+" scale("+ (r/radius).toFixed(7)+")"});
-   pts.forEach((p,i)=>{
-    // Billboard the cards: circles remain round, text readable and depth real.
+   const rawPitch=1.10*Math.sin(t*M.TAU*3+.35),rawYaw=1.02*Math.sin(t*M.TAU*2+.85),roll=.55*Math.sin(t*M.TAU);
+   const fit=amount=>{
+    const pitch=rawPitch*amount,yaw=rawYaw*amount;
+    const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+    const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*2+i*M.TAU/3,o,focal)).map(p=>({...p,x:p.x*p.p,y:p.y*p.p,scale:.87*p.p}));
+    let hi=D*.45,lo=0;
+    for(let j=0;j<48;j++){const p=M.project(j*M.TAU/48,o,focal);hi=Math.min(hi,(cx-gap)/Math.max(1e-5,Math.abs(p.x*p.p)),(cy-gap)/Math.max(1e-5,Math.abs(p.y*p.p)))}
+    for(const p of pts){
+     const size=side*p.scale;
+     hi=Math.min(hi,(cx-gap-size*1.05)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-size*1.05)/Math.max(1e-5,Math.abs(p.y)));
+     // A satellite centre stays just outside the core silhouette:
+     // its outer half remains visible behind the core, and its front
+     // overlap is a crescent, never a full cover of the main statistic.
+     lo=Math.max(lo,(core+.18*size+2)/Math.max(1e-5,Math.hypot(p.x,p.y)));
+    }
+    return {o,pts,lo,hi};
+   };
+   let frame=fit(1);
+   if(frame.lo>frame.hi){let lo=0,hi=1;for(let j=0;j<12;j++){const m=(lo+hi)/2,v=fit(m);if(v.lo<=v.hi)lo=m;else hi=m}frame=fit(lo)}
+   const r=Math.max(0,Math.min(frame.hi,Math.max(frame.lo,radius)));
+   ringFrames.push({transform:M.ring(frame.o,r||1,r||1,focal)+" scale("+ (r/radius).toFixed(7)+")"});
+   frame.pts.forEach((p,i)=>{
     series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+p.scale.toFixed(5)+")"});
    });return null;
   });

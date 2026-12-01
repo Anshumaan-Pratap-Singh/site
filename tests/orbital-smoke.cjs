@@ -29,17 +29,19 @@ const { chromium } = require('playwright');
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
  if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
- all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0;
+ all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
+ const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
  const depth=sat.map(()=>({front:0,back:0,frontOverlap:0,backOverlap:0,nearMin:Infinity,farMax:0}));
- for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);
+ for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);let covered=0;
   for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);
-   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,overlap=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2)<(a.width+core.width)/2-2;if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;}}
+   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,dist=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2),overlap=dist<(a.width+core.width)/2-2,A=area(core.width/2,a.width/2,dist);if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;covered+=A;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;minRearVisible=Math.min(minRearVisible,1-A/(Math.PI*(a.width/2)**2));}}
    for(const el of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=el.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}
   }
+  maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
  all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
- return {minEdge,maxTextOverflow,depth}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
+ return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered}
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.60||geometry.maxCoreCovered>.20||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
       await checkOrbit();
       const rankButton=page.locator('.rd-daily .orbi-rank-trigger');await rankButton.waitFor();if(await page.locator('.app>.view>.orbi-rankings').count())throw Error('Rankings must not consume a dashboard grid cell');await rankButton.click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor({state:'detached'});
       const dashboardProportions=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),main=grid.querySelector('.stat'),g=grid.getBoundingClientRect(),m=main.getBoundingClientRect();const key=[...document.querySelectorAll('.hero .tip-key-i')].map(row=>{const label=row.querySelector('span'),count=row.querySelector('b');if(!label||!count)return 0;return count.getBoundingClientRect().left-label.getBoundingClientRect().right});return {core:m.width/g.width,legendGap:Math.max(...key)};});
@@ -390,17 +392,19 @@ const { chromium } = require('playwright');
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
  if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
- all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0;
+ all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
+ const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
  const depth=sat.map(()=>({front:0,back:0,frontOverlap:0,backOverlap:0,nearMin:Infinity,farMax:0}));
- for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);
+ for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);let covered=0;
   for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);
-   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,overlap=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2)<(a.width+core.width)/2-2;if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;}}
+   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,dist=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2),overlap=dist<(a.width+core.width)/2-2,A=area(core.width/2,a.width/2,dist);if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;covered+=A;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;minRearVisible=Math.min(minRearVisible,1-A/(Math.PI*(a.width/2)**2));}}
    for(const el of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=el.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}
   }
+  maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
  all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
- return {minEdge,maxTextOverflow,depth}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
+ return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered}
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.60||geometry.maxCoreCovered>.20||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
         await checkOrbit();
 
           const satellite=page.locator('.hero .grid4>.stat').nth(1);
