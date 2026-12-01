@@ -139,9 +139,8 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 /* Phone-first practice workspace. Preserve shared hub geometry and artwork;
    use the available width for readable content and finger-sized controls. */
 @media(max-width:699px){
- #root .app>.view.orb-practice-home>.orb-lesson-orbit>.orb-lesson-topics{margin-inline:0!important;width:100%!important;gap:8px!important;grid-auto-rows:minmax(52px,auto)}
+ #root .app>.view.orb-practice-home>.orb-lesson-orbit>.orb-lesson-topics{gap:8px!important;grid-auto-rows:minmax(52px,auto)}
  #root .app>.view.orb-practice-home .orb-lesson-topic{min-height:52px!important;padding:10px 14px!important}
- #root .app>.view.orb-practice-home .orb-lesson-connectors{display:none!important}
  #root .app>.view.orb-practice-library{gap:10px!important}
  #root .app>.view.orb-practice-library .orb-topic-header{gap:10px;flex-wrap:wrap}
  #root .app>.view.orb-practice-library .orb-topic-header p{font-size:13px;line-height:1.45}
@@ -164,7 +163,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .tip-setup .tip-num input{max-width:100%}
  .tip-setup .tip-stat span,.tip-setup .tip-stat b{white-space:normal;overflow-wrap:anywhere}
  .tip-setup .tip-go{min-height:48px}
- .tip-setup .tip-enter{display:none}
+ html:not([data-orbi-hardware-keyboard]) .tip-setup .tip-enter{display:none}
  .playing-view>.oa-stage{border-radius:16px;max-width:100%}
  .playing-view>.oa-stage>.oa-hud{grid-template-columns:minmax(0,1fr) auto;padding:8px 10px 6px;gap:6px}
  .playing-view .oa-hud-r{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:5px}
