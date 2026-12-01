@@ -81,3 +81,57 @@ test("Market-making accepts no malformed quote and only settles one quote per wi
  p.setBid("9junk");p.setAsk("11");p=h.draw().props;p.submitQuote(false);p=h.draw().props;assert.equal(p.phase,"quote");assert.ok(p.err);
  p.setBid("9");p=h.draw().props;p.submitQuote(false);p.submitQuote(false);p=h.draw().props;assert.equal(p.rows.length,1);assert.equal(p.phase,"fill");assert.equal(p.pos,-1);
 });
+
+function cognitive(h,id,extra={}){
+ const at=out.indexOf('id: "'+id+'"'),a=out.lastIndexOf("(function() {",at),b=out.indexOf("})();",at)+5;
+ let def;
+ const K={versioned:()=>()=>true,Stage:"Stage",Result:"Result",Art:"Art",money:String,useDelay:()=>((fn)=>{h.timers.push(fn);return h.timers.length;}),useKeyHandler(){}};
+ return h.compile(out.slice(a,b)+"return null",{TIP_KIT:K,TIP_TRAINERS:{register:d=>def=d},...extra})||def.component;
+}
+function button(tree,predicate){
+ if(!tree||typeof tree!=="object")return null;
+ if(Array.isArray(tree)){for(const t of tree){const found=button(t,predicate);if(found)return found;}return null;}
+ if(tree.type==="button"&&predicate(tree.props))return tree.props;
+ return button(tree.children,predicate);
+}
+test("Pump counts rapid pumps and banks a balloon only once",()=>{
+ const h=harness(),rng=()=>.5;rng.int=(a,b)=>b;rng.pick=a=>a[0];
+ const f=cognitive(h,"pump",{jt:()=>rng});
+ let tree=h.start(f,{settings:{balloons:1,value:.1,colours:"one"}});
+ const pump=button(tree,p=>p.className==="start"),cash=button(tree,p=>p.className==="btn");
+ assert.ok(pump&&cash);pump.onClick();pump.onClick();cash.onClick();cash.onClick();
+ assert.equal(h.timers.length,1);h.timers[0]();h.draw();
+ assert.equal(h.finish().score,.2);assert.equal(h.finish().risk,2);
+});
+test("Box Search always creates the requested number of reachable boxes",()=>{
+ const at=out.indexOf('id: "boxsearch"'),a=out.lastIndexOf("  function layout(",at),b=out.indexOf("  function Game(",a);
+ const layout=new Function(out.slice(a,b)+"return layout")();
+ const rng={int:()=>10,shuffle:a=>a.slice()};
+ for(const n of [3,4,5,6,8,10]){const pts=layout(rng,n);assert.equal(pts.length,n);assert.equal(new Set(pts.map(p=>p.join(","))).size,n);for(let i=0;i<n;i++)for(let j=0;j<i;j++)assert.ok(Math.hypot(pts[i][0]-pts[j][0],(pts[i][1]-pts[j][1])*.75)>17);}
+});
+test("Box Search duplicate token clicks settle once and same-render repeats count as errors",()=>{
+ const h=harness(),rng=()=>.5;rng.int=(a,b)=>a;rng.pick=a=>a[0];rng.shuffle=a=>a.slice();
+ const f=cognitive(h,"boxsearch",{jt:()=>rng});
+ let tree=h.start(f,{settings:{sizes:[3]}});
+ const box=n=>button(tree,p=>p["aria-label"]==="box "+n);
+ box(2).onClick();box(2).onClick();box(1).onClick();box(1).onClick();
+ assert.equal(h.timers.length,3);
+ h.timers[0]();h.timers[1]();h.timers[2]();tree=h.draw();
+ box(2).onClick();h.timers[3]();tree=h.draw();box(3).onClick();h.timers[4]();h.draw();
+ assert.equal(h.finish().within,1);assert.equal(h.finish().between,0);assert.equal(h.finish().score,98);
+});
+test("Grid Recall preserves rapid sequence taps and records one final result",()=>{
+ const h=harness(),f=cognitive(h,"gridrecall");
+ let tree=h.start(f,{settings:{trials:1,grid:4,start:3,speed:.1,decoys:false}});
+ h.timers.slice().forEach(fn=>fn());tree=h.draw();
+ const cells=[];function visit(n){if(!n||typeof n!=="object")return;if(Array.isArray(n)){n.forEach(visit);return;}if(n.type==="button"&&n.props.className.startsWith("gr-cell"))cells.push(n.props);visit(n.children);}
+ visit(tree);assert.equal(cells.length,16);cells[0].onClick();cells[1].onClick();cells[2].onClick();cells[2].onClick();
+ h.timers.at(-1)();h.draw();assert.equal(h.finish().correct,1);assert.equal(h.finish().total,1);assert.equal(h.finish().score,3);
+});
+test("Trust Game accepts at most one move before feedback advances",()=>{
+ const h=harness(),f=cognitive(h,"trust");
+ let tree=h.start(f,{settings:{rivals:1,rounds:1}});
+ const move=button(tree,p=>typeof p.onClick==="function");
+ assert.ok(move);move.onClick();move.onClick();assert.equal(h.timers.length,1);
+ h.timers[0]();h.draw();assert.equal(h.finish().rivals.length,1);
+});

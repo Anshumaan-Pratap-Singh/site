@@ -233,6 +233,119 @@ module.exports=function optimiseGames(s){
  prob=change(prob,"    const lab = (v) =>","    // Small denominators can exhaust the plausible error set. Fill to five\n    // with unique, valid numeric alternatives instead of showing fewer choices.\n    const unique=[ans];\n    const add=v=>{if(Number.isFinite(v)&&!unique.some(x=>Math.abs(x-v)<1e-12))unique.push(v);};\n    opts.forEach(add);\n    if(ans>=0&&ans<=1){\n      for(const v of [1/2,1/3,2/3,1/4,3/4,1/5,4/5,0,1]){if(unique.length>=5)break;add(v);}\n    }else{\n      const step=Math.max(.001,Math.abs(ans)*.15);\n      for(let i=1;unique.length<5&&i<=8;i++)add(Math.round((ans+(i%2?1:-1)*Math.ceil(i/2)*step)*1000)/1000);\n    }\n    const five=r.shuffle(unique.slice(0,5));\n"+"    const lab = (v) =>");
  prob=change(prob,"choices: opts.map((v) =>","choices: five.map((v) =>");
  s=s.slice(0,probStart)+prob+s.slice(probEnd);
+ // Guard same-render input races in stateful cognitive trainers.
+ const inputFixes={
+  "pump": [
+    [
+      "const { useState, useEffect, useMemo } = R;",
+      "const { useState, useEffect, useMemo, useRef } = R;"
+    ],
+    [
+      "    const b = seq[i], pot = Math.round(p * s.value * 100) / 100;",
+      "    const b = seq[i], pot = Math.round(p * s.value * 100) / 100;\n    const turn=useRef({i:0,pumps:0,settled:false});"
+    ],
+    [
+      "      setI(i + 1);\n      setP(0);",
+      "      turn.current={i:i+1,pumps:0,settled:false};\n      setI(i + 1);\n      setP(0);"
+    ],
+    [
+      "      if (state !== \"live\" || done) return;\n      const n = p + 1;",
+      "      const a=turn.current;\n      if (state !== \"live\" || done || a.i!==i || a.settled) return;\n      const n = ++a.pumps;"
+    ],
+    [
+      "      if (n >= b.pop) {\n        setState(\"pop\");",
+      "      if (n >= b.pop) {\n        a.settled=true;\n        setState(\"pop\");"
+    ],
+    [
+      "      if (state !== \"live\" || done || !p) return;\n      setBank((x) => Math.round((x + pot) * 100) / 100);",
+      "      const a=turn.current;\n      if (state !== \"live\" || done || a.i!==i || a.settled || !a.pumps) return;\n      a.settled=true;\n      const amount=Math.round(a.pumps*s.value*100)/100;\n      setBank((x) => Math.round((x + amount) * 100) / 100);"
+    ],
+    [
+      "pumps: p, popped: false, won: pot",
+      "pumps: a.pumps, popped: false, won: amount"
+    ]
+  ],
+  "trust": [
+    [
+      "const { useState, useEffect, useMemo } = R;",
+      "const { useState, useEffect, useMemo, useRef } = R;"
+    ],
+    [
+      "    const strat = STRATS[seq[ri]];",
+      "    const strat = STRATS[seq[ri]];\n    const played=useRef(null);"
+    ],
+    [
+      "      if (fb || done) return;",
+      "      if (fb || done || played.current===h || !['H','L'].includes(you2)) return;\n      played.current=h;"
+    ]
+  ],
+  "boxsearch": [
+    [
+      "const { useState, useEffect, useMemo } = R;",
+      "const { useState, useEffect, useMemo, useRef } = R;"
+    ],
+    [
+      "    return pts;",
+      "    if(pts.length===n)return pts;\n    // Guaranteed non-overlapping fallback for all supported sizes (3–10).\n    return rng.shuffle(Array.from({length:12},(_,i)=>[12+(i%4)*25,12+Math.floor(i/4)*36])).slice(0,n);"
+    ],
+    [
+      "    function open(i) {\n      if (busy || done) return;\n      const w = opened.includes(i), b = found.includes(i);",
+      "    const live=useRef({round:0,search:0,opened:new Set(),err:{within:0,between:0},locked:false,stamp:0});\n    function open(i) {\n      const a=live.current;\n      if(busy||done||a.locked||a.round!==ri||a.search!==found.length||!Number.isInteger(i)||i<0||i>=n)return;\n      const w=a.opened.has(i),b=found.includes(i);"
+    ],
+    [
+      "      if (w || b) setErr((e) => ({ within: e.within + (w && !b ? 1 : 0), between: e.between + (b ? 1 : 0) }));",
+      "      if(w||b){a.err={within:a.err.within+(w&&!b?1:0),between:a.err.between+(b?1:0)};setErr(a.err);}\n      a.opened.add(i);"
+    ],
+    [
+      "      setShow({ i, tok, bad: w || b });",
+      "      const stamp=++a.stamp;\n      setShow({ i, tok, bad: w || b, stamp });"
+    ],
+    [
+      "setShow((x) => x && x.i === i ? null : x)",
+      "setShow((x) => x && x.stamp === stamp ? null : x)"
+    ],
+    [
+      "      setBusy(true);",
+      "      a.locked=true;\n      setBusy(true);"
+    ],
+    [
+      "setRoundErr((r) => [...r, { n, ...err }]);",
+      "setRoundErr((r) => [...r, { n, ...a.err }]);"
+    ],
+    [
+      "          setRi(ri + 1);",
+      "          live.current={round:ri+1,search:0,opened:new Set(),err:{within:0,between:0},locked:false,stamp:a.stamp};\n          setRi(ri + 1);"
+    ],
+    [
+      "        setFound(nf);\n        const left",
+      "        live.current={...a,search:nf.length,opened:new Set(),locked:false};\n        setFound(nf);\n        const left"
+    ]
+  ],
+  "gridrecall": [
+    [
+      "    useEffect(() => {\n      if (phase !== \"show\") return;",
+      "    const input=useRef({trial:-1,taps:[],locked:true});\n    useEffect(() => {\n      if (phase !== \"show\") return;"
+    ],
+    [
+      "timers.push(setTimeout(() => setPhase(\"input\"), t + 150));",
+      "timers.push(setTimeout(() => {input.current={trial,taps:[],locked:false};setPhase(\"input\");}, t + 150));"
+    ],
+    [
+      "      if (phase !== \"input\") return;\n      const nt = [...taps, c];",
+      "      const a=input.current;\n      if (phase !== \"input\" || a.trial!==trial || a.locked) return;\n      const nt = [...a.taps,c];a.taps=nt;"
+    ],
+    [
+      "        const good = ok && nt.length === seq.length;",
+      "        a.locked=true;\n        const good = ok && nt.length === seq.length;"
+    ]
+  ]
+};
+ for(const [id,items] of Object.entries(inputFixes)){
+  const at=s.indexOf('id: "'+id+'"'),a=s.lastIndexOf("(function() {",at),b=s.indexOf("})();",at)+5;
+  if(at<0||a<0||b<5)throw Error("Trainer input markers: "+id);
+  let k=s.slice(a,b);for(const [old,next] of items)k=change(k,old,next);
+  s=s.slice(0,a)+k+s.slice(b);
+ }
  s=require("./audit-market-games.cjs")(s);
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
