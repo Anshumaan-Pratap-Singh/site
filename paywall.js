@@ -137,7 +137,7 @@
    const dialog=el("dialog","","pw-billing-dialog");billingDialog=dialog;
    const shell=el("div","","pw-billing-content"),header=el("header","","pw-billing-head"),title=el("h2","Manage subscription");title.id="pw-manage-title";
    const close=el("button","×","pw-billing-close");close.type="button";close.setAttribute("aria-label","Close subscription settings");close.onclick=()=>dialog.close();
-   header.append(title);if(window.OrbiTheme)header.append(window.OrbiTheme.button());header.append(close);const body=el("div","","pw-billing-body"),status=el("p","","pw-billing-feedback");status.setAttribute("role","status");status.hidden=true;
+   header.append(title,close);const body=el("div","","pw-billing-body"),status=el("p","","pw-billing-feedback");status.setAttribute("role","status");status.hidden=true;
    shell.append(header,status,body);dialog.append(shell);dialog.setAttribute("aria-labelledby",title.id);document.body.append(dialog);
    let cardElement=null,locked=false,cardThemeObserver=null;
    function report(text,error=false){status.hidden=!text;status.textContent=text||"";status.classList.toggle("is-error",error);}
