@@ -8,7 +8,7 @@
   function lenOf(s, hist) { let L = s.start; hist.forEach(h => { L = Math.max(3, Math.min(14, L + (h.ok ? 1 : -1))); }); return L; }
   function gen(r, s, i, hist) {
     const L = lenOf(s, hist), mode = s.mode === "mix" ? r.pick(["order", "reverse", "sorted"]) : s.mode;
-    const d = []; while (d.length < L) { const x = r.int(0, 9); if (!d.length || d[d.length - 1] !== x) d.push(x); }
+    const d = []; while (d.length < L) { const last=d.at(-1);let x=r.int(0,d.length?8:9);if(d.length&&x>=last)x++;d.push(x); }
     const ans = mode === "reverse" ? d.slice().reverse() : mode === "sorted" ? d.slice().sort((a, b) => a - b) : d;
     const ms = s.speed * 1000;
     return {

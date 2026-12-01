@@ -44,9 +44,9 @@
     return Math.abs(v-target)<1e-9?{ok:true}:{ok:false,why:"That makes "+Math.round(v*1000)/1000+", not "+target+"."};
   }
   function gen(r, s) {
-    for (let t = 0; t < 200; t++) {
-      const nums = [0, 1, 2, 3].map(() => r.int(1, s.max));
-      const target = s.target === "24" ? 24 : r.int(10, s.target === "big" ? 200 : 60);
+    for (let t = 0; t <= 200; t++) {
+      const nums = t===200 ? [1,2,3,4] : [0, 1, 2, 3].map(() => r.int(1, s.max));
+      const target = t===200 || s.target === "24" ? 24 : r.int(10, s.target === "big" ? 200 : 60);
       const sol = solve(nums, target);
       if (!sol) continue;
       let lastErr = "";

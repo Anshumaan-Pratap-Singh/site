@@ -21,7 +21,12 @@
   function gen(r, s) {
     let code = makeCode(r, s.length);
     if (!code.split("").some(ch => LOOK[ch])) code = code.slice(0, 1) + r.pick(["O", "0", "8", "B", "5", "S"]) + code.slice(2);
-    const set = new Set([code]); while (set.size < s.options) set.add(decoy(r, code));
+    const set = new Set([code]);
+    for(let tries=0;set.size<s.options&&tries<100;tries++)set.add(decoy(r,code));
+    for(let i=0;set.size<s.options&&i<code.length;i++){
+      if(code[i]==="-")continue;
+      for(const ch of CH){set.add(code.slice(0,i)+ch+code.slice(i+1));if(set.size>=s.options)break;}
+    }
     const opts = r.shuffle([...set]);
     return {
       text: `Find ${code}`, answer: code, explain: "Decoys swap two neighbours, swap in a lookalike (0/O, 1/I, 5/S, 8/B, 2/Z, 6/G) or change one character.",

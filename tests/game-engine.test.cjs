@@ -26,3 +26,28 @@ test("Target Number source and production arithmetic engines stay in sync",()=>{
  assert.equal(cut(out),cut(source));
 });
 test("Production bundle remains syntactically valid",()=>{assert.doesNotThrow(()=>new Function(out));});
+
+
+function trainerBlock(s,id){const at=s.indexOf('id: "'+id+'"');return s.slice(s.lastIndexOf("(function() {",at),s.indexOf("})();",at)+5);}
+function captureTrainer(id){
+ let definition;const register=x=>definition=x;const identity=(x,y)=>({...x,...y});
+ new Function("TIP","TIP_DRILL","TIP_KIT","TIP_TRAINERS",trainerBlock(out,id))({TH:()=>null,TF:null},{trainer:identity},{},{register});
+ return definition;
+}
+test("Target Number generation has a guaranteed solvable fallback",()=>{
+ const t=captureTrainer("target"),q=t.gen({int:(min,max)=>max},{target:"big",max:13});
+ assert.ok(q);assert.equal(q.check(q.answer.split(" = ")[0]),true);
+});
+test("Code Match generator cannot stall on repeating random values",()=>{
+ const t=captureTrainer("codematch"),q=t.gen({pick:a=>a[0],shuffle:a=>a},{length:4,options:8});
+ assert.equal(q.choices.length,8);assert.equal(new Set(q.choices.map(x=>x.value)).size,8);
+ assert.equal(q.choices.filter(x=>q.check(x.value)).length,1);
+});
+test("Pincode generator has bounded draws even with repeating random values",()=>{
+ const t=captureTrainer("pincode"),q=t.gen({int:()=>0},{start:5,mode:"order",speed:1},0,[]);
+ assert.equal(q.answer,"01010");assert.equal(q.check("01010"),true);
+});
+test("Hold Fire inverse normal quantiles are accurate across the centre and tails",()=>{
+ const block=trainerBlock(out,"holdfire"),z=new Function(block.slice(block.indexOf("  const z ="),block.indexOf("  function Game("))+"return z")();
+ for(const [p,want] of [[.001,-3.090232306],[.01,-2.326347874],[.05,-1.644853627],[.08,-1.40507156],[.5,0],[.95,1.644853627],[.99,2.326347874],[.999,3.090232306]])assert.ok(Math.abs(z(p)-want)<1e-6,p);
+});
