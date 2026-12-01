@@ -16,7 +16,18 @@ function json(value,status=200,headers={}){return new Response(JSON.stringify(va
 function revalidate(res){const h=new Headers(res.headers);h.set("cache-control","public, max-age=0, must-revalidate");h.set("x-content-type-options","nosniff");return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});}
 function uncached(res){const h=new Headers(res.headers);h.set("cache-control","private, no-store");h.delete("etag");h.delete("last-modified");h.set("x-content-type-options","nosniff");return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});}
 function originCheck(req){const origin=req.headers.get("origin");if(origin!==new URL(req.url).origin)deny(403,"Cross-origin request blocked");}
-function config(env){return !!env.BILLING_DB&&/^price_[A-Za-z0-9]+$/.test(env.STRIPE_PRICE_ID||"")&&typeof env.STRIPE_SECRET_KEY==="string"&&typeof env.STRIPE_WEBHOOK_SECRET==="string"&&env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")&&((env.STRIPE_MODE==="test"&&/^[sr]k_test_/.test(env.STRIPE_SECRET_KEY))||(env.STRIPE_MODE==="live"&&/^[sr]k_live_/.test(env.STRIPE_SECRET_KEY)));}
+export function billingConfigIssues(env){
+  const issues=[];
+  if(!env.BILLING_DB)issues.push("BILLING_DB missing");
+  if(!/^price_[A-Za-z0-9]+$/.test(env.STRIPE_PRICE_ID||""))issues.push("STRIPE_PRICE_ID invalid");
+  if(!["test","live"].includes(env.STRIPE_MODE))issues.push("STRIPE_MODE invalid");
+  if(typeof env.STRIPE_SECRET_KEY!=="string"||!env.STRIPE_SECRET_KEY)issues.push("STRIPE_SECRET_KEY missing");
+  else if(!((env.STRIPE_MODE==="test"&&/^[sr]k_test_/.test(env.STRIPE_SECRET_KEY))||(env.STRIPE_MODE==="live"&&/^[sr]k_live_/.test(env.STRIPE_SECRET_KEY))))issues.push("STRIPE_SECRET_KEY prefix does not match STRIPE_MODE");
+  if(typeof env.STRIPE_WEBHOOK_SECRET!=="string"||!env.STRIPE_WEBHOOK_SECRET)issues.push("STRIPE_WEBHOOK_SECRET missing");
+  else if(!env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_"))issues.push("STRIPE_WEBHOOK_SECRET prefix invalid");
+  return issues;
+}
+function config(env){return billingConfigIssues(env).length===0;}
 let jwks=null,jwksExpiry=0;
 export async function verifyFirebase(token,fetcher=fetch){
   if(typeof token!=="string"||token.length>16000)deny(401,"Sign in again");
@@ -312,7 +323,15 @@ async function api(req,env,p){
     if(req.method!=="POST")deny(405,"POST required");originCheck(req);await identity(req);
     return json({active:true,status:"free_access",existing:false,mode:env.STRIPE_MODE,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION},200,{"set-cookie":cookieHeader("",0)});
   }
-  if(!config(env))deny(503,"Subscription billing is not configured");
+  if(!config(env)){
+    const issues=billingConfigIssues(env);
+    console.warn("Billing configuration checks failed",issues.join("; "));
+    if(p==="/api/billing/session"&&req.method==="POST"){
+      originCheck(req);await identity(req);
+      deny(503,"Subscription billing is not configured: "+issues.join("; "));
+    }
+    deny(503,"Subscription billing is not configured");
+  }
   if(req.method!=="POST")deny(405,"POST required");
   if(p==="/api/billing/webhook")return webhook(req,env);
   originCheck(req);
