@@ -26,6 +26,27 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  await touchPage.keyboard.press("1");
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
  await touchPage.locator(".mt-stage .mt-help").waitFor({state:"visible"});
+
+ // Real phone regression: full-height trading screen, native system bars,
+ // actionable space rather than an empty viewport-sized shell.
+ await touchPage.locator(".playing-view .hud-l button").first().click();
+ await touchPage.evaluate(()=>{window.OrbiRoute.hash="games-trading"});
+ await touchPage.locator(".tip-setup .tip-go").click();
+ await touchPage.locator(".tc-book .mm-px").first().waitFor({timeout:12000});
+ await touchPage.evaluate(()=>{const root=document.documentElement;root.setAttribute("data-orbi-native-practice","");root.style.setProperty("--sat","30px");root.style.setProperty("--sab","24px")});
+ await touchPage.waitForTimeout(400);
+ const ticket=await touchPage.evaluate(()=>{
+  const el=s=>document.querySelector(s),r=s=>el(s).getBoundingClientRect();
+  return {top:r(".playing-view>.hud").top,bottom:r(".tc-main~.g2-foot>.start").bottom,
+   book:r(".tc-book").height,card:r(".tc-step .dk-card").height,button:r(".tc-book .mm-px").height,
+   unused:r(".tc-main").bottom-r(".tc-mobile-tape").bottom,
+   scroll:el(".tc-main").scrollHeight-el(".tc-main").clientHeight,viewport:innerHeight};
+ });
+ console.log("Native tall trading ticket",JSON.stringify(ticket));
+ assert.ok(ticket.top>=36&&ticket.bottom<=ticket.viewport-24,"Native system bars overlap trading controls");
+ assert.ok(ticket.card>=64&&ticket.button>=48,"Tall trading screen should enlarge cards and trade controls");
+ assert.ok(ticket.scroll>3||ticket.unused<=24,"Trading order book leaves unused viewport");
+ await touchPage.screenshot({path:"smoke-native-tall-trading.png"});
  await touchContext.close();
  console.log("Touch-only keypad mounts; physical typing removes it without restarting");
  const p=await context.newPage();let errors=[];

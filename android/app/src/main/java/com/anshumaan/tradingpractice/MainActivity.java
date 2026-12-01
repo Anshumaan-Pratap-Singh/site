@@ -325,8 +325,17 @@ public class MainActivity extends Activity {
     private void sendInsets() {
         android.view.WindowInsets in = getWindow().getDecorView().getRootWindowInsets(); if (in == null || web == null) return;
         float dp = getResources().getDisplayMetrics().density;
-        web.evaluateJavascript("document.documentElement.style.setProperty('--sat','" + Math.round(in.getSystemWindowInsetTop() / dp) + "px');"
-            + "document.documentElement.style.setProperty('--sab','" + Math.round(in.getSystemWindowInsetBottom() / dp) + "px')", null);
+        int top = Math.max(in.getStableInsetTop(), in.getSystemWindowInsetTop());
+        int bottom = in.getStableInsetBottom();
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets safe = in.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
+            top = safe.top; bottom = safe.bottom;
+        } else if (android.os.Build.VERSION.SDK_INT >= 28 && in.getDisplayCutout() != null) {
+            top = Math.max(top, in.getDisplayCutout().getSafeInsetTop());
+            bottom = Math.max(bottom, in.getDisplayCutout().getSafeInsetBottom());
+        }
+        web.evaluateJavascript("document.documentElement.style.setProperty('--sat','" + Math.ceil(top / dp) + "px');"
+            + "document.documentElement.style.setProperty('--sab','" + Math.ceil(bottom / dp) + "px')", null);
     }
 
     private class AssetHandler implements WebViewAssetLoader.PathHandler {

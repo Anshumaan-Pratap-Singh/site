@@ -3,6 +3,9 @@
   'use strict';
   if(window.OrbiGameFit)return;
   window.OrbiGameFit=true;
+  // The scoped Android bridge is installed at document start. Keep controls
+  // clear of system bars even before the first native inset callback.
+  if(window.WBAndroid)document.documentElement.setAttribute('data-orbi-native-practice','');
   const doc=document,root=doc.documentElement,selector='.playing-view > .oa-stage';
   let stage=null,view=null,scrollBox=null,raf=0,fit=1;
   const useZoom=typeof CSS!=='undefined'&&CSS.supports('zoom','0.9');

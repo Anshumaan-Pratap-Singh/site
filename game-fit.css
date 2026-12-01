@@ -663,3 +663,56 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view>.oa-stage.g2 .fa-boxes>label{min-width:0;overflow-wrap:anywhere}
  .playing-view>.oa-stage.g2 .fa-boxes input{width:100%;min-width:0}
 }
+
+/* Phone trading desk: safe native chrome and space allocated to actionable
+   content, not an empty order-book scrollport. Short screens keep the compact
+   ticket and can scroll the quotes; tall phones expand the existing controls. */
+@media(max-width:699px){
+ html[data-orbi-native-practice]{--orbi-native-top:32px;--orbi-native-bottom:24px}
+ #root .app:has(>.view.playing-view){
+  padding-top:calc(max(var(--sat,0px),env(safe-area-inset-top,0px),var(--orbi-native-top,0px)) + 8px)!important;
+  padding-bottom:calc(max(var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
+  padding-inline:10px!important;
+ }
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .orbi-public-scroll{
+  top:max(var(--sat,0px),env(safe-area-inset-top,0px),var(--orbi-native-top,0px))!important;
+  bottom:max(var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px))!important;
+ }
+ .playing-view>.oa-stage.g2:has(.tc-head)>.oa-hud{padding:10px!important;gap:6px 9px;border-radius:14px}
+ .playing-view>.oa-stage.g2:has(.tc-head) .oa-title{font-size:17px!important;letter-spacing:-.025em}
+ .playing-view>.oa-stage.g2:has(.tc-head) .oa-sub{font-size:11px}
+ .playing-view>.oa-stage.g2:has(.tc-head) .oa-stat span{font-size:10px}
+ .playing-view>.oa-stage.g2:has(.tc-head) .oa-stat b{font-size:17px}
+ .playing-view>.oa-stage.g2 .tc-head,.playing-view>.oa-stage.g2 .tc-side,.playing-view>.oa-stage.g2 .tc-book,.playing-view>.oa-stage.g2 .tc-mobile-tape{border-radius:14px}
+ .playing-view>.oa-stage.g2 .tc-head .oa-lbl{font-size:11px;line-height:1.35;letter-spacing:0}
+ .playing-view>.oa-stage.g2 .tc-step .oa-lbl{font-size:10px;letter-spacing:0}
+ .playing-view>.oa-stage.g2 .tc-row .nm{font-size:14px}
+ .playing-view>.oa-stage.g2 .tc-row .mm-px{font-size:13px;gap:4px}
+ .playing-view>.oa-stage.g2 .tc-row .mm-px b{font-size:17px}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.small{font-size:12px;line-height:1.35}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.start{font-size:16px;font-weight:650;min-height:48px!important}
+}
+@media(max-width:699px) and (min-height:740px){
+ .playing-view>.oa-stage.g2:has(.tc-head)>.oa-body{padding:8px 2px 5px!important}
+ .playing-view>.oa-stage.g2>.oa-body>.g2-col:has(>.tc-main){gap:10px!important}
+ .playing-view>.oa-stage.g2 .tc-head{padding:10px!important}
+ .playing-view>.oa-stage.g2 .tc-steps{padding:12px 0 5px;gap:4px}
+ .playing-view>.oa-stage.g2 .tc-step{gap:8px}
+ .playing-view>.oa-stage.g2 .tc-steps .dk-card{width:clamp(46px,13.8vw,62px)!important;height:clamp(64.4px,19.32vw,86.8px)!important;max-width:100%}
+ .playing-view>.oa-stage.g2 .tc-steps:has(>.tc-step:nth-child(6)) .dk-card{width:clamp(32px,9vw,43px)!important;height:clamp(44.8px,12.6vw,60.2px)!important}
+ .playing-view>.oa-stage.g2 .tc-main{grid-template-rows:auto minmax(min-content,1fr);align-content:stretch;align-items:stretch;gap:10px}
+ .playing-view>.oa-stage.g2 .tc-main>.tc-side{padding:10px!important;gap:8px;align-items:center}
+ .playing-view>.oa-stage.g2 .tc-dial svg{max-height:58px}
+ .playing-view>.oa-stage.g2 .tc-dial b{font-size:25px}
+ .playing-view>.oa-stage.g2 .tc-dial .small{font-size:11px}
+ .playing-view>.oa-stage.g2 .tc-tiles>div{padding:9px 7px}
+ .playing-view>.oa-stage.g2 .tc-tiles b{font-size:19px}
+ .playing-view>.oa-stage.g2 .tc-main>.g2-col:not(.tc-side){display:flex;flex-direction:column;gap:8px!important}
+ .playing-view>.oa-stage.g2 .tc-book{display:flex;flex-direction:column;flex:1 0 auto;min-height:min-content;padding:7px 10px!important}
+ .playing-view>.oa-stage.g2 .tc-row:not(.tc-th){flex:1 0 auto;min-height:58px;gap:6px;padding-block:5px;align-items:stretch}
+ .playing-view>.oa-stage.g2 .tc-row>.nm{align-self:center}
+ .playing-view>.oa-stage.g2 .tc-row .mm-px{min-height:48px!important;align-self:stretch;justify-content:center}
+ .playing-view>.oa-stage.g2 .tc-mobile-tape summary{font-size:13px;min-height:44px}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot{padding-top:6px;gap:7px}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.start{min-height:54px!important}
+}
