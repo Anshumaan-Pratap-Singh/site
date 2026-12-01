@@ -44,7 +44,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
    if(difficulty!=="Easy"){const control=p.locator(".tip-setup .tip-seg button").filter({hasText:new RegExp("^"+difficulty+"$")}).first();if(await control.count()&&await control.isEnabled())await control.click();}
    const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,top5:!v.textContent.includes("top 10 sessions")}});
-   assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");
+   assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));if(!touch)assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");else assert.ok(await p.locator(".tip-setup .tip-go").evaluate(e=>e.getBoundingClientRect().height>=40),type+"/"+id+" phone Start target");
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
@@ -57,14 +57,28 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      const v=view.getBoundingClientRect(),r=stage.getBoundingClientRect(),body=stage.querySelector(".oa-body");
      return {stageBottom:r.bottom,viewBottom:v.bottom,stageHeight:r.height,viewHeight:v.height,
        stageOverflow:stage.scrollHeight-stage.clientHeight,bodyOverflow:body?body.scrollHeight-body.clientHeight:0,
-       zoom:getComputedStyle(stage).zoom,keypad:!!stage.querySelector(".mt-pad")};
+       zoom:getComputedStyle(stage).zoom,transform:getComputedStyle(stage).transform,keypad:!!stage.querySelector(".mt-pad"),stageWidth:r.width,viewWidth:v.width,viewScrollHeight:view.scrollHeight,viewClientHeight:view.clientHeight,viewOverflowX:view.scrollWidth-view.clientWidth};
    });
    if(layout){
      console.log("Viewport",type,id,JSON.stringify(layout));
      assert.ok(layout.stageOverflow<=3,type+"/"+id+" clips its own stage");
-     assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
-     assert.ok(layout.viewBottom-layout.stageBottom<=25,type+"/"+id+" leaves unused viewport space");
+     if(touch){
+       assert.ok(Math.abs(Number(layout.zoom||1)-1)<.01&&layout.transform==="none",type+"/"+id+" must not shrink phone controls");
+       assert.ok(layout.stageWidth<=layout.viewWidth+2&&layout.viewOverflowX<=3,type+"/"+id+" horizontal overflow");
+       assert.ok(layout.stageBottom<=layout.viewBottom+3||layout.viewScrollHeight>layout.viewClientHeight,type+"/"+id+" unreachable content");
+       await p.locator(".playing-view .hud-l button").first().scrollIntoViewIfNeeded();
+     }else{
+       assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
+       assert.ok(layout.viewBottom-layout.stageBottom<=25,type+"/"+id+" leaves unused viewport space");
+     }
      if(id==="mmt"&&!touch)assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
+   }
+   if(touch&&id==="trading"){
+     const trade=p.locator(".tc-row button.mm-px:visible").first();
+     await trade.waitFor({state:"visible"});
+     assert.ok(await trade.evaluate(e=>e.getBoundingClientRect().height>=43), "Trading phone trade button must be finger sized");
+     await p.screenshot({path:`smoke-phone-${width}-${height}-${id}.png`});
+     if(await trade.isEnabled())await trade.click();
    }
    if(id==="dial"){
      const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");
