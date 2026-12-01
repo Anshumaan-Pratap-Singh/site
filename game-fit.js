@@ -50,6 +50,16 @@
   function measure(){
     raf=0;sync();
     if(!stage||!view||!stage.isConnected)return;
+    // Phone layout uses native flow, not measurement-driven scaling. Avoid
+    // forcing layout on timer-driven updates or reacting to its own resize.
+    if(matchMedia('(max-width:699px)').matches){
+      stage.style.removeProperty('--orbi-stage-fit');
+      stage.style.removeProperty('--orbi-stage-collapse');
+      stage.style.removeProperty('--orbi-stage-height');
+      stage.style.removeProperty('--orbi-stage-room');
+      stage.removeAttribute('data-orbi-transform-fit');
+      return;
+    }
     stage.setAttribute('data-orbi-measuring','');
     const r=stage.getBoundingClientRect(),box=scrollBox?.getBoundingClientRect();
     const bottom=Math.min(vv?vv.offsetTop+vv.height:innerHeight,box?.bottom??innerHeight);
@@ -57,7 +67,7 @@
     const available=Math.floor(bottom-r.top-(scrollBox?.scrollTop||0)-pad-5);
     const natural=Math.ceil(Math.max(r.height,stage.scrollHeight,stage.offsetHeight));
     if(available<=0||!natural||!r.width){stage.removeAttribute('data-orbi-measuring');return;}
-    const compact=(scrollBox?.clientWidth||view.clientWidth)<700;
+    const compact=false;
     // Phone controls and text must stay at their designed size. Compact CSS
     // fits short questions; intrinsically longer ones use the existing scrollport.
     fit=compact?1:Math.max(.05,Math.min(1,Math.floor(available/natural*1000)/1000));
