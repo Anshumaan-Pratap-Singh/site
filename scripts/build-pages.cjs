@@ -11,7 +11,7 @@ const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
 const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
 for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.js","paywall.js"])){
  if(file.endsWith(".js")&&file!=="routing.js"&&file!=="paywall.js"){
-   let s=read(file);if(file==="app-orbital-v21.js")s=require("./optimise-coding.cjs")(require("./optimise-games.cjs")(s));if(file==="dice3d.js")s=require("./optimise-dice.cjs")(s);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
+   let s=read(file);if(file==="app-orbital-v21.js")s=require("./improve-practice.cjs")(require("./optimise-coding.cjs")(require("./optimise-games.cjs")(s)));if(file==="dice3d.js")s=require("./optimise-dice.cjs")(s);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
    if(file==="app-orbital-v21.js"&&n<2)throw Error("App routing changed; review adapter");
    write(file,s.replace(re,"window.OrbiRoute.hash"));execFileSync(process.execPath,["--check",path.join(out,file)]);
    if(n)console.log(file+": adapted "+n+" route references");

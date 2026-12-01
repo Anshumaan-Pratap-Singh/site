@@ -3135,3 +3135,13 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 
 /* Firm breadcrumb labels are not necessarily spans; place the separator on the back control's adjacent sibling. */
 #root .app .orb-lesson-breadcrumb>.orb-lesson-back+*::before{content:"›"!important;display:inline-block!important;color:var(--muted)!important;font-weight:400!important;margin-right:8px!important;visibility:visible!important;opacity:1!important}
+
+/* Replay controls use existing theme tokens and do not replace the result review. */
+.orbi-replay{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface);}
+.orbi-replay-track{display:flex;gap:3px;overflow:auto;min-height:18px;align-items:center;}
+.orbi-replay-track button{flex:1 0 7px;min-height:12px;border:1px solid transparent;border-radius:3px;background:var(--muted);opacity:.65;cursor:pointer}
+.orbi-replay-track button.good{background:#41a88c}.orbi-replay-track button.bad{background:#cc657b}.orbi-replay-track button.on{outline:2px solid var(--text);outline-offset:1px;opacity:1;}
+.orbi-replay input{width:100%;accent-color:var(--k1);}
+.orbi-replay-detail{display:flex;flex-direction:column;gap:5px;min-height:84px;overflow-wrap:anywhere;}
+.orbi-coding-feedback{gap:8px;}.orbi-coding-feedback p{margin:0;}
+@supports(content-visibility:auto){.orb-lesson-row,.orb-qrow,.rd-card{content-visibility:auto;contain-intrinsic-size:auto 180px}}
