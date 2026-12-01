@@ -6,7 +6,7 @@ const assert=require("node:assert/strict");
  const context=await browser.newContext({serviceWorkers:"block"});
  for(const file of ["auth.js","cloud.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  const page=await context.newPage(),origin="http://127.0.0.1:8765";
- const routes={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms",glossary:"Glossary"};
+ const routes={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms"};
  const active=label=>page.locator(".top .tabs .tab.on").filter({hasText:label}).waitFor();
  for(const [slug,label] of Object.entries(routes)){
    const url=origin+(slug==="dashboard"?"/":"/"+slug+"/");

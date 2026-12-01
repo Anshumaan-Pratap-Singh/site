@@ -1,5 +1,5 @@
 /* Trading Interview Practice: attempt tracking, weak areas, review queue, mock interviews,
-   the Lessons tab (with the formula sheet) and the Glossary tab.
+   the Lessons tab (with the formula sheet).
    Injected into app.js after the other TIP modules; uses the bundle's helpers
    (Lt, Rt, Zo, br, In, se, yt, m5, ie, r5, Wl). Progress lives in the synced progress object:
    att = { id: { g, n, t, h } }, rev = { id: { s, d } }, les = { lessonId: bitmask }, mocks = [...]. */
@@ -658,31 +658,5 @@ var TIP_LEARN = (function () {
   const lessonArt = l => l.id;
   const lessonBlurb = l => l.desc || "";
 
-  /* ---------- glossary ---------- */
-  function GlossaryView() {
-    const [qs, setQs] = useState("");
-    const s = qs.trim().toLowerCase();
-    const list = D.GLOSSARY.filter(g => !s || g.term.toLowerCase().includes(s) || g.def.toLowerCase().includes(s)).sort((a, b) => a.term.localeCompare(b.term));
-    const groups = {};
-    list.forEach(g => { const L = g.term[0].toUpperCase(); (groups[L] = groups[L] || []).push(g); });
-    const letters = Object.keys(groups).sort();
-    return (
-      <div className="view tip-gloss">
-        <div className="sec-h"><h2>Glossary</h2><span className="muted small">{D.GLOSSARY.length} terms</span></div>
-        <div className="card fbar tip-fbar tip-gloss-search">
-          <div className="search">{TH(se, { name: "search" })}<input className="inp" type="search" value={qs} onChange={e => setQs(e.target.value)} placeholder="Search terms and definitions…" aria-label="Search terms and definitions" autoCapitalize="off" autoCorrect="off" spellCheck={false} /></div>
-          {!s ? <div className="frow tf-row tip-az-row"><span className="flbl">Jump to</span><div className="pills tip-az">{letters.map(L => <button type="button" key={L} onClick={() => { const el = document.getElementById("gl-" + L); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{L}</button>)}</div></div> : null}
-        </div>
-        {s ? <div className="row small muted tip-fcount"><span>{list.length} term{list.length === 1 ? "" : "s"}</span><button className="ghost sm" onClick={() => setQs("")}>Clear search</button></div> : null}
-        {letters.length ? letters.map(L => (
-          <section key={L} id={"gl-" + L} className="card tip-gloss-sec">
-            <div className="tip-gloss-L">{L}</div>
-            <dl>{groups[L].map(g => <TF key={g.term}><dt>{g.term}</dt><dd>{M(g.def, "div")}</dd></TF>)}</dl>
-          </section>
-        )) : <p className="muted">No terms match “{qs}”.</p>}
-      </div>
-    );
-  }
-
-  return { useAttempt, Badges, SelfRate, DashPanels, QBar, Host, LessonsView, GlossaryView, isDue, applyGrade, start, allLessons, relatedIds };
+  return { useAttempt, Badges, SelfRate, DashPanels, QBar, Host, LessonsView, isDue, applyGrade, start, allLessons, relatedIds };
 })();

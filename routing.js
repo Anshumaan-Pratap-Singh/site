@@ -1,14 +1,14 @@
 /* Clean web paths; retain the app's native Android hash routing. */
 (function(){
  "use strict";
- const pages={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms",glossary:"Glossary"};
+ const pages={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms"};
  const native=location.hostname==="appassets.androidplatform.net"||!!window.WBAndroid||location.protocol==="file:"||!!window.claude;
  const base=document.querySelector("base"),root=new URL(base?base.href:"./",location.href);
  if(base)base.href=root.href;
  const own=k=>Object.prototype.hasOwnProperty.call(pages,k);
  function parse(value){
    const raw=String(value||"").replace(/^#/,""),i=raw.indexOf("-"),tab=i<0?raw:raw.slice(0,i);
-   return own(tab)?{tab,sub:i<0?"":raw.slice(i+1)}:null;
+   return tab==="glossary"?{tab:"dashboard",sub:""}:own(tab)?{tab,sub:i<0?"":raw.slice(i+1)}:null;
  }
  function current(){
    const u=new URL(location.href),p=u.pathname.startsWith(root.pathname)?u.pathname.slice(root.pathname.length):"";

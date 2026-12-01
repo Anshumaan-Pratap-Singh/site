@@ -12,7 +12,7 @@ Note: firm logos in `logos/` are the firms' trademarks, used here for personal p
 
 ## Multi-page web build
 
-Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/, /firms/ and /glossary/. The public Worker root serves the landing page; the application dashboard canonicalizes to /dashboard/. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
+Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/ and /firms/. The public Worker root serves the landing page; the application dashboard canonicalizes to /dashboard/. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
 
 Cloudflare Worker **trading-practice**: connect this repo's main branch in Workers & Pages, set build command `node scripts/build-pages.cjs _site` and deploy command `npx wrangler deploy`. Review existing Worker bindings/settings before replacing a deployed configuration. GitHub Actions builds and tests the artifact; it does not itself deploy to Cloudflare.
 

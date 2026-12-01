@@ -8,7 +8,7 @@
    - accordions (Tracker, Formula sheet, <details> such as "How it's graded"): slide open and closed
    - pop-ups (modals, theme menu, filter dropdowns, toasts): short exit instead of vanishing
    - question window: next / previous question fades in
-   - glossary: the letter you jump to gets a short highlight */
+   */
 (function () {
   'use strict';
   var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -258,15 +258,6 @@
       });
     });
   }).observe(document.body, { childList: true, subtree: true });
-
-  /* ---------- glossary: highlight the letter you jumped to ---------- */
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('.tip-az button');
-    if (!b) return;
-    var el = document.getElementById('gl-' + b.textContent.trim());
-    if (!el) return;
-    setTimeout(function () { el.classList.remove('mo-land'); void el.offsetWidth; el.classList.add('mo-land'); }, 350);
-  });
 
   hookTabs();
   if (document.querySelector('.app .view')) pageIn();

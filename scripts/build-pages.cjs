@@ -3,7 +3,7 @@ const fs=require("node:fs"),path=require("node:path"),{execFileSync}=require("no
 const root=path.resolve(__dirname,".."),out=path.resolve(root,process.argv[2]||"_site");
 const android=path.join(root,"android/app/src/main/assets/site");
 if(out!==path.join(root,"_site")&&out!==android)throw Error("Unsupported output directory");
-const pages={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms",glossary:"Glossary"};
+const pages={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms"};
 const read=p=>fs.readFileSync(path.join(root,p),"utf8"),write=(p,s)=>{const f=path.join(out,p);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,s)};
 fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const html=read("index.html");

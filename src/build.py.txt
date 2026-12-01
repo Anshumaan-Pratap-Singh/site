@@ -131,10 +131,10 @@ P('w&&(0,P.jsx)("span",{className:"chip solved",children:"Solved"})]})]})', 'w&&
 P('(0,P.jsx)(yt,{options:["All","Solved","Unsolved"],value:r,onChange:s,dark:!0})', '(0,P.jsx)(yt,{options:["All","Solved","Unsolved","Due"],value:r,onChange:s,dark:!0})')
 P('(r==="All"||r==="Solved"==!!t.solvedT[K.id])', '(r==="All"||(r==="Due"?TIP_LEARN.isDue(t,K.id):r==="Solved"==!!t.solvedT[K.id]))')
 P('," solved"]})]}),(0,P.jsxs)("div",{className:"card fbar"', '," solved"]})]}),TIP.TH(TIP_LEARN.QBar,{}),(0,P.jsxs)("div",{className:"card fbar"')
-# tabs: final order with Lessons and Glossary
+# tabs: final order with Lessons and Firms
 P('f6=[{id:"dashboard",label:"Dashboard",icon:"dashboard"},{id:"trading",label:"Trading Questions",icon:"sigma"},{id:"games",label:"Market Games",icon:"chart"},{id:"trainers",label:"Trainers",icon:"zap"},{id:"coding",label:"Coding Bank",icon:"code"}]',
-  'f6=[{id:"dashboard",label:"Dashboard",icon:"dashboard"},{id:"trading",label:"Trading Questions",icon:"sigma"},{id:"coding",label:"Coding Bank",icon:"code"},{id:"lessons",label:"Lessons",icon:"book"},{id:"trainers",label:"Trainers",icon:"zap"},{id:"games",label:"Market Games",icon:"chart"},{id:"firms",label:"Firms",icon:"trophy"},{id:"glossary",label:"Glossary",icon:"search"}]')
-P('a.tab==="coding"&&(0,$.jsx)(rm,{})]}):', 'a.tab==="coding"&&(0,$.jsx)(rm,{}),a.tab==="lessons"&&TIP.TH(TIP_LEARN.LessonsView,{sub:a.sub,go:f}),a.tab==="glossary"&&TIP.TH(TIP_LEARN.GlossaryView,{}),a.tab==="firms"&&TIP.TH(TIP_READY.View,{sub:a.sub,go:f}),TIP.TH(TIP_LEARN.Host,{}),TIP.TH(TIP_MMT.Migrate,{})]}):')
+  'f6=[{id:"dashboard",label:"Dashboard",icon:"dashboard"},{id:"trading",label:"Trading Questions",icon:"sigma"},{id:"coding",label:"Coding Bank",icon:"code"},{id:"lessons",label:"Lessons",icon:"book"},{id:"trainers",label:"Trainers",icon:"zap"},{id:"games",label:"Market Games",icon:"chart"},{id:"firms",label:"Firms",icon:"trophy"}]')
+P('a.tab==="coding"&&(0,$.jsx)(rm,{})]}):', 'a.tab==="coding"&&(0,$.jsx)(rm,{}),a.tab==="lessons"&&TIP.TH(TIP_LEARN.LessonsView,{sub:a.sub,go:f}),a.tab==="firms"&&TIP.TH(TIP_READY.View,{sub:a.sub,go:f}),TIP.TH(TIP_LEARN.Host,{}),TIP.TH(TIP_MMT.Migrate,{})]}):')
 # (the dashboard panels are already part of src/tip_dash.js)
 
 # ---------- 4. Market Games: Fermi gets more facts, least recently seen first (19 Nov) ----------

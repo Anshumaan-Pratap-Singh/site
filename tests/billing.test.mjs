@@ -145,3 +145,5 @@ test("disabled mode opens assets, stops new checkout and retains identity checks
   assert.equal((await worker.fetch(request("/api/billing/session",{method:"POST",headers:{origin:"https://example.com"}}),free)).status,401);
   assert.equal((await worker.fetch(request("/api/billing/session",{method:"POST",headers:{origin:"https://evil.example"}}),free)).status,403);
 });
+
+test("retired glossary links redirect to the dashboard",async()=>{for(const path of ["/glossary","/glossary/","/glossary.html","/glossary/index.html"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,308);assert.equal(r.headers.get("location"),"https://example.com/dashboard/");}});

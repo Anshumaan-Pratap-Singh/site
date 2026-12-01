@@ -3153,3 +3153,26 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orbi-rank-dialog .orbi-rankings{border:0;border-radius:0;padding:18px;background:var(--surface);min-width:0;gap:12px}
 #root .app .orbi-rank-dialog .btn{width:auto!important;min-height:40px!important;position:static!important;padding:8px 12px!important}
 @media(max-width:699px){#root .app>.view:has(>.hero) .rd-daily .orbi-daily-actions>.btn{min-height:40px!important;font-size:12px!important}}
+
+/* Seven-node navigator: symmetric centers on the existing desktop ellipse and mobile quadratic rail. */
+@media(min-width:1000px){
+ #root .app>.top .tabs .tab:nth-of-type(1){--nav-x:20.87456%;--nav-y:16.17650%}
+ #root .app>.top .tabs .tab:nth-of-type(2){--nav-x:33.67179%;--nav-y:27.45100%}
+ #root .app>.top .tabs .tab:nth-of-type(3){--nav-x:40.37213%;--nav-y:38.72550%}
+ #root .app>.top .tabs .tab:nth-of-type(4){--nav-x:42.48400%;--nav-y:50.00000%}
+ #root .app>.top .tabs .tab:nth-of-type(5){--nav-x:40.37213%;--nav-y:61.27450%}
+ #root .app>.top .tabs .tab:nth-of-type(6){--nav-x:33.67179%;--nav-y:72.54900%}
+ #root .app>.top .tabs .tab:nth-of-type(7){--nav-x:20.87456%;--nav-y:83.82350%}
+}
+@media(max-width:999px){
+ #root .app>.top .tabs>.tab:nth-of-type(1){--orb-x:7.50000%;--orb-y:0.673304}
+ #root .app>.top .tabs>.tab:nth-of-type(2){--orb-x:21.66667%;--orb-y:0.529950}
+ #root .app>.top .tabs>.tab:nth-of-type(3){--orb-x:35.83333%;--orb-y:0.443938}
+ #root .app>.top .tabs>.tab:nth-of-type(4){--orb-x:50.00000%;--orb-y:0.415268}
+ #root .app>.top .tabs>.tab:nth-of-type(5){--orb-x:64.16667%;--orb-y:0.443938}
+ #root .app>.top .tabs>.tab:nth-of-type(6){--orb-x:78.33333%;--orb-y:0.529950}
+ #root .app>.top .tabs>.tab:nth-of-type(7){--orb-x:92.50000%;--orb-y:0.673304}
+ #root .app>.top .tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
+ #root .app>.top .tabs>.tab:nth-of-type(n){width:13.5%!important}
+ #root .app>.top .tabs>.tab:nth-of-type(7)::after{left:50%;transform:translateX(-50%)}
+}

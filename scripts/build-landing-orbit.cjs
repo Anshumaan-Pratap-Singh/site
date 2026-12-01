@@ -90,7 +90,7 @@ module.exports=function(root,out){
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
  const js=read("orbital-v21.js"),a=js.indexOf("const navArt="),b=js.indexOf(" function iconCurrent",a),c=js.indexOf("const navMotionStates="),d=js.indexOf("function hookOrbitalMotion(",c);
  if([a,b,c,d].some(i=>i<0)||b<=a||d<=c)throw Error("Dashboard navigator JS changed; review public adapter");
- const libStart=js.indexOf("let orbitObserved=null"),libEnd=js.indexOf("/* Keep the original eight tabs",libStart);
+ const libStart=js.indexOf("let orbitObserved=null"),libEnd=js.indexOf("/* Keep the seven tabs",libStart);
  if(libStart<0||libEnd<0)throw Error("Shared library connector markers changed");
  const library=js.slice(libStart,libEnd).replace(".app>.view .orb-lesson-orbit","#demo-root>.view .orb-lesson-orbit");
  write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+js.slice(c,d)+"\n"+library+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");

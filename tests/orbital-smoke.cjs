@@ -99,7 +99,7 @@ const { chromium } = require('playwright');
       }
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
       const libraryHubs={};
-      for(const tab of ['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms','Glossary']){
+      for(const tab of ['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms']){
         await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
         await page.waitForTimeout(100);
         if(tab==='Trading Questions'){
@@ -119,10 +119,9 @@ const { chromium } = require('playwright');
         if(tab==='Coding Bank'||tab==='Trading Questions'||tab==='Lessons'||tab==='Trainers')await page.screenshot({path:'smoke-'+width+'-'+tab.replaceAll(' ','-')+'-scrolled.png'});
         await page.evaluate(()=>{const view=document.querySelector('#root .app>.view');if(view)view.scrollTop=0});
       }
-      await page.waitForTimeout(300);await page.screenshot({path:'smoke-'+width+'-glossary.png'});
       // Sample from before the navigation click, including the very first
       // visible animation frame. No large-to-small flash is permitted.
-      for(const from of ['Glossary','Trading Questions']){
+      for(const from of ['Firms','Trading Questions']){
         await page.locator('.top .tabs .tab').filter({hasText:from}).click();
         await page.locator('.app>.view:not(:has(>.hero))').waitFor();
         await page.waitForTimeout(300);
@@ -203,9 +202,9 @@ const { chromium } = require('playwright');
 
       // Refined shared orbital artwork: all navigator and hub glyphs are custom.
       const iconCheck=await page.evaluate(()=>({nav:[...document.querySelectorAll('.top .tabs .tab svg')].filter(s=>s.getAttribute('data-orb-art')==='aero-32-v8'&&s.getAttribute('viewBox')==='0 0 32 32'&&s.querySelectorAll('path').length>=2&&!!s.querySelector('path[fill="currentColor"]')).length,hub:!!document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon'),dots:[...document.querySelectorAll('.orb-lesson-topic>.orb-topic-dot')].every(d=>getComputedStyle(d).display==='none'),guide:getComputedStyle(document.querySelector('.top .tabs'),'::after').backgroundImage}));
-      if(iconCheck.nav!==8||!iconCheck.hub||!iconCheck.dots||iconCheck.guide.includes('%3Ccircle'))throw Error('Refined orbital artwork missing '+JSON.stringify(iconCheck));
+      if(iconCheck.nav!==7||!iconCheck.hub||!iconCheck.dots||iconCheck.guide.includes('%3Ccircle'))throw Error('Refined orbital artwork missing '+JSON.stringify(iconCheck));
       const backplates=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.every(b=>{const s=getComputedStyle(b.querySelector('svg')),p=getComputedStyle(b,'::before');return s.backgroundImage==='none'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&s.filter==='none'&&p.borderRadius==='50%'}));if(!backplates)throw Error('Navigation glyph has non-circular backplate');
-      const checkPaintedNav=async()=>{const result=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(b=>{const p=getComputedStyle(b,'::before');return {image:p.backgroundImage,size:p.backgroundSize,visible:p.visibility}}));if(result.length!==8||result.some(x=>!x.image.includes('data:image/svg+xml')||x.visible!=='visible')||new Set(result.map(x=>x.image)).size!==8)throw Error('Missing painted navigation glyph '+JSON.stringify(result));};
+      const checkPaintedNav=async()=>{const result=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(b=>{const p=getComputedStyle(b,'::before');return {image:p.backgroundImage,size:p.backgroundSize,visible:p.visibility}}));if(result.length!==7||result.some(x=>!x.image.includes('data:image/svg+xml')||x.visible!=='visible')||new Set(result.map(x=>x.image)).size!==7)throw Error('Missing painted navigation glyph '+JSON.stringify(result));};
       for(const theme of ['dark','light']){await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);await checkPaintedNav();}
       const neon=await page.locator('.top .tabs .tab.on').evaluate(b=>getComputedStyle(b,'::before').boxShadow);if(neon==='none')throw Error('Selected orbital neon glow missing');
       const checkSharedIcon=async()=>{const snapshot=await page.evaluate(()=>{const hub=document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon');const active=document.querySelector('.top .tabs .tab.on');const nav=active?.querySelector('svg');const paths=s=>s?[...s.querySelectorAll('path')].map(p=>['d','fill','stroke','fill-opacity','stroke-width','opacity'].map(k=>p.getAttribute(k))):[];return {hubLabel:hub?.getAttribute('data-orb-icon'),navLabel:active?.getAttribute('aria-label'),hubArt:hub?.getAttribute('data-orb-art'),navArt:nav?.getAttribute('data-orb-art'),same:!!hub&&!!nav&&JSON.stringify(paths(hub))===JSON.stringify(paths(nav))}});if(snapshot.hubLabel!==snapshot.navLabel||snapshot.hubArt!=='aero-32-v8'||snapshot.navArt!=='aero-32-v8'||!snapshot.same)throw Error('Shared icon mismatch '+JSON.stringify(snapshot));};
@@ -380,14 +379,14 @@ const { chromium } = require('playwright');
       await page.locator('.orb-firms-map .orb-lesson-topics').waitFor();
       await context.close();
     }
-    // Phone and small-tablet layouts: all eight nodes on the curved bottom rail.
+    // Phone and small-tablet layouts: all seven nodes on the curved bottom rail.
     for(const [width,height] of [[360,800],[390,844],[430,932],[844,390],[820,1180]]){
       const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',colorScheme:'dark'});
       await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
       await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
       const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
       await page.locator('.hero[data-orb-ready]').waitFor({timeout:30000});
-      const labels=['Dashboard','Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms','Glossary'];
+      const labels=['Dashboard','Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms'];
       for(const [i,tab] of labels.entries()){
         const btn=page.locator('.top .tabs .tab').filter({hasText:tab});
         await btn.waitFor({state:'visible'});
@@ -406,10 +405,10 @@ const { chromium } = require('playwright');
           const left=r.left+(parseFloat(style.left)||0),top=r.top+(parseFloat(style.top)||0);
           const centers=buttons.map(b=>{const q=b.getBoundingClientRect();return {x:q.left+q.width/2,y:q.top+q.height/2};});
           const errors=centers.map(p=>{const x=box[0]+(p.x-left)*box[2]/railWidth,t=(x-x0)/(x1-x0);const y=(1-t)**2*y0+2*(1-t)*t*cy+t*t*y1;return Math.abs(p.y-(top+(y-box[1])*railHeight/box[3]));});
-          const symmetry=Math.max(...centers.slice(0,4).map((p,i)=>Math.abs(p.y-centers[7-i].y)));
+          const symmetry=Math.max(...centers.slice(0,4).map((p,i)=>Math.abs(p.y-centers[centers.length-1-i].y)));
           return {maxError:Math.max(...errors),symmetry};
         })()}});
-        if(phone.dock!=='fixed'||phone.buttonCount!==8||phone.visible!==8||!phone.icons||!phone.allInView||!phone.contentFits||!phone.bodyFits||phone.active!==tab||phone.moreOpen||!phone.arc||phone.curve<15||phone.rail.error||!Number.isFinite(phone.rail.maxError)||phone.rail.maxError>2||phone.rail.symmetry>2)throw Error('Mobile '+width+' '+tab+' '+JSON.stringify(phone));
+        if(phone.dock!=='fixed'||phone.buttonCount!==7||phone.visible!==7||!phone.icons||!phone.allInView||!phone.contentFits||!phone.bodyFits||phone.active!==tab||phone.moreOpen||!phone.arc||phone.curve<15||phone.rail.error||!Number.isFinite(phone.rail.maxError)||phone.rail.maxError>2||phone.rail.symmetry>2)throw Error('Mobile '+width+' '+tab+' '+JSON.stringify(phone));
         // Exercise native Android-style edge-to-edge insets as well as ordinary web.
         await page.evaluate(()=>{document.documentElement.style.setProperty('--sat','28px');document.documentElement.style.setProperty('--sab','24px');});
         const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
