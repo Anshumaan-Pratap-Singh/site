@@ -127,3 +127,11 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 @media(min-width:1300px){.tip-setup .tip-grid>.tip-panel>.tip-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-height:720px){.tip-setup .tip-panel{gap:5px!important}.tip-setup .tip-tile{padding-block:6px;min-height:42px}.tip-setup .tip-go{min-height:40px}.tip-setup .tip-cbox svg{max-height:110px}}
 @media(max-width:999px){.tip-setup .orbi-setup-tabs{width:100%;justify-content:center}.orbi-setup-tabs button{flex:1;padding-inline:8px;white-space:nowrap}}
+
+/* Align the Trading Questions and Coding Bank browse controls to the right.
+   Keep the shared toolbar height and orbital geometry unchanged. */
+#root .app>.view:is(.orb-trading-home,.orb-coding-home)>.orb-lessons-tools{
+  justify-content:flex-end;
+  align-self:stretch;
+  width:auto;
+}
