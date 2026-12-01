@@ -87,10 +87,10 @@ async function session(req,env,user,state){
   await stmt(env,"INSERT INTO sessions(token_hash,uid,expires_at) VALUES(?,?,?)",await hash(token),user.uid,now()+age*1000).run();
   return cookieHeader(token,age);
 }
-async function entitled(req,env){
+async function entitled(req,env,uid=null){
   const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token))return false;
   const row=await stmt(env,"SELECT s.uid FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",await hash(token),now(),now()-MAX_CHECK_AGE).first();
-  return !!row;
+  return !!row&&(!uid||row.uid===uid);
 }
 function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
 async function shell(req,env){
@@ -312,9 +312,7 @@ async function api(req,env,p){
   if(p==="/api/billing/logout"){await revoke(req,env);return json({ok:true},200,{"set-cookie":cookieHeader("",0)});}
   const user=await identity(req);
   if(p.startsWith("/api/rankings/")){
-    if(!await entitled(req,env))deny(403,"Subscription required");
-    const own=await stmt(env,"SELECT uid FROM entitlements WHERE uid=? AND active=1 AND checked_at>?",user.uid,now()-MAX_CHECK_AGE).first();
-    if(!own)deny(403,"Subscription required");
+    if(!await entitled(req,env,user.uid))deny(403,"Subscription required");
     return leaderboard(req,env,user,p.split("/").at(-1));
   }
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
