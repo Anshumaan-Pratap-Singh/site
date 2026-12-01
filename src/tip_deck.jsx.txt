@@ -77,7 +77,7 @@
      Each figure lives in cards/court/<rank><suit>.svg (J/Q/K + S/H/D/C), drawn to fill the 150 x 258 panel.
      The suit marks inside the panel, the middle line and Fomin's own frame and corner indices were removed;
      the panel frame and the corner indices are drawn here like every other card. */
-  const COURT_URL = (v, s) => "cards/court/" + "JQK"[v - 11] + "SHDC"[s] + ".svg";
+  const COURT_URL = (v, s) => (location.pathname.startsWith("/assets/") ? "/assets/" : "/") + "cards/court/" + "JQK"[v - 11] + "SHDC"[s] + ".svg";
   /* fetch the 12 figures once, soon after start, so the first court card turned over shows its figure at once */
   let courtWarm = false;
   const warmCourts = () => {

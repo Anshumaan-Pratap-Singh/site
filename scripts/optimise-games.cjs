@@ -204,6 +204,10 @@ module.exports=function optimiseGames(s){
  s=s.replace(/(const top = plays\.filter\([^\n]+?\.slice\(0,\s*)10(\);)/g,(_,a,b)=>a+"5"+b);
  // On phones, secondary trading history stays available without displacing the ticket.
  s=change(s,"TH(\"div\", { className: \"g2-panel g2-col\" }, /* @__PURE__ */ TH(\"div\", { className: \"oa-lbl\" }, \"Tape\"), /* @__PURE__ */ TH(Tape, { tape: p.tape, max: 150, empty: \"Trades and cards appear here.\" }))","(window.matchMedia(\"(max-width:699px)\").matches ? TH(\"details\",{className:\"g2-panel tc-mobile-tape\"},TH(\"summary\",null,\"Trade and card history\"),TH(Tape,{tape:p.tape,max:150,empty:\"Trades and cards appear here.\"})) : TH(\"div\", { className: \"g2-panel g2-col\" }, /* @__PURE__ */ TH(\"div\", { className: \"oa-lbl\" }, \"Tape\"), /* @__PURE__ */ TH(Tape, { tape: p.tape, max: 150, empty: \"Trades and cards appear here.\" })))");
+ // Court SVGs must resolve identically at /landing/, /demo/ and signed-in routes.
+ s=change(s,"const COURT_URL = (v, s) => \"cards/court/\" + \"JQK\"[v - 11] + \"SHDC\"[s] + \".svg\";","const COURT_URL = (v, s) => (location.pathname.startsWith(\"/assets/\") ? \"/assets/\" : \"/\") + \"cards/court/\" + \"JQK\"[v - 11] + \"SHDC\"[s] + \".svg\";");
+ // Odds Betting uses the same rendered die faces and reveal animation as Market Making Dice.
+ s=change(s,"TH(Die, { x: 44, y: 22, s: 30, n: 5 }), /* @__PURE__ */ TH(Die, { x: 80, y: 22, s: 30, n: 4 })","TH(Flip, { x: 44, y: 22, w: 30, h: 30, at: 0.12, back: TH(DeckDieBack, { x: 44, y: 22, s: 30 }) }, TH(DeckDie, { x: 44, y: 22, s: 30, n: 5 })), TH(Flip, { x: 80, y: 22, w: 30, h: 30, at: 0.25, back: TH(DeckDieBack, { x: 80, y: 22, s: 30 }) }, TH(DeckDie, { x: 80, y: 22, s: 30, n: 4 }))");
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;

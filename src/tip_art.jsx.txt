@@ -1118,7 +1118,7 @@ var TIP_ART = (function () {
     <Comet path="M120,40Q160,96 195,82" c={2} t0={.4} t1={.58} r={3} /><Hit x={195} y={82} at={.58} r={16} c={4} />
   </Act>;
   S.oddsbet = () => <Act>
-    <Die x={44} y={22} s={30} n={5} /><Die x={80} y={22} s={30} n={4} />
+    <Flip x={44} y={22} w={30} h={30} at={.12} back={<DeckDieBack x={44} y={22} s={30} />}><DeckDie x={44} y={22} s={30} n={5} /></Flip><Flip x={80} y={22} w={30} h={30} at={.25} back={<DeckDieBack x={80} y={22} s={30} />}><DeckDie x={80} y={22} s={30} n={4} /></Flip>
     <Chip x={44} y={64} w={66} h={20} c={2} soft label="pays 3 to 1" ls={8} />
     <path d="M140,40H280" className="ax" /><rect x="140" y="34" width="140" height="12" rx="6" className="tile" />
     <rect x="140" y="34" width="0" height="12" rx="6" className="t2"><K a="width" kf={[[0, 0], [.12, 0], [.34, 34]]} /></rect>

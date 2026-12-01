@@ -54,7 +54,7 @@ function waitForDemo(){
 const demoHubObserver=new MutationObserver(()=>{
  observeLibraryOrbit();
  const hub=document.querySelector("#demo-root .orb-lesson-hub-text");
- if(hub&&!hub.querySelector(".orb-refined-hub-icon")){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.classList.add("orb-refined-hub-icon");paintSharedIcon(icon,"Market Games");hub.prepend(icon)}
+ if(hub&&!hub.querySelector(".orb-refined-hub-icon")){const icon=hub.querySelector(":scope > svg");if(icon){icon.classList.add("orb-refined-hub-icon");paintSharedIcon(icon,"Market Games")}}
 });
 demoHubObserver.observe(document.getElementById("demo-root"),{childList:true,subtree:true});
 let demoReady=waitForDemo();
