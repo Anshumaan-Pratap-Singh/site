@@ -1,0 +1,20 @@
+const assert=require("node:assert/strict"),{chromium}=require("playwright");
+(async()=>{const b=await chromium.launch({headless:true});try{
+ const origin="http://127.0.0.1:8765",ctx=await b.newContext({serviceWorkers:"block",viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ for(const f of ["auth.js","cloud.js"])await ctx.route("**/"+f,r=>r.fulfill({contentType:"application/javascript",body:""}));
+ const p=await ctx.newPage(),errors=[];p.on("pageerror",e=>errors.push(e.message));
+ await p.goto(origin+"/landing/");await p.locator(".landing-orbit .tab").last().waitFor();
+ await p.locator(".landing-orbit").getByRole("link",{name:"Demo",exact:true}).click();
+ await p.locator(".demo-game-tile").first().waitFor();assert.equal(await p.locator(".demo-game-tile").count(),10);
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.goto(origin+"/dashboard/");await p.locator(".hero[data-orb-ready]").waitFor();
+ await p.locator(".top .tabs .tab").filter({hasText:"Market Games"}).click();
+ await p.locator('.orb-practice-home[data-orb-library="games"]').waitFor();
+ await p.locator('[data-practice-group="make"]').click();
+ await p.locator('.orb-practice-library [data-practice-id="trading"]').waitFor({timeout:10000});
+ assert.equal(await p.evaluate(()=>window.OrbiRoute.hash),"#games-groupmake");
+ await p.locator('[data-practice-id="trading"] .start').click();
+ await p.locator(".tip-setup .tip-go").waitFor();
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert.deepEqual(errors,[]);console.log("Quick smoke: public demo, mobile shell, category navigation and game setup passed");
+ }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});

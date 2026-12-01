@@ -3,13 +3,34 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '41 3 * * *'
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: orbitrading-private-build
+  group: orbitrading-private-build-${{ github.event_name == 'schedule' && 'nightly' || 'release' }}
   cancel-in-progress: true
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Select checks against production
+        id: select
+        env:
+          ORBI_FULL_AUDIT: ${{ github.event_name != 'push' }}
+        run: |
+          git fetch origin production-release || true
+          node scripts/select-audits.cjs
+
   web-build:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +46,7 @@ jobs:
           node --check app-orbital-v21.js
           node --check sw.js
           node --check worker/billing.mjs
-          node --test tests/billing.test.mjs tests/game-engine.test.cjs tests/leaderboard.test.mjs tests/readiness.test.cjs tests/release-health.test.cjs
+          node --test tests/billing.test.mjs tests/game-engine.test.cjs tests/leaderboard.test.mjs tests/readiness.test.cjs tests/release-health.test.cjs tests/select-audits.test.cjs
           grep -q '<title>OrbiTrading</title>' index.html
           node scripts/build-pages.cjs _site
       - name: Upload private web build
@@ -38,45 +59,28 @@ jobs:
           retention-days: 7
 
   browser-smoke:
+    needs: plan
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: navigation
-            browser: chromium
-            suites: lazy-sections routes
-          - name: orbital
-            browser: chromium
-            suites: orbital
-          - name: account
-            browser: chromium
-            suites: paywall account-menu
-          - name: coding
-            browser: chromium
-            suites: coding-runner
-          - name: desktop-practice
-            browser: chromium
-            suites: game-trainer
-          - name: public-chromium
-            browser: chromium
-            suites: public-site firm-animation
-          - name: public-webkit
-            browser: webkit
-            suites: public-site firm-animation
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Install browser test dependencies
+        env:
+          ORBI_BROWSER: ${{ matrix.browser }}
         run: |
           npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Run independent browser checks
+          npx playwright install --with-deps "$ORBI_BROWSER"
+      - name: Run selected browser checks
         env:
           ORBI_BROWSER: ${{ matrix.browser }}
           ORBI_SUITES: ${{ matrix.suites }}
+          ORBI_WIDTH: ${{ matrix.width || 1024 }}
+          ORBI_HEIGHT: ${{ matrix.height || 660 }}
         run: |
           node scripts/build-pages.cjs _site
           python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
@@ -94,46 +98,9 @@ jobs:
           path: smoke-*.png
           if-no-files-found: ignore
 
-  mobile-practice:
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chromium
-            width: 360
-            height: 640
-          - browser: webkit
-            width: 390
-            height: 844
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Install mobile browser test dependencies
-        run: |
-          npm install --no-save --no-package-lock playwright
-          npx playwright install --with-deps ${{ matrix.browser }}
-      - name: Audit every game and trainer in a phone viewport
-        env:
-          ORBI_BROWSER: ${{ matrix.browser }}
-          ORBI_WIDTH: ${{ matrix.width }}
-          ORBI_HEIGHT: ${{ matrix.height }}
-        run: |
-          node scripts/build-pages.cjs _site
-          python3 -m http.server 8765 --directory _site >/tmp/orbital-mobile-server.log 2>&1 &
-          node tests/game-trainer-smoke.cjs
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: practice-mobile-${{ matrix.browser }}-${{ matrix.width }}
-          path: smoke-phone-*.png
-          if-no-files-found: ignore
-
   release-ready:
-    needs: [web-build, browser-smoke, mobile-practice]
-    if: github.ref == 'refs/heads/main'
+    needs: [plan, web-build, browser-smoke]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: write
