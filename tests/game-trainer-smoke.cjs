@@ -68,6 +68,20 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
        assert.ok(layout.stageWidth<=layout.viewWidth+2&&layout.viewOverflowX<=3,type+"/"+id+" horizontal overflow");
        assert.ok(layout.stageBottom<=layout.viewBottom+3||layout.viewScrollHeight>layout.viewClientHeight,type+"/"+id+" unreachable content");
        await p.locator(".playing-view .hud-l button").first().scrollIntoViewIfNeeded();
+       const frame=await p.locator(".playing-view>.oa-stage").evaluate(el=>{
+         const body=el.querySelector(".oa-body"),hud=el.querySelector(".oa-hud"),view=el.parentElement;
+         const r=body.getBoundingClientRect(),before=hud.getBoundingClientRect().top;
+         const old=body.scrollTop;body.scrollTop=body.scrollHeight;
+         const after=hud.getBoundingClientRect().top,end=body.scrollTop;body.scrollTop=old;
+         return {bodyHeight:r.height,bodyOverflowX:body.scrollWidth-body.clientWidth,bodyOverflowY:body.scrollHeight-body.clientHeight,end,hudDrift:Math.abs(before-after),bodyScroll:getComputedStyle(body).overflowY,stageBottom:el.getBoundingClientRect().bottom,viewBottom:view.getBoundingClientRect().bottom};
+       });
+       console.log("Mobile workspace",type,id,JSON.stringify(frame));
+       assert.ok(frame.bodyHeight>80&&Math.abs(frame.stageBottom-frame.viewBottom)<=8,type+"/"+id+" must use the available mobile workspace");
+       assert.ok(frame.bodyOverflowX<=3,type+"/"+id+" inner workspace horizontal overflow");
+       if(frame.bodyOverflowY>3){
+         assert.ok(["auto","scroll"].includes(frame.bodyScroll)&&frame.end>0,type+"/"+id+" inner content is clipped");
+         assert.ok(frame.hudDrift<=2,type+"/"+id+" HUD must remain fixed while content scrolls");
+       }
      }else{
        assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
        assert.ok(layout.viewBottom-layout.stageBottom<=25,type+"/"+id+" leaves unused viewport space");
@@ -82,6 +96,8 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      const trade=p.locator(".tc-row button.mm-px:visible").first();
      await trade.waitFor({state:"visible"});
      assert.ok(await trade.evaluate(e=>e.getBoundingClientRect().height>=43), "Trading phone trade button must be finger sized");
+     const next=p.locator(".tc-main~.g2-foot>.start");
+     assert.ok(await next.evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".playing-view").getBoundingClientRect();return r.height>=43&&r.top>=v.top&&r.bottom<=v.bottom+2}),"Trading next-card control must remain visible");
      if(await trade.isEnabled())await trade.click();
    }
    if(id==="dial"){

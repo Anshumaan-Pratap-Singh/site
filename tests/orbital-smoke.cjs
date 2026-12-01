@@ -153,8 +153,16 @@ const { chromium } = require('playwright');
         await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
         await page.locator('[data-practice-group="'+group+'"]').click();
         await page.locator('[data-practice-id="'+id+'"] .tart-svg').waitFor();
-        const cards=await page.locator('.orb-practice-library .orb-lesson-row').count(),art=await page.locator('.orb-practice-library .tart-svg').count();
-        if(cards!==(key==='trainers'?4:3)||cards!==art)throw Error('Original animated cards missing for '+key);
+        const rows=page.locator('.orb-practice-library .orb-lesson-row'),cards=await rows.count();
+        if(cards!==(key==='trainers'?4:3))throw Error('Practice catalogue count changed for '+key+': '+cards);
+        // Artwork is intentionally lazy-loaded near the scrollport. Test every
+        // actual card by bringing it into view before checking its original SVG.
+        for(let i=0;i<cards;i++){
+          const row=rows.nth(i);await row.scrollIntoViewIfNeeded();
+          await row.locator('.tart-svg').waitFor({state:'attached',timeout:12000});
+          if(!await row.locator('.tart-svg > g').evaluate(el=>el.childElementCount>0))throw Error('Empty original card artwork: '+await row.getAttribute('data-practice-id'));
+        }
+        await rows.first().scrollIntoViewIfNeeded();
         await page.waitForTimeout(300);
         await checkTopicHeader();
         await page.screenshot({path:'smoke-'+width+'-'+key+'-topic.png'});

@@ -606,3 +606,43 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view>.oa-stage.g2 .tc-row:not(.tc-th){grid-template-columns:minmax(36px,.6fr) repeat(2,minmax(0,1fr))}
  .playing-view>.oa-stage.g2 .tc-row .mm-px{font-size:11px}
 }
+
+/* Native phone ticket: keep the next action outside the order-book scroll
+   region. The contract stays in view even on a 360x640 display. */
+@media(max-width:699px){
+ .playing-view>.oa-stage.g2:has(>.oa-body>.g2-col>.tc-main)>.oa-body{
+  overflow:hidden!important;padding:4px 4px 4px!important;
+ }
+ .playing-view>.oa-stage.g2>.oa-body>.g2-col:has(>.tc-main){
+  display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+  flex:1 1 0!important;min-height:0;height:100%;gap:5px!important;
+ }
+ .playing-view>.oa-stage.g2 .tc-main{
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;
+  align-content:start;scroll-padding:4px;
+ }
+ .playing-view>.oa-stage.g2 .tc-main>.g2-col{min-height:0;gap:5px!important}
+ .playing-view>.oa-stage.g2 .tc-row:not(.tc-th){padding-block:2px}
+ .playing-view>.oa-stage.g2 .tc-head{padding:5px!important}
+ .playing-view>.oa-stage.g2 .tc-steps{padding:4px 0 0}
+ .playing-view>.oa-stage.g2 .tc-step{gap:3px}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot{
+  min-width:0;flex:none;background:var(--bg);padding:5px 2px 0;gap:4px;
+ }
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.small{font-size:11px;line-height:1.25}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.start{min-height:46px!important}
+ /* Scale Weights uses a two-up evidence panel and one centred query scale.
+    Preserve the SVG proportions and all shapes rather than scaling the stage. */
+ .playing-view>.oa-stage .sc-wrap{gap:5px}
+ .playing-view>.oa-stage .sc-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+ .playing-view>.oa-stage .sc-row:has(>.sc-cell:only-child){grid-template-columns:minmax(0,220px);justify-content:center}
+ .playing-view>.oa-stage .sc-cell{min-width:0;min-height:0;padding:3px;box-sizing:border-box}
+ .playing-view>.oa-stage .sc-cell .oa-art{width:100%;height:auto;display:block}
+ .playing-view>.oa-stage .oa-q:has(.sc-wrap)>.oa-prompt{min-height:0;padding:5px!important}
+ .playing-view>.oa-stage .oa-q:has(.sc-wrap){justify-content:flex-start!important}
+ .playing-view>.oa-stage .oa-q:has(.sc-wrap)>.oa-choices{gap:4px!important}
+}
+@media(max-width:699px) and (max-height:700px){
+ .playing-view>.oa-stage .sc-row:has(>.sc-cell:only-child){grid-template-columns:minmax(0,174px)}
+ .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.small{font-size:10px}
+}
