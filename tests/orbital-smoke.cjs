@@ -193,6 +193,7 @@ const { chromium } = require('playwright');
       if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art .tart-svg').count()!==1)throw Error('Original detail or art missing');
       await page.waitForTimeout(350);
       await page.screenshot({path:'smoke-'+width+'-lesson-detail.png'});
+      if(!await page.locator('.orb-lesson-back').evaluate(el=>{const st=getComputedStyle(el),r=el.getBoundingClientRect(),svg=el.querySelector("svg"),g=svg?.getBoundingClientRect();return !!g&&Math.abs(g.y+g.height/2-r.y-r.height/2)<1.1&&Math.abs(g.width-16)<.6&&st.paddingTop==="5px"&&st.paddingBottom==="5px"&&st.paddingLeft==="10px"&&st.fontSize==="13px"&&st.lineHeight==="15.6px"&&st.borderRadius==="999px"}))throw Error('Lessons back control geometry changed');
       await page.locator('.orb-lesson-back').click();
       await page.locator('[data-lesson-id="counting"]').waitFor();
       await page.locator('.orb-lesson-back').click();
