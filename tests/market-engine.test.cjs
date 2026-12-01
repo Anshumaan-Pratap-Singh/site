@@ -85,7 +85,7 @@ test("Market-making accepts no malformed quote and only settles one quote per wi
 function cognitive(h,id,extra={}){
  const at=out.indexOf('id: "'+id+'"'),a=out.lastIndexOf("(function() {",at),b=out.indexOf("})();",at)+5;
  let def;
- const K={versioned:()=>()=>true,Stage:"Stage",Result:"Result",Art:"Art",money:String,useDelay:()=>((fn)=>{h.timers.push(fn);return h.timers.length;}),useKeyHandler(){}};
+ const K={versioned:()=>()=>true,Stage:"Stage",Result:"Result",Art:"Art",Choices:"Choices",money:String,useDelay:()=>((fn)=>{h.timers.push(fn);return h.timers.length;}),useKeyHandler(){}};
  return h.compile(out.slice(a,b)+"return null",{TIP_KIT:K,TIP_TRAINERS:{register:d=>def=d},...extra})||def.component;
 }
 function button(tree,predicate){
@@ -131,7 +131,8 @@ test("Grid Recall preserves rapid sequence taps and records one final result",()
 test("Trust Game accepts at most one move before feedback advances",()=>{
  const h=harness(),f=cognitive(h,"trust");
  let tree=h.start(f,{settings:{rivals:1,rounds:1}});
- const move=button(tree,p=>typeof p.onClick==="function");
- assert.ok(move);move.onClick();move.onClick();assert.equal(h.timers.length,1);
+ function findChoices(n){if(!n||typeof n!=="object")return null;if(Array.isArray(n)){for(const c of n){const hit=findChoices(c);if(hit)return hit;}return null;}return n.type==="Choices"?n.props:findChoices(n.children);}
+ const move=findChoices(tree);
+ assert.ok(move);move.onPick("H");move.onPick("L");assert.equal(h.timers.length,1);
  h.timers[0]();h.draw();assert.equal(h.finish().rivals.length,1);
 });
