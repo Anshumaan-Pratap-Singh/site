@@ -343,40 +343,71 @@ function measure(){
  const sig=[w,h,core,side].join("|");
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
- const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375,focal=3.4;
+ const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375,focal=5.5;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-precession-v4|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v5|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
-  // Solve one safe inclination and radius for the entire orbit, not for
-  // individual frames. The plane precesses continuously around the centre.
-  // Its inclination, physical radius and angular speed never jump.
-  const limits=tilt=>{
-   let lo=0,hi=D*.45;
-   const zMax=Math.sin(tilt);
-   for(let j=0;j<=128;j++){
-    const z=zMax*(j/64-1),p=focal/(focal-z),q=Math.sqrt(1-z*z)*p,size=side*.87*p;
-    lo=Math.max(lo,(core+.18*size+2)/q);
-    hi=Math.min(hi,(Math.min(cx,cy)-gap-size*1.05)/q);
-   }
-   return {lo,hi};
+  // Plan one smooth periodic orbit for the entire viewport. Its plane
+  // precesses at a constant rate; a broad Gaussian envelope expands the
+  // common ring before a satellite crosses the core's depth plane.
+  const area=(R,S,d)=>{
+   if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;
+   const ac=x=>Math.acos(Math.max(-1,Math.min(1,x)));
+   return R*R*ac((d*d+R*R-S*S)/(2*d*R))+S*S*ac((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)));
   };
-  let lower=0,upper=.80;
-  for(let j=0;j<16;j++){const mid=(lower+upper)/2,v=limits(mid);if(v.hi-v.lo>=D*.012)lower=mid;else upper=mid}
-  const tilt=lower,lim=limits(tilt),r=Math.max(1,Math.min(lim.hi,(lim.lo+lim.hi)/2));
-  M.frames(t=>{
-   const phase=t*M.TAU;
-   const pitch=Math.asin(Math.sin(tilt)*Math.sin(phase));
-   const yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt));
-   const roll=.16*Math.sin(phase+.6);
+  const make=tilt=>M.frames(t=>{
+   const phase=t*M.TAU,pitch=Math.asin(Math.sin(tilt)*Math.sin(phase)),yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt)),roll=.16*Math.sin(phase+.6);
    const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
-   ringFrames.push({transform:M.ring(o,r,r,focal)+" scale("+ (r/radius).toFixed(7)+")"});
-   for(let i=0;i<3;i++){
-    // Uniform angular travel; the gentle precession changes the viewing
-    // direction while the near/far perspective alone changes circle size.
-    const p=M.project(-Math.PI/2+t*M.TAU*3+i*M.TAU/3,o,focal);
-    series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x*p.p).toFixed(3)+"px,"+(r*p.y*p.p).toFixed(3)+"px,0) scale("+(.87*p.p).toFixed(5)+")"});
+   const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*3+i*M.TAU/3,o,focal)).map(p=>{const x=p.x*p.p,y=p.y*p.p;return {...p,x,y,q:Math.hypot(x,y),edge:Math.max(Math.abs(x),Math.abs(y))}});
+   return {o,pts,expand:1-pts.reduce((v,p)=>v*(1-Math.exp(-((p.z/.23)**2))),1)};
+  });
+  let best=null,fallback=null;
+  for(const tilt of [.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.35,.30,.25]){
+   const frames=make(tilt);
+   for(const sizeScale of [.87,.84,.81,.78,.75,.72,.69,.66,.63,.60,.57,.54,.51,.48,.45]){
+    for(const amplitude of [.035,.025,.015,.008]){
+     const amp=D*amplitude,score=sizeScale*3+tilt+amplitude*5;
+     if(best&&score<=best.score)continue;
+     let lo=0,hi=D*.45;
+     for(const frame of frames){const extra=amp*frame.expand;
+      for(const p of frame.pts){const s=side*sizeScale*p.p;
+       // Only the satellite changing depth needs full clearance.
+       // All others retain their ordinary partial overlaps.
+       const clear=Math.abs(p.z)<.065;
+       lo=Math.max(lo,(core+(clear?1:.20)*s+2.5)/p.q-extra);
+       hi=Math.min(hi,(Math.min(cx,cy)-gap-s*1.04)/Math.max(1e-5,p.edge)-extra);
+      }
+     }
+     if(hi-lo<D*.002)continue;
+     const base=lo+D*.002;
+     const crossings=Array.from({length:3},()=>[0,0]),points=[[],[],[]];let safe=true;
+     for(let j=0;j<frames.length;j++){const frame=frames[j],r=base+amp*frame.expand;let covered=0;
+      frame.pts.forEach((p,i)=>{const s=side*sizeScale*p.p,d=r*p.q,A=area(core,s,d);
+       if(p.z>=0)covered+=A;else if(1-A/(Math.PI*s*s)<.62)safe=false;
+       if(d<core+s-2)crossings[i][p.z>=0?0:1]++;
+       points[i].push([r*p.x,r*p.y]);
+       if(j>0&&(p.z<0)!==(frames[j-1].pts[i].z<0)&&d-core-s<2)safe=false;
+      });
+      if(covered/(Math.PI*core*core)>.18)safe=false;
+     }
+     if(!safe)continue;
+     for(const pts of points){const n=pts.length-1;for(let j=0;j<n;j++){
+      const a=pts[(j+n-1)%n],b=pts[j],c=pts[(j+1)%n],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],s=Math.hypot(...u),t=Math.hypot(...v);
+      if(Math.atan2(b[0]*c[1]-b[1]*c[0],b[0]*c[0]+b[1]*c[1])<=0||Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))>.20||Math.max(s/t,t/s)>1.18){safe=false;break}
+     }if(!safe)break}
+     if(!safe)continue;
+     const candidate={score,frames,base,amp,sizeScale};
+     if(!fallback||score>fallback.score)fallback=candidate;
+     if(crossings.every(x=>x[0]&&x[1])&&(!best||score>best.score))best=candidate;
+    }
    }
-   return null;
+  }
+  // Exceptionally constrained sizes prefer a clear orbit to unsafe overlap.
+  const plan=best||fallback||{frames:make(.25),base:D*.34,amp:0,sizeScale:.45};
+  plan.frames.forEach(frame=>{
+   const r=plan.base+plan.amp*frame.expand;
+   ringFrames.push({transform:M.ring(frame.o,r,r,focal)+" scale("+ (r/radius).toFixed(7)+")"});
+   frame.pts.forEach((p,i)=>series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+(plan.sizeScale*p.p).toFixed(5)+")"}));
   });
   return {ringFrames,series};
  });
