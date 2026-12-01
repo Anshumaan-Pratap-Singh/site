@@ -233,6 +233,7 @@ module.exports=function optimiseGames(s){
  prob=change(prob,"    const lab = (v) =>","    // Small denominators can exhaust the plausible error set. Fill to five\n    // with unique, valid numeric alternatives instead of showing fewer choices.\n    const unique=[ans];\n    const add=v=>{if(Number.isFinite(v)&&!unique.some(x=>Math.abs(x-v)<1e-12))unique.push(v);};\n    opts.forEach(add);\n    if(ans>=0&&ans<=1){\n      for(const v of [1/2,1/3,2/3,1/4,3/4,1/5,4/5,0,1]){if(unique.length>=5)break;add(v);}\n    }else{\n      const step=Math.max(.001,Math.abs(ans)*.15);\n      for(let i=1;unique.length<5&&i<=8;i++)add(Math.round((ans+(i%2?1:-1)*Math.ceil(i/2)*step)*1000)/1000);\n    }\n    const five=r.shuffle(unique.slice(0,5));\n"+"    const lab = (v) =>");
  prob=change(prob,"choices: opts.map((v) =>","choices: five.map((v) =>");
  s=s.slice(0,probStart)+prob+s.slice(probEnd);
+ s=require("./audit-market-games.cjs")(s);
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;
