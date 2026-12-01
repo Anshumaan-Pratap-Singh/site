@@ -2675,3 +2675,7 @@ button.cd-cell { cursor: pointer; transition: border-color .15s, transform .12s 
 /* Firm-card artwork lifecycle. The IntersectionObserver controls only the
    decorative panel; interactive stars, text, and other content remain live. */
 .lgx[data-orbi-art-paused] i,.lgx[data-orbi-art-paused] i::before,.lgx[data-orbi-art-paused] i::after{animation-play-state:paused!important}
+
+/* Preserve the original answer underline while using an actual editable control. */
+.mt-ans input.mt-typed { box-sizing: content-box; min-width: 3ch; max-width: calc(100% - 40px); margin: 0; padding: 4px 12px 6px; border: 0; border-bottom: 3px solid var(--k1); border-radius: 0; background: transparent; box-shadow: none; font: inherit; color: var(--text); text-align: center; outline: none; caret-color: var(--k1); }
+.mt-ans input.mt-typed:focus { border-bottom-color: var(--k1); outline: none; box-shadow: none; }

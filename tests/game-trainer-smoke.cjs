@@ -23,9 +23,33 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  await touchPage.evaluate(()=>{window.OrbiRoute.hash="trainers-mmt"});
  await touchPage.locator(".tip-setup .tip-go").click();
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"visible",timeout:12000});
+ const touchAnswer=touchPage.getByRole("textbox",{name:"Mental maths answer"});
+ await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"3",exact:true}).click();
+ // A native button click must produce the same input as a finger tap.
+ assert.equal(await touchAnswer.inputValue(),"3");
+ await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"Clear",exact:true}).click();
+ assert.equal(await touchAnswer.inputValue(),"");
  await touchPage.keyboard.press("1");
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
  await touchPage.locator(".mt-stage .mt-help").waitFor({state:"visible"});
+ // Hard mode: incorrect nonempty entry must settle and advance on Enter.
+ await touchPage.locator(".playing-view .hud-l button").first().click();
+ await touchPage.locator(".tip-setup .tip-seg button").filter({hasText:/^Hard$/}).first().click();
+ await touchPage.locator(".tip-setup .tip-go").click();
+ const hard=touchPage.getByRole("textbox",{name:"Mental maths answer"});
+ await hard.waitFor({state:"visible",timeout:12000});
+ await touchPage.keyboard.type("333");
+ assert.equal(await hard.inputValue(),"333","Hard mode digits must be visible");
+ await touchPage.keyboard.press("Enter");
+ assert.equal(await hard.inputValue(),"","Hard mode Enter must submit and clear");
+ assert.ok(await touchPage.locator(".mt-q").evaluate(el=>el.classList.contains("wrong")||el.classList.contains("ok")),"Hard mode must acknowledge submission");
+ await touchPage.keyboard.type("333");
+ assert.equal(await hard.inputValue(),"333","Hard mode must accept input on next question");
+ await touchPage.keyboard.press("Backspace");
+ assert.equal(await hard.inputValue(),"33");
+ await touchPage.keyboard.press("Delete");
+ assert.equal(await hard.inputValue(),"");
+
 
  // Real phone regression: full-height trading screen, native system bars,
  // actionable space rather than an empty viewport-sized shell.
@@ -120,6 +144,26 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      const next=p.locator(".tc-main~.g2-foot>.start");
      assert.ok(await next.evaluate(el=>{const r=el.getBoundingClientRect(),v=el.closest(".playing-view").getBoundingClientRect();return r.height>=43&&r.top>=v.top&&r.bottom<=v.bottom+2}),"Trading next-card control must remain visible");
      if(await trade.isEnabled())await trade.click();
+   }
+   // Exercise real inputs, not merely the start and exit controls.
+   if(type==="trainers"&&id!=="mmt"){
+     const numeric=p.locator(".playing-view .oa-num input:visible:enabled").first();
+     if(await numeric.count()){
+       await numeric.focus();
+       await p.keyboard.type("333");
+       assert.equal(await numeric.inputValue(),"333",id+" numeric keyboard input");
+       await p.keyboard.press("Backspace");
+       assert.equal(await numeric.inputValue(),"33",id+" backspace");
+       await p.keyboard.press("Enter");
+       // The answer may immediately advance or briefly show feedback.
+       assert.ok(await numeric.count()===0||await numeric.inputValue()==="",id+" Enter did not consume numeric input");
+     }
+     const choices=p.locator(".playing-view .oa-choice:visible:enabled");
+     if(await choices.count()>1){
+       // Verify that a focused button does not swallow the displayed number shortcut.
+       const intercepted=await choices.first().evaluate(el=>{el.focus();return !el.dispatchEvent(new KeyboardEvent("keydown",{key:"1",bubbles:true,cancelable:true}));});
+       assert.ok(intercepted,id+" focused choice ignored shortcut");
+     }
    }
    if(id==="dial"){
      const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");
