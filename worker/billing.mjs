@@ -31,9 +31,9 @@ function config(env){return billingConfigIssues(env).length===0;}
 let jwks=null,jwksExpiry=0;
 export async function verifyFirebase(token,fetcher=fetch){
   if(typeof token!=="string"||token.length>16000)deny(401,"Sign in again");
-  let parts=token.split("."),h,p;try{if(parts.length!==3)throw Error();h=decode(parts[0]);p=decode(parts[1]);}catch{deny(401,"Invalid identity token");}
+  const parts=token.split(".");let h,p,signature;try{if(parts.length!==3||parts.some(s=>!(/^[A-Za-z0-9_-]+$/.test(s))||s.length%4===1))throw Error();h=decode(parts[0]);p=decode(parts[1]);signature=bytes(parts[2]);if(!h||typeof h!=="object"||Array.isArray(h)||!p||typeof p!=="object"||Array.isArray(p))throw Error();}catch{deny(401,"Invalid identity token");}
   const t=Math.floor(now()/1000);
-  if(h.alg!=="RS256"||typeof h.kid!=="string"||p.aud!==PROJECT||p.iss!=="https://securetoken.google.com/"+PROJECT||typeof p.sub!=="string"||!p.sub||p.sub.length>128||!Number.isFinite(p.exp)||p.exp<=t||!Number.isFinite(p.iat)||p.iat>t+30||!Number.isFinite(p.auth_time)||p.auth_time>t+30||p.firebase?.sign_in_provider==="anonymous"||!p.email_verified)deny(401,"Verified sign-in required");
+  if(h.alg!=="RS256"||typeof h.kid!=="string"||p.aud!==PROJECT||p.iss!=="https://securetoken.google.com/"+PROJECT||typeof p.sub!=="string"||!p.sub||p.sub.length>128||!Number.isFinite(p.exp)||p.exp<=t||!Number.isFinite(p.iat)||p.iat>t+30||!Number.isFinite(p.auth_time)||p.auth_time>t+30||p.firebase?.sign_in_provider==="anonymous"||p.email_verified!==true)deny(401,"Verified sign-in required");
   if(!jwks||jwksExpiry<now()||!jwks.some(k=>k.kid===h.kid)){
     const r=await fetcher("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
     if(!r.ok)deny(503,"Identity verification unavailable");
@@ -42,7 +42,7 @@ export async function verifyFirebase(token,fetcher=fetch){
   }
   const k=jwks.find(x=>x.kid===h.kid);if(!k)deny(401,"Unknown signing key");
   const pub=await crypto.subtle.importKey("jwk",k,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
-  if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",pub,bytes(parts[2]),enc.encode(parts[0]+"."+parts[1])))deny(401,"Invalid identity signature");
+  if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",pub,signature,enc.encode(parts[0]+"."+parts[1])))deny(401,"Invalid identity signature");
   return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp};
 }
 async function identity(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer "))deny(401,"Sign in first");return verifyFirebase(value.slice(7));}

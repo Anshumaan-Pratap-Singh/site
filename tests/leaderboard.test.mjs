@@ -22,4 +22,4 @@ test("ranked attempts: consent, server scoring, duplicate prevention, isolation 
  }finally{db.close()}
 });
 
-test("oversized and malformed ranking submissions are rejected before querying storage",async()=>{const e={RANKINGS_ENABLED:"true",BILLING_DB:{prepare(){throw Error("Unexpected query")}}};for(const body of ["not JSON","x".repeat(4097)]){const r=await leaderboard(new Request("https://example.invalid",{method:"POST",body}),e,{uid:"u"},"submit");assert.ok([400,413].includes(r.status));}});
+test("oversized and malformed ranking submissions are rejected before querying storage",async()=>{const e={RANKINGS_ENABLED:"true",BILLING_DB:{prepare(){throw Error("Unexpected query")}}};for(const body of ["not JSON","x".repeat(4097),"null","[]","true","42","\"text\"","{}"]){const r=await leaderboard(new Request("https://example.invalid",{method:"POST",body}),e,{uid:"u"},"submit");assert.ok([400,413].includes(r.status));}});

@@ -147,3 +147,11 @@ test("disabled mode opens assets, stops new checkout and retains identity checks
 });
 
 test("retired glossary links redirect to the dashboard",async()=>{for(const path of ["/glossary","/glossary/","/glossary.html","/glossary/index.html"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,308);assert.equal(r.headers.get("location"),"https://example.com/dashboard/");}});
+
+
+test("malformed Firebase JSON values and signature encoding fail before key lookup",async()=>{
+ const encode=v=>Buffer.from(JSON.stringify(v)).toString("base64url");
+ const header=encode({alg:"RS256",kid:"test"}),claims=encode({});
+ const never=async()=>{throw Error("Unexpected key lookup")};
+ for(const token of [encode(null)+"."+claims+".AA",header+"."+encode(null)+".AA",encode([])+"."+claims+".AA",header+"."+encode([])+".AA",header+"."+claims+".!",header+"."+claims+".A",header+"."+claims+"."]){await assert.rejects(verifyFirebase(token,never),e=>e.status===401,token);}
+});

@@ -27,7 +27,7 @@ export async function leaderboard(req,env,user,action){
   if(Number(req.headers.get("content-length")||0)>4096)return respond({error:"Submission too large"},413);
   const reader=req.body?.getReader();if(!reader)return respond({error:"Invalid submission"},400);const buffer=new Uint8Array(4096);let size=0;while(true){const {done,value}=await reader.read();if(done)break;if(size+value.byteLength>4096){await reader.cancel();return respond({error:"Submission too large"},413)}buffer.set(value,size);size+=value.byteLength;}const body=new TextDecoder().decode(buffer.subarray(0,size));if(body.length>4096)return respond({error:"Submission too large"},413);
   let input;try{input=JSON.parse(body)}catch{return respond({error:"Invalid submission"},400)}
-  if(input.day!==day&&input.day!==day-1)return respond({error:"Invalid challenge date"},400);
+  if(!input||typeof input!=="object"||Array.isArray(input)||(input.day!==day&&input.day!==day-1))return respond({error:"Invalid challenge date"},400);
   const row=await q("SELECT questions,started_at,submitted_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,input.day).first();
   if(!row||row.deleted||row.submitted_at!=null)return respond({error:"No open attempt"},409);
   const elapsed=now-row.started_at;if(elapsed<0||elapsed>LIMIT+5000)return respond({error:"Time expired"},409);

@@ -38,7 +38,20 @@ self.addEventListener('fetch', e => {
   const req = e.request; if (req.method !== 'GET') return;
   const u = new URL(req.url);
   if (u.origin === location.origin) {
-    if (req.mode === 'navigate') return e.respondWith(core(req, url('./')));
+    if (req.mode === 'navigate') {
+      // Network-first for navigations. Offline, match only a known entry point,
+      // including nested legal pages, never the unrelated dashboard shell.
+      const relative = u.pathname.slice(new URL(self.registration.scope).pathname.length);
+      const page = relative.replace(/\/$/, '').replace(/\/index\.html$/, '');
+      const entry = !page || page === 'index.html' ? url('./') :
+        coreSet.has(url(page + '/index.html')) ? url(page + '/index.html') :
+        relative.endsWith('.html') && coreSet.has(url(relative)) ? url(relative) : null;
+      return e.respondWith(fetch(req).catch(async () => {
+        if (!entry) return Response.error();
+        const cache = await caches.open(CORE_CACHE);
+        return (await cache.match(entry)) || Response.error();
+      }));
+    }
     const key = u.origin + u.pathname;
     if (bigSet.has(key)) return e.respondWith(cacheFirst(new Request(key), BIG_CACHE));
     if (coreSet.has(key)) return e.respondWith(/\.(png|svg|jpe?g|webp|ico)$/i.test(key) ? cacheFirst(new Request(key), CORE_CACHE) : core(req, key)); /* images: cached; text: refreshed */

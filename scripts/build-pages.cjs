@@ -64,9 +64,8 @@ walk(out);
 const big=all.filter(p=>/^(clang|pyodide|sections)\//.test(p)||p==="dice3d.js").sort(),core=["./",...all.filter(p=>!big.includes(p)).sort()];
 const crypto=require("node:crypto"),digest=files=>{const h=crypto.createHash("sha256");for(const f of files){h.update(f);h.update(fs.readFileSync(path.join(out,f)))}return h.digest("hex").slice(0,12)};
 let sw=read("src/sw.template.js.txt").replace("__CORE__",JSON.stringify(core)).replace("__BIG__",JSON.stringify(big)).replace("__CORE_V__",digest(core.slice(1))).replace("__BIG_V__",digest(big));
-sw=sw.replace(/    const old = await caches.match\(u\);\n    if \(old && name === CORE_CACHE\) \{ await cache.put\(u, old\); continue; \}\n/,"")
- .replace("if (req.mode === 'navigate') return e.respondWith(core(req, url('./')));",
- "if (req.mode === 'navigate') { const relative=u.pathname.slice(new URL(self.registration.scope).pathname.length); const page=relative.replace(/\\/$/,'').replace(/\\/index\\.html$/,''); const entry=page && /^[a-z]+$/.test(page) && coreSet.has(url(page+'/index.html')) ? url(page+'/index.html') : url('./'); return e.respondWith(fetch(req).catch(()=>core(req,entry))); }");
+// Never populate a new content-hashed release cache with stale core assets.
+sw=sw.replace(/    const old = await caches.match\(u\);\n    if \(old && name === CORE_CACHE\) \{ await cache.put\(u, old\); continue; \}\n/,"");
 write("sw.js",sw);execFileSync(process.execPath,["--check",path.join(out,"sw.js")]);
 const zlib=require("node:zlib");
  const measure=files=>files.map(p=>{const b=fs.readFileSync(path.join(out,p));return {file:p,bytes:b.length,gzipBytes:zlib.gzipSync(b,{level:9}).length,brotliBytes:zlib.brotliCompressSync(b).length}});
