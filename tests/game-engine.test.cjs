@@ -51,3 +51,21 @@ test("Hold Fire inverse normal quantiles are accurate across the centre and tail
  const block=trainerBlock(out,"holdfire"),z=new Function(block.slice(block.indexOf("  const z ="),block.indexOf("  function Game("))+"return z")();
  for(const [p,want] of [[.001,-3.090232306],[.01,-2.326347874],[.05,-1.644853627],[.08,-1.40507156],[.5,0],[.95,1.644853627],[.99,2.326347874],[.999,3.090232306]])assert.ok(Math.abs(z(p)-want)<1e-6,p);
 });
+
+
+test("shared drill answer clock starts after memory preview; submission is single-use and late answers expire",()=>{
+ const drill=out.slice(out.indexOf("var TIP_DRILL ="),out.indexOf("var TIP_G2 ="));
+ // Execute the real Drill with deterministic hook, timer and element stubs.
+ let state=[],refs=[],stateIndex=0,refIndex=0,now=10000,timers=[],effects=[],rendered,finished;
+ const R={useState(init){const i=stateIndex++;if(!(i in state))state[i]=typeof init==="function"?init():init;return[state[i],v=>state[i]=typeof v==="function"?v(state[i]):v]},useRef(init){const i=refIndex++;return refs[i]||(refs[i]={current:init})},useEffect(fn,deps){effects.push({fn,deps})},useMemo(fn){return fn()}};
+ const TH=(type,props,...children)=>({type,props:props||{},children});
+ const TIP_KIT={Stage:"Stage",Banner:"Banner",Result:"Result",NumIn:"NumIn",useTick:()=>now,Choices:"Choices"};
+ const fakeDate={now:()=>now};
+ const D=new Function("TIP","TIP_KIT","jt","TIP_READY","Jt","localStorage","Date","setTimeout","clearTimeout",drill+"return TIP_DRILL")({R,TH,TF:"fragment",typing:()=>false},TIP_KIT,()=>()=>.5,{useErrLog:()=>[]},(done,res)=>{if(done)finished=res},{getItem:()=>null},fakeDate,(fn,ms)=>{timers.push({fn,ms});return timers.length},()=>{});
+ const C=D.trainer({id:"clock-test",name:"Clock test"},{gen:()=>({text:"Remember",answer:"7",memo:"preview",memoMs:8000,prompt:"Recall",input:"num",check:x=>x==="7"}),perQSecs:()=>5,count:()=>1}).component;
+ function draw(){stateIndex=0;refIndex=0;effects=[];const n=C({settings:{},onFinish:()=>{},onRestart:()=>{}});rendered=n.type(n.props);return rendered;}
+ function find(n,type){if(!n||typeof n!=="object")return null;if(n.type===type)return n;for(const c of n.children||[]){const hit=find(c,type);if(hit)return hit;}return null;}
+ draw();const preview=effects.find(e=>e.deps?.length===2&&e.deps[0]===true&&e.deps[1]===0);assert.ok(preview);preview.fn();assert.equal(timers[0].ms,8000);
+ now+=8000;timers[0].fn();draw();assert.equal(rendered.props.clock,5);const input=find(rendered,"NumIn");assert.ok(input);
+ now+=1000;input.props.onSubmit("7");input.props.onSubmit("7");assert.equal(state.find(x=>Array.isArray(x)&&x[0]?.text==="Remember").length,1);
+});

@@ -83,6 +83,7 @@ var TIP_DRILL = (function () {
     const [picked, setPicked] = useState(null);  /* fast mode: brief tile reveal */
     const [t0] = useState(() => init ? init.t0 : Date.now());
     const [qt0, setQt0] = useState(() => Date.now());
+    const answered = useRef(null), advanced = useRef(null);
     const [done, setDone] = useState(replay);
     useEffect(() => { if (P && !init) P.save({ t0, hist: [] }); }, []);
     const [memo, setMemo] = useState(() => !!q.memo);
@@ -90,24 +91,33 @@ var TIP_DRILL = (function () {
     const running = !done && !fb && !memo && picked == null;
     const now = K.useTick(!done, spec.tick || 100);
     const sessLeft = sess ? Math.max(0, sess - (now - t0) / 1000) : null;
-    const qLeft = perQ ? Math.max(0, perQ - Math.max(0, now - qt0) / 1000) : null;
+    const qLeft = perQ ? memo ? perQ : Math.max(0, perQ - Math.max(0, now - qt0) / 1000) : null;
     const score = hist.reduce((a, h) => a + (h.ok ? 1 : h.skipped || h.timedOut ? 0 : -pen), 0);
     let streak = 0; for (let i = hist.length - 1; i >= 0 && hist[i].ok; i--) streak++;
 
     function record(ok, given, extra) {
-      const h = { ok, given: q.givenText ? q.givenText(given) : given, kind: q.kind, text: q.text, answer: q.answer, explain: q.explain, ms: Date.now() - qt0, ...(extra || {}) };
+      const h = { ok, given: q.givenText ? q.givenText(given) : given, kind: q.kind, text: q.text, answer: q.answer, explain: q.explain, ms: Math.max(0, Date.now() - qt0), ...(extra || {}) };
       setHist(x => [...x, h]);
       if (P) P.save({ t0, hist: [...hist, h] });
       return h;
     }
     function advance(nh) {
+      if (advanced.current===q) return;
+      advanced.current=q;
       const n = nh.length;
       if ((total && n >= total) || (sess && (Date.now() - t0) / 1000 >= sess)) { setDone(true); return; }
       const nq = nextQ(n, nh);
-      setQ(nq); setQi(n); setFb(null); setPicked(null); setMemo(!!nq.memo); setQt0(Date.now() + (nq.memo ? nq.memoMs || 0 : 0));
+      setQ(nq); setQi(n); setFb(null); setPicked(null); setMemo(!!nq.memo); setQt0(Date.now());
     }
     function submit(raw) {
-      if (!running) return;
+      if (!running || answered.current===q) return;
+      if (sess && Date.now()-t0>=sess*1000) {setDone(true);return;}
+      if (perQ && Date.now()-qt0>=perQ*1000) {expire();return;}
+      accept(raw);
+    }
+    function accept(raw) {
+      if (!running || answered.current===q) return;
+      answered.current=q;
       const ok = !!q.check(raw);
       const h = record(ok, raw, spec.onRecord ? spec.onRecord(q, raw) : undefined);
       const nh = [...hist, h];
@@ -115,16 +125,19 @@ var TIP_DRILL = (function () {
       else if (ok && !spec.always) { setPicked(raw); setTimeout(() => advance(nh), 420); }
       else setFb({ ok, given: raw, nh });
     }
-    function skip() { if (!running) return; const h = record(false, "", { skipped: true }); const nh = [...hist, h]; if (spec.fast) advance(nh); else setFb({ ok: false, skipped: true, nh }); }
+    function skip() { if (!running || answered.current===q) return; if(sess&&Date.now()-t0>=sess*1000){setDone(true);return;} if(perQ&&Date.now()-qt0>=perQ*1000){expire();return;} answered.current=q; const h = record(false, "", { skipped: true }); const nh = [...hist, h]; if (spec.fast) advance(nh); else setFb({ ok: false, skipped: true, nh }); }
 
     useEffect(() => { if (sess && sessLeft <= 0 && !done) setDone(true); }, [sessLeft != null && sessLeft <= 0]);
-    useEffect(() => {
-      if (!(perQ && running && qLeft <= 0)) return;
-      if (q.timeoutAnswer !== undefined) { submit(q.timeoutAnswer); return; }
+    function expire() {
+      if (!running || answered.current===q) return;
+      if (sess && Date.now()-t0>=sess*1000) {setDone(true);return;}
+      if (q.timeoutAnswer !== undefined) { accept(q.timeoutAnswer); return; }
+      answered.current=q;
       const h = record(false, "", { timedOut: true }); const nh = [...hist, h];
       if (spec.fast) { setPicked("\u0000"); setTimeout(() => advance(nh), 650); } else setFb({ ok: false, timedOut: true, nh });
-    }, [qLeft != null && qLeft <= 0, running]);
-    useEffect(() => { if (!memo) return; const t = setTimeout(() => setMemo(false), q.memoMs || 1500); return () => clearTimeout(t); }, [memo, qi]);
+    }
+    useEffect(() => { if(perQ&&running&&qLeft<=0)expire(); }, [qLeft != null && qLeft <= 0, running]);
+    useEffect(() => { if (!memo) return; const t = setTimeout(() => {setQt0(Date.now());setMemo(false);}, q.memoMs || 1500); return () => clearTimeout(t); }, [memo, qi]);
     useEffect(() => {
       if (!running || !spec.skipChoice) return;
       const h = e => { if (!typing(e) && e.key === " ") { e.preventDefault(); skip(); } };
