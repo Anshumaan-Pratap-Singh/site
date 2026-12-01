@@ -3,13 +3,14 @@
  "use strict";
  const C=()=>window.tipCloud,root=document.getElementById("root");
  const files=["app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
+ let verifiedUntil=0,retryTimer=null;
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,expressElement=null,confirming=false,checkoutThemeObserver=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  async function call(action,body){
    const u=C()?.user;if(!u)throw Error("Sign in first.");
    const token=await u.getIdToken(true);
    const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token,...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store"});
-   const d=await r.json();if(!r.ok)throw Error(d.error||"Billing is unavailable.");return d;
+   const d=await r.json();if(!r.ok){const e=Error(d.error||"Billing is unavailable.");e.status=r.status;throw e;}return d;
  }
  function button(label,fn,kind="secondary",pending){const b=el("button",label,"pw-button pw-"+kind);b.type="button";b.onclick=async()=>{b.disabled=true;b.setAttribute("aria-busy","true");if(pending)b.textContent=pending;message("");try{await fn();}catch(e){message(e.message);}finally{b.disabled=false;b.removeAttribute("aria-busy");b.textContent=label;}};return b;}
  async function downloadConfirmation(id){
@@ -211,14 +212,21 @@
    if(initial)window.OrbiLoading?.show("Checking your access…");
    try{
      const state=await call("session");
-     if(!state.active){if(opened){location.reload();return;}panel(state);return;}
+     if(!state.active){verifiedUntil=0;if(opened){location.reload();return;}panel(state);return;}
+     if(!state.verificationPending)verifiedUntil=Date.now()+300000;
+     else if(!verifiedUntil)verifiedUntil=Date.now()+15000;
+     if(state.verificationPending&&!retryTimer)retryTimer=setTimeout(()=>{retryTimer=null;refresh();},10000);
      if(!opened){
        window.OrbiBilling=Object.freeze({manage:manageSubscription});
        window.OrbiLoading?.show("Preparing your workspace…");
        root.replaceChildren();for(const file of files)await load(file);opened=true;
        if(new URLSearchParams(location.search).get("billing")==="success"){const u=new URL(location.href);u.searchParams.delete("billing");u.searchParams.delete("session_id");history.replaceState(history.state,"",u);await showConfirmations();}
      }
-   }catch(e){if(opened)location.reload();else panel(null,e.message);}
+   }catch(e){
+     if(opened&&(!e.status||e.status===429||e.status>=500)&&Date.now()<verifiedUntil){
+       if(!retryTimer)retryTimer=setTimeout(()=>{retryTimer=null;refresh();},Math.min(10000,Math.max(100,verifiedUntil-Date.now())));
+     }else if(opened)location.reload();else panel(null,e.message);
+   }
    finally{busy=false;window.OrbiLoading?.hide();}
  }
  async function start(){
