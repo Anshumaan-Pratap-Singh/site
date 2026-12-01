@@ -336,8 +336,24 @@ const { chromium } = require('playwright');
         const btn=page.locator('.top .tabs .tab').filter({hasText:tab});
         await btn.waitFor({state:'visible'});
         await btn.click();await page.waitForTimeout(350);
-        const phone=await page.evaluate(()=>{const dock=document.querySelector('.top .tabs'),v=document.querySelector('.app>.view'),r=dock.getBoundingClientRect(),vr=v.getBoundingClientRect(),buttons=[...dock.querySelectorAll('.tab')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none');return {dock:getComputedStyle(dock).position,buttonCount:buttons.length,visible:visible.length,icons:visible.every(b=>getComputedStyle(b,'::before').backgroundImage.includes('data:image/svg+xml')),allInView:visible.every(b=>{const q=b.getBoundingClientRect();return q.left>=-1&&q.right<=innerWidth+1&&q.top>=0&&q.bottom<=innerHeight+1}),contentFits:vr.bottom<=r.top+1&&vr.width<=innerWidth&&vr.height>30,bodyFits:document.documentElement.scrollWidth<=innerWidth+1,active:buttons.find(b=>b.classList.contains('on'))?.getAttribute('aria-label'),moreOpen:dock.classList.contains('orb-more-open'),arc: getComputedStyle(dock,'::after').backgroundImage.includes('data:image/svg+xml'),curve:buttons[3].getBoundingClientRect().top-buttons[0].getBoundingClientRect().top}});
-        if(phone.dock!=='fixed'||phone.buttonCount!==8||phone.visible!==8||!phone.icons||!phone.allInView||!phone.contentFits||!phone.bodyFits||phone.active!==tab||phone.moreOpen||!phone.arc||phone.curve<15)throw Error('Mobile '+width+' '+tab+' '+JSON.stringify(phone));
+        const phone=await page.evaluate(()=>{const dock=document.querySelector('.top .tabs'),v=document.querySelector('.app>.view'),r=dock.getBoundingClientRect(),vr=v.getBoundingClientRect(),buttons=[...dock.querySelectorAll('.tab')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none');return {dock:getComputedStyle(dock).position,buttonCount:buttons.length,visible:visible.length,icons:visible.every(b=>getComputedStyle(b,'::before').backgroundImage.includes('data:image/svg+xml')),allInView:visible.every(b=>{const q=b.getBoundingClientRect();return q.left>=-1&&q.right<=innerWidth+1&&q.top>=0&&q.bottom<=innerHeight+1}),contentFits:vr.bottom<=r.top+1&&vr.width<=innerWidth&&vr.height>30,bodyFits:document.documentElement.scrollWidth<=innerWidth+1,active:buttons.find(b=>b.classList.contains('on'))?.getAttribute('aria-label'),moreOpen:dock.classList.contains('orb-more-open'),arc: getComputedStyle(dock,'::after').backgroundImage.includes('data:image/svg+xml'),curve:buttons[0].getBoundingClientRect().top-buttons[3].getBoundingClientRect().top,rail:(()=>{
+          const style=getComputedStyle(dock,'::after'), image=style.backgroundImage;
+          const match=image.match(/data:image\/svg\+xml,([^"]+)/);
+          if(!match)return {error:'Missing SVG rail'};
+          const svg=new DOMParser().parseFromString(decodeURIComponent(match[1]),'image/svg+xml');
+          const box=svg.documentElement.getAttribute('viewBox')?.split(/\s+/).map(Number);
+          const d=svg.querySelector('path')?.getAttribute('d')||'';
+          const coords=d.match(/-?\d+(?:\.\d+)?/g)?.map(Number);
+          if(!box||box.length!==4||!coords||coords.length!==6||!/^M.*Q/i.test(d))return {error:'Unexpected rail geometry',d};
+          const [x0,y0,cx,cy,x1,y1]=coords, railWidth=parseFloat(style.width),railHeight=parseFloat(style.height);
+          if(Math.abs(cx-(x0+x1)/2)>.01||x1<=x0||cy>=Math.min(y0,y1)||!railWidth||!railHeight)return {error:'Invalid upward rail',d};
+          const left=r.left+(parseFloat(style.left)||0),top=r.top+(parseFloat(style.top)||0);
+          const centers=buttons.map(b=>{const q=b.getBoundingClientRect();return {x:q.left+q.width/2,y:q.top+q.height/2};});
+          const errors=centers.map(p=>{const x=box[0]+(p.x-left)*box[2]/railWidth,t=(x-x0)/(x1-x0);const y=(1-t)**2*y0+2*(1-t)*t*cy+t*t*y1;return Math.abs(p.y-(top+(y-box[1])*railHeight/box[3]));});
+          const symmetry=Math.max(...centers.slice(0,4).map((p,i)=>Math.abs(p.y-centers[7-i].y)));
+          return {maxError:Math.max(...errors),symmetry};
+        })()}});
+        if(phone.dock!=='fixed'||phone.buttonCount!==8||phone.visible!==8||!phone.icons||!phone.allInView||!phone.contentFits||!phone.bodyFits||phone.active!==tab||phone.moreOpen||!phone.arc||phone.curve<15||phone.rail.error||!Number.isFinite(phone.rail.maxError)||phone.rail.maxError>2||phone.rail.symmetry>2)throw Error('Mobile '+width+' '+tab+' '+JSON.stringify(phone));
         // Exercise native Android-style edge-to-edge insets as well as ordinary web.
         await page.evaluate(()=>{document.documentElement.style.setProperty('--sat','28px');document.documentElement.style.setProperty('--sab','24px');});
         const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
