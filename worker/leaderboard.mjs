@@ -1,0 +1,36 @@
+// Server-scored daily benchmark. Never accepts a client-provided score.
+const DAY=86400000, LIMIT=60000, N=20;
+const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+const random=(min,max)=>min+crypto.getRandomValues(new Uint32Array(1))[0]%(max-min+1);
+export function questions(){const result=[];for(let i=0;i<N;i++){const kind=i%4;let a,b;if(kind===0){a=random(11,99);b=random(11,99);result.push({text:a+" + "+b,answer:a+b});}else if(kind===1){a=random(30,120);b=random(11,a-1);result.push({text:a+" − "+b,answer:a-b});}else if(kind===2){a=random(6,19);b=random(6,19);result.push({text:a+" × "+b,answer:a*b});}else{a=random(6,19);b=random(6,19);result.push({text:(a*b)+" ÷ "+b,answer:a});}}return result;}
+export function grade(q,a){if(!Array.isArray(a)||a.length!==q.length||a.some(x=>x!==null&&(!Number.isSafeInteger(x)||Math.abs(x)>1000000)))return null;let correct=0,wrong=0;for(let i=0;i<q.length;i++){if(a[i]===null)continue;if(a[i]===q[i].answer)correct++;else wrong++;}return {correct,wrong,skipped:q.length-correct-wrong,score:correct-wrong};}
+export async function leaderboard(req,env,user,action){
+ if(env.RANKINGS_ENABLED!=="true")return respond({error:"Ranked challenges are not yet enabled."},503);
+ const db=env.BILLING_DB,now=Date.now(),day=Math.floor(now/DAY),q=(sql,...values)=>db.prepare(sql).bind(...values);
+ if(action==="delete"){await q("UPDATE ranked_attempts SET alias='',score=NULL,correct=NULL,wrong=NULL,elapsed_ms=NULL,submitted_at=NULL,questions='[]',deleted=1 WHERE uid=?",user.uid).run();return respond({ok:true});}
+ if(action==="list"){
+  const {results}=await q("SELECT alias,score,correct,wrong,elapsed_ms FROM ranked_attempts WHERE day=? AND submitted_at IS NOT NULL AND deleted=0 ORDER BY score DESC,elapsed_ms ASC,alias ASC LIMIT 100",day).all();
+  const mine=await q("SELECT alias,score,correct,wrong,elapsed_ms,submitted_at,started_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();
+  return respond({day,rows:results,mine:mine||null});
+ }
+ if(action==="start"){
+  const existing=await q("SELECT started_at FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();if(existing)return respond({error:"Today's ranked attempt has already started. The next challenge opens at midnight UTC."},409);
+  const qs=questions(),alias="Trader-"+crypto.randomUUID().slice(0,8);
+  const r=await q("INSERT OR IGNORE INTO ranked_attempts(uid,day,alias,started_at,questions) VALUES(?,?,?,?,?)",user.uid,day,alias,now,JSON.stringify(qs)).run();
+  if(!r.meta.changes)return respond({error:"Today's attempt already exists."},409);
+  return respond({day,alias,remainingMs:LIMIT,questions:qs.map(x=>x.text)});
+ }
+ if(action==="submit"){
+  if(Number(req.headers.get("content-length")||0)>4096)return respond({error:"Submission too large"},413);
+  const body=await req.text();if(body.length>4096)return respond({error:"Submission too large"},413);
+  let input;try{input=JSON.parse(body)}catch{return respond({error:"Invalid submission"},400)}
+  if(input.day!==day&&input.day!==day-1)return respond({error:"Invalid challenge date"},400);
+  const row=await q("SELECT questions,started_at,submitted_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,input.day).first();
+  if(!row||row.deleted||row.submitted_at!=null)return respond({error:"No open attempt"},409);
+  const elapsed=now-row.started_at;if(elapsed<0||elapsed>LIMIT+5000)return respond({error:"Time expired"},409);
+  const result=grade(JSON.parse(row.questions),input.answers);if(!result)return respond({error:"Invalid answers"},400);
+  const r=await q("UPDATE ranked_attempts SET score=?,correct=?,wrong=?,elapsed_ms=?,submitted_at=?,questions='[]' WHERE uid=? AND day=? AND submitted_at IS NULL",result.score,result.correct,result.wrong,elapsed,now,user.uid,input.day).run();
+  if(!r.meta.changes)return respond({error:"Already submitted"},409);return respond({...result,elapsedMs:elapsed});
+ }
+ return respond({error:"Unknown action"},404);
+}

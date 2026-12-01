@@ -1,3 +1,4 @@
+import {leaderboard} from "./leaderboard.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 /* OrbiTrading subscription gateway. No Stripe secrets or premium files are exposed by this module. */
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -310,6 +311,12 @@ async function api(req,env,p){
   originCheck(req);
   if(p==="/api/billing/logout"){await revoke(req,env);return json({ok:true},200,{"set-cookie":cookieHeader("",0)});}
   const user=await identity(req);
+  if(p.startsWith("/api/rankings/")){
+    if(!await entitled(req,env))deny(403,"Subscription required");
+    const own=await stmt(env,"SELECT uid FROM entitlements WHERE uid=? AND active=1 AND checked_at>?",user.uid,now()-MAX_CHECK_AGE).first();
+    if(!own)deny(403,"Subscription required");
+    return leaderboard(req,env,user,p.split("/").at(-1));
+  }
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
   if(p==="/api/billing/session"){
     const id=await customer(env,user.uid),state=await sync(env,user.uid,id);
