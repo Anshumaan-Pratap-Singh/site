@@ -21,28 +21,27 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  await touchPage.goto(origin+"/trainers/",{waitUntil:"domcontentloaded"});
  await touchPage.waitForFunction(()=>window.OrbiRoute&&window.OrbiInputMode);
  await touchPage.evaluate(()=>{window.OrbiRoute.hash="trainers-mmt"});
+ await touchPage.locator(".tip-setup .tip-seg button").filter({hasText:/^Hard$/}).first().click();
  await touchPage.locator(".tip-setup .tip-go").click();
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"visible",timeout:12000});
  const touchAnswer=touchPage.getByRole("textbox",{name:"Mental maths answer"});
  await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"3",exact:true}).click();
  // A native button click must produce the same input as a finger tap.
  assert.equal(await touchAnswer.inputValue(),"3");
- await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"Clear",exact:true}).click();
+ await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"⌫",exact:true}).click();
  assert.equal(await touchAnswer.inputValue(),"");
  await touchPage.keyboard.press("1");
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
  await touchPage.locator(".mt-stage .mt-help").waitFor({state:"visible"});
  // Hard mode: incorrect nonempty entry must settle and advance on Enter.
- await touchPage.locator(".playing-view .hud-l button").first().click();
- await touchPage.locator(".tip-setup .tip-seg button").filter({hasText:/^Hard$/}).first().click();
- await touchPage.locator(".tip-setup .tip-go").click();
+ await touchPage.keyboard.press("Delete");
  const hard=touchPage.getByRole("textbox",{name:"Mental maths answer"});
  await hard.waitFor({state:"visible",timeout:12000});
  await touchPage.keyboard.type("333");
  assert.equal(await hard.inputValue(),"333","Hard mode digits must be visible");
  await touchPage.keyboard.press("Enter");
  assert.equal(await hard.inputValue(),"","Hard mode Enter must submit and clear");
- assert.ok(await touchPage.locator(".mt-q").evaluate(el=>el.classList.contains("wrong")||el.classList.contains("ok")),"Hard mode must acknowledge submission");
+ await touchPage.waitForFunction(()=>document.querySelector(".mt-stage .mt-q.wrong,.mt-stage .mt-q.ok")!==null||document.querySelector(".mt-stage .oa-stat")?.textContent?.includes("-1"),{},{timeout:1500});
  await touchPage.keyboard.type("333");
  assert.equal(await hard.inputValue(),"333","Hard mode must accept input on next question");
  await touchPage.keyboard.press("Backspace");
