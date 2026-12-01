@@ -13,12 +13,20 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    const t2=performance.now();const b=await runner.python(q,"def solve(x): return x*2",true);const warm=performance.now()-t2;
    const c=await runner.python(q,"def solve(x): return x*3",true);
    const d=await runner.python(q,"def solve(:",true);
+   const output=await runner.python(q,"def solve(x):\n print('x'*1000000)\n return x*2",false);
+   const fresh=await runner.python(q,"counter=0\ndef solve(x):\n global counter\n counter+=1\n return x*2 if counter==1 else -1",false);
+   const freshAgain=await runner.python(q,"counter=0\ndef solve(x):\n global counter\n counter+=1\n return x*2 if counter==1 else -1",false);
+   let heartbeats=0;const heartbeat=setInterval(()=>heartbeats++,100);
+   let recovered=false;
+   try{await runner.python(q,"while True: pass",false)}catch(e){recovered=/timed out/i.test(e.message)}
+   clearInterval(heartbeat);
+   const afterTimeout=await runner.python(q,"def solve(x): return x*2",false);
    const cpp=code=>new Promise(resolve=>runner.cpp.run(code,()=>{},resolve));
    const code='#include <iostream>\nint main(){std::cout<<"PASS hello\\n";}';
    const first=await cpp(code),second=await cpp(code),changed=await cpp('#include <iostream>\nint main(){std::cout<<"PASS changed\\n";}');
-   return {a,b,c,d,cold,warm,first,second,changed};
+   return {a,b,c,d,cold,warm,first,second,changed,outputLength:output.stdout.length,outputOk:output.results[0].ok,fresh:fresh.results[0].ok,freshAgain:freshAgain.results[0].ok,heartbeats,recovered,afterTimeout:afterTimeout.results[0].ok};
  });
- console.log(JSON.stringify(result));assert.equal(result.a.results.length,1);assert.equal(result.b.results.length,2);assert.ok(result.b.results.every(t=>t.ok));assert.ok(result.c.results.some(t=>!t.ok));assert.ok(result.d.compile_error);
+ console.log(JSON.stringify(result));assert.equal(result.a.results.length,1);assert.equal(result.b.results.length,2);assert.ok(result.b.results.every(t=>t.ok));assert.ok(result.c.results.some(t=>!t.ok));assert.ok(result.d.compile_error);assert.ok(result.outputLength<=4000&&result.outputOk);assert.ok(result.fresh&&result.freshAgain);assert.ok(result.recovered&&result.heartbeats>20&&result.afterTimeout);
  assert.equal(result.first.exit,0);assert.equal(result.second.exit,0);assert.equal(result.second.cached,true);assert.equal(result.changed.cached,false);assert.match(result.changed.stdout,/changed/);
  assert.equal(await p.getByText("Runner settings",{exact:true}).count(),0);
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

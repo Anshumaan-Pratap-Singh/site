@@ -45,7 +45,6 @@ const BITS = `#pragma once
 #include <vector>
 `;
 
-const dec = new TextDecoder();
 let prev = 0;
 globalThis.__tipClangProgress = (done, total) => {
   if (done - prev < 262144 && done < total) return;
@@ -102,7 +101,8 @@ async function handle(ev) {
     postMessage({ t: "compile" });
     const t0 = performance.now();
     let log = "";
-    const keep = (b) => { if (b) log += dec.decode(b, { stream: true }); };
+    const logDecoder=new TextDecoder();
+    const keep = (b) => { if (b) {log += logDecoder.decode(b, { stream: true });if(log.length>262144)log=log.slice(0,262144); } };
     let files, mod=null;
     const cached=code===cachedCode&&!!cachedModule;
     try {
@@ -112,7 +112,7 @@ async function handle(ev) {
       mod=await WebAssembly.compile(files["a.wasm"]);cachedCode=code;cachedModule=mod;
       }
     } catch (e) {
-      postMessage({ t: "done", compile_error: (log || String(e.message || e)).replace(/\/tmp\/main-[0-9a-f]+\.o: /g, ""), compileMs: Math.round(performance.now() - t0) });
+      postMessage({ t: "done", compile_error: ((log+logDecoder.decode()) || String(e.message || e)).replace(/\/tmp\/main-[0-9a-f]+\.o: /g, ""), compileMs: Math.round(performance.now() - t0) });
       return;
     }
     const compileMs = Math.round(performance.now() - t0);

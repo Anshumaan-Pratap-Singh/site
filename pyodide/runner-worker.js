@@ -7,7 +7,12 @@ async function init(harness){
    importScripts("./pyodide.js");
    const indexURL=new URL("./",self.location.href).href;
    runtime=await loadPyodide({indexURL,stdLibURL:indexURL+"python_stdlib.wasm"});
-   runtime.runPython(harness);
+   // Keep only the output tail the original UI displays. Huge debug prints
+   // should not allocate an ever-growing StringIO buffer.
+   const bounded = "class _OrbiOutput(io.StringIO):\n    def write(self, text):\n        n = len(text)\n        super().write(text[-8192:])\n        if self.tell() > 16384:\n            tail = self.getvalue()[-8192:]\n            self.seek(0)\n            self.truncate(0)\n            super().write(tail)\n        return n\n\n";
+   const marker="def tm_run(";
+   if(!harness.includes(marker)||!harness.includes("buf = io.StringIO()"))throw Error("Python test harness changed");
+   runtime.runPython(harness.replace(marker,bounded+marker).replace("buf = io.StringIO()","buf = _OrbiOutput()"));
    runner=runtime.globals.get("tm_run");
  })();
  return initialising;
