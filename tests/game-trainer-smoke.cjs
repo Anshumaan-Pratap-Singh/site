@@ -36,8 +36,9 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  assert.deepEqual([...new Set(registry.games)].sort(),[...games].sort());
  assert.deepEqual(registry.trainers.sort(),[...trainers].sort());
  const all=[...games.map(id=>["games",id]),...trainers.map(id=>["trainers",id])];
- const results=[];
+ const results=[],failures=[];
  for(const [type,id] of all){
+  try{
    errors=[];
    await p.evaluate(({type,id})=>{window.OrbiRoute.hash=type+"-"+id},{type,id});
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
@@ -48,7 +49,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
-   await p.waitForTimeout(250);
+   await p.waitForTimeout(touch?700:250);
    assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
    assert.deepEqual(errors,[],type+"/"+id);
    const layout=await p.evaluate(()=>{
@@ -57,7 +58,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      const v=view.getBoundingClientRect(),r=stage.getBoundingClientRect(),body=stage.querySelector(".oa-body");
      return {stageBottom:r.bottom,viewBottom:v.bottom,stageHeight:r.height,viewHeight:v.height,
        stageOverflow:stage.scrollHeight-stage.clientHeight,bodyOverflow:body?body.scrollHeight-body.clientHeight:0,
-       zoom:getComputedStyle(stage).zoom,transform:getComputedStyle(stage).transform,keypad:!!stage.querySelector(".mt-pad"),stageWidth:r.width,viewWidth:v.width,viewScrollHeight:view.scrollHeight,viewClientHeight:view.clientHeight,viewOverflowX:view.scrollWidth-view.clientWidth};
+       zoom:getComputedStyle(stage).zoom,transform:getComputedStyle(stage).transform,keypad:!!stage.querySelector(".mt-pad"),stageWidth:r.width,viewWidth:v.width,viewScrollHeight:view.scrollHeight,viewClientHeight:view.clientHeight,viewOverflowX:view.scrollWidth-view.clientWidth,overflowing:[...view.querySelectorAll("*")].filter(e=>{const b=e.getBoundingClientRect();return b.width>0&&(b.right>v.right+3||b.left<v.left-3)&&!e.closest("svg,canvas,.hc-strip,.mm-tape,.bb-tbw,.katex-display")}).slice(0,12).map(e=>({tag:e.tagName,cls:String(e.className).slice(0,100),w:Math.round(e.getBoundingClientRect().width)}))};
    });
    if(layout){
      console.log("Viewport",type,id,JSON.stringify(layout));
@@ -89,7 +90,9 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".playing-view .hud-l button").first().click();
    await p.locator(".tip-setup").waitFor();
    results.push(type+"/"+id);console.log("Started and exited",type,id);
+  }catch(e){failures.push(type+"/"+id+": "+e.message);console.error("AUDIT FAILURE",type,id,e.message);await p.screenshot({path:`smoke-phone-${width}-${height}-${id}-failure.png`}).catch(()=>{});await p.goto(origin+"/"+type+"/",{waitUntil:"domcontentloaded"});await p.waitForFunction(()=>window.__orbiTestRegistry&&window.OrbiRoute);}
  }
+ assert.deepEqual(failures,[],"Full catalogue audit failures");
  console.log("Verified start and exit across "+results.length+" game/trainer definitions");
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

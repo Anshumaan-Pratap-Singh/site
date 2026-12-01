@@ -275,3 +275,59 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view .g2 .tc-row:not(.tc-th){grid-template-columns:repeat(2,minmax(0,1fr))}
  .playing-view .g2 .tc-row .nm{grid-column:1/-1}
 }
+
+/* Mobile audit corrections: compact header, natural height and wrap long
+   mathematical options instead of overflowing the viewport. Shared by demo
+   and premium. Preserve game mechanics, timer and artwork animations. */
+@media(max-width:699px){
+ #root .app:has(>.view.playing-view)>.top{display:none!important}
+ #root .app:has(>.view.playing-view)>.stats-top{display:none!important}
+ #root .app:has(>.view.playing-view){padding-top:calc(var(--orb-mobile-top,0px) + 6px)!important}
+ .orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .site-header{display:none!important}
+ .orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .orbi-public-pane[data-public-view-pane="demo"]{padding-bottom:8px}
+ .playing-view>.hud{width:100%;min-width:0;box-sizing:border-box}
+ .playing-view>.hud .hud-l{flex:1 1 180px;gap:5px;min-width:0}
+ .playing-view>.hud .hud-r{flex:0 0 auto;gap:5px}
+ .playing-view>.hud .hud-l .tag{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ .playing-view>.hud .hud-l .tag.dim{display:none}
+ .playing-view>.oa-stage>.oa-hud{grid-template-columns:minmax(0,1fr) auto;gap:5px}
+ .playing-view>.oa-stage>.oa-hud:has(.oa-ring-ph){grid-template-columns:minmax(0,1fr)}
+ .playing-view>.oa-stage .oa-ring-ph{display:none}
+ .playing-view>.oa-stage>.oa-body{flex:none;min-height:0;padding-bottom:16px}
+ .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){flex:none;max-width:100%;box-sizing:border-box}
+ .playing-view>.oa-stage .oa-prompt>*,
+ .playing-view>.oa-stage .oa-memo>*,
+ .playing-view>.oa-stage .pb-q,
+ .playing-view>.oa-stage .sq-row{min-width:0;max-width:100%;box-sizing:border-box}
+ .playing-view>.oa-stage .oa-prompt .col{width:100%;min-width:0}
+ .playing-view>.oa-stage .sq-row{gap:5px}
+ .playing-view>.oa-stage .sq-t{min-width:0;padding:8px;font-size:clamp(17px,5vw,22px);overflow-wrap:anywhere}
+ .playing-view>.oa-stage .oa-choices{width:100%;min-width:0;max-width:100%;box-sizing:border-box;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ .playing-view>.oa-stage .oa-choices.cm-opts{grid-template-columns:minmax(0,1fr)!important}
+ .playing-view>.oa-stage .oa-choice{min-width:0;max-width:100%;box-sizing:border-box;white-space:normal}
+ .playing-view>.oa-stage .oa-choice-v{min-width:0;max-width:100%;overflow-wrap:anywhere}
+ .playing-view>.oa-stage .oa-choice-v .katex{max-width:100%;font-size:1em}
+ .playing-view>.oa-stage .oa-prompt .tip-tex{max-width:100%;overflow-x:auto;vertical-align:middle}
+ .playing-view>.oa-stage .oa-choice-v .tip-tex{min-width:0;max-width:100%;overflow-x:auto;padding-block:2px}
+ html:not([data-orbi-hardware-keyboard]) .playing-view>.oa-stage .oa-choice kbd{display:none}
+ .playing-view>.oa-stage .oa-banner-t{min-width:0;overflow-wrap:anywhere}
+ .playing-view>.oa-stage .g2 .g2-foot,.playing-view>.oa-stage.g2 .g2-foot{padding-top:5px}
+ .playing-view>.oa-stage.g2 .tc-side{grid-template-columns:minmax(70px,.7fr) minmax(0,1.3fr);padding:6px}
+ .playing-view>.oa-stage.g2 .tc-row .mm-px{justify-content:center;flex-wrap:wrap}
+ html:not([data-orbi-hardware-keyboard]) .playing-view .g2 .tc-row .mm-px kbd{display:none}
+ .playing-view>.oa-stage.g2 .tc-steps .dk-card{width:clamp(33px,11vw,46px)!important;height:clamp(46.2px,15.4vw,64.4px)!important}
+ .playing-view>.oa-stage.g2 .g2-panel{padding:8px}
+ .playing-view>.oa-stage.g2 .g2-col{gap:6px}
+ .playing-view>.oa-stage.g2 .ca-desk{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:5px;padding:8px}
+ .playing-view>.oa-stage.g2 .ca-desk .nm{grid-column:1/-1}
+ .playing-view>.oa-stage.g2 .ca-desk .mm-px{min-width:0;padding:7px}
+ .playing-view>.oa-stage.g2 .ca-desk .px{font-size:20px}
+ .playing-view>.oa-stage.g2 .bb-tiles{gap:6px}
+ .playing-view>.oa-stage.g2 .bb-tile{padding:8px;gap:4px}
+ .playing-view>.oa-stage.g2 .bb-call button{padding:9px;min-height:44px}
+ .playing-view>.oa-stage.g2 .fa-wrap{gap:8px;width:100%;min-width:0}
+ .playing-view>.oa-stage.g2 .fa-track{height:100px}
+ .playing-view>.oa-stage.g2 .fa-boxes{gap:5px}
+ .playing-view>.oa-stage.g2 .hc-main{gap:6px}
+ .playing-view>.oa-stage.g2 .hc-strip{min-width:0;max-width:100%}
+}
