@@ -646,3 +646,20 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view>.oa-stage .sc-row:has(>.sc-cell:only-child){grid-template-columns:minmax(0,174px)}
  .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.small{font-size:10px}
 }
+
+/* Keep all Fermi scale labels inside the phone layout, including very small
+   and very large estimates in the separate public sample question pool. */
+@media(max-width:699px){
+ .playing-view>.oa-stage.g2 .fa-wrap{width:100%;min-width:0;max-width:100%}
+ .playing-view>.oa-stage.g2 .fa-wrap>.g2-panel{min-width:0;max-width:100%;box-sizing:border-box}
+ .playing-view>.oa-stage.g2 .fa-track{min-width:0;width:auto;max-width:none;margin-inline:36px;height:112px}
+ .playing-view>.oa-stage.g2 :is(.fa-dec,.fa-h span,.fa-ans span){
+  box-sizing:border-box;max-width:64px;white-space:normal;overflow-wrap:anywhere;text-align:center;
+  font-size:10px;line-height:1.1;
+ }
+ .playing-view>.oa-stage.g2 .fa-h span{width:max-content;left:50%;transform:translateX(-50%)}
+ .playing-view>.oa-stage.g2 .fa-ans span{width:max-content;bottom:-34px}
+ .playing-view>.oa-stage.g2 .fa-q{overflow-wrap:anywhere;max-width:100%}
+ .playing-view>.oa-stage.g2 .fa-boxes>label{min-width:0;overflow-wrap:anywhere}
+ .playing-view>.oa-stage.g2 .fa-boxes input{width:100%;min-width:0}
+}

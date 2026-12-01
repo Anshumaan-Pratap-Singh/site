@@ -152,7 +152,7 @@ const { chromium } = require('playwright');
         await checkLinks(count);
         await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
         await page.locator('[data-practice-group="'+group+'"]').click();
-        await page.locator('[data-practice-id="'+id+'"] .tart-svg').waitFor();
+        const firstPractice=page.locator('[data-practice-id="'+id+'"]');await firstPractice.waitFor();await firstPractice.scrollIntoViewIfNeeded();await firstPractice.locator('.tart-svg').waitFor({state:'attached'});
         const rows=page.locator('.orb-practice-library .orb-lesson-row'),cards=await rows.count();
         if(cards!==(key==='trainers'?4:3))throw Error('Practice catalogue count changed for '+key+': '+cards);
         // Artwork is intentionally lazy-loaded near the scrollport. Test every
