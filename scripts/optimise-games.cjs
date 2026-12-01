@@ -202,6 +202,8 @@ module.exports=function optimiseGames(s){
  // Keep the shared settings leaderboard limited to five, including older generated bundles.
  s=s.replaceAll("Your top 10 sessions will show here.","Your top 5 sessions will show here.");
  s=s.replace(/(const top = plays\.filter\([^\n]+?\.slice\(0,\s*)10(\);)/g,(_,a,b)=>a+"5"+b);
+ // On phones, secondary trading history stays available without displacing the ticket.
+ s=change(s,"TH(\"div\", { className: \"g2-panel g2-col\" }, /* @__PURE__ */ TH(\"div\", { className: \"oa-lbl\" }, \"Tape\"), /* @__PURE__ */ TH(Tape, { tape: p.tape, max: 150, empty: \"Trades and cards appear here.\" }))","(window.matchMedia(\"(max-width:699px)\").matches ? TH(\"details\",{className:\"g2-panel tc-mobile-tape\"},TH(\"summary\",null,\"Trade and card history\"),TH(Tape,{tape:p.tape,max:150,empty:\"Trades and cards appear here.\"})) : TH(\"div\", { className: \"g2-panel g2-col\" }, /* @__PURE__ */ TH(\"div\", { className: \"oa-lbl\" }, \"Tape\"), /* @__PURE__ */ TH(Tape, { tape: p.tape, max: 150, empty: \"Trades and cards appear here.\" })))");
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;

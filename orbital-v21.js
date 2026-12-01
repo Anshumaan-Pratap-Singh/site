@@ -343,14 +343,21 @@ function measure(){
  const sig=[w,h,core,side].join("|");
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
- const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(2,D*.008),radius=D*.35,focal=3.8;
+ const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.012),radius=D*.375,focal=9;
  track.style.width=track.style.height=(2*radius+1)+"px";
- const {ringFrames,series}=M.cached("dashboard|"+sig,()=>{const orientations=M.frames(t=>M.orientation(t,true));return {ringFrames:orientations.map(o=>({transform:M.ring(o,radius,radius,focal)})),series:nodes.slice(1).map((node,i)=>orientations.map((o,j)=>{
+ const {ringFrames,series}=M.cached("dashboard|"+sig,()=>{const orientations=M.frames(t=>{
+  // Dashboard circles are interactive and must never pass over the core.
+  // Keep a genuine changing plane, with a shallower tilt than the public
+  // decorative orbit and a longer focal distance.
+  const pitch=.19+.14*Math.sin(t*M.TAU*3),yaw=.24*Math.sin(t*M.TAU*2+.4),roll=.20*Math.sin(t*M.TAU*2);
+  return {pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+ });return {ringFrames:orientations.map(o=>({transform:M.ring(o,radius,radius,focal)})),series:nodes.slice(1).map((node,i)=>orientations.map((o,j)=>{
   const t=j/(orientations.length-1),theta=-Math.PI/2+t*M.TAU*2+i*M.TAU/3,p=M.project(theta,o,focal);
   // Use the same centreline as the transformed ring. Fit the satellite itself, not its position.
   const x=radius*p.x*p.p,y=radius*p.y*p.p;
   const edge=Math.min(cx-Math.abs(x),cy-Math.abs(y));
-  const scale=Math.min(1.03,.91*p.p,Math.max(.45,(edge-gap)/side));
+  const clearance=Math.hypot(x,y)-core-gap;
+  const scale=Math.max(.1,Math.min(1.02,.96*p.p,(edge-gap)/(side*1.04),clearance/(side*1.04)));
   return {z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateY("+(x/D*32+o.yaw*8).toFixed(2)+"deg) rotateX("+(y/D*o.pitch*32).toFixed(2)+"deg)"};
  }))};});
  animations.push(M.animate(track,ringFrames));
