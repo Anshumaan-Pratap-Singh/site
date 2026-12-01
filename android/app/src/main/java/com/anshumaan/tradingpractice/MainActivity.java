@@ -29,7 +29,7 @@ import androidx.credentials.exceptions.GetCredentialException;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import org.json.JSONObject;
-import java.util.concurrent.Executors;
+import androidx.core.content.ContextCompat;
 import androidx.webkit.WebViewAssetLoader;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private Uri photoUri;
     private String pendingData;
+    private boolean googleSignInPending;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -277,21 +278,36 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void googleSignIn() {
             runOnUiThread(() -> {
-                GetSignInWithGoogleOption opt = new GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build();
-                GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
-                CredentialManager.create(MainActivity.this).getCredentialAsync(MainActivity.this, req, null, Executors.newSingleThreadExecutor(),
-                    new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
-                        @Override public void onResult(GetCredentialResponse r) {
-                            Credential c = r.getCredential();
-                            if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
-                                String tok = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
-                                toPage("wbGoogleIdToken", tok);
-                            } else toPage("wbGoogleError", "Google sign-in didn't return an account.");
-                        }
-                        @Override public void onError(GetCredentialException e) {
-                            toPage("wbGoogleError", e instanceof GetCredentialCancellationException ? "" : "Google sign-in failed. Check you have a Google account on this phone, or use email.");
-                        }
-                    });
+                if (googleSignInPending || isFinishing() || isDestroyed()) return;
+                googleSignInPending = true;
+                try {
+                    GetSignInWithGoogleOption opt = new GetSignInWithGoogleOption.Builder(WEB_CLIENT_ID).build();
+                    GetCredentialRequest req = new GetCredentialRequest.Builder().addCredentialOption(opt).build();
+                    CredentialManager.create(MainActivity.this).getCredentialAsync(MainActivity.this, req, null, ContextCompat.getMainExecutor(MainActivity.this),
+                        new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                            @Override public void onResult(GetCredentialResponse r) {
+                                googleSignInPending = false;
+                                if (isFinishing() || isDestroyed()) return;
+                                try {
+                                    Credential c = r.getCredential();
+                                    if (c instanceof CustomCredential && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                                        String tok = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
+                                        toPage("wbGoogleIdToken", tok);
+                                    } else toPage("wbGoogleError", "Google sign-in didn't return an account.");
+                                } catch (RuntimeException e) {
+                                    toPage("wbGoogleError", "Google sign-in returned an invalid account. Please try again.");
+                                }
+                            }
+                            @Override public void onError(GetCredentialException e) {
+                                googleSignInPending = false;
+                                if (isFinishing() || isDestroyed()) return;
+                                toPage("wbGoogleError", e instanceof GetCredentialCancellationException ? "" : "Google sign-in failed. Check you have a Google account on this phone, or use email.");
+                            }
+                        });
+                } catch (RuntimeException e) {
+                    googleSignInPending = false;
+                    toPage("wbGoogleError", "Google sign-in could not start. Please try again or use email.");
+                }
             });
         }
     }
