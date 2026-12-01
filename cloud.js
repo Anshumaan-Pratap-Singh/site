@@ -21,15 +21,34 @@
   const fs = getFirestore(app);
   let user = null, known = false, signingOut = false, generation = 0;
   const waiters = [], listeners = new Set();
+  const OWNER_KEY = "tip-cloud-owner";
+  function clearLocalAccount() {
+    try {
+      Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps" || k === OWNER_KEY).forEach(k => localStorage.removeItem(k));
+    } catch (e) {}
+    stamps = {};
+  }
   const usable = u => !!u && (u.emailVerified || !u.providerData.some(p => p.providerId === "password"));
   getRedirectResult(auth).catch(e => { window.__orbiRedirectError = e?.code || "auth/redirect-failed"; });
   onAuthStateChanged(auth, u => {
-    if ((user?.uid || null) !== (u?.uid || null)) {
+    const previous = user?.uid || null, next = u?.uid || null;
+    if (previous !== next) {
       generation++;
       for (const key of Object.keys(seen)) delete seen[key];
       clearTimeout(timer); timer = null;
     }
+    try {
+      const owner = localStorage.getItem(OWNER_KEY);
+      if ((owner && owner !== next) || (previous && previous !== next)) clearLocalAccount();
+      if (next) rawSet.call(localStorage, OWNER_KEY, next);
+    } catch (e) {}
     user = u || null; known = true;
+    // Another tab can change Firebase persistence without this tab calling signOut.
+    // Reload to discard the previous account's in-memory workspace as well.
+    if (previous && previous !== next && !signingOut) {
+      location.reload();
+      return;
+    }
     waiters.splice(0).forEach(f => f());
     listeners.forEach(f => { try { f(user); } catch (e) {} });
     if (usable(user)) { pullSmall(); resync(); }
@@ -146,7 +165,7 @@
     try {
       const s = await getDoc(ref(owner, "small"));
       assertCurrent(owner);
-      if (!s.exists()) return pushSmall(owner);
+      if (!s.exists()) return await pushSmall(owner);
       const remote = JSON.parse(s.data().json);
       for (const k in remote) {
         if (!SMALL.test(k)) continue;
@@ -180,10 +199,7 @@
       await signOut(auth);
       if (user && user.uid !== uid) return;
       /* Clear only after successful sign-out; never erase a failed sign-out's progress. */
-      try {
-        Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps").forEach(k => localStorage.removeItem(k));
-        stamps = {};
-      } catch (e) {}
+      clearLocalAccount();
       try { window.google?.accounts?.id?.disableAutoSelect(); sessionStorage.setItem("orbi-google-signed-out","1"); } catch (e) {}
       if (uid) location.reload();
     } finally { signingOut = false; }

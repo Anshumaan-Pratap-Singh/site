@@ -24,15 +24,15 @@ test("cloud adapter pins document references to the originating account and reje
  const source=fs.readFileSync(path.join(__dirname,"../src/tip_cloud.src.js.txt"),"utf8");
  const code=source.slice(source.indexOf("(function () {",source.indexOf("const SMALL")));
  const bundle=fs.readFileSync(path.join(__dirname,"../cloud.js"),"utf8");assert.ok(bundle.includes(code.trim()));
- class Storage {getItem(){return null}setItem(){}removeItem(){}get length(){return 0}}
+ class Storage {getItem(k){return Object.hasOwn(this,k)?this[k]:null}setItem(k,v){this[k]=String(v)}removeItem(k){delete this[k]}get length(){return Object.keys(this).length}key(i){return Object.keys(this)[i]}}
  const localStorage=new Storage(),window={addEventListener(){}},document={addEventListener(){}};
- let changed,release,reads=[],writes=[];
+ let changed,release,reads=[],writes=[],reloads=0;
  const empty={exists:()=>false,data:()=>null};
- const context={window,document,Storage,localStorage,navigator:{onLine:false},CONFIG:{},LOCAL:"tradermath:",SMALL:/^tip-/,initializeApp:()=>({}),initializeAuth:()=>({}),getFirestore:()=>({}),getRedirectResult:async()=>null,onAuthStateChanged:(_a,fn)=>changed=fn,doc:(_db,...parts)=>parts.join("/"),getDoc:async ref=>{reads.push(ref);return ref.endsWith("/progress")?new Promise(resolve=>release=resolve):empty;},setDoc:async(ref)=>writes.push(ref),deleteDoc:async(ref)=>writes.push(ref),runTransaction:async(_db,fn)=>fn({get:async()=>empty,set:(ref)=>writes.push(ref)}),setTimeout,clearTimeout};
+ const context={window,document,Storage,localStorage,navigator:{onLine:false},location:{reload(){reloads++}},indexedDBLocalPersistence:{},browserLocalPersistence:{},browserPopupRedirectResolver:{},CONFIG:{},LOCAL:"tradermath:",SMALL:/^tip-/,initializeApp:()=>({}),initializeAuth:()=>({}),getFirestore:()=>({}),getRedirectResult:async()=>null,onAuthStateChanged:(_a,fn)=>changed=fn,doc:(_db,...parts)=>parts.join("/"),getDoc:async ref=>{reads.push(ref);return ref.endsWith("/progress")?new Promise(resolve=>release=resolve):empty;},setDoc:async(ref)=>writes.push(ref),deleteDoc:async(ref)=>writes.push(ref),runTransaction:async(_db,fn)=>fn({get:async()=>empty,set:(ref)=>writes.push(ref)}),setTimeout,clearTimeout};
  vm.runInNewContext(code,context);
  const account=uid=>({uid,emailVerified:true,providerData:[]});
  changed(account("a"));const a=await window.tipCloud.conn();const pending=a.db.doc("progress").get();assert.ok(release);
- changed(account("b"));release(empty);await assert.rejects(pending,/Account changed/);
+ localStorage.setItem("tradermath:progress","old account");changed(account("b"));assert.equal(reloads,1);assert.equal(localStorage.getItem("tradermath:progress"),null);assert.equal(localStorage.getItem("tip-cloud-owner"),"b");release(empty);await assert.rejects(pending,/Account changed/);
  await assert.rejects(a.db.doc("progress").set({}),/Account changed/);
  const b=await window.tipCloud.conn();assert.equal(b.uid,"b");await b.db.doc("draft").set({});
  assert.ok(reads.includes("users/a/docs/progress"));assert.ok(writes.includes("users/b/docs/draft"));assert.ok(!writes.includes("users/b/docs/progress"));
