@@ -296,6 +296,92 @@ const edits=[
     "next": "      active.current.pos=0;active.current.hedge=0;\n      setPos(0);\n      setCash(0);\n      setHedge(0);"
   }
 ];
+edits.push(...[
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "    const shown = deal.mid.slice(0, ri);",
+    "next": "    const active=useRef({phase:\"quote\",ri:0,pos:0,used:new Set()});\n    const shown = deal.mid.slice(0, ri);"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "    const fill = (side, px, who) => {\n      if (Math.abs(pos + side) > s.limit) {",
+    "next": "    const fill = (side, px, who) => {\n      if (Math.abs(active.current.pos + side) > s.limit) {"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "      setPos((p) => p + side);\n      setCash((c) => c - side * px);",
+    "next": "      active.current.pos+=side;setPos(active.current.pos);\n      setCash((c) => c - side * px);"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "      if (phase !== \"quote\") return;\n      const b = parseFloat(bid), a = parseFloat(ask);",
+    "next": "      if (phase!==\"quote\"||active.current.phase!==\"quote\"||active.current.ri!==ri)return;\n      timeout=!!timeout||Date.now()-pt0>=s.time*1000;\n      const b=String(bid).trim()===\"\"?NaN:Number(bid),a=String(ask).trim()===\"\"?NaN:Number(ask);"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "      setErr(\"\");\n      if (timeout) {",
+    "next": "      active.current.phase=\"take\";active.current.used.clear();\n      setErr(\"\");\n      if (timeout) {"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "        let p = pos;\n        deal.bots.forEach((c, j) => {\n          const f = fairFor(c);\n          if (f > a + 0.5 && Math.abs(p - 1) <= s.limit) {\n            if (fill(-1, a, BOTS[j])) p -= 1;\n          } else if (f < b - 0.5 && Math.abs(p + 1) <= s.limit) {\n            if (fill(1, b, BOTS[j])) p += 1;\n          }\n        });",
+    "next": "        deal.bots.forEach((c,j)=>{\n          const f=fairFor(c);\n          if(f>a+0.5)fill(-1,a,BOTS[j]);\n          else if(f<b-0.5)fill(1,b,BOTS[j]);\n        });"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "      if (phase !== \"take\" || quotes[i].used) return;\n      const q = quotes[i];\n      if (Math.abs(pos + side) > s.limit) {\n        setErr(\"Position limit reached\");\n        return;\n      }\n      setPos((p) => p + side);",
+    "next": "      if(phase!==\"take\"||active.current.phase!==\"take\"||active.current.ri!==ri||Date.now()-pt0>=s.time*1000||!quotes?.[i]||quotes[i].used||active.current.used.has(i))return;\n      const q=quotes[i];\n      if(Math.abs(active.current.pos+side)>s.limit){setErr(\"Position limit reached\");return;}\n      active.current.used.add(i);active.current.pos+=side;setPos(active.current.pos);"
+  },
+  {
+    "region": "extra",
+    "a": "function Cards({ settings: s, onFinish, onRestart })",
+    "b": "const EVENTS =",
+    "old": "    function next() {\n      if (phase !== \"take\") return;\n      if (ri + 1 >= rounds) {\n        setPhase(\"done\");",
+    "next": "    function next() {\n      if(phase!==\"take\"||active.current.phase!==\"take\"||active.current.ri!==ri)return;\n      active.current.phase=\"quote\";active.current.ri=ri+1;\n      if (ri + 1 >= rounds) {\n        active.current.phase=\"done\";setPhase(\"done\");"
+  },
+  {
+    "region": "extra",
+    "a": "function Superday({ onFinish, onRestart, diff })",
+    "b": "const base = { tip: true, version: V, playFilter: PF };",
+    "old": "    const st = STAGES[si];",
+    "next": "    const st = STAGES[si], completedStage=useRef(new Set());"
+  },
+  {
+    "region": "extra",
+    "a": "function Superday({ onFinish, onRestart, diff })",
+    "b": "const base = { tip: true, version: V, playFilter: PF };",
+    "old": "      const qe = r.quoteErr == null ? 99 : r.quoteErr, base2 = Math.max(0, 1 - qe / (id === \"mm\" ? 4 : 12)), miss = r.quotes ? r.miss / r.quotes : 1;",
+    "next": "      if(!r.quotes||r.miss>=r.quotes)return 0;\n      const qe = r.quoteErr == null ? 99 : r.quoteErr, base2 = Math.max(0, 1 - qe / (id === \"mm\" ? 4 : 12)), miss = r.quotes ? r.miss / r.quotes : 1;"
+  },
+  {
+    "region": "extra",
+    "a": "function Superday({ onFinish, onRestart, diff })",
+    "b": "const base = { tip: true, version: V, playFilter: PF };",
+    "old": "    const finishStage = (r) => {\n      const o =",
+    "next": "    const finishStage = (r) => {\n      if(completedStage.current.has(si)||done)return;\n      completedStage.current.add(si);\n      const o ="
+  },
+  {
+    "region": "extra",
+    "a": "var TIP_MM =",
+    "b": "var TIP_GAMES =",
+    "old": "sd: (st, k) => st.prod ? Math.max(1, 0.6 * dice.ev(st, k)) : Math.sqrt((st.d.length - k) * PIPS),",
+    "next": "sd: (st, k) => {\n      const hidden=st.d.length-k;\n      if(!st.prod)return Math.sqrt(hidden*PIPS);\n      const shown=st.d.slice(0,k).reduce((a,b)=>a*b,1);\n      return shown*Math.sqrt(Math.max(0,Math.pow(91/6,hidden)-Math.pow(3.5,2*hidden)));\n    },"
+  }
+]);
 module.exports=function auditMarketGames(s){
  for(const {a,b,old,next} of edits){
   const start=s.indexOf(a),end=s.indexOf(b,start+a.length);

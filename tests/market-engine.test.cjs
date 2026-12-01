@@ -11,7 +11,7 @@ function harness(){
  const K={useTick:()=>now,useCountdown:()=>clock,useDelay:()=>((f,ms)=>{timers.push(f);return timers.length;}),useKeyHandler:()=>{},isTouch:()=>false,Stage:"Stage",Result:"Result",money:String,signed:String,pct:String,rankName:String,SUITS:["S","H","D","C"]};
  const TIP={TH,TF:"fragment",R,typing:()=>false};
  const fakeDate={now:()=>now},window={addEventListener(){},removeEventListener(){}},localStorage={getItem:()=>null,setItem(){}};
- function compile(code,extra={}){const values={TIP,K,TIP_KIT:K,useState:R.useState,useMemo:R.useMemo,useEffect:R.useEffect,useRef:R.useRef,TH,TF:"fragment",TIP_G2:{Etf:"Etf",Desks:"Desks",Board:"Board",Fermi:"Fermi",HiLo:"HiLo",MM:"MM"},jt:()=>{const r=()=>.5;r.int=(a,b)=>a;r.pick=a=>a[0];r.normal=()=>0;r.shuffle=a=>a.slice();return r;},Jt:(d,r)=>{if(d)finished=r;},Date:fakeDate,window,localStorage,setTimeout:f=>{timers.push(f);return timers.length;},clearTimeout:()=>{},setInterval:f=>{intervals.push(f);return intervals.length;},clearInterval:()=>{},...extra};return new Function(...Object.keys(values),code)(...Object.values(values));}
+ function compile(code,extra={}){const values={TIP,K,TIP_KIT:K,useState:R.useState,useMemo:R.useMemo,useEffect:R.useEffect,useRef:R.useRef,TH,TF:"fragment",TIP_G2:{Etf:"Etf",Desks:"Desks",Board:"Board",Fermi:"Fermi",HiLo:"HiLo",MM:"MM",Moc:"Moc",SdGate:"SdGate",Track:"Track"},jt:()=>{const r=()=>.5;r.int=(a,b)=>a;r.pick=a=>a[0];r.normal=()=>0;r.shuffle=a=>a.slice();return r;},Jt:(d,r)=>{if(d)finished=r;},Date:fakeDate,window,localStorage,setTimeout:f=>{timers.push(f);return timers.length;},clearTimeout:()=>{},setInterval:f=>{intervals.push(f);return intervals.length;},clearInterval:()=>{},...extra};return new Function(...Object.keys(values),code)(...Object.values(values));}
  function draw(){let loops=0;do{dirty=false;si=ri=mi=ei=0;tree=fn(args);for(const e of effects){if(e.pending){e.pending=false;e.cleanup?.();e.cleanup=e.cb();}}if(++loops>30)throw Error("render loop");}while(dirty);return tree;}
  return {compile,start:(f,p)=>{fn=f;args=p;return draw();},draw,states,timers,intervals,advance:ms=>{now+=ms;},clock:v=>clock=v,finish:()=>finished};
 }
@@ -47,4 +47,37 @@ test("Higher or Lower prevents duplicate bets before the next render",()=>{
 test("Card arbitrage quotes from non-mispriced desks always straddle fair",()=>{
  const h=harness(),f=h.compile(cut("  function Desks({ settings","  function Board({ settings")+"return Desks",{jt:()=>{const r=()=>.9;r.int=(a,b)=>a;r.pick=a=>a[0];r.normal=()=>20;r.shuffle=a=>a.slice();return r;}});
  const p=h.start(f,{settings:{n:4,offShare:0,time:30}}).props;assert.equal(p.q.ans,"none");assert.ok(p.q.desks.every(d=>d.bid<=p.q.f&&d.ask>=p.q.f));
+});
+
+
+test("Market of Cards enforces the position limit synchronously across fills and repeated clicks",()=>{
+ const h=harness(),f=h.compile(cut("  function Cards({ settings: s, onFinish, onRestart })","  const EVENTS =")+"return Cards",{BOTS:["Ava","Ben","Cleo"],half:x=>Math.round(x*2)/2,f1:String});
+ let p=h.start(f,{settings:{center:2,time:30,limit:2,width:4,noise:0}}).props;
+ p.setBid("1");p.setAsk("2");p=h.draw().props;
+ p.submitQuote(false);p.submitQuote(false);p=h.draw().props;
+ assert.equal(p.phase,"take");assert.equal(p.pos,-2);
+ p.take(0,1);p.take(0,1);p=h.draw().props;
+ assert.equal(p.pos,-1);
+ p.take(1,-1);p.take(2,-1);p=h.draw().props;assert.equal(p.pos,-2);
+ p.next();p.next();p=h.draw().props;assert.equal(p.ri,1);assert.equal(p.phase,"quote");
+});
+test("Dice product uncertainty matches the independent second moment and vanishes at settlement",()=>{
+ const start=out.indexOf("  const PIPS = 35 / 12;",out.indexOf("var TIP_MM ="));
+ const end=out.indexOf("  const cards = {",start);
+ const d=new Function(out.slice(start,end)+"return dice")();
+ const st={d:[2,5,6],prod:true};
+ assert.ok(Math.abs(d.sd(st,2)-10*Math.sqrt(35/12))<1e-10);
+ assert.equal(d.sd(st,3),0);
+ assert.equal(d.ev(st,3),60);
+ assert.equal(d.value(st),60);
+ const expected=Math.sqrt(Math.pow(91/6,3)-Math.pow(3.5,6));
+ assert.ok(Math.abs(d.sd(st,0)-expected)<1e-10);
+});
+test("Market-making accepts no malformed quote and only settles one quote per window",()=>{
+ const h=harness(),region=cut("var TIP_MM =","var TIP_GAMES =");
+ const inst={tick:1,steps:()=>1,start:()=>({}),ev:()=>10,sd:()=>1,value:()=>13,reveal:()=>"news",info:()=>null,explain:()=>""};
+ const g=h.compile(region.replace("if (I === cards && take || (I === dice || I === binary) && !take)","if (true)")+"return TIP_MM").Game;
+ let p=h.start(g,{inst,mode:"make",title:"test",settings:{rounds:1,width:4,time:30,size:1,sharp:1}}).props;
+ p.setBid("9junk");p.setAsk("11");p=h.draw().props;p.submitQuote(false);p=h.draw().props;assert.equal(p.phase,"quote");assert.ok(p.err);
+ p.setBid("9");p=h.draw().props;p.submitQuote(false);p.submitQuote(false);p=h.draw().props;assert.equal(p.rows.length,1);assert.equal(p.phase,"fill");assert.equal(p.pos,-1);
 });
