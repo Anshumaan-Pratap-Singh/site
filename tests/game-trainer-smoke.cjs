@@ -1,12 +1,13 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
 const origin="http://127.0.0.1:8765";
+const width=Number(process.env.ORBI_WIDTH||1024),height=Number(process.env.ORBI_HEIGHT||660),difficulty=process.env.ORBI_DIFFICULTY||"Easy",touch=width<690;
 const games=["trading","dice","events","etf","cards","board","fermi","hilo","oddsbet","cardmarket","superday"];
 const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook","bto","likelihood","intervals","prob","taskswitch","conflict","pincode","cube","codematch","gridrecall","intercept","holdfire","signal","boxsearch","dial","trust","hidden","pattern","target","pump","skyline","mystery","sweet","shapeshift","keypress","easyhard","decks","lengths","change","numreason","diagram","inductive","daily"];
 (async()=>{
  const browser=await browserType.launch({headless:true});
  try{
- const context=await browser.newContext({serviceWorkers:"block",viewport:{width:1024,height:660}});
+ const context=await browser.newContext({serviceWorkers:"block",viewport:{width,height},hasTouch:touch,isMobile:touch});
  for(const file of ["auth.js","cloud.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  // Local-only test hook exposes the registries, never present in the deployed bundle.
  const bundle=fs.readFileSync("_site/app-orbital-v21.js","utf8");
@@ -41,6 +42,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.evaluate(({type,id})=>{window.OrbiRoute.hash=type+"-"+id},{type,id});
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
    await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
+   if(difficulty!=="Easy"){const control=p.locator(".tip-setup .tip-seg button").filter({hasText:new RegExp("^"+difficulty+"$")}).first();if(await control.count()&&await control.isEnabled())await control.click();}
    const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,top5:!v.textContent.includes("top 10 sessions")}});
    assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");
    await p.locator(".tip-setup .tip-go").click();
@@ -62,7 +64,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      assert.ok(layout.stageOverflow<=3,type+"/"+id+" clips its own stage");
      assert.ok(layout.stageBottom<=layout.viewBottom+3,type+"/"+id+" must fit the short tablet viewport");
      assert.ok(layout.viewBottom-layout.stageBottom<=25,type+"/"+id+" leaves unused viewport space");
-     if(id==="mmt")assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
+     if(id==="mmt"&&!touch)assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
    if(id==="dial"){
      const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");

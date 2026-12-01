@@ -1,0 +1,36 @@
+name: Exhaustive game and trainer viewport matrix
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        device:
+          - {width: 1440, height: 900, browser: chromium}
+          - {width: 1194, height: 748, browser: webkit}
+          - {width: 390, height: 844, browser: chromium}
+          - {width: 844, height: 390, browser: webkit}
+        difficulty: [Easy, Medium, Hard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ORBI_WIDTH: ${{ matrix.device.width }}
+      ORBI_HEIGHT: ${{ matrix.device.height }}
+      ORBI_BROWSER: ${{ matrix.device.browser }}
+      ORBI_DIFFICULTY: ${{ matrix.difficulty }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps "$ORBI_BROWSER"
+      - run: |
+          node scripts/build-pages.cjs _site
+          python3 -m http.server 8765 --directory _site >/tmp/orbi-server.log 2>&1 &
+          node tests/game-trainer-smoke.cjs
