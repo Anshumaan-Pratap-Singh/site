@@ -23,3 +23,36 @@
 
 .orbi-loading .orbi-loading-mark{width:58px;height:58px;display:block;padding:0;border-radius:0;background:var(--orbi-mark-art)}
 .orbi-loading .orbi-loading-mark i{display:none}
+
+/* Shared optical alignment: compact controls only. Preserve intentional
+   multi-line cards, equations, game artwork and orbital positioning. */
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing) :is(.btn,.start,.theme-btn,.tip-key-i,.orb-letterbar button,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close){
+ align-items:center;box-sizing:border-box;line-height:1.3;
+}
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing) :is(.btn,.start,.theme-btn,.tip-key-i,.orb-letterbar button,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.pw-button,.pw-billing-button,.pw-billing-close){
+ display:inline-flex;justify-content:center;text-align:center;
+}
+:is(#root .app,#demo-root,.orbi-public,.au,.pw-screen,.pw-billing) :is(.btn,.start,.theme-btn,.tip-key-i,.orb-letterbar button,.tip-seg button,.orbi-setup-tabs button,.pills button,.au-sso,.au-back,.au-menu-action,.pw-button,.pw-billing-button,.pw-billing-close) > :is(svg,img){
+ flex-shrink:0;align-self:center;vertical-align:middle;display:block;
+}
+:is(#root .app,#demo-root) :is(.btn.icon,.theme-btn,.orb-letterbar button:not(:first-child),.mt-key){
+ display:inline-flex;align-items:center;justify-content:center;line-height:1.15;padding-block:0;
+}
+:is(#root .app,#demo-root) :is(.tip-key-i,.orb-letterbar button,.tip-seg button,.orbi-setup-tabs button,.pills button){
+ align-items:center;justify-content:center;line-height:1.3;
+}
+#root .app :is(.trk2-h,.orb-gl-head){align-items:center;line-height:1.3}
+#root .app :is(.trk2-h,.orb-gl-head)>:is(b,.small,.orb-gl-count){align-self:center;line-height:1.3}
+#root .app .trk2-h>.trk-chev{align-self:center;margin-block:0}
+#root .app .orb-gl-head>.orb-gl-chev{align-self:center;margin-block:0}
+#root .app .tip-gloss-sec dt{line-height:1.4}
+#root .app .tip-gloss-sec dt::after{top:50%;translate:0 -50%}
+.au .au-sso{padding-block:0;line-height:1.3}
+.au .au-inp>input{line-height:1.4}
+#root .au-acc .au-who{padding-block:11px}
+#root .au-acc .au-minfo{padding-block:7px}
+.pw-billing-close{padding:0;line-height:1}
+.pw-screen .pw-features li>svg{flex:none;align-self:center}
+:is(#root .app,#demo-root) .playing-view :is(.mt-key,.oa-choice){align-items:center;justify-content:center;text-align:center}
+:is(#root .app,#demo-root) .playing-view :is(.bb-call,.hl-call,.of-opts) button{align-items:center;justify-content:center;text-align:center;line-height:1.25}
+:is(#root .app,#demo-root) .playing-view :is(.mt-key,.oa-choice,.mm-px) >svg{flex:none;align-self:center}
