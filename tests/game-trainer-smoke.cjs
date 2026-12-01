@@ -73,11 +73,14 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      }
      if(id==="mmt"&&!touch)assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
+   if(touch){
+     assert.equal(await p.locator("#root .app>.top .tabs").isVisible(),false,type+"/"+id+" dock must not take gameplay space");
+     await p.screenshot({path:`smoke-phone-${width}-${height}-${id}.png`});
+   }
    if(touch&&id==="trading"){
      const trade=p.locator(".tc-row button.mm-px:visible").first();
      await trade.waitFor({state:"visible"});
      assert.ok(await trade.evaluate(e=>e.getBoundingClientRect().height>=43), "Trading phone trade button must be finger sized");
-     await p.screenshot({path:`smoke-phone-${width}-${height}-${id}.png`});
      if(await trade.isEnabled())await trade.click();
    }
    if(id==="dial"){
