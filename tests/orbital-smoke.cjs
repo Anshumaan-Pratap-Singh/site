@@ -19,8 +19,29 @@ const { chromium } = require('playwright');
       console.log(JSON.stringify(check));
       if(check.body>height+2||check.app>height+2||check.build!=='none'&&check.build!=='normal'||!check.ring)throw Error('Orbital viewport or build check failed');
       const satellite=await page.evaluate(()=>[...document.querySelectorAll('.hero .grid4>.stat')].slice(1).map(el=>{const a=el.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return {label:el.querySelector('.stat-lbl').textContent,overflow:Math.max(0,b.bottom-a.bottom)}}));console.log('satellite bounds',JSON.stringify(satellite));if(satellite.some(x=>x.overflow>2))throw Error('Satellite text overflow');
-      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));if(animations.some(a=>!a))return {missing:true};const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));if(!ring)return {missing:true};const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);const spread=key=>Math.max(...matrices.map(m=>m[key]))-Math.min(...matrices.map(m=>m[key]));if(matrices.length<100||spread(5)<.12||spread(3)<.0002)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3)};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*64000/48);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
+      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{
+ const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],sat=nodes.slice(1);
+ const transforms=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));
+ const layers=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>k.zIndex!==undefined)));
+ const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));
+ if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
+ const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
+ const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
+ if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
+ all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0;
+ const depth=sat.map(()=>({front:0,back:0,frontOverlap:0,backOverlap:0,nearMin:Infinity,farMax:0}));
+ for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);
+  for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);
+   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,overlap=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2)<(a.width+core.width)/2-2;if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;}}
+   for(const el of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=el.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}
+  }
+ }
+ all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
+ return {minEdge,maxTextOverflow,depth}
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
       await checkOrbit();
+      const rankButton=page.locator('.rd-daily .orbi-rank-trigger');await rankButton.waitFor();if(await page.locator('.app>.view>.orbi-rankings').count())throw Error('Rankings must not consume a dashboard grid cell');await rankButton.click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor({state:'detached'});
       const dashboardProportions=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),main=grid.querySelector('.stat'),g=grid.getBoundingClientRect(),m=main.getBoundingClientRect();const key=[...document.querySelectorAll('.hero .tip-key-i')].map(row=>{const label=row.querySelector('span'),count=row.querySelector('b');if(!label||!count)return 0;return count.getBoundingClientRect().left-label.getBoundingClientRect().right});return {core:m.width/g.width,legendGap:Math.max(...key)};});
       if(dashboardProportions.core<.43||dashboardProportions.legendGap>15)throw Error('Dashboard core or key spacing '+JSON.stringify(dashboardProportions));
 
@@ -359,7 +380,27 @@ const { chromium } = require('playwright');
         const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
         if(edges.gap<8||edges.hubTop!==null&&edges.hubTop<0||edges.hubSquare>2)throw Error('Native safe area / hub geometry '+JSON.stringify(edges));
         if(tab==='Dashboard'){
-      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],animations=nodes.slice(1).map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));if(animations.some(a=>!a))return {missing:true};const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));if(!ring)return {missing:true};const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);const spread=key=>Math.max(...matrices.map(m=>m[key]))-Math.min(...matrices.map(m=>m[key]));if(matrices.length<100||spread(5)<.12||spread(3)<.0002)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3)};const times=animations.map(a=>a.currentTime);let minGap=Infinity,minEdge=Infinity,maxTextOverflow=0;animations.forEach(a=>a.pause());for(let i=0;i<48;i++){animations.forEach(a=>a.currentTime=i*64000/48);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect());for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);for(let k=j+1;k<rects.length;k++){const b=rects[k];minGap=Math.min(minGap,Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)-(a.width+b.width)/2);}for(const text of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=text.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}}}animations.forEach((a,i)=>{a.currentTime=times[i];a.play()});return {minGap,minEdge,maxTextOverflow}});if(geometry.missing||geometry.minGap<2||geometry.minEdge<0||geometry.maxTextOverflow>1)throw Error('Orbit collision or clipping '+JSON.stringify(geometry));};
+      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{
+ const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],sat=nodes.slice(1);
+ const transforms=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));
+ const layers=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>k.zIndex!==undefined)));
+ const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));
+ if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
+ const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
+ const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
+ if(matrices.length<100||spread(5)<.25||spread(3)<.0005||spread(7)<.0005)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
+ all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0;
+ const depth=sat.map(()=>({front:0,back:0,frontOverlap:0,backOverlap:0,nearMin:Infinity,farMax:0}));
+ for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);
+  for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);
+   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,overlap=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2)<(a.width+core.width)/2-2;if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;}}
+   for(const el of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=el.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}
+  }
+ }
+ all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
+ return {minEdge,maxTextOverflow,depth}
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.depth.some(d=>!d.frontOverlap||!d.backOverlap||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
         await checkOrbit();
 
           const satellite=page.locator('.hero .grid4>.stat').nth(1);

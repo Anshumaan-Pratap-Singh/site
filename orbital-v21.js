@@ -343,38 +343,24 @@ function measure(){
  const sig=[w,h,core,side].join("|");
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
- const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.012),radius=D*.375,focal=4.8;
- track.style.width=track.style.height=(2*radius+1)+"px";
- const {ringFrames,series}=M.cached("dashboard-depth|"+sig,()=>{
+ const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375,focal=3.4;
+ track.style.width=track.style.height=2*radius+"px";
+ const {ringFrames,series}=M.cached("dashboard-occlusion-v2|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
-  // Restore the original multi-axis orientation. At each precomputed frame,
-  // solve for a radius and satellite size that fit both the core and viewport.
-  // Only constrain tilt on geometries that cannot fit readable satellites.
-  // Both ring and satellites use the same perspective projection.
-  const orient=(t,amount)=>{const p=M.orientation(t,true),pitch=p.pitch*amount,yaw=p.yaw*amount,roll=p.roll;
-   return {pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)}};
-  const fit=(t,amount)=>{
-   const o=orient(t,amount),pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*2+i*M.TAU/3,o,focal)).map(p=>({...p,x:p.x*p.p,y:p.y*p.p}));
-   // Limit the entire ring, not just the three points on it.
-   let upper=D*.45;
-   for(let j=0;j<48;j++){const p=M.project(j*M.TAU/48,o,focal);upper=Math.min(upper,(cx-2)/Math.max(1e-5,Math.abs(p.x*p.p)),(cy-2)/Math.max(1e-5,Math.abs(p.y*p.p)))}
-   const interval=scale=>{let lo=0,hi=upper;const size=side*1.08*scale;
-    for(const p of pts){lo=Math.max(lo,(core+gap+size)/Math.max(1e-5,Math.hypot(p.x,p.y)));hi=Math.min(hi,(cx-gap-size)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-size)/Math.max(1e-5,Math.abs(p.y)))}
-    return {lo,hi,ok:lo<=hi&&hi>0};
-   };
-   return {o,pts,interval};
-  };
   M.frames(t=>{
-   let frame=fit(t,1);
-   if(!frame.interval(.55).ok){let lo=0,hi=1;for(let j=0;j<9;j++){const mid=(lo+hi)/2;if(fit(t,mid).interval(.55).ok)lo=mid;else hi=mid}frame=fit(t,lo)}
-   let lo=0,hi=.92;for(let j=0;j<10;j++){const mid=(lo+hi)/2;if(frame.interval(mid).ok)lo=mid;else hi=mid}
-   const feasible=frame.interval(Math.min(lo,.85)),r=feasible.ok?Math.max(feasible.lo,Math.min(feasible.hi,radius)):radius;
-   const {o,pts}=frame;
-   ringFrames.push({transform:M.ring(o,r,r,focal)+" scale("+ (r/radius).toFixed(6)+")"});
+   // Signed pitch, yaw and roll: turn in both directions around every axis.
+   const pitch=1.10*Math.sin(t*M.TAU*3+.35),yaw=1.02*Math.sin(t*M.TAU*2+.85),roll=.55*Math.sin(t*M.TAU);
+   const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+   const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*2+i*M.TAU/3,o,focal)).map(p=>({...p,x:p.x*p.p,y:p.y*p.p,scale:.87*p.p}));
+   // Fit the ring and satellite silhouettes to the viewport, not to the core.
+   let r=radius;
+   for(let j=0;j<64;j++){const p=M.project(j*M.TAU/64,o,focal);r=Math.min(r,(cx-gap)/Math.max(1e-5,Math.abs(p.x*p.p)),(cy-gap)/Math.max(1e-5,Math.abs(p.y*p.p)))}
+   for(const p of pts){const size=side*1.05*p.scale;r=Math.min(r,(cx-gap-size)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-size)/Math.max(1e-5,Math.abs(p.y)))}
+   r=Math.max(0,r);
+   ringFrames.push({transform:M.ring(o,r||1,r||1,focal)+" scale("+ (r/radius).toFixed(7)+")"});
    pts.forEach((p,i)=>{
-    const x=r*p.x,y=r*p.y,edge=Math.min(cx-Math.abs(x),cy-Math.abs(y)),clearance=Math.hypot(x,y)-core-gap;
-    const scale=Math.max(.1,Math.min(1.02,.96*p.p,(edge-gap)/(side*1.08),clearance/(side*1.08)));
-    series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0) perspective(900px) scale("+scale.toFixed(4)+") rotateY("+(x/D*32+o.yaw*8).toFixed(2)+"deg) rotateX("+(y/D*o.pitch*32).toFixed(2)+"deg)"});
+    // Billboard the cards: circles remain round, text readable and depth real.
+    series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+p.scale.toFixed(5)+")"});
    });return null;
   });
   return {ringFrames,series};

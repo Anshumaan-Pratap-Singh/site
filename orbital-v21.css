@@ -3143,3 +3143,13 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 .orbi-lazy-art>.tart-svg{width:100%;height:100%;display:block}
 @supports(content-visibility:auto){.orb-lesson-list>.orb-lesson-row{content-visibility:auto;contain-intrinsic-block-size:auto 210px}.orb-lesson-list>.orb-lesson-row:focus-within{content-visibility:visible}.orb-q-list>.orb-qrow{content-visibility:auto;contain-intrinsic-block-size:auto 80px}}
 @media(max-width:700px){@supports(content-visibility:auto){.orb-lesson-list>.orb-lesson-row{contain-intrinsic-block-size:auto 300px}}}
+
+/* Opaque foreground/background cards allow deliberate physical occlusion. */
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat{background-color:var(--bg)!important}
+#root .app>.view:has(>.hero) .rd-daily .orbi-daily-actions{display:flex;align-items:stretch;gap:6px;width:100%;min-width:0}
+#root .app>.view:has(>.hero) .rd-daily .orbi-daily-actions>.btn{flex:1 1 0;width:auto!important;min-width:0;padding-inline:8px!important;white-space:nowrap;justify-content:center}
+#root .app .orbi-rank-dialog{position:fixed;inset:0;margin:auto;padding:0;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--text);width:min(550px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100dvh - 40px);overflow:auto;box-sizing:border-box}
+#root .app .orbi-rank-dialog::backdrop{background:rgba(5,12,24,.66);backdrop-filter:blur(5px)}
+#root .app .orbi-rank-dialog .orbi-rankings{border:0;border-radius:0;padding:18px;background:var(--surface);min-width:0;gap:12px}
+#root .app .orbi-rank-dialog .btn{width:auto!important;min-height:40px!important;position:static!important;padding:8px 12px!important}
+@media(max-width:699px){#root .app>.view:has(>.hero) .rd-daily .orbi-daily-actions>.btn{min-height:40px!important;font-size:12px!important}}
