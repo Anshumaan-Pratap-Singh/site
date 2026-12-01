@@ -214,3 +214,64 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view .oa-choice kbd{width:20px;height:22px}
  .tip-setup .tip-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* Active phone sessions get a dedicated practice viewport. Keep Settings/Back
+   and Restart accessible in the HUD; restore the orbital dock when leaving. */
+@media(max-width:699px){
+ #root .app:has(>.view.playing-view){padding-bottom:calc(var(--orb-mobile-bottom,0px) + 6px)!important;padding-inline:8px!important}
+ #root .app:has(>.view.playing-view)>.top .tabs{display:none!important}
+ #root .app>.view.playing-view{padding-bottom:8px!important;scroll-padding-bottom:8px!important}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .landing-orbit{display:none!important}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .orbi-public-scroll{bottom:var(--orb-mobile-bottom,0px)!important}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .demo-app-footer{display:none}
+ body.orbi-public[data-public-view="demo"] #demo-root:has(.playing-view){width:calc(100% - 16px);min-height:0;padding:6px 0}
+ body.orbi-public[data-public-view="demo"] #demo-root .playing-view{min-height:0;display:flex;flex-direction:column;gap:6px!important}
+ .playing-view>.oa-stage{zoom:1!important;transform:none!important;margin-bottom:0!important;min-height:0!important}
+ .playing-view>.oa-stage>.oa-body{flex:1 0 auto;justify-content:flex-start}
+ .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){justify-content:flex-start}
+ .playing-view>.oa-stage .oa-hud-r{display:flex;flex-wrap:wrap;justify-content:stretch}
+ .playing-view>.oa-stage .oa-hud-r>.oa-stat{flex:1 1 60px}
+ .playing-view>.hud{flex-wrap:wrap;gap:6px;align-items:center}
+ .playing-view>.hud :is(button,a){min-height:40px}
+ .playing-view>.hud .hud-l,.playing-view>.hud .hud-r{min-width:0;flex-wrap:wrap}
+ .playing-view .oa-art{max-width:100%;height:auto}
+ .playing-view .oa-body :is(.mm-px,.start,.oa-choice,.mt-key){min-height:44px;touch-action:manipulation}
+ .playing-view .oa-body :is(.mm-grid,.tc-main,.ev-grid,.ea-grid,.bb-grid,.hc-main,.of-top)>*{min-width:0}
+ .playing-view .oa-body .ts-keys{width:100%;gap:6px}
+ .playing-view .oa-body .ts-keys .mm-px{min-width:0;flex:1}
+ .playing-view .oa-body .tg-nums{max-width:100%;flex-wrap:wrap;justify-content:center;gap:6px}
+ .playing-view .oa-body .tg-nums span{width:clamp(38px,12vw,52px);height:clamp(38px,12vw,52px)}
+ .playing-view .oa-body .tg-pad .btn{min-height:44px}
+ .playing-view .oa-body .sg-row{flex-wrap:wrap;justify-content:center;gap:6px}
+ .playing-view .oa-body .sw-field{height:clamp(240px,48dvh,420px)}
+ .playing-view .oa-body .dl-dial{width:min(240px,100%)}
+ .playing-view .oa-body .g2-chip{white-space:normal;overflow-wrap:anywhere}
+ /* Trading Game: a phone-sized order ticket, not a shrunken desktop book. */
+ .playing-view .g2 .tc-head{padding:6px}
+ .playing-view .g2 .tc-head>.g2-row{padding:4px 0 0}
+ .playing-view .g2 .tc-steps{padding:8px 0 2px}
+ .playing-view .g2 .tc-step{gap:4px;min-width:0}
+ .playing-view .g2 .tc-main{grid-template-columns:minmax(0,1fr);gap:8px}
+ .playing-view .g2 .tc-book{padding:4px 8px}
+ .playing-view .g2 .tc-row:not(.tc-th){grid-template-columns:minmax(40px,.62fr) repeat(2,minmax(0,1fr));gap:5px;padding:5px 0}
+ .playing-view .g2 .tc-row .nm{grid-column:auto;min-width:0;font-size:13px;overflow-wrap:anywhere}
+ .playing-view .g2 .tc-row .mm-px{min-height:44px;padding:6px;gap:3px;font-size:12px;min-width:0}
+ .playing-view .g2 .tc-row .mm-px b{font-size:15px}
+ .playing-view .g2 .tc-side{grid-template-columns:minmax(80px,.8fr) minmax(0,1.2fr);gap:6px}
+ .playing-view .g2 .tc-dial{gap:2px}
+ .playing-view .g2 .tc-dial svg{width:min(120px,100%);height:auto;max-height:68px}
+ .playing-view .g2 .tc-dial b{font-size:23px}
+ .playing-view .g2 .tc-dial .oa-lbl{font-size:9px;text-align:center}
+ .playing-view .g2 .tc-tiles{gap:5px}
+ .playing-view .g2 .tc-tiles>div{padding:6px;min-width:0}
+ .playing-view .g2 .tc-tiles b{font-size:16px;overflow-wrap:anywhere}
+ .playing-view .g2 .mm-tape{max-height:76px}
+ .playing-view .g2 .tc-main .g2-col{gap:6px}
+ .playing-view .g2 .g2-foot{padding-top:6px;gap:6px}
+ .playing-view .g2 .g2-foot .start{min-height:48px}
+ .playing-view .orbi-replay .row{flex-wrap:wrap}
+}
+@media(max-width:359px){
+ .playing-view .g2 .tc-row:not(.tc-th){grid-template-columns:repeat(2,minmax(0,1fr))}
+ .playing-view .g2 .tc-row .nm{grid-column:1/-1}
+}
