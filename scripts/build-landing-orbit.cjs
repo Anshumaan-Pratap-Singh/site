@@ -93,5 +93,5 @@ module.exports=function(root,out){
  const libStart=js.indexOf("let orbitObserved=null"),libEnd=js.indexOf("/* Keep the seven tabs",libStart);
  if(libStart<0||libEnd<0)throw Error("Shared library connector markers changed");
  const library=js.slice(libStart,libEnd).replace(".app>.view .orb-lesson-orbit","#demo-root>.view .orb-lesson-orbit");
- write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+js.slice(c,d)+"\n"+library+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
+ write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+"navArt.FAQ=[[\"M7 6.5h12.5c2.8 0 4.5 1.7 4.5 4.5v12c0 2.8-1.7 4.5-4.5 4.5H7c-2.8 0-4.5-1.7-4.5-4.5V11c0-2.8 1.7-4.5 4.5-4.5Z\",\"tint\"],[\"M8.5 10.5h9.5M8.5 15h7M8.5 19.5h5.5\",\"fine\"],[\"M21.5 20.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z\",\"line\"],[\"M24.6 27.6 27.8 30.8\",\"line\"],[\"M5.5 6.5V27\",\"fine\"]];"+"\n"+js.slice(c,d)+"\n"+library+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
 };
