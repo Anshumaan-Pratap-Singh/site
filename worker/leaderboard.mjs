@@ -7,7 +7,7 @@ export function grade(q,a){if(!Array.isArray(a)||a.length!==q.length||a.some(x=>
 export async function leaderboard(req,env,user,action){
  if(env.RANKINGS_ENABLED!=="true")return respond({error:"Ranked challenges are not yet enabled."},503);
  const db=env.BILLING_DB,now=Date.now(),day=Math.floor(now/DAY),q=(sql,...values)=>db.prepare(sql).bind(...values);
- if(action==="delete"){await q("UPDATE ranked_attempts SET alias='',score=NULL,correct=NULL,wrong=NULL,elapsed_ms=NULL,submitted_at=NULL,questions='[]',deleted=1 WHERE uid=?",user.uid).run();return respond({ok:true});}
+ if(action==="delete"){await q("DELETE FROM ranked_attempts WHERE uid=? AND day<?",user.uid,day).run();await q("UPDATE ranked_attempts SET alias='',score=NULL,correct=NULL,wrong=NULL,elapsed_ms=NULL,submitted_at=NULL,questions='[]',deleted=1 WHERE uid=? AND day=?",user.uid,day).run();return respond({ok:true});}
  if(action==="list"){
   const {results}=await q("SELECT alias,score,correct,wrong,elapsed_ms FROM ranked_attempts WHERE day=? AND submitted_at IS NOT NULL AND deleted=0 ORDER BY score DESC,elapsed_ms ASC,alias ASC LIMIT 100",day).all();
   const mine=await q("SELECT alias,score,correct,wrong,elapsed_ms,submitted_at,started_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();
