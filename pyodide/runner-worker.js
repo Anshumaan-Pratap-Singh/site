@@ -5,8 +5,12 @@ let runtime=null,runner=null,initialising=null;
 async function init(harness){
  if(!initialising)initialising=(async()=>{
    if(typeof loadPyodide!=="function")importScripts("./pyodide.js");
-   const indexURL=new URL("./",self.location.href).href;
-   runtime=await loadPyodide({indexURL,stdLibURL:indexURL+"python_stdlib.wasm"});
+   const config=self.orbiPythonRuntime;
+   if(config)runtime=await loadPyodide(config);
+   else{
+     const indexURL=new URL("./",self.location.href).href;
+     runtime=await loadPyodide({indexURL,stdLibURL:indexURL+"python_stdlib.wasm"});
+   }
    // Keep only the output tail the original UI displays. Huge debug prints
    // should not allocate an ever-growing StringIO buffer.
    const bounded = "class _OrbiOutput(io.StringIO):\n    def write(self, text):\n        n = len(text)\n        super().write(text[-8192:])\n        if self.tell() > 16384:\n            tail = self.getvalue()[-8192:]\n            self.seek(0)\n            self.truncate(0)\n            super().write(tail)\n        return n\n\n";

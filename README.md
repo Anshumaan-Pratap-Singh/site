@@ -14,7 +14,9 @@ Note: firm logos in `logos/` are the firms' trademarks, used here for personal p
 
 Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/ and /firms/. The public Worker root serves the landing page; the application dashboard canonicalizes to /dashboard/. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
 
-Cloudflare Worker **trading-practice**: connect this repo's main branch in Workers & Pages, set build command `node scripts/build-pages.cjs _site` and deploy command `npx wrangler deploy`. Review existing Worker bindings/settings before replacing a deployed configuration. GitHub Actions builds and tests the artifact; it does not itself deploy to Cloudflare.
+Production Cloudflare Worker **orbitrading** follows the protected `production-release` branch. The web workflow advances it only after the selected checks pass on the current `main` commit. The Workers Builds deploy command is `node scripts/checked-deploy.cjs`. It probes the live Worker, uploads a version, checks the production preview, and then verifies the promoted version on both serving hostnames. The sandbox Worker follows `main` separately and declares an empty route list. Keep billing mode, keys, prices, and D1 bindings isolated. GitHub publishes production Android builds for validated commits on `production-release`.
+
+The billing rollout notes below record earlier configurations. Use `wrangler.json` and the active workflows for current commands and flags.
 
 The page entries are not an authorization boundary: shared JS and data still contain premium content. Do not launch paid access until server-side content isolation and Stripe entitlement checks are implemented. Public Git history and existing APKs may contain prior copies.
 

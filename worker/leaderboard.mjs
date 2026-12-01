@@ -4,6 +4,13 @@ const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,heade
 const random=(min,max)=>min+crypto.getRandomValues(new Uint32Array(1))[0]%(max-min+1);
 export function questions(){const result=[];for(let i=0;i<N;i++){const kind=i%4;let a,b;if(kind===0){a=random(11,99);b=random(11,99);result.push({text:a+" + "+b,answer:a+b});}else if(kind===1){a=random(30,120);b=random(11,a-1);result.push({text:a+" − "+b,answer:a-b});}else if(kind===2){a=random(6,19);b=random(6,19);result.push({text:a+" × "+b,answer:a*b});}else{a=random(6,19);b=random(6,19);result.push({text:(a*b)+" ÷ "+b,answer:a});}}return result;}
 export function grade(q,a){if(!Array.isArray(a)||a.length!==q.length||a.some(x=>x!==null&&(!Number.isSafeInteger(x)||Math.abs(x)>1000000)))return null;let correct=0,wrong=0;for(let i=0;i<q.length;i++){if(a[i]===null)continue;if(a[i]===q[i].answer)correct++;else wrong++;}return {correct,wrong,skipped:q.length-correct-wrong,score:correct-wrong};}
+function remaining(attempt,at){
+ return attempt&&!attempt.deleted&&attempt.submitted_at==null
+  ? Math.max(0,Math.min(LIMIT,attempt.started_at+LIMIT-at)) : 0;
+}
+function challenge(day,alias,remainingMs,qs){
+ return respond({day,alias,remainingMs,questions:qs.map(x=>x.text)});
+}
 export async function leaderboard(req,env,user,action){
  if(env.RANKINGS_ENABLED!=="true")return respond({error:"Ranked challenges are not yet enabled."},503);
  const db=env.BILLING_DB,now=Date.now(),day=Math.floor(now/DAY),q=(sql,...values)=>db.prepare(sql).bind(...values);
@@ -11,7 +18,18 @@ export async function leaderboard(req,env,user,action){
  if(action==="list"){
   const {results}=await q("SELECT alias,score,correct,wrong,elapsed_ms FROM ranked_attempts WHERE day=? AND submitted_at IS NOT NULL AND deleted=0 ORDER BY score DESC,elapsed_ms ASC,alias ASC LIMIT 100",day).all();
   const mine=await q("SELECT alias,score,correct,wrong,elapsed_ms,submitted_at,started_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();
-  return respond({day,rows:results,mine:mine||null});
+  let canResume=remaining(mine,now)>0;
+  if(!canResume&&now%DAY<LIMIT){
+   const prior=await q("SELECT started_at,submitted_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day-1).first();
+   canResume=remaining(prior,now)>0;
+  }
+  return respond({day,rows:results,mine:mine||null,canResume});
+ }
+ if(action==="resume"){
+  const attempt=await q("SELECT day,alias,started_at,questions FROM ranked_attempts WHERE uid=? AND day IN (?,?) AND started_at>? AND submitted_at IS NULL AND deleted=0 ORDER BY day DESC LIMIT 1",user.uid,day,day-1,now-LIMIT).first();
+  const left=remaining(attempt,Date.now());
+  if(!left)return respond({error:"No ranked attempt is still open."},409);
+  return challenge(attempt.day,attempt.alias,left,JSON.parse(attempt.questions));
  }
  if(action==="start"){
   let consent;try{consent=await req.json()}catch{return respond({error:"Consent required"},400)}
@@ -21,7 +39,7 @@ export async function leaderboard(req,env,user,action){
   const qs=questions(),alias="Trader-"+crypto.randomUUID().slice(0,8);
   const r=await q("INSERT OR IGNORE INTO ranked_attempts(uid,day,alias,started_at,questions) VALUES(?,?,?,?,?)",user.uid,day,alias,now,JSON.stringify(qs)).run();
   if(!r.meta.changes)return respond({error:"Today's attempt already exists."},409);
-  return respond({day,alias,remainingMs:LIMIT,questions:qs.map(x=>x.text)});
+  return challenge(day,alias,Math.max(0,now+LIMIT-Date.now()),qs);
  }
  if(action==="submit"){
   if(Number(req.headers.get("content-length")||0)>4096)return respond({error:"Submission too large"},413);

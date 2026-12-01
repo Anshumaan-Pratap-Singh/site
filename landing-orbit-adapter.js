@@ -40,8 +40,7 @@ function update(){
  }
 }
 function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
-// The demo has a single React root in the live document. Its list is mounted
-// before the first click; a cold click waits without changing the current view.
+// Keep one demo root and load its runtime on the first visit.
 function waitForDemo(){
  const host=document.getElementById("demo-root");
  if(host.querySelector(".orb-practice-home"))return Promise.resolve();
@@ -57,13 +56,35 @@ const demoHubObserver=new MutationObserver(()=>{
  if(hub&&!hub.querySelector(".orb-refined-hub-icon")){const icon=hub.querySelector(":scope > svg");if(icon){icon.classList.add("orb-refined-hub-icon");paintSharedIcon(icon,"Market Games")}}
 });
 demoHubObserver.observe(document.getElementById("demo-root"),{childList:true,subtree:true});
-let demoReady=waitForDemo();
-demoReady.then(()=>requestAnimationFrame(()=>{
- // Both panes already have their real viewport dimensions while inactive.
- // Force the first demo layout before the user requests the route.
- panes.demo.getBoundingClientRect();
- for(const tile of panes.demo.querySelectorAll(".orb-lesson-topic"))tile.getBoundingClientRect();
-})).catch(()=>{});
+let demoReady=null;
+const demoStatus=document.createElement("div");
+demoStatus.className="empty card";
+demoStatus.hidden=true;
+demoStatus.setAttribute("role","status");
+panes.demo.prepend(demoStatus);
+function loadDemo(){
+ if(demoReady)return demoReady;
+ demoStatus.hidden=false;
+ demoStatus.textContent="Loading Market Games…";
+ const load=window.OrbiDemo?Promise.resolve():new Promise((resolve,reject)=>{
+  const script=document.createElement("script");
+  const base=new URL(demoLink.href);
+  if(!base.pathname.endsWith("/")&&!base.pathname.endsWith(".html"))base.pathname+="/";
+  script.src=new URL("games.js",base).href;
+  script.onload=resolve;
+  script.onerror=()=>{script.remove();reject(Error("Demo download failed"))};
+  document.head.append(script);
+ });
+ demoReady=load.then(waitForDemo).then(()=>{demoStatus.hidden=true;}).catch(()=>{
+  demoReady=null;
+  const retry=document.createElement("button");
+  retry.type="button";retry.className="button";retry.textContent="Retry loading games";
+  retry.onclick=()=>void loadDemo();
+  demoStatus.replaceChildren("Market Games could not load. ",retry);
+ });
+ return demoReady;
+}
+if(current==="demo")void loadDemo();
 function setLinks(){
  const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
  for(const [a,hash] of sectionNames)a.setAttribute("href",base.href+hash);
@@ -82,7 +103,6 @@ async function navigate(url,push=true,selected=null){
  const token=++serial;switching=true;
  const destination=selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]);
  try{
-  if(type==="demo"&&!document.querySelector("#demo-root .orb-practice-home"))await demoReady;
   if(token!==serial)return;
   const previous=current;
   // Same state switch as a dashboard tab: one live shell, no HTML import,
@@ -93,7 +113,7 @@ async function navigate(url,push=true,selected=null){
   newPane.setAttribute("aria-hidden","false");newPane.inert=false;
   if(demoLabel)demoLabel.hidden=type!=="demo";
   current=type;document.body.dataset.publicView=type;
-  if(type==="demo"){observeLibraryOrbit();queueLibraryOrbit()}
+  if(type==="demo"){void loadDemo();observeLibraryOrbit();queueLibraryOrbit()}
   document.title=type==="demo"?"Free Market Games | OrbiTrading":"Trading & Quant Interview Preparation | OrbiTrading";
   if(push)history.pushState(null,"",url.href);
   const signin=document.querySelector(".site-header .button.compact");
@@ -104,10 +124,10 @@ async function navigate(url,push=true,selected=null){
   // Exactly the dashboard's whole-view entrance, applied before first paint.
   if(!reduced()&&newPane.animate)newPane.__publicEntrance=newPane.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
   switching=false;queue();
-  if(previous==="demo"&&!document.querySelector("#demo-root .orb-practice-home")){
+  if(previous==="demo"&&window.OrbiDemo&&!document.querySelector("#demo-root .orb-practice-home")){
    // Dispose a running game when leaving, while retaining the persistent root.
    window.OrbiDemo.reset();
-   demoReady=waitForDemo();demoReady.catch(()=>{});
+   demoReady=null;
   }
  }catch(e){
   if(token!==serial)return;

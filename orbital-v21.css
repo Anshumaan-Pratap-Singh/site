@@ -3180,7 +3180,12 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* The dashboard core uses the same measured hub diameter as Trading Questions. */
 #root .app>.view:has(>.hero) .hero .grid4{--orb-main:var(--orbi-reference-core,calc(.46 * var(--orb-d)));left:var(--orbi-core-shift-x,0px);top:var(--orbi-core-shift-y,0px)}
 #root .app>.view:has(>.hero)>.hero{overflow:visible!important}
-@media(max-width:999px){#root .app>.view:has(>.hero)>.hero{padding-bottom:max(0px,var(--orbi-core-shift-y,0px))!important}}
+@media(max-width:999px){
+ #root .app>.view:has(>.hero)>.hero{padding-bottom:0!important}
+ #root .app>.view:has(>.hero) .hero .tip-key{
+  margin-top:calc(8px + max(0px,var(--orbi-core-shift-y,0px)))!important;
+ }
+}
 
 /* On compact displays reserve space for the satellite's entire diameter at a depth
    crossing. This cap applies to every library hub, including the Trading reference

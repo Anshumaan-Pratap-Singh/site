@@ -3195,7 +3195,15 @@ var TIP_MM = (function() {
       const seen = st.c.slice(0, k), sum = seen.reduce((a, c) => a + c.v, 0), left = 52 - k, rest = (364 - sum) / left;
       return sum + rest * (st.c.length - k);
     },
-    sd: (st, k) => Math.sqrt((st.c.length - k) * 14) * Math.sqrt(Math.max(0, 52 - st.c.length) / Math.max(1, 52 - k)),
+    sd: (st, k) => {
+      const population = 52 - k, draws = st.c.length - k;
+      if (draws <= 0 || population <= 1) return 0;
+      const seen = st.c.slice(0, k);
+      const sum = 364 - seen.reduce((total, card) => total + card.v, 0);
+      const squareSum = 3276 - seen.reduce((total, card) => total + card.v ** 2, 0);
+      const variance = Math.max(0, squareSum / population - (sum / population) ** 2);
+      return Math.sqrt(draws * variance * (population - draws) / (population - 1));
+    },
     value: (st) => st.c.reduce((a, c) => a + c.v, 0),
     info: (st, k) => /* @__PURE__ */ TH("div", { className: "mm-info" }, /* @__PURE__ */ TH("div", { className: "oa-lbl" }, "Sum of ", st.c.length, " cards · A=1, J=11, Q=12, K=13"), /* @__PURE__ */ TH("div", { className: "mm-row" }, st.c.map((c, i) => /* @__PURE__ */ TH(K.Card, { key: i + (i < k ? "u" : "d"), v: c.v, s: c.s, hidden: i >= k, flip: i === k - 1, size: 50 })))),
     reveal: (st, k) => {
@@ -3752,7 +3760,7 @@ var TIP_GAMES = (function() {
         onRestart,
         metrics: [{ label: "P&L", value: K.money(res.pnl, 2), tone: res.pnl >= 0 ? "up" : "dn" }, { label: "Right calls", value: `${res.correct} of ${res.total}` }],
         review: hist,
-        notes: "Add 1/odds across the best price for every outcome. Below 100% there is an arbitrage: stake in proportion to 1/odds and every outcome pays budget ÷ total. At 100% or more, betting all outcomes loses the overround."
+        notes: "Add 1/odds across the best price for every outcome. Below 100% there is an arbitrage: stake in proportion to 1/odds and every outcome pays budget ÷ total. At exactly 100% a proportional split breaks even. Above 100% it guarantees a loss."
       }
     );
     return TH(TIP_G2.Board, { s, m, fb, left, i, pnl, hist, answer, next });
@@ -6216,11 +6224,11 @@ var TIP_MMT = (function() {
       return { q: S_`Stock ${S}, rates ${rr * 100}% (simple), ${T * 12} months to expiry. The ${K} call is ${f2(C)}. What should the ${K} put be worth?`, v: P, a: f2(P), tol: 0.02, x: S_`$P = C - S + K/(1 + rT) = ${f2(C)} - ${S} + ${f2(PVK)} = ${f2(P)}$.` };
     },
     deltaMove: (r) => {
-      const p = r2(1 + r() * 8), d = r2(0.2 + r() * 0.6) * (r() < 0.3 ? -1 : 1), dS = r.pick([-3, -2, -1.5, -1, 1, 1.5, 2, 3]), v = r2(p + d * dS);
+      const p = r2(1 + r() * 8), d = r2(0.2 + r() * 0.6) * (r() < 0.3 ? -1 : 1), dS = r.pick([-3, -2, -1.5, -1, 1, 1.5, 2, 3].filter(move => p + d * move >= 0)), v = r2(p + d * dS);
       return { q: S_`An option is ${f2(p)} with delta ${d.toFixed(2)}. The stock moves ${dS > 0 ? "up" : "down"} ${Math.abs(dS)}. Roughly what is the option worth now (ignore gamma)?`, v, a: f2(v), tol: 0.011, x: S_`${f2(p)} + ${d.toFixed(2)} × ${dS} = ${f2(v)}.` };
     },
     newDelta: (r) => {
-      const d = r2(0.3 + r() * 0.4), g = r.pick([0.02, 0.03, 0.04, 0.05, 0.06, 0.08]), dS = r.pick([-4, -3, -2, 2, 3, 4, 5]), v = r2(d + g * dS);
+      const d = r2(0.3 + r() * 0.4), g = r.pick([0.02, 0.03, 0.04, 0.05, 0.06, 0.08]), dS = r.pick([-4, -3, -2, 2, 3, 4, 5].filter(move => d + g * move >= 0 && d + g * move <= 1)), v = r2(d + g * dS);
       return { q: S_`A call has delta ${d.toFixed(2)} and gamma ${g}. The stock ${dS > 0 ? "rises" : "falls"} ${Math.abs(dS)}. Roughly what is the new delta?`, v, a: v.toFixed(2), tol: 6e-3, x: S_`$\Delta_{new} \approx ${d.toFixed(2)} + ${g} \times ${dS} = ${v.toFixed(2)}$.` };
     },
     bookDelta: (r) => {
@@ -6246,8 +6254,8 @@ var TIP_MMT = (function() {
     },
     synthetic: (r) => {
       const k = r.pick(["lcsp", "lpsc", "lcss", "lsbp"]);
-      const M_ = { lcsp: ["Long a call and short a put (same strike and expiry)", "Long forward"], lpsc: ["Long a put and short a call (same strike and expiry)", "Short forward"], lcss: ["Long a call and short the stock", "Long put"], lsbp: ["Long the stock and long a put", "Long call"] }[k];
-      return { q: S_`${M_[0]} is the same as which position?`, choices: ["Long forward", "Short forward", "Long put", "Long call"], v: M_[1], a: M_[1], x: S_`Put–call parity, $C - P = S - K$ (zero rates), rearranged: ${M_[0].toLowerCase()} = ${M_[1].toLowerCase()}.` };
+      const M_ = { lcsp: ["Long a call and short a put (same strike and expiry)", "Long forward"], lpsc: ["Long a put and short a call (same strike and expiry)", "Short forward"], lcss: ["Long a call and short the stock", "Long put and owe the strike at expiry"], lsbp: ["Long the stock and long a put", "Long call and receive the strike at expiry"] }[k];
+      return { q: S_`Assume zero rates and that the options have the same strike and expiry. ${M_[0]} is the same as which position?`, choices: ["Long forward", "Short forward", "Long put and owe the strike at expiry", "Long call and receive the strike at expiry"], v: M_[1], a: M_[1], x: S_`Put–call parity, $C - P = S - K$ (zero rates), rearranged: ${M_[0].toLowerCase()} = ${M_[1].toLowerCase()}.` };
     },
     earlyEx: (r) => {
       const k = r.pick(["call0", "putdeep", "calldiv"]);
@@ -8287,13 +8295,47 @@ var TIP_MMT = (function() {
   }
   function TgIn({ running, nums, onDone }) {
     const [v, setV] = TIP.R.useState("");
-    const ins = (x) => setV((t) => t + x);
-    return /* @__PURE__ */ TH("div", { className: "col", style: { gap: 8 } }, /* @__PURE__ */ TH("div", { className: "oa-num" }, /* @__PURE__ */ TH("div", { className: "oa-num-box", style: { minWidth: 260 } }, /* @__PURE__ */ TH("input", { value: v, disabled: !running, placeholder: "e.g. (8 - 2) × 4 × 1", autoFocus: true, onChange: (e) => setV(e.target.value), onKeyDown: (e) => {
-      if (e.key === "Enter" && v.trim()) {
+    const ref = TIP.R.useRef(null);
+    const insert = x => setV(t => (t + x).slice(0, 256));
+    function submit() {
+      if (!running || !v.trim()) return;
+      onDone(v);
+      setV("");
+    }
+    TIP.R.useEffect(() => {
+      if (!running) return;
+      const recover = e => {
+        const input = ref.current;
+        if (!input?.isConnected || input === e.target || !input.getClientRects().length ||
+            input.closest('[hidden],[inert],[aria-hidden="true"]') || TIP.typing(e)) return;
+        if (!/^[0-9+*x×÷/()−-]$/.test(e.key) && !["Backspace", "Delete"].includes(e.key)) return;
         e.preventDefault();
-        onDone(v);
-      }
-    } })), /* @__PURE__ */ TH("button", { className: "start", disabled: !running || !v.trim(), onClick: () => onDone(v) }, "Submit")), /* @__PURE__ */ TH("div", { className: "tg-pad" }, [...nums.map(String), "+", "−", "×", "÷", "(", ")"].map((x, k) => /* @__PURE__ */ TH("button", { key: k, className: "btn sm", disabled: !running, onClick: () => ins(x) }, x)), /* @__PURE__ */ TH("button", { className: "btn sm", disabled: !running, onClick: () => setV((t) => t.slice(0, -1)) }, "⌫")));
+        input.focus({preventScroll: true});
+        if (e.key === "Backspace") setV(t => t.slice(0, -1));
+        else if (e.key === "Delete") setV("");
+        else insert(e.key);
+      };
+      window.addEventListener("keydown", recover);
+      return () => window.removeEventListener("keydown", recover);
+    }, [running]);
+    return TH("div", { className: "col", style: { gap: 8 } },
+      TH("div", { className: "oa-num" }, TH("div", { className: "oa-num-box" }, TH("input", {
+        ref, value: v, disabled: !running, "aria-label": "Target expression", maxLength: 256,
+        placeholder: "e.g. (8 - 2) × 4 × 1", autoFocus: true, onChange: e => setV(e.target.value),
+        onKeyDown: e => {
+          if (e.key !== "Enter" || e.isComposing) return;
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) submit();
+        }
+      })), TH("button", { className: "start", disabled: !running || !v.trim(), onClick: submit }, "Submit")),
+      TH("div", { className: "tg-pad" },
+        [...nums.map(String), "+", "−", "×", "÷", "(", ")"].map((x, k) => TH("button", {
+          key: k, className: "btn sm", disabled: !running, onPointerDown: e => e.preventDefault(), onClick: () => insert(x)
+        }, x)),
+        TH("button", { className: "btn sm", "aria-label": "Backspace", disabled: !running,
+          onPointerDown: e => e.preventDefault(), onClick: () => setV(t => t.slice(0, -1))
+        }, "⌫")));
   }
   TIP_TRAINERS.register(trainer({
     id: "target",

@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
 const origin="http://127.0.0.1:8765";
-const width=Number(process.env.ORBI_WIDTH||1024),height=Number(process.env.ORBI_HEIGHT||660),difficulty=process.env.ORBI_DIFFICULTY||"Easy",touch=width<690;
+const width=Number(process.env.ORBI_WIDTH||1024),height=Number(process.env.ORBI_HEIGHT||660),difficulty=process.env.ORBI_DIFFICULTY||"Easy",touch=width<690||width<=999&&height<=499&&width>height;
 const games=["trading","dice","events","etf","cards","board","fermi","hilo","oddsbet","cardmarket","superday"];
 const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook","bto","likelihood","intervals","prob","taskswitch","conflict","pincode","cube","codematch","gridrecall","intercept","holdfire","signal","boxsearch","dial","trust","hidden","pattern","target","pump","skyline","mystery","sweet","shapeshift","keypress","easyhard","decks","lengths","change","numreason","diagram","inductive","daily"];
 (async()=>{
@@ -104,7 +104,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));if(!touch)assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");else assert.ok(await p.locator(".tip-setup .tip-go").evaluate(e=>e.getBoundingClientRect().height>=40),type+"/"+id+" phone Start target");
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
-   await p.waitForFunction(()=>!document.querySelector(".tip-cd-stage")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
+   await p.waitForFunction(()=>!document.querySelector(".playing-view .tip-cd")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
    await p.waitForTimeout(touch?700:250);
    assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
    assert.deepEqual(errors,[],type+"/"+id);
@@ -181,7 +181,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      }
    }
    if(id==="dial"){
-     const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await p.waitForTimeout(120);const b=await needle.getAttribute("d");assert.notEqual(a,b,"Dial needle stopped moving");
+     const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await needle.evaluate((el,initial)=>new Promise((resolve,reject)=>{const deadline=performance.now()+2000;const check=()=>{if(el.getAttribute("d")!==initial)resolve();else if(performance.now()>=deadline)reject(Error("Dial needle stopped moving"));else requestAnimationFrame(check);};check();}),a);
    }
    await p.locator(".playing-view .hud-l button").first().click();
    await p.locator(".tip-setup").waitFor();

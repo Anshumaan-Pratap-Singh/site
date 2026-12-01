@@ -63,11 +63,38 @@
   }
   function TgIn({ running, nums, onDone }) {
     const [v, setV] = TIP.R.useState("");
-    const ins = x => setV(t => t + x);
+    const ref = TIP.R.useRef(null);
+    const insert = x => setV(t => (t + x).slice(0, 256));
+    function submit() {
+      if (!running || !v.trim()) return;
+      onDone(v);
+      setV("");
+    }
+    TIP.R.useEffect(() => {
+      if (!running) return;
+      const recover = e => {
+        const input = ref.current;
+        if (!input?.isConnected || input === e.target || !input.getClientRects().length ||
+            input.closest('[hidden],[inert],[aria-hidden="true"]') || TIP.typing(e)) return;
+        if (!/^[0-9+*x×÷/()−-]$/.test(e.key) && !["Backspace", "Delete"].includes(e.key)) return;
+        e.preventDefault();
+        input.focus({preventScroll: true});
+        if (e.key === "Backspace") setV(t => t.slice(0, -1));
+        else if (e.key === "Delete") setV("");
+        else insert(e.key);
+      };
+      window.addEventListener("keydown", recover);
+      return () => window.removeEventListener("keydown", recover);
+    }, [running]);
     return <div className="col" style={{ gap: 8 }}>
-      <div className="oa-num"><div className="oa-num-box" style={{ minWidth: 260 }}><input value={v} disabled={!running} placeholder="e.g. (8 - 2) × 4 × 1" autoFocus onChange={e => setV(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && v.trim()) { e.preventDefault(); onDone(v); } }} /></div>
-        <button className="start" disabled={!running || !v.trim()} onClick={() => onDone(v)}>Submit</button></div>
-      <div className="tg-pad">{[...nums.map(String), "+", "−", "×", "÷", "(", ")"].map((x, k) => <button key={k} className="btn sm" disabled={!running} onClick={() => ins(x)}>{x}</button>)}<button className="btn sm" disabled={!running} onClick={() => setV(t => t.slice(0, -1))}>⌫</button></div>
+      <div className="oa-num"><div className="oa-num-box"><input ref={ref} aria-label="Target expression" maxLength={256} value={v} disabled={!running} placeholder="e.g. (8 - 2) × 4 × 1" autoFocus onChange={e => setV(e.target.value)} onKeyDown={e => {
+        if (e.key !== "Enter" || e.isComposing) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) submit();
+      }} /></div>
+        <button className="start" disabled={!running || !v.trim()} onClick={submit}>Submit</button></div>
+      <div className="tg-pad">{[...nums.map(String), "+", "−", "×", "÷", "(", ")"].map((x, k) => <button key={k} className="btn sm" disabled={!running} onPointerDown={e => e.preventDefault()} onClick={() => insert(x)}>{x}</button>)}<button className="btn sm" aria-label="Backspace" disabled={!running} onPointerDown={e => e.preventDefault()} onClick={() => setV(t => t.slice(0, -1))}>⌫</button></div>
     </div>;
   }
   TIP_TRAINERS.register(trainer({

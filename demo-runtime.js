@@ -1,5 +1,22 @@
 /* Public-only state adapter for the same catalogue and Setup used by Premium.
  * Guest progress never enters the signed-in store or leaderboard. */
+const publicDemoBase=new URL(".",document.currentScript.src);
+let demoDiceLoad;
+function demoDice(props){
+ const [ready,setReady]=R.useState(()=>!!window.TIP_DICE3D);
+ R.useEffect(()=>{
+  if(ready)return;
+  let mounted=true;
+  if(!demoDiceLoad)demoDiceLoad=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src=new URL("dice3d.js",publicDemoBase).href;
+   script.onload=resolve;script.onerror=()=>{script.remove();reject(Error("Dice artwork unavailable"))};
+   document.head.append(script);
+  }).catch(()=>{demoDiceLoad=null;});
+  demoDiceLoad.then(()=>{if(mounted&&window.TIP_DICE3D)setReady(true)});
+  return ()=>{mounted=false};
+ },[ready]);
+ return ready&&window.TIP_DICE3D?TH(window.TIP_DICE3D.Row,props):props.fallback;
+}
 const defs=TIP_GAMES.defs.concat(window.OrbiDemoExtra||[]).filter(g=>g.presets?.Easy).map(g=>({...g,lessons:undefined,presets:{Easy:Object.freeze({...g.presets.Easy})}}));
 const _n=defs, Vc=id=>defs.find(g=>g.id===id);
 const GuestContext=R.createContext(null);

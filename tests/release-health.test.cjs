@@ -1,6 +1,32 @@
-const test=require("node:test"),assert=require("node:assert/strict"),{previousVersion,probe}=require("../scripts/checked-deploy.cjs");
+const test=require("node:test"),assert=require("node:assert/strict"),{previousVersion,probe,uploadedVersion}=require("../scripts/checked-deploy.cjs");
 test("rollback target is the last single-version deployment",()=>{const id="01234567-1234-1234-1234-123456789012",older="11234567-1234-1234-1234-123456789012";assert.equal(previousVersion(JSON.stringify([{created_on:"2026-01-01",versions:[{version_id:older,percentage:100}]},{created_on:"2026-02-01",versions:[{version_id:id,percentage:100}]}])),id);assert.throws(()=>previousVersion("[]"));assert.throws(()=>previousVersion(JSON.stringify([{versions:[{version_id:id,percentage:50}]}])));});
-test("health probe checks public and protected assets",async()=>{const f=async u=>new Response(u.pathname==="/healthz"?'{"ok":true}':u.pathname==="/"?"Prepare with":u.pathname==="/demo/"?'id="demo-root"':"forbidden",{status:["/healthz","/","/demo/"].includes(u.pathname)?200:403});await probe("https://test.invalid",f);await assert.rejects(()=>probe("https://test.invalid",async u=>u.pathname==="/sections/firms.js"?new Response("private",{status:200}):f(u)));});
+test("deployment probes verify live billing, candidate version and premium isolation",async()=>{
+ const version="01234567-1234-1234-1234-123456789012";
+ const url="https://01234567-orbitrading.amsmzk07.workers.dev";
+ assert.deepEqual(uploadedVersion("Worker Version ID: "+version+"\nVersion Preview URL: "+url),{version,url});
+ assert.throws(()=>uploadedVersion("Worker Version ID: "+version+"\nVersion Preview URL: https://test.invalid"));
+ const responses={
+  "/healthz":JSON.stringify({ok:true,mode:"live",paywall:"enforced",version}),
+  "/api/billing/preflight":JSON.stringify({ready:true}),
+  "/":"Prepare with",
+  "/demo/":'id="demo-root"'
+ };
+ const f=async u=>Object.hasOwn(responses,u.pathname)?new Response(responses[u.pathname]):new Response("forbidden",{status:403});
+ await probe(url,f,version);
+ await assert.rejects(()=>probe(url,f,"different"),/Unexpected production/);
+ await assert.rejects(()=>probe(url,async u=>u.pathname==="/sections/firms.js"?new Response("private"):f(u),version));
+ responses["/api/billing/preflight"]=JSON.stringify({ready:false});
+ await assert.rejects(()=>probe(url,f,version));
+});
+
+test("sandbox explicitly clears inherited production routes and uses separate billing data",()=>{
+ const c=require("../wrangler.json"),s=c.env.sandbox;
+ assert.deepEqual(s.routes,[]);
+ assert.deepEqual(c.routes,[{pattern:"orbitrading.org",custom_domain:true}]);
+ assert.equal(c.vars.STRIPE_MODE,"live");
+ assert.equal(s.vars.STRIPE_MODE,"test");
+ assert.notEqual(c.d1_databases[0].database_id,s.d1_databases[0].database_id);
+});
 
 
 test("offline service worker serves the correct nested entry and does not substitute dashboard for unknown pages",async()=>{
@@ -61,4 +87,41 @@ test("Python worker ignores malformed messages and can retry failed initialisati
  await self.onmessage({data:{t:"init",harness}});assert.equal(messages.at(-1).t,"ready");
  await self.onmessage({data:{t:"run",id:1,spec:null,code:""}});assert.equal(messages.at(-1).t,"error");
  await self.onmessage({data:{t:"run",id:2,spec:"{}",code:""}});assert.equal(messages.at(-1).t,"done");assert.equal(messages.at(-1).id,2);
+});
+
+test("cold cloud sign-in never overwrites progress before the workspace merger is available",async()=>{
+ const fs=require("node:fs"),vm=require("node:vm");
+ const source=fs.readFileSync(require.resolve("../cloud.js"),"utf8");
+ // Use the shared unbundled adapter, which the earlier regression verifies
+ // matches the shipping implementation.
+ const adapter=fs.readFileSync(require.resolve("../src/tip_cloud.src.js.txt"),"utf8");
+ const entry=adapter.slice(adapter.indexOf("(function () {",adapter.indexOf("const SMALL")));
+ assert.ok(source.includes(entry.trim()));
+ class Storage{
+  getItem(k){return this[k]??null}
+  setItem(k,v){this[k]=String(v)}
+  removeItem(k){delete this[k]}
+  get length(){return Object.keys(this).length}
+  key(i){return Object.keys(this)[i]}
+ }
+ const localStorage=new Storage(),window={addEventListener(){}},document={addEventListener(){}};
+ localStorage.setItem("tip-cloud-owner","fixture");
+ localStorage.setItem("tradermath:progress",JSON.stringify({solvedT:{local:1}}));
+ const docs=new Map([["users/fixture/docs/progress",{json:JSON.stringify({solvedT:{remote:2}}),ts:2}]]);
+ const snapshot=ref=>({exists:()=>docs.has(ref),data:()=>docs.get(ref)});
+ let changed;
+ vm.runInNewContext(entry,{window,document,localStorage,Storage,navigator:{onLine:true},CONFIG:{},LOCAL:"tradermath:",SMALL:/^tip-lessons-/,
+   indexedDBLocalPersistence:{},browserLocalPersistence:{},browserPopupRedirectResolver:{},initializeApp:()=>({}),initializeAuth:()=>({}),
+   getFirestore:()=>({}),getRedirectResult:async()=>null,onAuthStateChanged:(_,fn)=>changed=fn,doc:(_, ...parts)=>parts.join("/"),
+   getDoc:async ref=>snapshot(ref),setDoc:async(ref,data)=>docs.set(ref,data),
+   runTransaction:async(_,fn)=>fn({get:async ref=>snapshot(ref),set:(ref,data)=>docs.set(ref,data)}),setTimeout,clearTimeout});
+ changed({uid:"fixture",emailVerified:true,providerData:[]});
+ await new Promise(setImmediate);
+ const path="users/fixture/docs/progress";
+ assert.deepEqual(JSON.parse(docs.get(path).json),{solvedT:{remote:2}});
+ window.__tipMerge=(mine,remote)=>({solvedT:{...remote.solvedT,...mine.solvedT}});
+ await window.tipCloud.resync();
+ assert.deepEqual(JSON.parse(docs.get(path).json),{solvedT:{remote:2,local:1}});
+ await window.tipCloud.resync();
+ assert.deepEqual(JSON.parse(docs.get(path).json),{solvedT:{remote:2,local:1}});
 });

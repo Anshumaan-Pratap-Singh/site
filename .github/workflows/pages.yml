@@ -59,7 +59,7 @@ jobs:
           retention-days: 7
 
   browser-smoke:
-    needs: plan
+    needs: [plan, web-build]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -73,8 +73,12 @@ jobs:
         env:
           ORBI_BROWSER: ${{ matrix.browser }}
         run: |
-          npm install --no-save --no-package-lock playwright
+          npm install --no-save --no-package-lock playwright@1.65.1
           npx playwright install --with-deps "$ORBI_BROWSER"
+      - uses: actions/download-artifact@v4
+        with:
+          name: orbitrading-web
+          path: _site
       - name: Run selected browser checks
         env:
           ORBI_BROWSER: ${{ matrix.browser }}
@@ -82,7 +86,6 @@ jobs:
           ORBI_WIDTH: ${{ matrix.width || 1024 }}
           ORBI_HEIGHT: ${{ matrix.height || 660 }}
         run: |
-          node scripts/build-pages.cjs _site
           python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
           failed=0
           for suite in $ORBI_SUITES; do

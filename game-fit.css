@@ -88,7 +88,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 .tip-setup .orbi-setup-tabs{display:flex;flex-wrap:wrap;gap:4px;flex:none;align-self:flex-start;padding:3px;border:1px solid var(--line);background:var(--surface);border-radius:12px;max-width:100%;}
 .orbi-setup-tabs button{border:0;border-radius:8px;background:transparent;color:var(--muted);font:600 12px Inter,system-ui,sans-serif;min-height:32px;padding:6px 12px;cursor:pointer;}
 .orbi-setup-tabs button[hidden]{display:none!important}
-.orbi-setup-tabs button[aria-selected=true]{background:var(--accent-soft);color:var(--accent);}
+.orbi-setup-tabs button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);}
 .orbi-setup-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
 #root .app>.view.tip-setup>.tip-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(8px,1.2vw,16px);align-items:start;flex:none;min-width:0;zoom:var(--setup-fit,1);}
 .tip-setup .tip-grid>.tip-panel,.tip-setup .tip-side>.tip-panel,.tip-setup>.tip-lessons{padding:clamp(11px,1.5dvh,17px)!important;gap:clamp(5px,1dvh,10px)!important;border-radius:18px;min-width:0;}
@@ -138,7 +138,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 
 /* Phone-first practice workspace. Preserve shared hub geometry and artwork;
    use the available width for readable content and finger-sized controls. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  #root .app>.view.orb-practice-home>.orb-lesson-orbit>.orb-lesson-topics{gap:8px!important;grid-auto-rows:minmax(52px,auto)}
  #root .app>.view.orb-practice-home .orb-lesson-topic{min-height:52px!important;padding:10px 14px!important}
  #root .app>.view.orb-practice-library{gap:10px!important}
@@ -217,7 +217,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 
 /* Active phone sessions get a dedicated practice viewport. Keep Settings/Back
    and Restart accessible in the HUD; restore the orbital dock when leaving. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  #root .app:has(>.view.playing-view){padding-bottom:calc(var(--orb-mobile-bottom,0px) + 6px)!important;padding-inline:8px!important}
  #root .app:has(>.view.playing-view)>.top .tabs{display:none!important}
  #root .app>.view.playing-view{padding-bottom:8px!important;scroll-padding-bottom:8px!important}
@@ -279,7 +279,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 /* Mobile audit corrections: compact header, natural height and wrap long
    mathematical options instead of overflowing the viewport. Shared by demo
    and premium. Preserve game mechanics, timer and artwork animations. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  #root .app:has(>.view.playing-view)>.top{display:none!important}
  #root .app:has(>.view.playing-view)>.stats-top{display:none!important}
  #root .app:has(>.view.playing-view){padding-top:calc(var(--orb-mobile-top,0px) + 6px)!important}
@@ -334,7 +334,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 
 /* Trading ticket: prioritise exposure, live prices and the next action.
    Secondary history is expandable, not removed. Shared with the free demo. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  .playing-view:has(>.oa-stage .tc-head)>.hud .hud-l>.tag{display:none}
  .playing-view>.oa-stage.g2:has(.tc-head)>.oa-body{padding:4px 8px 10px}
  .playing-view>.oa-stage.g2 .tc-main>.tc-side{order:-1;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:5px}
@@ -359,7 +359,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
    scrollport, the question uses the available screen, and the controls are
    native-size. Long explanations, books and results scroll within the screen.
    These rules apply to the exact same components in the paid and free demo. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  #root .app>.view.playing-view:has(>.oa-stage),
  body.orbi-public[data-public-view="demo"] #demo-root>.playing-view:has(>.oa-stage){
   display:flex!important;flex-direction:column!important;min-height:0!important;
@@ -587,7 +587,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .orbi-public #demo-root .demo-settings{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
  .orbi-public #demo-root .demo-setup-card .start{justify-self:stretch;min-height:48px;position:sticky;bottom:6px;z-index:2}
 }
-@media(max-width:699px) and (max-height:700px){
+@media(max-width:699px) and (max-height:700px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  .playing-view>.oa-stage>.oa-hud{padding:5px 7px!important;gap:3px 6px}
  .playing-view>.oa-stage>.oa-hud>.oa-ring:not(.oa-ring-ph){width:36px!important;height:36px!important}
  .playing-view>.oa-stage .oa-stat{min-height:33px}
@@ -609,7 +609,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 
 /* Native phone ticket: keep the next action outside the order-book scroll
    region. The contract stays in view even on a 360x640 display. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  .playing-view>.oa-stage.g2:has(>.oa-body>.g2-col>.tc-main)>.oa-body{
   overflow:hidden!important;padding:4px 4px 4px!important;
  }
@@ -642,14 +642,14 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view>.oa-stage .oa-q:has(.sc-wrap){justify-content:flex-start!important}
  .playing-view>.oa-stage .oa-q:has(.sc-wrap)>.oa-choices{gap:4px!important}
 }
-@media(max-width:699px) and (max-height:700px){
+@media(max-width:699px) and (max-height:700px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  .playing-view>.oa-stage .sc-row:has(>.sc-cell:only-child){grid-template-columns:minmax(0,174px)}
  .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.small{font-size:10px}
 }
 
 /* Keep all Fermi scale labels inside the phone layout, including very small
    and very large estimates in the separate public sample question pool. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  .playing-view>.oa-stage.g2 .fa-wrap{width:100%;min-width:0;max-width:100%}
  .playing-view>.oa-stage.g2 .fa-wrap>.g2-panel{min-width:0;max-width:100%;box-sizing:border-box}
  .playing-view>.oa-stage.g2 .fa-track{min-width:0;width:auto;max-width:none;margin-inline:36px;height:112px}
@@ -667,7 +667,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 /* Phone trading desk: safe native chrome and space allocated to actionable
    content, not an empty order-book scrollport. Short screens keep the compact
    ticket and can scroll the quotes; tall phones expand the existing controls. */
-@media(max-width:699px){
+@media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  html[data-orbi-native-practice]{--orbi-native-top:32px;--orbi-native-bottom:24px}
  #root .app:has(>.view.playing-view){
   padding-top:calc(max(var(--sat,0px),env(safe-area-inset-top,0px),var(--orbi-native-top,0px)) + 8px)!important;
@@ -715,4 +715,14 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .playing-view>.oa-stage.g2 .tc-mobile-tape summary{font-size:13px;min-height:44px}
  .playing-view>.oa-stage.g2 .tc-main~.g2-foot{padding-top:6px;gap:7px}
  .playing-view>.oa-stage.g2 .tc-main~.g2-foot>.start{min-height:54px!important}
+}
+
+
+/* Short landscape screens keep the session controls at their natural size. */
+@media(max-width:999px) and (max-height:499px) and (orientation:landscape){
+ .playing-view>.oa-stage.mt-stage>.oa-body:has(>.mt-pad){
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;
+ }
+ .playing-view>.oa-stage.mt-stage>.oa-body>.mt-pad{margin:0}
+ #root .app>.view.tip-setup{overflow-y:auto!important;overscroll-behavior:contain}
 }

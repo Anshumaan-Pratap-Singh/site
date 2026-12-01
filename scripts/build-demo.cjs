@@ -51,7 +51,9 @@ module.exports=function buildDemo(root,out,html){
  const stub='const R=oe(vt()),TH=R.createElement,TF=R.Fragment,oi=R;const {useState,useEffect,useMemo,useRef,useLayoutEffect}=R;const still=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;';
  const finish=between("function Jt(","function Zt(");
  const ui=fs.readFileSync(path.join(root,"demo-runtime.js"),"utf8");
- const runtime=[react,math,rng,fermi,stub,numberUI,iconUI,core,textHelpers,setup,filterUI,'const TIP={R,TH,TF,still,typing,Tex,FT,Setup,LineChart,Bars,FilterBar,Filter,useFilters,inSel,anySel,matches,pending:null};window.TIP=TIP;',finish,kit,art,easyOnly(engines),easyOnly(extra),sections,catalogue,statsUI,ui,"\n})();"].join("\n").replaceAll("tip-seen-fermi","orbi-demo-seen-fermi");
+ const withLazyDice=source=>source.replaceAll('window.TIP_DICE3D ? TH(window.TIP_DICE3D.Row,','TH(demoDice,')
+   .replaceAll('height: 150 }) : flat','height: 150 })').replaceAll('height: 128 }) : flat','height: 128 })');
+ const runtime=[react,math,rng,fermi,stub,numberUI,iconUI,core,textHelpers,setup,filterUI,'const TIP={R,TH,TF,still,typing,Tex,FT,Setup,LineChart,Bars,FilterBar,Filter,useFilters,inSel,anySel,matches,pending:null};window.TIP=TIP;',finish,kit,art,withLazyDice(easyOnly(engines)),withLazyDice(easyOnly(extra)),sections,catalogue,statsUI,ui,"\n})();"].join("\n").replaceAll("tip-seen-fermi","orbi-demo-seen-fermi");
  if(runtime.includes("tip-seen-fermi")||runtime.includes("Year of the first Moon landing")||/presets:\s*\{\s*Easy:\s*\{[^{}]*\}\s*,\s*Medium:/.test(runtime))throw Error("Demo contains protected settings, questions or storage keys");
  if(!runtime.includes("id: \"trading\"")||!runtime.includes("id: \"oddsbet\"")||runtime.includes("presets: { Easy:")===false)throw Error("Demo game extraction failed");
  const dir=path.join(out,"demo");fs.mkdirSync(dir,{recursive:true});

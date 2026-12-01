@@ -129,3 +129,10 @@ body.orbi-public[data-orbi-shared-shell]{position:fixed;inset:0;width:100%;heigh
 .orbi-public .orbi-public-pane[aria-hidden="true"]{opacity:0;visibility:hidden;pointer-events:none}
 .orbi-public .orbi-public-pane[aria-hidden="true"] *{animation-play-state:paused!important}
 @media(max-width:999px){.orbi-public .orbi-public-pane{scrollbar-gutter:auto}}
+
+@media(max-width:350px){
+ #demo-root.orbi-demo-workspace .orb-lesson-hub-text{width:80%!important;gap:5px!important}
+ #demo-root.orbi-demo-workspace .orb-lesson-hub-text h1{font-size:19px!important}
+ #demo-root.orbi-demo-workspace .orb-lesson-hub-text p{font-size:12px!important;line-height:1.25}
+ #demo-root.orbi-demo-workspace .orb-lesson-hub-text>.orb-refined-hub-icon{width:28px!important}
+}

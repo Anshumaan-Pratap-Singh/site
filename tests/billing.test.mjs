@@ -1,3 +1,6 @@
+import {createHash, generateKeyPairSync, sign} from "node:crypto";
+import {readFileSync} from "node:fs";
+import {DatabaseSync} from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord,checkoutEnabled,hostedCheckoutFields,safeCheckoutUrl} from "../worker/billing.mjs";
@@ -119,8 +122,10 @@ test("payment UI and authentication scripts are not cached by the browser or APK
  test("all website hostnames default to public landing; app and billing return paths retain gated shell",async()=>{
  const mock={...env,ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/landing/"?"<html><body>PUBLIC LANDING</body></html>":'<html><body><script src="app-orbital-v21.js"></script></body></html>',{headers:{"content-type":"text/html"}})}};
  for(const host of ["orbitrading.org","orbitrading.amsmzk07.workers.dev","orbitrading-paywall-test.amsmzk07.workers.dev"]){
- const root="https://"+host;const publicPage=await worker.fetch(new Request(root+"/"),mock);assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/PUBLIC LANDING/);
- for(const p of ["/dashboard/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),mock);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
+ const sandbox=host.includes("paywall-test");
+ const resolved={...mock,STRIPE_MODE:sandbox?"test":"live",ORBI_ENVIRONMENT:sandbox?"sandbox":"production"};
+ const root="https://"+host;const publicPage=await worker.fetch(new Request(root+"/"),resolved);assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/PUBLIC LANDING/);
+ for(const p of ["/dashboard/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),resolved);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
  });
 
  test("public navigation assets revalidate, HEAD works, and old .html routes preserve queries",async()=>{
@@ -173,4 +178,101 @@ test("session maintenance is bounded and excludes unexpired tokens",async()=>{
  const env={BILLING_DB:{prepare(q){query=q;return {bind(...args){values=args;return {run:async()=>({meta:{changes:1}})};}};}}};
  await pruneExpiredSessions(env,12345);
  assert.match(query,/expires_at<=\? ORDER BY expires_at LIMIT 256/);assert.deepEqual(values,[12345]);
+});
+
+test("production hosts reject sandbox billing and disabled access",async()=>{
+ for(const host of ["orbitrading.org","orbitrading.amsmzk07.workers.dev"]){
+   for(const bad of [env,{...env,STRIPE_MODE:"live",PAYWALL_MODE:"disabled"}]){
+     for(const path of ["/healthz","/api/billing/preflight","/data/trading.json"])
+       assert.equal((await worker.fetch(new Request("https://"+host+path),bad)).status,503);
+   }
+ }
+});
+
+test("expired sessions, provider errors, confirmed cancellation and logout preserve the intended access boundary",async()=>{
+ const db=new DatabaseSync(":memory:");
+ db.exec(readFileSync(new URL("../migrations/0001_billing.sql",import.meta.url),"utf8"));
+ const billingDb={
+   prepare(sql){return {bind(...args){const query=db.prepare(sql);return {
+     first:async()=>query.get(...args),run:()=>query.run(...args)
+   };}};},
+   async batch(writes){db.exec("BEGIN");try{for(const write of writes)write.run();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}}
+ };
+ const uid="subscriber",sessionToken="a".repeat(64);
+ const hash=createHash("sha256").update(sessionToken).digest("hex"),at=Date.now(),expires=at+20000,checked=at-280000;
+ db.prepare("INSERT INTO customers VALUES (?,?,?)").run(uid,"cus_subscriber",at);
+ db.prepare("INSERT INTO entitlements VALUES (?,?,?,?)").run(uid,1,"active",checked);
+ db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(hash,uid,expires);
+
+ const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+ const jwk={...publicKey.export({format:"jwk"}),kid:"billing-regression"};
+ const encode=p=>Buffer.from(JSON.stringify(p)).toString("base64url");
+ const time=Math.floor(at/1000);
+ function token(sub){
+   const signed=encode({alg:"RS256",kid:jwk.kid})+"."+encode({
+     sub,aud:"trading-practice-aps",iss:"https://securetoken.google.com/trading-practice-aps",
+     exp:time+1800,iat:time,auth_time:time,email_verified:true,firebase:{sign_in_provider:"password"}
+   });
+   return signed+"."+sign("RSA-SHA256",Buffer.from(signed),privateKey).toString("base64url");
+ }
+ let planAvailable=false,status="active";
+ const original=globalThis.fetch;
+ globalThis.fetch=async url=>{
+   const parsed=new URL(url);
+   if(parsed.hostname==="www.googleapis.com")return Response.json({keys:[jwk]});
+   if(parsed.pathname.startsWith("/v1/prices/")){
+     if(!planAvailable)return Response.json({error:{code:"resource_missing"}},{status:404});
+     return Response.json({active:true,type:"recurring",livemode:false,currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}});
+   }
+   if(parsed.pathname==="/v1/subscriptions")return Response.json({has_more:false,data:[{status,items:{data:[{price:{id:"price_Test"}}]}}]});
+   throw Error("Unexpected provider request");
+ };
+ const configured={...env,BILLING_DB:billingDb};
+ const cookie="__Host-orbi_session="+sessionToken;
+ function post(path,opts={},sub=uid){return worker.fetch(request("/api/billing/"+path,{method:"POST",headers:{
+   origin:"https://example.com",authorization:"Bearer "+token(sub),cookie
+ }}),{...configured,...opts});}
+ try{
+   const failedPrice=await post("session");
+   assert.equal(failedPrice.status,200);
+   assert.equal(failedPrice.headers.get("set-cookie"),null);
+   const pending=await failedPrice.json();
+   assert.equal(pending.verificationPending,true);
+   assert.equal(pending.sessionExpiresAt,Math.min(expires,checked+300000));
+   assert.equal(db.prepare("SELECT checked_at FROM entitlements WHERE uid=?").get(uid).checked_at,checked);
+   assert.equal((await post("session",{STRIPE_SECRET_KEY:"rk_live_wrong"})).status,200);
+   assert.equal((await post("session",{BILLING_DB:undefined})).status,503);
+   assert.equal((await post("session",{},"another-user")).status,503);
+   assert.equal((await worker.fetch(request("/data/trading.json",{headers:{cookie}}),configured)).status,200);
+
+   db.prepare("UPDATE sessions SET expires_at=? WHERE token_hash=?").run(at-1000,hash);
+   assert.equal((await post("session")).status,503);
+   db.prepare("UPDATE sessions SET expires_at=? WHERE token_hash=?").run(expires,hash);
+   planAvailable=true;
+   const recovered=await post("session");
+   assert.equal(recovered.status,200);
+   assert.equal((await recovered.json()).active,true);
+   assert.match(recovered.headers.get("set-cookie"),/__Host-orbi_session=[a-f0-9]{64}/);
+   assert.equal(db.prepare("SELECT 1 FROM sessions WHERE token_hash=?").get(hash),undefined);
+
+   db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(hash,uid,expires);
+   status="canceled";
+   const cancelled=await post("session");
+   assert.equal((await cancelled.json()).active,false);
+   assert.match(cancelled.headers.get("set-cookie"),/Max-Age=0/);
+   planAvailable=false;
+   assert.equal((await post("session")).status,503);
+   assert.equal((await worker.fetch(request("/data/trading.json",{headers:{cookie}}),configured)).status,403);
+
+   db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(hash,uid,expires);
+   const loggedOut=await post("logout",{STRIPE_SECRET_KEY:undefined});
+   assert.equal(loggedOut.status,200);
+   assert.match(loggedOut.headers.get("set-cookie"),/Max-Age=0/);
+   assert.equal(db.prepare("SELECT 1 FROM sessions WHERE token_hash=?").get(hash),undefined);
+ }finally{globalThis.fetch=original;db.close();}
+});
+
+test("oversized webhook body is rejected before signature verification",async()=>{
+ const options={method:"POST",headers:{"stripe-signature":"example"},body:"x".repeat(1000001)};
+ assert.equal((await worker.fetch(request("/api/billing/webhook",options),env)).status,413);
 });

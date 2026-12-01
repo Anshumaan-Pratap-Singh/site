@@ -11,6 +11,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    const q={python:{entry:"solve",tests:[{args:[2],expected:4},{args:[3],expected:6,hidden:true}]}};
    const t=performance.now();const a=await runner.python(q,"def solve(x): return x*2",false);const cold=performance.now()-t;
    const t2=performance.now();const b=await runner.python(q,"def solve(x): return x*2",true);const warm=performance.now()-t2;
+   const origin=await runner.python({python:{entry:"read_origin",tests:[{args:[],expected:"null"}]}},
+     "from js import location\ndef read_origin(): return location.origin",false);
    const c=await runner.python(q,"def solve(x): return x*3",true);
    const d=await runner.python(q,"def solve(:",true);
    const output=await runner.python(q,"def solve(x):\n print('x'*1000000)\n return x*2",false);
@@ -24,9 +26,9 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),{chromium}=requ
    const cpp=code=>new Promise(resolve=>runner.cpp.run(code,()=>{},resolve));
    const code='#include <iostream>\nint main(){std::cout<<"PASS hello\\n";}';
    const first=await cpp(code),second=await cpp(code),changed=await cpp('#include <iostream>\nint main(){std::cout<<"PASS changed\\n";}');
-   return {a,b,c,d,cold,warm,first,second,changed,outputLength:output.stdout.length,outputOk:output.results[0].ok,fresh:fresh.results[0].ok,freshAgain:freshAgain.results[0].ok,heartbeats,recovered,afterTimeout:afterTimeout.results[0].ok};
+   return {a,b,c,d,origin,cold,warm,first,second,changed,outputLength:output.stdout.length,outputOk:output.results[0].ok,fresh:fresh.results[0].ok,freshAgain:freshAgain.results[0].ok,heartbeats,recovered,afterTimeout:afterTimeout.results[0].ok};
  });
- console.log(JSON.stringify(result));assert.equal(result.a.results.length,1);assert.equal(result.b.results.length,2);assert.ok(result.b.results.every(t=>t.ok));assert.ok(result.c.results.some(t=>!t.ok));assert.ok(result.d.compile_error);assert.ok(result.outputLength<=4000&&result.outputOk);assert.ok(result.fresh&&result.freshAgain);assert.ok(result.recovered&&result.heartbeats>20&&result.afterTimeout);
+ console.log(JSON.stringify(result));assert.ok(result.origin.results[0].ok,"Python has an opaque origin");assert.equal(result.a.results.length,1);assert.equal(result.b.results.length,2);assert.ok(result.b.results.every(t=>t.ok));assert.ok(result.c.results.some(t=>!t.ok));assert.ok(result.d.compile_error);assert.ok(result.outputLength<=4000&&result.outputOk);assert.ok(result.fresh&&result.freshAgain);assert.ok(result.recovered&&result.heartbeats>20&&result.afterTimeout);
  assert.equal(result.first.exit,0);assert.equal(result.second.exit,0);assert.equal(result.second.cached,true);assert.equal(result.changed.cached,false);assert.match(result.changed.stdout,/changed/);
  assert.equal(await p.getByText("Runner settings",{exact:true}).count(),0);
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});

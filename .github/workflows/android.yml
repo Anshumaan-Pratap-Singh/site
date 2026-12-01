@@ -1,8 +1,10 @@
-# Build and publish an APK for every main-branch update. Signed releases require the original keystore secrets.
+# Build and publish production APKs from the validated web release commit.
 name: Android APK
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Build OrbiTrading (private)"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -28,13 +30,37 @@ concurrency:
 
 jobs:
   apk:
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'schedule' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     env:
       # Customer content must never be bundled in new distributed APKs.
+      ORBI_RELEASE_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
       ORBI_REMOTE_ANDROID: 'true'
       ORBI_ANDROID_CHANNEL: ${{ inputs.channel || 'production' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.ORBI_RELEASE_SHA }}
+
+      - name: Verify production promotion
+        if: env.ORBI_ANDROID_CHANNEL == 'production'
+        run: |
+          set -eu
+          promoted="$(git ls-remote --exit-code origin refs/heads/production-release | cut -f1)"
+          test "$promoted" = "$ORBI_RELEASE_SHA"
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 10 https://orbitrading.amsmzk07.workers.dev/healthz |
+                jq -e --arg release "sha-$ORBI_RELEASE_SHA" '.ok and .mode=="live" and .paywall=="enforced" and .release==$release' >/dev/null; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::The validated source commit did not become active on the live Worker."
+          exit 1
 
       - uses: actions/setup-java@v4
         with:
@@ -204,7 +230,7 @@ jobs:
           TAG: ${{ steps.v.outputs.tag }}
           SIGNED: ${{ steps.keys.outputs.ok }}
         run: |
-          NOTES="Automatic OrbiTrading Android build for commit $GITHUB_SHA. Internet is required for sign-in and cloud sync."
+          NOTES="Automatic OrbiTrading Android build for commit $ORBI_RELEASE_SHA. Internet is required for sign-in and cloud sync."
           NOTES="$NOTES Remote $ORBI_ANDROID_CHANNEL paywall mode; no premium content is packaged. Sign into the same account to recover synced progress. Export a backup from the old app before updating."
           NOTES="$NOTES"
           FLAGS=()
@@ -223,5 +249,5 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "$APK.sha256" --clobber
           else
-            gh release create "$TAG" "$APK" "$APK.sha256" --title "OrbiTrading $V" --notes "$NOTES" --target "$GITHUB_SHA" "${FLAGS[@]}"
+            gh release create "$TAG" "$APK" "$APK.sha256" --title "OrbiTrading $V" --notes "$NOTES" --target "$ORBI_RELEASE_SHA" "${FLAGS[@]}"
           fi

@@ -9,9 +9,11 @@
     "run_worker_first": true
   },
   "main": "worker/billing.mjs",
+  "version_metadata": { "binding": "ORBI_VERSION" },
   "vars": {
     "PAYWALL_MODE": "enforced",
     "STRIPE_MODE": "live",
+    "ORBI_ENVIRONMENT": "production",
     "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr",
     "LEGAL_READY": "false",
     "LIVE_CHECKOUT_ENABLED": "true"
@@ -28,7 +30,9 @@
     "sandbox": {
       "name": "orbitrading-paywall-test",
       "main": "worker/billing.mjs",
+      "version_metadata": { "binding": "ORBI_VERSION" },
       "workers_dev": true,
+      "routes": [],
       "assets": {
         "directory": "./_site",
         "html_handling": "force-trailing-slash",
@@ -39,6 +43,9 @@
       "vars": {
         "PAYWALL_MODE": "enforced",
         "STRIPE_MODE": "test",
+        "ORBI_ENVIRONMENT": "sandbox",
+        "LEGAL_READY": "false",
+        "LIVE_CHECKOUT_ENABLED": "false",
         "STRIPE_PRICE_ID": "price_1UhNQW37vDDIhHvRJbLQcCpf",
         "STRIPE_PUBLISHABLE_KEY": "pk_test_51UhD5t37vDDIhHvRA8fJYvgYpgxpgvbPqjG4QiLdBQGoGZ77kTizqLBLLswv72UwVL26jiCeJiUOwwslYhhXPD4500H4uCdkmK"
       },

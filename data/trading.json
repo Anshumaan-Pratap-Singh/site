@@ -38,7 +38,7 @@
     "symmetry",
     "counting"
    ],
-   "prompt": "Three ants sit at the three corners of an equilateral triangle. At the same moment each ant picks one of the two edges at its corner uniformly at random and walks along it at the same speed.\n\nWhat is the probability that no two ants collide? What is it for $n$ ants on the corners of a regular $n$-gon?",
+   "prompt": "Three ants sit at the three corners of an equilateral triangle. At the same moment each ant picks one of the two edges at its corner uniformly at random and walks along it at the same speed.\n\nWhat is the probability that no two ants collide?",
    "answer": {
     "value": 0.25,
     "display": "$\\frac{1}{4}$, and $\\frac{2}{2^n} = 2^{1-n}$ for an $n$-gon",

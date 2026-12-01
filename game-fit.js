@@ -10,6 +10,7 @@
   let stage=null,view=null,scrollBox=null,raf=0,fit=1;
   const useZoom=typeof CSS!=='undefined'&&CSS.supports('zoom','0.9');
   const vv=window.visualViewport;
+  const phoneWorkspace=matchMedia('(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape)');
   const coarse=matchMedia('(pointer: coarse)');
   const fine=matchMedia('(pointer: fine) and (hover: hover)');
   const listeners=new Set();
@@ -58,7 +59,7 @@
     if(!stage||!view||!stage.isConnected)return;
     // Phone layout uses native flow, not measurement-driven scaling. Avoid
     // forcing layout on timer-driven updates or reacting to its own resize.
-    if(matchMedia('(max-width:699px)').matches){
+    if(phoneWorkspace.matches){
       stage.style.removeProperty('--orbi-stage-fit');
       stage.style.removeProperty('--orbi-stage-collapse');
       stage.style.removeProperty('--orbi-stage-height');
@@ -101,6 +102,7 @@
     sync();queue();
   }
   window.addEventListener('resize',queue,{passive:true});vv?.addEventListener('resize',queue,{passive:true});
+  doc.addEventListener('animationend',e=>{if(e.target===stage||e.target===view)queue()});
   doc.fonts?.ready.then(queue);
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
@@ -109,7 +111,7 @@
    Keep the existing React panels and history actions intact. Extra analytics
    have their own pane; small screens use the same panes for settings. */
 (function(){
- const doc=document,sel='#root .app>.view.tip-setup,#demo-root>.view.tip-setup', mq=matchMedia('(max-width:999px)');
+ const doc=document,sel='#root .app>.view.tip-setup,#demo-root>.view.tip-setup', mq=matchMedia('(max-width:999px)'), shortLandscape=matchMedia('(max-width:999px) and (max-height:499px) and (orientation:landscape)');
  let active=null,nav=null,pane='overview',raf=0,grid=null,ro=null;const geometry=new WeakMap();
  const tabs=[['settings','Settings'],['overview','Overview'],['progress','Progress'],['history','Recent sessions'],['lessons','Lessons']];
  const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};
@@ -130,18 +132,18 @@
    if(!side||!g||!title)return;
    if(grid!==g){grid=g;ro?.disconnect();ro=typeof ResizeObserver==='function'?new ResizeObserver(es=>{let dirty=false;for(const e of es){const k=e.contentRect.width.toFixed(1)+'/'+e.contentRect.height.toFixed(1);if(geometry.get(e.target)!==k){geometry.set(e.target,k);dirty=true;}}if(dirty)schedule()}):null;[v,g,title].forEach(el=>ro?.observe(el));}
    // Choose panes by available content width (including orbital navigation).
-   const mobile=v.clientWidth<690;
+   const mobile=v.clientWidth<690||shortLandscape.matches;
    if(mobile&&pane==='overview'&&!nav)pane='settings';
    if(!mobile&&pane==='settings')pane='overview';
    const has={settings:mobile,overview:true,progress:!!side.querySelector('[data-setup-panel="progress"]'),history:!!side.querySelector('[data-setup-panel="history"]'),lessons:!!v.querySelector(':scope > .tip-lessons')};
    if(!has[pane])pane=mobile?'settings':'overview';
    if(!nav?.isConnected){
-     nav=doc.createElement('div');nav.className='orbi-setup-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Settings and session statistics');
-     for(const [id,label] of tabs){const b=doc.createElement('button');b.type='button';b.dataset.pane=id;b.setAttribute('role','tab');b.textContent=label;b.onclick=()=>{pane=id;v.scrollTop=0;schedule()};nav.append(b);}
+     nav=doc.createElement('div');nav.className='orbi-setup-tabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','Settings and session statistics');
+     for(const [id,label] of tabs){const b=doc.createElement('button');b.type='button';b.dataset.pane=id;b.textContent=label;b.onclick=()=>{pane=id;v.scrollTop=0;schedule()};nav.append(b);}
      title.after(nav);
    }
    v.dataset.setupPane=pane;v.toggleAttribute('data-setup-narrow',mobile);
-   for(const b of nav.children){b.hidden=!has[b.dataset.pane];b.setAttribute('aria-selected',String(pane===b.dataset.pane));}
+   for(const b of nav.children){b.hidden=!has[b.dataset.pane];b.setAttribute('aria-pressed',String(pane===b.dataset.pane));}
    const target=pane==='lessons'?v.querySelector(':scope > .tip-lessons'):g;
    if(!target)return;
    // Restore natural geometry for measuring. Compact spacing and columns come

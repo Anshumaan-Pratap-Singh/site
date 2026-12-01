@@ -136,3 +136,19 @@ test("Trust Game accepts at most one move before feedback advances",()=>{
  assert.ok(move);move.onPick("H");move.onPick("L");assert.equal(h.timers.length,1);
  h.timers[0]();h.draw();assert.equal(h.finish().rivals.length,1);
 });
+
+test("card-sum uncertainty reflects the remaining deck and reaches zero at settlement",()=>{
+ const start=out.indexOf("  const cards = {",out.indexOf("var TIP_MM ="));
+ const end=out.indexOf("  const binary = {",start);
+ const cards=new Function(out.slice(start,end)+"return cards")();
+ const state={c:[{v:13},{v:13},{v:1},{v:2}]};
+ assert.ok(Math.abs(cards.sd(state,0)-Math.sqrt(4*14*48/51))<1e-12);
+ const remaining=Array.from({length:52},(_,i)=>i%13+1);
+ remaining.splice(remaining.indexOf(13),1);
+ remaining.splice(remaining.indexOf(13),1);
+ const sums=remaining.flatMap((v,i)=>remaining.slice(i+1).map(w=>v+w));
+ const avg=sums.reduce((a,v)=>a+v,0)/sums.length;
+ const sd=Math.sqrt(sums.reduce((a,v)=>a+(v-avg)**2,0)/sums.length);
+ assert.ok(Math.abs(cards.sd(state,2)-sd)<1e-12);
+ assert.equal(cards.sd(state,4),0);
+});

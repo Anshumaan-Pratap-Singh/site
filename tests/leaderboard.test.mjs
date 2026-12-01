@@ -9,16 +9,31 @@ test("ranked attempts: consent, server scoring, duplicate prevention, isolation 
  try{
  assert.equal((await call("start")).status,400);
  assert.equal((await call("list",{},user,{...env,RANKINGS_ENABLED:"false"})).status,503);
+ assert.equal((await call("resume")).status,409);
  const r=await call("start",{consent:true});assert.equal(r.status,200);const started=await r.json();assert.equal(started.questions.length,20);assert.ok(started.questions.every(x=>typeof x==="string"));
  assert.equal((await call("start",{consent:true})).status,409);
+ const originalAt=db.prepare("SELECT started_at FROM ranked_attempts WHERE uid=?").get(user.uid).started_at;
+ db.prepare("UPDATE ranked_attempts SET started_at=? WHERE uid=?").run(originalAt-10000,user.uid);
+ assert.equal((await (await call("list")).json()).canResume,true);
+ const resumed=await (await call("resume")).json();
+ assert.equal(resumed.day,started.day);assert.equal(resumed.alias,started.alias);
+ assert.deepEqual(resumed.questions,started.questions);
+ assert.ok(resumed.remainingMs>0&&resumed.remainingMs<=50000);
+ assert.equal((await call("resume",{},{uid:"fixture-b"})).status,409);
+ db.prepare("UPDATE ranked_attempts SET started_at=? WHERE uid=?").run(originalAt-65000,user.uid);
+ assert.equal((await (await call("list")).json()).canResume,false);
+ assert.equal((await call("resume")).status,409);
+ db.prepare("UPDATE ranked_attempts SET started_at=? WHERE uid=?").run(originalAt,user.uid);
  const raw=JSON.parse(db.prepare("SELECT questions FROM ranked_attempts WHERE uid=?").get(user.uid).questions);
  const answers=raw.map(q=>q.answer);
  assert.equal((await call("submit",{day:started.day,answers},{uid:"fixture-b"})).status,409);
  assert.equal((await call("submit",{day:started.day,answers:[1]})).status,400);
  const graded=await (await call("submit",{day:started.day,answers,score:999999})).json();assert.equal(graded.score,20);
  assert.equal((await call("submit",{day:started.day,answers})).status,409);
+ assert.equal((await call("resume")).status,409);
  const board=await (await call("list")).json();assert.equal(board.rows.length,1);assert.equal(board.rows[0].score,20);assert.equal(board.rows[0].uid,undefined);
  assert.equal((await call("delete")).status,200);assert.equal((await (await call("list")).json()).rows.length,0);assert.equal((await call("start",{consent:true})).status,409);
+ assert.equal((await call("resume")).status,409);
  }finally{db.close()}
 });
 

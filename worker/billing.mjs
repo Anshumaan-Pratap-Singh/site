@@ -3,6 +3,8 @@ import {contractPdf} from "./contract-pdf.mjs";
 /* OrbiTrading subscription gateway. No Stripe secrets or premium files are exposed by this module. */
 const enc=new TextEncoder(),dec=new TextDecoder();
 const PROJECT="trading-practice-aps",COOKIE="__Host-orbi_session",TTL=300,MAX_CHECK_AGE=300000;
+// The canonical web and Android endpoints must never serve test billing.
+const LIVE_HOSTS=new Set(["orbitrading.org","orbitrading.amsmzk07.workers.dev"]);
 const PAGES=new Set(["dashboard","trading","coding","lessons","trainers","games","firms"]);
 const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","game-fit.css","workspace.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
 const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
@@ -21,6 +23,8 @@ export function billingConfigIssues(env){
   if(!env.BILLING_DB)issues.push("BILLING_DB missing");
   if(!/^price_[A-Za-z0-9]+$/.test(env.STRIPE_PRICE_ID||""))issues.push("STRIPE_PRICE_ID invalid");
   if(!["test","live"].includes(env.STRIPE_MODE))issues.push("STRIPE_MODE invalid");
+  if((env.ORBI_ENVIRONMENT==="production"&&env.STRIPE_MODE!=="live")||
+    (env.ORBI_ENVIRONMENT==="sandbox"&&env.STRIPE_MODE!=="test"))issues.push("Stripe mode does not match the Worker environment");
   if(typeof env.STRIPE_SECRET_KEY!=="string"||!env.STRIPE_SECRET_KEY)issues.push("STRIPE_SECRET_KEY missing");
   else if(!((env.STRIPE_MODE==="test"&&/^[sr]k_test_/.test(env.STRIPE_SECRET_KEY))||(env.STRIPE_MODE==="live"&&/^[sr]k_live_/.test(env.STRIPE_SECRET_KEY))))issues.push("STRIPE_SECRET_KEY prefix does not match STRIPE_MODE");
   if(typeof env.STRIPE_WEBHOOK_SECRET!=="string"||!env.STRIPE_WEBHOOK_SECRET)issues.push("STRIPE_WEBHOOK_SECRET missing");
@@ -28,14 +32,41 @@ export function billingConfigIssues(env){
   return issues;
 }
 function config(env){return billingConfigIssues(env).length===0;}
-let jwks=null,jwksExpiry=0;
+let jwks=null,jwksExpiry=0,jwksRefreshedAt=0;
+const upstreamTimeout=()=>AbortSignal.timeout(10000);
+
+async function readText(req,limit){
+  if(Number(req.headers.get("content-length"))>limit)deny(413,"Request body too large");
+  if(!req.body)return "";
+  const reader=req.body.getReader(),decoder=new TextDecoder();
+  let size=0,text="";
+  try{
+    for(;;){
+      const {value,done}=await reader.read();
+      if(done)return text+decoder.decode();
+      size+=value.byteLength;
+      if(size>limit){
+        void reader.cancel().catch(()=>{});
+        deny(413,"Request body too large");
+      }
+      text+=decoder.decode(value,{stream:true});
+    }
+  }finally{reader.releaseLock();}
+}
+async function readJson(req,limit,message="Invalid request"){
+  const raw=await readText(req,limit);
+  try{return JSON.parse(raw);}catch{deny(400,message);}
+}
 export async function verifyFirebase(token,fetcher=fetch){
   if(typeof token!=="string"||token.length>16000)deny(401,"Sign in again");
   const parts=token.split(".");let h,p,signature;try{if(parts.length!==3||parts.some(s=>!(/^[A-Za-z0-9_-]+$/.test(s))||s.length%4===1))throw Error();h=decode(parts[0]);p=decode(parts[1]);signature=bytes(parts[2]);if(!h||typeof h!=="object"||Array.isArray(h)||!p||typeof p!=="object"||Array.isArray(p))throw Error();}catch{deny(401,"Invalid identity token");}
   const t=Math.floor(now()/1000);
   if(h.alg!=="RS256"||typeof h.kid!=="string"||p.aud!==PROJECT||p.iss!=="https://securetoken.google.com/"+PROJECT||typeof p.sub!=="string"||!p.sub||p.sub.length>128||!Number.isFinite(p.exp)||p.exp<=t||!Number.isFinite(p.iat)||p.iat>t+30||!Number.isFinite(p.auth_time)||p.auth_time>t+30||p.firebase?.sign_in_provider==="anonymous"||p.email_verified!==true)deny(401,"Verified sign-in required");
-  if(!jwks||jwksExpiry<now()||!jwks.some(k=>k.kid===h.kid)){
-    const r=await fetcher("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+  const at=now();
+  const unknown=jwks&&!jwks.some(k=>k.kid===h.kid);
+  if(!jwks||jwksExpiry<=at||(unknown&&at-jwksRefreshedAt>=30000)){
+    jwksRefreshedAt=at;
+    const r=await fetcher("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",{signal:upstreamTimeout()});
     if(!r.ok)deny(503,"Identity verification unavailable");
     const d=await r.json();if(!Array.isArray(d.keys))deny(503,"Identity verification unavailable");
     jwks=d.keys;jwksExpiry=now()+Math.min(3600,Number((r.headers.get("cache-control")||"").match(/max-age=(\d+)/)?.[1]||300))*1000;
@@ -49,7 +80,7 @@ async function identity(req){const value=req.headers.get("authorization")||"";if
 async function stripe(env,path,fields,idem){
   const headers={authorization:"Bearer "+env.STRIPE_SECRET_KEY,"stripe-version":path.startsWith("checkout/sessions")?"2025-09-30.clover":"2025-06-30.basil"};
   if(idem)headers["idempotency-key"]=idem;
-  let options={headers};
+  let options={headers,signal:upstreamTimeout()};
   if(fields){options.method="POST";headers["content-type"]="application/x-www-form-urlencoded";options.body=new URLSearchParams(fields);}
   const r=await fetch("https://api.stripe.com/v1/"+path,options),data=await r.json();
   if(!r.ok){
@@ -82,7 +113,10 @@ async function allSubscriptions(env,id){
     const r=await stripe(env,"subscriptions?"+q);subs.push(...r.data);if(!r.has_more)return subs;after=r.data.at(-1)?.id;if(!after)break;}
   deny(503,"Unable to verify all subscriptions");
 }
-async function sync(env,uid,id){
+async function sync(env,uid,id,validatedPlan){
+  // Every entitlement writer, including webhooks, verifies the configured
+  // price first. Provider/configuration errors cannot write inactive state.
+  if(!validatedPlan)await plan(env);
   const checked=now(),state=id?subscriptionState(await allSubscriptions(env,id),env.STRIPE_PRICE_ID):{active:false,status:"none",existing:false};
   await stmt(env,"INSERT INTO entitlements(uid,active,status,checked_at) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET active=excluded.active,status=excluded.status,checked_at=excluded.checked_at WHERE entitlements.checked_at<=excluded.checked_at",uid,Number(state.active),state.status,checked).run();
   return state;
@@ -95,19 +129,32 @@ export async function pruneExpiredSessions(env,at=now()){
   return stmt(env,"DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=? ORDER BY expires_at LIMIT 256)",at).run();
 }
 async function session(req,env,user,state){
-  await revoke(req,env);
-  if(!state.active)return cookieHeader("",0);
+  if(!state.active){
+    await revoke(req,env);
+    return {header:cookieHeader("",0),expiresAt:0};
+  }
   const token=hex(crypto.getRandomValues(new Uint8Array(32))),age=Math.min(TTL,user.exp-Math.floor(now()/1000));
   if(age<=0)deny(401,"Sign in again");
   await pruneExpiredSessions(env);
-  await stmt(env,"INSERT INTO sessions(token_hash,uid,expires_at) VALUES(?,?,?)",await hash(token),user.uid,now()+age*1000).run();
-  return cookieHeader(token,age);
+  const expiresAt=now()+age*1000;
+  const prior=cookie(req);
+  const writes=[stmt(env,"INSERT INTO sessions(token_hash,uid,expires_at) VALUES(?,?,?)",await hash(token),user.uid,expiresAt)];
+  if(/^[a-f0-9]{64}$/.test(prior)){
+    // Rotate only if the replacement can be written in the same transaction.
+    writes.push(stmt(env,"DELETE FROM sessions WHERE token_hash=?",await hash(prior)));
+  }
+  await env.BILLING_DB.batch(writes);
+  return {header:cookieHeader(token,age),expiresAt};
 }
-async function entitled(req,env,uid=null){
-  const token=cookie(req);if(!/^[a-f0-9]{64}$/.test(token))return false;
-  const row=await stmt(env,"SELECT s.uid FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",await hash(token),now(),now()-MAX_CHECK_AGE).first();
-  return !!row&&(!uid||row.uid===uid);
+async function verifiedSession(req,env,uid=null){
+  const token=cookie(req);
+  if(!env.BILLING_DB||!/^[a-f0-9]{64}$/.test(token))return null;
+  const at=now();
+  const row=await stmt(env,"SELECT s.uid,s.expires_at,e.checked_at FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",await hash(token),at,at-MAX_CHECK_AGE).first();
+  if(!row||(uid&&row.uid!==uid))return null;
+  return {expiresAt:Math.min(row.expires_at,row.checked_at+MAX_CHECK_AGE)};
 }
+async function entitled(req,env,uid=null){return !!await verifiedSession(req,env,uid);}
 function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
 async function shell(req,env){
   const head=req.method==="HEAD";
@@ -162,14 +209,14 @@ export async function releaseCheckoutLease(env,uid,expires){
 }
 async function checkout(req,env,user){
   if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
-  let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
+  const body=await readJson(req,2048,"Please confirm eligibility, terms and immediate access.");
   if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
   const hosted=body.checkoutMode==="hosted",uiMode=hosted?"hosted":"custom";
   if(env.STRIPE_MODE==="live"&&req.cf?.country!=="GB")deny(403,"Subscriptions are available in the UK only.");
   const key=publishableKey(env);
   if(!key)deny(503,"Payment form is not configured. Add the matching Stripe publishable key.");
-  await plan(env);
-  const id=await getCustomer(env,user),state=await sync(env,user.uid,id);
+  const price=await plan(env);
+  const id=await getCustomer(env,user),state=await sync(env,user.uid,id,price);
   if(state.existing)deny(409,"A subscription already exists. Manage it instead.");
   const lease=await acquireCheckoutLease(env,user.uid);
   try{
@@ -179,7 +226,7 @@ async function checkout(req,env,user){
     const existing=owned.find(s=>s.ui_mode===uiMode&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
-    if((await sync(env,user.uid,id)).existing)deny(409,"A subscription already exists.");
+    if((await sync(env,user.uid,id,price)).existing)deny(409,"A subscription already exists.");
     if(existing)return json(hosted?{checkoutUrl:safeCheckoutUrl(existing.url)}:{clientSecret:existing.client_secret,publishableKey:key});
     const fields=hosted?hostedCheckoutFields(env,user,id,checkoutURL(req)):elementCheckoutFields(env,user,id,checkoutURL(req));
     const s=await stripe(env,"checkout/sessions",{...fields,...consentMetadata(now())},
@@ -236,8 +283,7 @@ async function managementMutation(req,env,user,action){
     return json({clientSecret:intent.client_secret,publishableKey:key});
   }
   if(action==="card-save"){
-    const raw=await req.text();if(raw.length>1024)deny(400,"Invalid request");
-    let body;try{body=JSON.parse(raw);}catch{deny(400,"Invalid request");}
+    const body=await readJson(req,1024);
     if(typeof body?.setupIntent!=="string"||!/^seti_[A-Za-z0-9]+$/.test(body.setupIntent))deny(400,"Invalid card setup");
     const intent=await stripe(env,"setup_intents/"+encodeURIComponent(body.setupIntent));
     if(intent.customer!==ctx.id||typeof intent.payment_method!=="string"||!/^pm_[A-Za-z0-9]+$/.test(intent.payment_method))deny(403,"Card setup does not belong to this account");
@@ -275,8 +321,10 @@ async function queueContractConfirmation(env,event){
   await stmt(env,"INSERT OR IGNORE INTO contract_confirmations(session_id,uid,email,policy_version,consent_at,body,created_at) VALUES(?,?,?,?,?,?,?)",s.id,row.uid,email,POLICY_VERSION,Number(m.orbi_consent_at),body,now()).run();
 }
 async function webhook(req,env){
-  const raw=await req.text();
-  if(raw.length>1000000||!await verifyWebhook(raw,req.headers.get("stripe-signature"),env.STRIPE_WEBHOOK_SECRET))deny(400,"Invalid webhook");
+  const signature=req.headers.get("stripe-signature");
+  if(!signature)deny(400,"Invalid webhook");
+  const raw=await readText(req,1000000);
+  if(!await verifyWebhook(raw,signature,env.STRIPE_WEBHOOK_SECRET))deny(400,"Invalid webhook");
   const event=JSON.parse(raw);
   if(event.livemode!==(env.STRIPE_MODE==="live"))deny(400,"Wrong Stripe mode");
   if(!/^(checkout\.session\.(completed|async_payment_succeeded|async_payment_failed)|customer\.subscription\.(created|updated|deleted|paused|resumed)|invoice\.(paid|payment_failed))$/.test(event.type))return json({received:true});
@@ -324,9 +372,30 @@ async function confirmationApi(req,env,user,p){
    const r=await stmt(env,"SELECT session_id,policy_version,created_at FROM contract_confirmations WHERE uid=? ORDER BY created_at DESC LIMIT 100",user.uid).all();
    return json({confirmations:r.results||[]});
  }
- let body;try{const raw=await req.text();if(raw.length>1024)deny(400,"Invalid request");body=JSON.parse(raw);}catch{deny(400,"Invalid request");}
+ const body=await readJson(req,1024);
  const row=await confirmationRecord(env,user.uid,body?.id);
  return new Response(contractPdf(row),{headers:{"content-type":"application/pdf","content-disposition":"attachment; filename=OrbiTrading-contract-confirmation.pdf","cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+}
+async function refreshBillingSession(req,env,user){
+  try{
+    const issues=billingConfigIssues(env);
+    if(issues.length){
+      console.warn("Billing configuration checks failed",issues.join("; "));
+      deny(503,"Subscription billing is temporarily unavailable. Please retry.");
+    }
+    const price=await plan(env);
+    const id=await customer(env,user.uid),state=await sync(env,user.uid,id,price);
+    const issued=await session(req,env,user,state);
+    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,sessionExpiresAt:issued.expiresAt,
+      paymentFormReady:!!publishableKey(env)&&checkoutEnabled(env),launchPending:!checkoutEnabled(env),policyVersion:POLICY_VERSION},
+      200,{"set-cookie":issued.header});
+  }catch(e){
+    if(e instanceof HttpError&&e.status<500)throw e;
+    const prior=await verifiedSession(req,env,user.uid);
+    if(!prior)throw e;
+    return json({active:true,status:"verification_pending",paymentFormReady:false,launchPending:true,
+      verificationPending:true,sessionExpiresAt:prior.expiresAt});
+  }
 }
 async function api(req,env,p){
   if(p==="/api/billing/health"&&env.STRIPE_MODE==="test"&&req.method==="GET"){
@@ -337,32 +406,28 @@ async function api(req,env,p){
     if(req.method!=="POST")deny(405,"POST required");originCheck(req);await identity(req);
     return json({active:true,status:"free_access",existing:false,mode:env.STRIPE_MODE,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION},200,{"set-cookie":cookieHeader("",0)});
   }
-  if(!config(env)){
-    const issues=billingConfigIssues(env);
-    console.warn("Billing configuration checks failed",issues.join("; "));
-    if(p==="/api/billing/session"&&req.method==="POST"){
-      originCheck(req);const user=await identity(req);
-      // Preserve only an already-issued, unexpired session; never extend it without Stripe verification.
-      if(env.BILLING_DB&&await entitled(req,env,user.uid))return json({active:true,status:"verification_pending",paymentFormReady:false,launchPending:true,verificationPending:true});
-      deny(503,"Subscription billing is temporarily unavailable. Please retry.");
+  if(req.method!=="POST")deny(405,"POST required");
+  if(p!=="/api/billing/webhook")originCheck(req);
+  if(p==="/api/billing/logout"){
+    try{
+      if(env.BILLING_DB)await revoke(req,env);
+      return json({ok:true},200,{"set-cookie":cookieHeader("",0)});
+    }catch{
+      return json({error:"Server session revocation is temporarily unavailable"},503,{"set-cookie":cookieHeader("",0)});
     }
+  }
+  if(p==="/api/billing/session")return refreshBillingSession(req,env,await identity(req));
+  if(!config(env)){
+    console.warn("Billing configuration checks failed",billingConfigIssues(env).join("; "));
     deny(503,"Subscription billing is not configured");
   }
-  if(req.method!=="POST")deny(405,"POST required");
   if(p==="/api/billing/webhook")return webhook(req,env);
-  originCheck(req);
-  if(p==="/api/billing/logout"){await revoke(req,env);return json({ok:true},200,{"set-cookie":cookieHeader("",0)});}
   const user=await identity(req);
   if(p.startsWith("/api/rankings/")){
     if(!paywallDisabled(env)&&!await entitled(req,env,user.uid))deny(403,"Subscription required");
     return leaderboard(req,env,user,p.split("/").at(-1));
   }
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
-  if(p==="/api/billing/session"){
-    const id=await customer(env,user.uid),state=await sync(env,user.uid,id);
-    const price=await plan(env);
-    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,paymentFormReady:!!publishableKey(env)&&checkoutEnabled(env),launchPending:!checkoutEnabled(env),policyVersion:POLICY_VERSION},200,{"set-cookie":await session(req,env,user,state)});
-  }
   if(p==="/api/billing/checkout")return checkout(req,env,user);
   if(p==="/api/billing/overview")return managementOverview(env,user);
   if(["/api/billing/cancel","/api/billing/resume","/api/billing/card-setup","/api/billing/card-save"].includes(p))return managementMutation(req,env,user,p.split("/").at(-1));
@@ -382,7 +447,8 @@ async function authHelper(req,p){
 }
 export default {async fetch(req,env){
   try{
-    const p=new URL(req.url).pathname;
+    const u=new URL(req.url),p=u.pathname;
+    if(LIVE_HOSTS.has(u.hostname)&&(env.ORBI_ENVIRONMENT!=="production"||!paywallEnabled(env)))deny(503,"Production subscription gateway unavailable");
     if((env.STRIPE_MODE==="test"||env.STRIPE_MODE==="live") && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
@@ -390,9 +456,8 @@ export default {async fetch(req,env){
     if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
-    const u=new URL(req.url);
     if(/^\/glossary(?:\/|\/index\.html|\.html)?$/.test(p))return Response.redirect(new URL("/dashboard/",u).href,308);
-    if(p==="/healthz")return json({ok:true});
+    if(p==="/healthz")return json({ok:true,mode:env.STRIPE_MODE,paywall:paywallEnabled(env)?"enforced":"disabled",version:env.ORBI_VERSION?.id,release:env.ORBI_VERSION?.tag});
     if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
     if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo-shared.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);

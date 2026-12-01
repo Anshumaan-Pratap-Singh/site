@@ -38,7 +38,15 @@ var TIP_MM = (function () {
     id: "cards", unit: "", tick: 0.5, steps: s => s.n,
     start: (r, s) => { const deck = r.shuffle(Array.from({ length: 52 }, (_, i) => ({ v: i % 13 + 1, s: Math.floor(i / 13) }))); return { c: deck.slice(0, s.n) }; },
     ev: (st, k) => { const seen = st.c.slice(0, k), sum = seen.reduce((a, c) => a + c.v, 0), left = 52 - k, rest = (364 - sum) / left; return sum + rest * (st.c.length - k); },
-    sd: (st, k) => Math.sqrt((st.c.length - k) * 14) * Math.sqrt(Math.max(0, (52 - st.c.length)) / Math.max(1, 52 - k)),
+    sd: (st, k) => {
+      const population = 52 - k, draws = st.c.length - k;
+      if (draws <= 0 || population <= 1) return 0;
+      const seen = st.c.slice(0, k);
+      const sum = 364 - seen.reduce((total, card) => total + card.v, 0);
+      const squareSum = 3276 - seen.reduce((total, card) => total + card.v ** 2, 0);
+      const variance = Math.max(0, squareSum / population - (sum / population) ** 2);
+      return Math.sqrt(draws * variance * (population - draws) / (population - 1));
+    },
     value: st => st.c.reduce((a, c) => a + c.v, 0),
     info: (st, k) => <div className="mm-info">
       <div className="oa-lbl">Sum of {st.c.length} cards · A=1, J=11, Q=12, K=13</div>

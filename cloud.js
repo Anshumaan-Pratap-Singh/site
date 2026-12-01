@@ -61,7 +61,6 @@
   const current = owner => !signingOut && usable(user) && !!owner.uid && owner.uid === user.uid && owner.generation === generation;
   const assertCurrent = owner => { if (!current(owner)) throw Error("Account changed during sync"); };
   const ref = (owner, name) => { assertCurrent(owner); return doc(fs, "users", owner.uid, "docs", name); };
-  const merge = (mine, theirs) => (window.__tipMerge ? window.__tipMerge(mine, theirs) : mine);
   async function write(owner, name, data) {
     const target = ref(owner, name);
     if (name !== "progress") {
@@ -74,12 +73,17 @@
       const s = await tx.get(target);
       assertCurrent(owner);
       let out = data;
-      if (s.exists() && (s.data().ts || 0) > (seen[name] || 0)) out = merge(data, JSON.parse(s.data().json));
+      if (s.exists() && (s.data().ts || 0) > (seen[name] || 0)) {
+        if (typeof window.__tipMerge !== "function") throw Error("Progress merge is not ready");
+        out = window.__tipMerge(data, JSON.parse(s.data().json));
+      }
       const ts = Math.max(Date.now(), (s.exists() ? Number(s.data().ts) || 0 : 0) + 1);
       tx.set(target, {json: JSON.stringify(out), ts});
-      return ts;
+      return {ts, merged: out !== data};
     });
-    if (current(owner)) seen[name] = Math.max(seen[name] || 0, committed);
+    // A background write cannot change the application's in-memory progress.
+    // Let later writes merge again until the application reads the durable copy.
+    if (current(owner) && !committed.merged) seen[name] = Math.max(seen[name] || 0, committed.ts);
   }
   const database = owner => ({
     doc(path) {
@@ -104,7 +108,7 @@
     if (busy || !current(owner) || navigator.onLine === false) return;
     busy = true;
     try {
-      try { const v = localStorage.getItem(LOCAL + "progress"); if (v) await write(owner, "progress", JSON.parse(v)); } catch (e) {}
+      try { const v = localStorage.getItem(LOCAL + "progress"); if (v && typeof window.__tipMerge === "function") await write(owner, "progress", JSON.parse(v)); } catch (e) {}
       try { await pushSmall(owner); } catch (e) {}
     } finally {
       busy = false;
