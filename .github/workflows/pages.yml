@@ -70,8 +70,45 @@ jobs:
           path: smoke-*.png
           if-no-files-found: ignore
 
+  mobile-practice:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chromium
+            width: 360
+            height: 640
+          - browser: webkit
+            width: 390
+            height: 844
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install mobile browser test dependencies
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Audit every game and trainer in a phone viewport
+        env:
+          ORBI_BROWSER: ${{ matrix.browser }}
+          ORBI_WIDTH: ${{ matrix.width }}
+          ORBI_HEIGHT: ${{ matrix.height }}
+        run: |
+          node scripts/build-pages.cjs _site
+          python3 -m http.server 8765 --directory _site >/tmp/orbital-mobile-server.log 2>&1 &
+          node tests/game-trainer-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: practice-mobile-${{ matrix.browser }}-${{ matrix.width }}
+          path: smoke-phone-*.png
+          if-no-files-found: ignore
+
   release-ready:
-    needs: [web-build, browser-smoke]
+    needs: [web-build, browser-smoke, mobile-practice]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
