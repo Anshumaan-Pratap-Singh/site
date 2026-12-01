@@ -39,11 +39,11 @@
   const sizes=new WeakMap();
   const ro=typeof ResizeObserver==='function'?new ResizeObserver(entries=>{let changed=false;for(const e of entries){const w=e.contentRect.width,h=e.contentRect.height,old=sizes.get(e.target);if(!old||Math.abs(old[0]-w)>1||Math.abs(old[1]-h)>1){sizes.set(e.target,[w,h]);changed=true;}}if(changed)queue();}):null;
   function sync(){
-    const next=[...doc.querySelectorAll(selector)].find(el=>el.getClientRects().length&&el.closest('[hidden]')===null);
+    const next=[...doc.querySelectorAll(selector)].find(el=>el.getClientRects().length&&el.closest('[hidden],[aria-hidden="true"],[inert]')===null);
     if(next===stage)return;
     if(stage){stage.style.removeProperty('--orbi-stage-fit');stage.style.removeProperty('--orbi-stage-collapse');stage.removeAttribute('data-orbi-transform-fit');stage.style.removeProperty('--orbi-stage-height');stage.style.removeProperty('--orbi-stage-room');}
     ro?.disconnect();stage=next||null;view=stage?.closest('.playing-view')||null;
-    scrollBox=view?.closest('#root')?view:view?.closest('.orbi-public-scroll')||null;
+    scrollBox=view?.closest('#root')?view:view?.closest('.orbi-public-pane')||view?.closest('.orbi-public-scroll')||null;
     fit=1;
     if(stage){[stage,view,scrollBox,stage.querySelector('.oa-body'),...stage.querySelectorAll('.oa-body > *')].filter(Boolean).forEach(el=>ro?.observe(el));queue();}
   }
@@ -57,16 +57,19 @@
     const available=Math.floor(bottom-r.top-(scrollBox?.scrollTop||0)-pad-5);
     const natural=Math.ceil(Math.max(r.height,stage.scrollHeight,stage.offsetHeight));
     if(available<=0||!natural||!r.width){stage.removeAttribute('data-orbi-measuring');return;}
-    fit=Math.max(.05,Math.min(1,Math.floor(available/natural*1000)/1000));
+    const compact=(scrollBox?.clientWidth||view.clientWidth)<700;
+    // Phone controls and text must stay at their designed size. Compact CSS
+    // fits short questions; intrinsically longer ones use the existing scrollport.
+    fit=compact?1:Math.max(.05,Math.min(1,Math.floor(available/natural*1000)/1000));
     const set=(k,v)=>{if(stage.style.getPropertyValue(k)!==v)stage.style.setProperty(k,v);};
     const apply=room=>{
-      const h=Math.floor(available/fit);
+      const h=compact?Math.max(natural,available):Math.floor(available/fit);
       set('--orbi-stage-fit',String(fit));set('--orbi-stage-height',h+'px');set('--orbi-stage-room',room+'px');
       if(!useZoom){stage.setAttribute('data-orbi-transform-fit','');set('--orbi-stage-collapse',-(1-fit)*h+'px');}
     };
     apply(Math.max(0,available-natural));
     stage.removeAttribute('data-orbi-measuring');
-    if(stage.getBoundingClientRect().height>available+2){apply(0);const shown=stage.getBoundingClientRect().height;if(shown>available+2){fit=Math.max(.05,Math.floor(fit*available/shown*1000)/1000);apply(0);}}
+    if(!compact&&stage.getBoundingClientRect().height>available+2){apply(0);const shown=stage.getBoundingClientRect().height;if(shown>available+2){fit=Math.max(.05,Math.floor(fit*available/shown*1000)/1000);apply(0);}}
 
   }
   // Only discover replacement stages on structural changes, not clock updates.
@@ -77,6 +80,8 @@
   function start(){
     mo.observe(doc.body,{childList:true,subtree:true});
     new MutationObserver(queue).observe(root,{attributes:true,attributeFilter:['data-size','data-public-view']});
+    // The public route is stored on body, not html; the demo pane is persistent.
+    new MutationObserver(()=>{sync();queue();}).observe(doc.body,{attributes:true,attributeFilter:['data-public-view']});
     sync();queue();
   }
   window.addEventListener('resize',queue,{passive:true});vv?.addEventListener('resize',queue,{passive:true});
@@ -127,14 +132,15 @@
    // first; scaling is bounded for accessibility and never affects dialogs.
    v.style.removeProperty('--setup-fit');
    const rect=target.getBoundingClientRect(),vr=v.getBoundingClientRect();
-   const available=Math.min(vr.bottom,window.visualViewport?.height??innerHeight)-rect.top-v.scrollTop-10;
+   const visualBottom=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:innerHeight;
+   const available=Math.min(vr.bottom,visualBottom)-rect.top-v.scrollTop-10;
    const intrinsic=Math.max(rect.height,target.scrollHeight);
-   if(available>0&&intrinsic>available+2){
+   if(!mobile&&available>0&&intrinsic>available+2){
       const factor=Math.max(.78,Math.floor(available/intrinsic*1000)/1000);
       v.style.setProperty('--setup-fit',String(factor));
    }
    const final=target.getBoundingClientRect();
-   v.toggleAttribute('data-setup-overflow',final.bottom>Math.min(vr.bottom,window.visualViewport?.height??innerHeight)+2);
+   v.toggleAttribute('data-setup-overflow',final.bottom>Math.min(vr.bottom,visualBottom)+2);
  }
  const mo=new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&(r.target.closest?.(sel)||[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.tip-setup')||n.querySelector?.('.tip-setup'))))))schedule()});
  const start=()=>{mo.observe(doc.body,{subtree:true,childList:true,characterData:true});schedule()};
