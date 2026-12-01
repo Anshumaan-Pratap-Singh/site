@@ -90,11 +90,16 @@ async function sync(env,uid,id){
 function cookie(req){return (req.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(COOKIE+"="))?.slice(COOKIE.length+1)||"";}
 function cookieHeader(token,max){return COOKIE+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age="+max;}
 async function revoke(req,env){const token=cookie(req);if(/^[a-f0-9]{64}$/.test(token))await stmt(env,"DELETE FROM sessions WHERE token_hash=?",await hash(token)).run();}
+// Bound maintenance work and use the existing expiry index; no schema change.
+export async function pruneExpiredSessions(env,at=now()){
+  return stmt(env,"DELETE FROM sessions WHERE token_hash IN (SELECT token_hash FROM sessions WHERE expires_at<=? ORDER BY expires_at LIMIT 256)",at).run();
+}
 async function session(req,env,user,state){
   await revoke(req,env);
   if(!state.active)return cookieHeader("",0);
   const token=hex(crypto.getRandomValues(new Uint8Array(32))),age=Math.min(TTL,user.exp-Math.floor(now()/1000));
   if(age<=0)deny(401,"Sign in again");
+  await pruneExpiredSessions(env);
   await stmt(env,"INSERT INTO sessions(token_hash,uid,expires_at) VALUES(?,?,?)",await hash(token),user.uid,now()+age*1000).run();
   return cookieHeader(token,age);
 }
@@ -145,6 +150,16 @@ export function safeCheckoutUrl(url){try{const u=new URL(url);return u.origin===
 export function paywallEnabled(env){return env.PAYWALL_MODE==="enabled"||env.PAYWALL_MODE==="enforced";}
 function paywallDisabled(env){return env.PAYWALL_MODE==="disabled";}
 export function checkoutEnabled(env){return paywallEnabled(env)&&(env.STRIPE_MODE==="test"||(env.STRIPE_MODE==="live"&&env.LIVE_CHECKOUT_ENABLED==="true"));}
+// An expired owner must never delete a replacement owner's lease.
+export async function acquireCheckoutLease(env,uid,at=now()){
+  const expires=at+60000;
+  const lock=await stmt(env,"INSERT INTO checkout_locks(uid,expires_at) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET expires_at=excluded.expires_at WHERE checkout_locks.expires_at<=?",uid,expires,at).run();
+  if(!lock.meta?.changes)deny(409,"Checkout is already being created. Try again shortly.");
+  return expires;
+}
+export async function releaseCheckoutLease(env,uid,expires){
+  return stmt(env,"DELETE FROM checkout_locks WHERE uid=? AND expires_at=?",uid,expires).run();
+}
 async function checkout(req,env,user){
   if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
   let body;try{const raw=await req.text();if(raw.length>2048)deny(400,"Invalid checkout request");body=JSON.parse(raw);}catch{deny(400,"Please confirm eligibility, terms and immediate access.");}
@@ -156,8 +171,7 @@ async function checkout(req,env,user){
   await plan(env);
   const id=await getCustomer(env,user),state=await sync(env,user.uid,id);
   if(state.existing)deny(409,"A subscription already exists. Manage it instead.");
-  const lock=await stmt(env,"INSERT INTO checkout_locks(uid,expires_at) VALUES(?,?) ON CONFLICT(uid) DO UPDATE SET expires_at=excluded.expires_at WHERE checkout_locks.expires_at<?",user.uid,now()+60000,now()).run();
-  if(!lock.meta?.changes)deny(409,"Checkout is already being created. Try again shortly.");
+  const lease=await acquireCheckoutLease(env,user.uid);
   try{
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
@@ -172,7 +186,7 @@ async function checkout(req,env,user){
       "orbi-elements-consent-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+POLICY_VERSION+":"+crypto.randomUUID()));
     if(s.status!=="open"||(hosted?!safeCheckoutUrl(s.url):!s.client_secret))deny(503,"Payment form unavailable. Refresh access and try again.");
     return json(hosted?{checkoutUrl:safeCheckoutUrl(s.url)}:{clientSecret:s.client_secret,publishableKey:key});
-  }finally{await stmt(env,"DELETE FROM checkout_locks WHERE uid=?",user.uid).run();}
+  }finally{await releaseCheckoutLease(env,user.uid,lease);}
 }
 // All billing mutations resolve the customer and subscription server-side from the verified UID.
 export function ownedPlan(subs,id,price){

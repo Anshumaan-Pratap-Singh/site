@@ -95,9 +95,11 @@ let chain = Promise.resolve();
 let cachedCode=null,cachedModule=null;
 self.onmessage = (ev) => { chain = chain.then(() => handle(ev)); };
 async function handle(ev) {
-  const { code, warm } = ev.data;
   try {
-    if (warm) { try { await runClang(["clang++", "--version"], {}, { stdout: () => {}, stderr: () => {} }); postMessage({ t: "ready" }); } catch (e) { postMessage({t:"warm-error",error:String(e.message||e)}); } return; }
+    const data=ev?.data;
+    if(!data||typeof data!=="object"||Array.isArray(data)||(data.warm!==true&&typeof data.code!=="string"))throw Error("Invalid compiler request");
+    const {code,warm}=data;
+    if (warm===true) { try { await runClang(["clang++", "--version"], {}, { stdout: () => {}, stderr: () => {} }); postMessage({ t: "ready" }); } catch (e) { postMessage({t:"warm-error",error:String(e.message||e)}); } return; }
     postMessage({ t: "compile" });
     const t0 = performance.now();
     let log = "";

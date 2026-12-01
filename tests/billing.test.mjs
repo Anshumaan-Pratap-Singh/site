@@ -155,3 +155,22 @@ test("malformed Firebase JSON values and signature encoding fail before key look
  const never=async()=>{throw Error("Unexpected key lookup")};
  for(const token of [encode(null)+"."+claims+".AA",header+"."+encode(null)+".AA",encode([])+"."+claims+".AA",header+"."+encode([])+".AA",header+"."+claims+".!",header+"."+claims+".A",header+"."+claims+"."]){await assert.rejects(verifyFirebase(token,never),e=>e.status===401,token);}
 });
+
+test("checkout lease release cannot remove a replacement lease",async()=>{
+ const {acquireCheckoutLease,releaseCheckoutLease}=await import("../worker/billing.mjs");
+ const rows=new Map();
+ const env={BILLING_DB:{prepare(sql){return {bind(...args){return {async run(){let changes=0;const [uid,expires,at]=args;if(sql.startsWith("INSERT")){if(!rows.has(uid)||rows.get(uid)<=at){rows.set(uid,expires);changes=1;}}else{assert.match(sql,/WHERE uid=\? AND expires_at=\?/);if(rows.get(uid)===expires){rows.delete(uid);changes=1;}}return {meta:{changes}};}};}};}}};
+ const first=await acquireCheckoutLease(env,"u",1000);
+ await assert.rejects(acquireCheckoutLease(env,"u",2000),e=>e.status===409);
+ const second=await acquireCheckoutLease(env,"u",first);
+ assert.notEqual(first,second);
+ await releaseCheckoutLease(env,"u",first);assert.equal(rows.get("u"),second);
+ await releaseCheckoutLease(env,"u",second);assert.equal(rows.has("u"),false);
+});
+test("session maintenance is bounded and excludes unexpired tokens",async()=>{
+ const {pruneExpiredSessions}=await import("../worker/billing.mjs");
+ let query,values;
+ const env={BILLING_DB:{prepare(q){query=q;return {bind(...args){values=args;return {run:async()=>({meta:{changes:1}})};}};}}};
+ await pruneExpiredSessions(env,12345);
+ assert.match(query,/expires_at<=\? ORDER BY expires_at LIMIT 256/);assert.deepEqual(values,[12345]);
+});

@@ -37,3 +37,28 @@ test("cloud adapter pins document references to the originating account and reje
  const b=await window.tipCloud.conn();assert.equal(b.uid,"b");await b.db.doc("draft").set({});
  assert.ok(reads.includes("users/a/docs/progress"));assert.ok(writes.includes("users/b/docs/draft"));assert.ok(!writes.includes("users/b/docs/progress"));
 });
+
+test("C++ worker survives invalid requests and processes later warm and compile requests",async()=>{
+ const vm=require("node:vm"),fs=require("node:fs");
+ const messages=[],self={};
+ const code=fs.readFileSync(require.resolve("../clang/worker.js"),"utf8").replace(/^import .*;$/m,"");
+ const sandbox={self,postMessage:m=>messages.push(m),runClang:async args=>{if(args.includes("--version"))return {};throw Error("compiler test");},performance,TextDecoder};
+ vm.runInNewContext(code,sandbox);
+ self.onmessage({data:null});self.onmessage({data:{warm:"yes"}});self.onmessage({data:{warm:true}});self.onmessage({data:{code:"int main(){}"}});
+ await vm.runInNewContext("chain",sandbox);
+ assert.equal(messages.filter(m=>m.fatal==="Invalid compiler request").length,2);
+ assert.ok(messages.some(m=>m.t==="ready"));
+ assert.ok(messages.some(m=>m.compile_error==="compiler test"));
+});
+test("Python worker ignores malformed messages and can retry failed initialisation",async()=>{
+ const vm=require("node:vm"),fs=require("node:fs"),messages=[],self={location:{href:"https://example.invalid/pyodide/runner-worker.js"}};
+ let attempts=0;
+ const sandbox={self,postMessage:m=>messages.push(m),URL,performance,importScripts(){},loadPyodide:async()=>{if(++attempts===1)throw Error("temporary failure");return {runPython(){},globals:{get:()=>()=>JSON.stringify({results:[]})}}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve("../pyodide/runner-worker.js"),"utf8"),sandbox);
+ await self.onmessage({data:null});
+ const harness="def tm_run():\n    buf = io.StringIO()";
+ await self.onmessage({data:{t:"init",harness}});assert.equal(messages.at(-1).t,"fatal");
+ await self.onmessage({data:{t:"init",harness}});assert.equal(messages.at(-1).t,"ready");
+ await self.onmessage({data:{t:"run",id:1,spec:null,code:""}});assert.equal(messages.at(-1).t,"error");
+ await self.onmessage({data:{t:"run",id:2,spec:"{}",code:""}});assert.equal(messages.at(-1).t,"done");assert.equal(messages.at(-1).id,2);
+});

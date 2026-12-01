@@ -238,6 +238,7 @@ public class MainActivity extends Activity {
             pendingData = null;
             if (res != RESULT_OK || data == null || data.getData() == null || d == null) return;
             try (OutputStream o = getContentResolver().openOutputStream(data.getData())) {
+                if (o == null) throw new java.io.IOException("No output stream");
                 o.write(d.getBytes(StandardCharsets.UTF_8));
                 toastWeb("Backup saved");
             } catch (Exception e) {
@@ -257,6 +258,11 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void saveFile(final String name, final String data) {
             runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (pendingData != null) {
+                    Toast.makeText(MainActivity.this, "Finish the current backup export first", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 pendingData = data;
                 Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
