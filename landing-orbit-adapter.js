@@ -44,19 +44,25 @@ function queue(){if(!pending){pending=true;requestAnimationFrame(update)}}
 // before the first click; a cold click waits without changing the current view.
 function waitForDemo(){
  const host=document.getElementById("demo-root");
- if(host.querySelector(".demo-game-list"))return Promise.resolve();
+ if(host.querySelector(".orb-practice-home"))return Promise.resolve();
  return new Promise((resolve,reject)=>{
-  const observer=new MutationObserver(()=>{if(host.querySelector(".demo-game-list")){clearTimeout(timer);observer.disconnect();resolve()}});
+  const observer=new MutationObserver(()=>{if(host.querySelector(".orb-practice-home")){clearTimeout(timer);observer.disconnect();resolve()}});
   const timer=setTimeout(()=>{observer.disconnect();reject(Error("Demo render did not initialise"))},5000);
   observer.observe(host,{childList:true,subtree:true});
  });
 }
+const demoHubObserver=new MutationObserver(()=>{
+ observeLibraryOrbit();
+ const hub=document.querySelector("#demo-root .orb-lesson-hub-text");
+ if(hub&&!hub.querySelector(".orb-refined-hub-icon")){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");icon.classList.add("orb-refined-hub-icon");paintSharedIcon(icon,"Market Games");hub.prepend(icon)}
+});
+demoHubObserver.observe(document.getElementById("demo-root"),{childList:true,subtree:true});
 let demoReady=waitForDemo();
 demoReady.then(()=>requestAnimationFrame(()=>{
  // Both panes already have their real viewport dimensions while inactive.
  // Force the first demo layout before the user requests the route.
  panes.demo.getBoundingClientRect();
- for(const tile of panes.demo.querySelectorAll(".demo-game-tile"))tile.getBoundingClientRect();
+ for(const tile of panes.demo.querySelectorAll(".orb-lesson-topic"))tile.getBoundingClientRect();
 })).catch(()=>{});
 function setLinks(){
  const base=current==="landing"?new URL(location.href):new URL(landingURL.href);base.hash="";
@@ -76,7 +82,7 @@ async function navigate(url,push=true,selected=null){
  const token=++serial;switching=true;
  const destination=selected||(type==="demo"?demoLink:[...sectionNames].find(([,hash])=>hash===url.hash)?.[0]||links[0]);
  try{
-  if(type==="demo"&&!document.querySelector("#demo-root .demo-game-list"))await demoReady;
+  if(type==="demo"&&!document.querySelector("#demo-root .orb-practice-home"))await demoReady;
   if(token!==serial)return;
   const previous=current;
   // Same state switch as a dashboard tab: one live shell, no HTML import,
@@ -87,6 +93,7 @@ async function navigate(url,push=true,selected=null){
   newPane.setAttribute("aria-hidden","false");newPane.inert=false;
   if(demoLabel)demoLabel.hidden=type!=="demo";
   current=type;document.body.dataset.publicView=type;
+  if(type==="demo"){observeLibraryOrbit();queueLibraryOrbit()}
   document.title=type==="demo"?"Free Market Games | OrbiTrading":"Trading & Quant Interview Preparation | OrbiTrading";
   if(push)history.pushState(null,"",url.href);
   const signin=document.querySelector(".site-header .button.compact");
@@ -97,7 +104,7 @@ async function navigate(url,push=true,selected=null){
   // Exactly the dashboard's whole-view entrance, applied before first paint.
   if(!reduced()&&newPane.animate)newPane.__publicEntrance=newPane.animate([{opacity:.35},{opacity:1}],{duration:200,easing:"cubic-bezier(.3,.7,.3,1)",fill:"backwards"});
   switching=false;queue();
-  if(previous==="demo"&&!document.querySelector("#demo-root .demo-game-list")){
+  if(previous==="demo"&&!document.querySelector("#demo-root .orb-practice-home")){
    // Dispose a running game when leaving, while retaining the persistent root.
    window.OrbiDemo.reset();
    demoReady=waitForDemo();demoReady.catch(()=>{});

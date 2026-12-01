@@ -25,7 +25,7 @@ module.exports=function(root,out){
  if(!finalDemo.includes("<!-- PUBLIC_SITE_FOOTER -->"))throw Error("Demo footer placeholder missing");
  const header=landingHeader.replace('<div class="header-actions">','<span class="demo-label" data-public-view-part="demo" hidden>Free demo · Easy</span><div class="header-actions">');
  const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
- links.push("/public-site.css","/demo-games.css","/landing-orbit.css");
+ links.push("/public-site.css","/demo-games.css","/landing-orbit.css","/demo-shared.css");
  const sheetMarkup=links.map(href=>'<link rel="stylesheet" href="'+href+'">').join("");
  const scripts='<script defer src="/public-site.js"></script><script defer src="/demo/dice3d.js"></script><script defer src="/demo/games.js"></script><script defer src="/landing-orbit.js"></script><script defer src="/game-fit.js"></script>';
  function workspace(page,active){
@@ -68,10 +68,30 @@ module.exports=function(root,out){
   return list.join(",")+"{"+body+"}";
  }).join("\n")}
  write("public-site.css",scopeLanding(read("public-site.css")));
+ // Mirror only catalogue and settings selectors that are tied to the premium
+ // root. All declarations come from the same current CSS, in cascade order.
+ function demoRules(src){return rules(src).map(([head,body])=>{
+  if(/^@(media|supports|container)\b/.test(head)){const nested=demoRules(body);return nested?head+"{"+nested+"}":""}
+  if(head.startsWith("@"))return "";
+  const list=selectors(head).filter(s=>/(?:#root\s+)?\.app\b/.test(s)&&/\.orb-(?:lesson|practice|topic|ring)|\.tip-setup|\.tcard/.test(s)).map(s=>s.replace(/(?:#root\s+)?\.app\b/g,"#demo-root.orbi-demo-workspace"));
+  return list.length?list.join(",")+"{"+body+"}":"";
+ }).filter(Boolean).join("\n")}
+ write("demo-shared.css",["app.css","ui.css","tip.css","orbital-v21.css","game-fit.css"].map(p=>demoRules(read(p))).join("\n")+`
+ #demo-root.orbi-demo-workspace>.view:not(.playing-view){display:flex;flex-direction:column;align-items:stretch;box-sizing:border-box;gap:12px}
+ #demo-root.orbi-demo-workspace>.orb-practice-home{min-height:clamp(420px,calc(100dvh - 215px),660px)}
+ #demo-root.orbi-demo-workspace>.orb-practice-home .orb-lesson-orbit{flex:1}
+ #demo-root.orbi-demo-workspace>.tip-setup{height:auto!important;min-height:0!important;overflow:visible!important}
+ #demo-root.orbi-demo-workspace>.tip-setup .tip-seg button:disabled{opacity:.45;cursor:not-allowed}
+ @media(max-width:999px){#demo-root.orbi-demo-workspace>.orb-practice-home{min-height:0}}
+ `);
+
  const shared=extract(read("orbital-v21.css"));
  if(!shared.includes("--orb-glyph-selected")||!shared.includes("--nav-x")||!shared.includes("--orb-arc-height"))throw Error("Dashboard navigator CSS changed; review public adapter");
  write("landing-orbit.css",shared+"\n"+read("landing-orbit-adapter.css"));
  const js=read("orbital-v21.js"),a=js.indexOf("const navArt="),b=js.indexOf(" function iconCurrent",a),c=js.indexOf("const navMotionStates="),d=js.indexOf("function hookOrbitalMotion(",c);
  if([a,b,c,d].some(i=>i<0)||b<=a||d<=c)throw Error("Dashboard navigator JS changed; review public adapter");
- write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+js.slice(c,d)+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
+ const libStart=js.indexOf("let orbitObserved=null"),libEnd=js.indexOf("/* Keep the original eight tabs",libStart);
+ if(libStart<0||libEnd<0)throw Error("Shared library connector markers changed");
+ const library=js.slice(libStart,libEnd).replace(".app>.view .orb-lesson-orbit","#demo-root>.view .orb-lesson-orbit");
+ write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+js.slice(c,d)+"\n"+library+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
 };
