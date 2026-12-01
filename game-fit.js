@@ -13,10 +13,10 @@
   const coarse=matchMedia('(pointer: coarse)');
   const fine=matchMedia('(pointer: fine) and (hover: hover)');
   const listeners=new Set();
-  let hardwareSeen=false,needsPad;
+  let hardwareSeen=false,touchRequested=false,needsPad;
   const touchCapable=()=>navigator.maxTouchPoints>0||coarse.matches;
   const updateInput=()=>{
-    const next=touchCapable()&&!fine.matches&&!hardwareSeen;
+    const next=touchCapable()&&(touchRequested||!fine.matches&&!hardwareSeen);
     root.toggleAttribute('data-orbi-hardware-keyboard',!next);
     if(next!==needsPad){needsPad=next;listeners.forEach(fn=>fn(next));queue();}
   };
@@ -28,13 +28,16 @@
     subscribe(fn){listeners.add(fn);fn(needsPad??touchCapable());return()=>listeners.delete(fn);}
   };
   function hardware(e){
-    if(!e.isTrusted||e.isComposing||e.key==='Unidentified'||e.key==='Process'||e.key==='Dead')return;
+    if(!e.isTrusted||e.isComposing||typeof e.key!=='string'||e.key==='Unidentified'||e.key==='Process'||e.key==='Dead')return;
     if(e.key.length!==1&&!['Enter','Backspace','Delete','Escape','Tab','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
     if(e.target instanceof Element && e.target.closest('.mt-pad'))return;
     if(touchCapable()&&e.target instanceof HTMLInputElement&&e.target.inputMode!=='none'&&e.key!=='Escape'&&e.key!=='Tab')return;
-    if(!hardwareSeen){hardwareSeen=true;updateInput();}
+    if(!hardwareSeen||touchRequested){hardwareSeen=true;touchRequested=false;updateInput();}
   }
   window.addEventListener('keydown',hardware,true);
+  // A deliberate touch on a Mental Math answer restores the on-screen pad
+  // after a physical keyboard is disconnected. Typing hides it again.
+  doc.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'&&e.target instanceof Element&&e.target.closest('.playing-view .mt-ans')){touchRequested=true;hardwareSeen=false;updateInput();}},true);
   coarse.addEventListener?.('change',updateInput);
   fine.addEventListener?.('change',updateInput);
   updateInput();

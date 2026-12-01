@@ -48,6 +48,18 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  assert.equal(await hard.inputValue(),"33");
  await touchPage.keyboard.press("Delete");
  assert.equal(await hard.inputValue(),"");
+ // A keyed question replacement must not drop the native input's focus.
+ assert.ok(await hard.evaluate(el=>document.activeElement===el),"Next question lost keyboard focus");
+ // Switch back to touch without a reload or reconnecting the keyboard.
+ await touchPage.locator(".mt-ans").tap();
+ await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"visible"});
+ await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"3",exact:true}).tap();
+ assert.equal(await hard.inputValue(),"3","Touch keypad failed after hardware mode");
+ await touchPage.locator(".mt-stage .mt-pad").getByRole("button",{name:"⏎",exact:true}).tap();
+ assert.equal(await hard.inputValue(),"","Touch Enter failed");
+ await touchPage.keyboard.press("3");
+ await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
+ assert.equal(await hard.inputValue(),"3","Hardware input failed after touch mode");
 
 
  // Real phone regression: full-height trading screen, native system bars,
@@ -148,7 +160,11 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    if(type==="trainers"&&id!=="mmt"){
      const numeric=p.locator(".playing-view .oa-num input:visible:enabled").first();
      if(await numeric.count()){
+       await p.locator(".playing-view .hud-l button").first().focus();
+       await p.keyboard.press("3");
+       assert.equal(await numeric.inputValue(),"3",id+" did not recover numeric input after focus moved");
        await numeric.focus();
+       await p.keyboard.press("Backspace");
        await p.keyboard.type("333");
        assert.equal(await numeric.inputValue(),"333",id+" numeric keyboard input");
        await p.keyboard.press("Backspace");
