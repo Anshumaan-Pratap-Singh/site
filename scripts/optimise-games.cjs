@@ -222,6 +222,10 @@ module.exports=function optimiseGames(s){
  const hold=s.indexOf('id: "holdfire"'),ha=s.lastIndexOf("(function() {",hold),za=s.indexOf("  const z =",ha),zb=s.indexOf("  function Game(",za);
  if(ha<0||za<ha||zb<za||zb>hold)throw Error("Hold Fire statistics marker");
  s=s.slice(0,za)+"  const z = p => {\n    // Acklam inverse-normal approximation; log-linear hit/false-alarm rates\n    // are already strictly between 0 and 1, including perfect performance.\n    p=Math.min(1-1e-12,Math.max(1e-12,p));\n    const a=[-39.69683028665376,220.9460984245205,-275.9285104469687,138.357751867269,-30.66479806614716,2.506628277459239];\n    const b=[-54.47609879822406,161.5858368580409,-155.6989798598866,66.80131188771972,-13.28068155288572];\n    const c=[-.007784894002430293,-.3223964580411365,-2.400758277161838,-2.549732539343734,4.374664141464968,2.938163982698783];\n    const d=[.007784695709041462,.3224671290700398,2.445134137142996,3.754408661907416];\n    const poly=(v,x)=>v.reduce((r,k)=>r*x+k,0);\n    if(p<.02425||p>1-.02425){const q=Math.sqrt(-2*Math.log(p<.5?p:1-p)),v=poly(c,q)/poly([...d,1],q);return p<.5?v:-v;}\n    const q=p-.5,r=q*q;return q*poly(a,r)/poly([...b,1],r);\n  };\n"+s.slice(zb);
+ // Leverage answers display a trailing multiplication sign, e.g. 12.5×.
+ const futureAt=s.indexOf('id: "futures"',s.indexOf("var TIP_DRILL =")),futureStart=s.lastIndexOf("(function() {",futureAt),futureEnd=s.indexOf("})();",futureAt)+5;
+ if(futureAt<0||futureStart<0||futureEnd<5)throw Error("Futures drill markers");
+ s=s.slice(0,futureStart)+change(s.slice(futureStart,futureEnd),"const x = num(String(raw).replace(/[$%,]/g, \"\"));","const text=String(raw).replace(/[$%,]/g,\"\");const x=num(k===\"leverage\"?text.replace(/[×x]\\s*$/i,\"\"):text);")+s.slice(futureEnd);
  // The public demo extracts Tex but does not include the fitter.
  // Reuse unchanged formula output there as well via the same memo component.
  return s;

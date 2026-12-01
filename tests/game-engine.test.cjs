@@ -69,3 +69,13 @@ test("shared drill answer clock starts after memory preview; submission is singl
  now+=8000;timers[0].fn();draw();assert.equal(rendered.props.clock,5);const input=find(rendered,"NumIn");assert.ok(input);
  now+=1000;input.props.onSubmit("7");input.props.onSubmit("7");assert.equal(state.find(x=>Array.isArray(x)&&x[0]?.text==="Remember").length,1);
 });
+
+
+test("Futures leverage answers accept the displayed multiplication suffix",()=>{
+ const region=out.slice(out.indexOf("var TIP_DRILL ="),out.indexOf("var TIP_READY =")),at=region.indexOf('id: "futures"'),block=region.slice(region.lastIndexOf("(function() {",at),region.indexOf("})();",at)+5);
+ let d;const TH=()=>null,course=(a,s)=>({...a,spec:s}),num=Number;
+ new Function("TIP","TIP_DRILL","TIP_MM","TIP_TRAINERS","Rt",block)({TH,R:{}},{course,PART:{},num},{},{register:x=>d=x},TH);
+ const rng=()=>.5;rng.int=(a,b)=>a;rng.pick=a=>a.includes("leverage")?"leverage":a[0];
+ const q=d.spec.gen(rng,{topics:"trading"},0,[]);
+ assert.equal(q.kind,"leverage");assert.equal(q.check(q.answer),true);assert.equal(q.check(q.answer.replace("×","x")),true);assert.equal(q.check(q.answer.replace("×","")),true);assert.equal(q.check("1×"),false);
+});

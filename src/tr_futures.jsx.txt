@@ -70,7 +70,7 @@
     const g = Q[k](r);
     const base = { kind: k, text: g.q, prompt: <div className="tip-prob">{TH(Rt, { text: g.q, as: "p", className: "tip-prob-q" })}</div>, answer: g.a, explain: TH(Rt, { text: g.x, as: "span" }) };
     if (g.choices) return { ...base, input: "choice", choices: g.choices.map(c => ({ value: c, label: c })), check: v => v === g.v };
-    return { ...base, input: "num", placeholder: "Number", check: raw => { const x = num(String(raw).replace(/[$%,]/g, "")); return isFinite(x) && Math.abs(x - g.v) <= g.tol; } };
+    return { ...base, input: "num", placeholder: "Number", check: raw => { const text=String(raw).replace(/[$%,]/g,"");const x=num(k==="leverage"?text.replace(/[×x]\s*$/i,""):text); return isFinite(x) && Math.abs(x - g.v) <= g.tol; } };
   }
 
   /* ---------- live case: the shared market-making interview engine ---------- */
