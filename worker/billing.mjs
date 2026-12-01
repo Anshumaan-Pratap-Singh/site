@@ -341,8 +341,10 @@ async function api(req,env,p){
     const issues=billingConfigIssues(env);
     console.warn("Billing configuration checks failed",issues.join("; "));
     if(p==="/api/billing/session"&&req.method==="POST"){
-      originCheck(req);await identity(req);
-      deny(503,"Subscription billing is not configured: "+issues.join("; "));
+      originCheck(req);const user=await identity(req);
+      // Preserve only an already-issued, unexpired session; never extend it without Stripe verification.
+      if(env.BILLING_DB&&await entitled(req,env,user.uid))return json({active:true,status:"verification_pending",paymentFormReady:false,launchPending:true,verificationPending:true});
+      deny(503,"Subscription billing is temporarily unavailable. Please retry.");
     }
     deny(503,"Subscription billing is not configured");
   }
@@ -399,7 +401,7 @@ export default {async fetch(req,env){
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
-    if(!paywallDisabled(env)&&(!config(env)||!await entitled(req,env)))deny(403,"Subscription required");
+    if(!paywallDisabled(env)&&(!env.BILLING_DB||!await entitled(req,env)))deny(403,"Subscription required");
     return uncached(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("OrbiTrading gateway failure",e?.name||"Error");return json({error:"Service temporarily unavailable"},503);}
 }};
