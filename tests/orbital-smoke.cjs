@@ -167,8 +167,17 @@ const { chromium } = require('playwright');
         await page.locator('.orb-practice-home[data-orb-library="'+key+'"]').waitFor();
         await checkLinks(count);
         await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
-        await page.locator('[data-practice-group="'+group+'"]').click();
-        await page.waitForFunction(({key,group})=>window.OrbiRoute.hash==='#'+key+'-group'+group&&!!document.querySelector('.orb-practice-library[data-orb-library="'+key+'"]'),{key,group});
+        const category=page.locator('.orb-practice-home[data-orb-library="'+key+'"] [data-practice-group="'+group+'"]');
+        await category.waitFor();
+        console.log('Opening practice category',key,group,await page.evaluate(()=>window.OrbiRoute.hash));
+        await category.click();
+        try{
+          await page.waitForFunction(({key,group})=>window.OrbiRoute.hash==='#'+key+'-group'+group&&!!document.querySelector('.orb-practice-library[data-orb-library="'+key+'"]'),{key,group},{timeout:8000});
+        }catch(e){
+          console.error('Category navigation diagnostic',JSON.stringify(await page.evaluate(()=>({hash:window.OrbiRoute.hash,url:location.href,active:document.querySelector('.top .tabs .tab.on')?.textContent,view:document.querySelector('.app>.view')?.className,body:document.querySelector('.app>.view')?.textContent.slice(0,600),errors:document.querySelector('.err-screen')?.textContent,groups:[...document.querySelectorAll('[data-practice-group]')].map(x=>x.dataset.practiceGroup)}))));
+          await page.screenshot({path:'smoke-'+width+'-'+key+'-category-failure.png'});
+          throw e;
+        }
         await checkCardArt('.orb-practice-library[data-orb-library="'+key+'"] .orb-lesson-row',key==='trainers'?4:3);
         await page.locator('[data-practice-id="'+id+'"]').waitFor();
         await page.waitForTimeout(300);

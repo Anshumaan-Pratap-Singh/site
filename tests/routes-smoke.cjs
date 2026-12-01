@@ -55,6 +55,15 @@ const assert=require("node:assert/strict");
        assert.ok(bottom.remaining<=2 && bottom.gap!==null && bottom.gap>=5,label+" bottom card hidden "+JSON.stringify(bottom));
      }
    }
+   // Explicit first-click regression on both practice categories.
+   for(const [label,key,group,id] of [["Trainers","trainers","mental","mmt"],["Market Games","games","make","trading"]]){
+     await nav(label).click();
+     const home=p.locator('.orb-practice-home[data-orb-library="'+key+'"]');
+     await home.waitFor();
+     await home.locator('[data-practice-group="'+group+'"]').click();
+     await p.locator('.orb-practice-library[data-orb-library="'+key+'"] [data-practice-id="'+id+'"]').waitFor({timeout:8000});
+     assert.equal(await p.evaluate(()=>window.OrbiRoute.hash),"#"+key+"-group"+group);
+   }
    await nav("Firms").click();
    await p.locator(".firm-home-topics").waitFor();
    assert.equal(await p.locator(".firm-home-topics .orb-lesson-topic").count(),5);

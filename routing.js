@@ -47,7 +47,7 @@
      if(native){location.hash=value;return;}
      const r=parse(value);if(!r||key(r)===key(current()))return;
      const old=location.href;history.pushState(null,"",address(r));const next=location.href;
-     previousURL=next;previousKey=key(r);title(r);setTimeout(()=>notify(old,next),0);
+     previousURL=next;previousKey=key(r);title(r);notify(old,next);
    }
  });
 })();
