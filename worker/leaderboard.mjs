@@ -14,6 +14,9 @@ export async function leaderboard(req,env,user,action){
   return respond({day,rows:results,mine:mine||null});
  }
  if(action==="start"){
+  let consent;try{consent=await req.json()}catch{return respond({error:"Consent required"},400)}
+  if(consent?.consent!==true)return respond({error:"Consent required"},400);
+  await q("DELETE FROM ranked_attempts WHERE day<?",day-90).run();
   const existing=await q("SELECT started_at FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();if(existing)return respond({error:"Today's ranked attempt has already started. The next challenge opens at midnight UTC."},409);
   const qs=questions(),alias="Trader-"+crypto.randomUUID().slice(0,8);
   const r=await q("INSERT OR IGNORE INTO ranked_attempts(uid,day,alias,started_at,questions) VALUES(?,?,?,?,?)",user.uid,day,alias,now,JSON.stringify(qs)).run();
@@ -29,7 +32,7 @@ export async function leaderboard(req,env,user,action){
   if(!row||row.deleted||row.submitted_at!=null)return respond({error:"No open attempt"},409);
   const elapsed=now-row.started_at;if(elapsed<0||elapsed>LIMIT+5000)return respond({error:"Time expired"},409);
   const result=grade(JSON.parse(row.questions),input.answers);if(!result)return respond({error:"Invalid answers"},400);
-  const r=await q("UPDATE ranked_attempts SET score=?,correct=?,wrong=?,elapsed_ms=?,submitted_at=?,questions='[]' WHERE uid=? AND day=? AND submitted_at IS NULL",result.score,result.correct,result.wrong,elapsed,now,user.uid,input.day).run();
+  const r=await q("UPDATE ranked_attempts SET score=?,correct=?,wrong=?,elapsed_ms=?,submitted_at=?,questions='[]' WHERE uid=? AND day=? AND submitted_at IS NULL AND deleted=0",result.score,result.correct,result.wrong,elapsed,now,user.uid,input.day).run();
   if(!r.meta.changes)return respond({error:"Already submitted"},409);return respond({...result,elapsedMs:elapsed});
  }
  return respond({error:"Unknown action"},404);

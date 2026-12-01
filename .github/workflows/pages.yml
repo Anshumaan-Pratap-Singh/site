@@ -14,6 +14,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Validate and stage website
         run: |
           node --check orbital-v21.js
@@ -66,3 +69,10 @@ jobs:
           name: orbital-browser-screenshots
           path: smoke-*.png
           if-no-files-found: ignore
+
+  release-ready:
+    needs: [web-build, browser-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm the validated release candidate
+        run: echo "All build and browser checks passed for $GITHUB_SHA"
