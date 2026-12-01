@@ -50,7 +50,7 @@ jobs:
           node scripts/build-pages.cjs _site
           python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
           failed=0
-          for suite in public-site paywall account-menu routes orbital coding-runner firm-animation game-trainer; do
+          for suite in lazy-sections public-site paywall account-menu routes orbital coding-runner firm-animation game-trainer; do
             echo "::group::${suite} smoke tests"
             node "tests/${suite}-smoke.cjs" || failed=1
             echo "::endgroup::"

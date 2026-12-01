@@ -3147,3 +3147,10 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 @supports(content-visibility:auto){.orb-lesson-row,.orb-qrow,.rd-card{content-visibility:auto;contain-intrinsic-size:auto 180px}}
 
 .orbi-rankings{gap:10px}.orbi-rankings p{margin:0}.orbi-rank-table{max-height:240px;overflow:auto}.orbi-rank-table table{width:100%;border-collapse:collapse;font-size:13px}.orbi-rank-table td,.orbi-rank-table th{text-align:left;padding:6px;border-bottom:1px solid var(--line)}.orbi-rank-questions{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;max-height:330px;overflow:auto}.orbi-rank-questions label{display:flex;align-items:center;gap:5px}.orbi-rank-questions input{width:65px;min-width:0}
+
+/* Offscreen artwork is not mounted until near the viewport. Keep the original
+   artwork's box geometry and avoid offscreen paint/layout of long libraries. */
+.orbi-lazy-art{display:flex;align-items:center;justify-content:center;width:100%;height:100%;min-width:0}
+.orbi-lazy-art>.tart-svg{width:100%;height:100%;display:block}
+@supports(content-visibility:auto){.orb-lesson-list>.orb-lesson-row{content-visibility:auto;contain-intrinsic-block-size:auto 210px}.orb-lesson-list>.orb-lesson-row:focus-within{content-visibility:visible}.orb-q-list>.orb-qrow{content-visibility:auto;contain-intrinsic-block-size:auto 80px}}
+@media(max-width:700px){@supports(content-visibility:auto){.orb-lesson-list>.orb-lesson-row{contain-intrinsic-block-size:auto 300px}}}

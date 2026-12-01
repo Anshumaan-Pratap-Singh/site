@@ -9,9 +9,9 @@ fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(out,{recursive:true});
 const html=read("index.html");
 const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
 const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
-for(const file of new Set([...scripts,...styles,"manifest.webmanifest","routing.js","paywall.js"])){
+for(const file of new Set([...scripts,...styles,"dice3d.js","manifest.webmanifest","routing.js","paywall.js"])){
  if(file.endsWith(".js")&&file!=="routing.js"&&file!=="paywall.js"){
-   let s=read(file);if(file==="app-orbital-v21.js")s=require("./improve-practice.cjs")(require("./optimise-coding.cjs")(require("./optimise-games.cjs")(s)));if(file==="dice3d.js")s=require("./optimise-dice.cjs")(s);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
+   let s=read(file);if(file==="app-orbital-v21.js")s=require("./split-sections.cjs")(require("./improve-practice.cjs")(require("./optimise-coding.cjs")(require("./optimise-games.cjs")(s))),write);if(file==="dice3d.js")s=require("./optimise-dice.cjs")(s);const re=/\b(?:(?:window|document)\.)?location\.hash\b/g,n=(s.match(re)||[]).length;
    if(file==="app-orbital-v21.js"&&n<2)throw Error("App routing changed; review adapter");
    write(file,s.replace(re,"window.OrbiRoute.hash"));execFileSync(process.execPath,["--check",path.join(out,file)]);
    if(n)console.log(file+": adapted "+n+" route references");
@@ -55,7 +55,7 @@ write(".nojekyll","");
 const all=[];
 function walk(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,f.name);if(f.isDirectory())walk(p);else if(!f.name.startsWith("."))all.push(path.relative(out,p).split(path.sep).join("/"));}}
 walk(out);
-const big=all.filter(p=>/^(clang|pyodide)\//.test(p)).sort(),core=["./",...all.filter(p=>!big.includes(p)).sort()];
+const big=all.filter(p=>/^(clang|pyodide|sections)\//.test(p)||p==="dice3d.js").sort(),core=["./",...all.filter(p=>!big.includes(p)).sort()];
 const crypto=require("node:crypto"),digest=files=>{const h=crypto.createHash("sha256");for(const f of files){h.update(f);h.update(fs.readFileSync(path.join(out,f)))}return h.digest("hex").slice(0,12)};
 let sw=read("src/sw.template.js.txt").replace("__CORE__",JSON.stringify(core)).replace("__BIG__",JSON.stringify(big)).replace("__CORE_V__",digest(core.slice(1))).replace("__BIG_V__",digest(big));
 sw=sw.replace(/    const old = await caches.match\(u\);\n    if \(old && name === CORE_CACHE\) \{ await cache.put\(u, old\); continue; \}\n/,"")

@@ -2,7 +2,7 @@
 (function(){
  "use strict";
  const C=()=>window.tipCloud,root=document.getElementById("root");
- const files=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
+ const files=["app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,expressElement=null,confirming=false,checkoutThemeObserver=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  async function call(action,body){
