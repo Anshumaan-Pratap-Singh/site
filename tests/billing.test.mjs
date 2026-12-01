@@ -132,3 +132,16 @@ test("payment UI and authentication scripts are not cached by the browser or APK
  });
 
 test("all twelve court figures remain public; premium bundles stay gated",async()=>{for(const v of "JQK")for(const s of "SHDC"){const p="/cards/court/"+v+s+".svg";assert.equal((await worker.fetch(request(p),env)).status,200,p)}assert.equal((await worker.fetch(request("/app-orbital-v21.js"),env)).status,403);});
+
+test("explicit enabled mode preserves subscription gating",async()=>{
+  assert.equal(checkoutEnabled({...env,PAYWALL_MODE:"enabled"}),true);
+  assert.equal((await worker.fetch(request("/app-orbital-v21.js"),{...env,PAYWALL_MODE:"enabled"})).status,403);
+});
+test("disabled mode opens assets, stops new checkout and retains identity checks",async()=>{
+  const free={...env,PAYWALL_MODE:"disabled",STRIPE_SECRET_KEY:undefined,BILLING_DB:undefined};
+  assert.equal(checkoutEnabled(free),false);
+  for(const p of ["/app-orbital-v21.js","/data/coding.json","/healthz"])assert.equal((await worker.fetch(request(p),free)).status,200,p);
+  assert.equal((await worker.fetch(request("/api/billing/checkout",{method:"POST",headers:{origin:"https://example.com"}}),free)).status,503);
+  assert.equal((await worker.fetch(request("/api/billing/session",{method:"POST",headers:{origin:"https://example.com"}}),free)).status,401);
+  assert.equal((await worker.fetch(request("/api/billing/session",{method:"POST",headers:{origin:"https://evil.example"}}),free)).status,403);
+});
