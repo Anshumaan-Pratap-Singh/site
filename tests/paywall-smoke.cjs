@@ -18,6 +18,9 @@ const fs=require("node:fs");
  for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
    await page.setViewportSize({width,height});await page.goto(origin+"/");
    await page.getByRole("button",{name:"Subscribe now",exact:true}).waitFor();
+   await page.waitForFunction(()=>{const logo=document.querySelector(".pw-logo img");return logo?.complete&&logo.naturalWidth>0&&new URL(logo.src).pathname==="/icons/icon-wordmark.svg"});
+   assert.equal(await page.locator(".pw-art-svg image").getAttribute("href"),"icons/icon-wordmark.svg");
+   assert.equal(await page.locator(".pw-logo svg").count(),0,"Subscription brand must use the canonical logo");
    assert.equal(await page.getByRole("button",{name:/wallet|manage subscription|manage existing subscription/i}).count(),0);
    const bounds=await page.evaluate(()=>{const s=document.querySelector(".pw-screen"),c=document.querySelector(".pw-card"),a=document.querySelector(".pw-art"),r=c.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,scroll:s.scrollWidth,client:s.clientWidth,art:a.querySelector("svg")!==null,hidden:document.querySelector("[data-billing-message]").hidden};});
    assert.ok(bounds.left>=0&&bounds.right<=width+1,JSON.stringify(bounds));assert.ok(bounds.scroll<=bounds.client+1);assert.ok(bounds.art&&bounds.hidden);

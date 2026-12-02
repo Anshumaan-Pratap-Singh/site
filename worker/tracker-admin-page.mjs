@@ -5,7 +5,7 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
 <link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
 <script defer src="/tracker-admin/view.js"></script></head><body><main>
-<header><a class="brand" href="/dashboard/"><img src="/icons/icon-192.png" alt="">OrbiTrading</a>
+<header><a class="brand" href="/dashboard/"><img src="/icons/icon-wordmark.svg" alt="">OrbiTrading</a>
 <label>Theme <select id="theme"><option value="system">System</option><option>Light</option><option>Dark</option></select></label></header>
 <h1>Recruitment tracker</h1>
 <p id="status" role="status">Checking administrator access…</p>
@@ -36,7 +36,7 @@ main{max-width:1140px;margin:auto;padding:24px clamp(14px,4vw,40px) 48px}
 header,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
 header{justify-content:space-between}
 .brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--text);text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:9px}
+.brand img{width:var(--orbi-mark-width,52px);height:var(--orbi-mark-height,52px);object-fit:contain}
 h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.035em;margin:18px 0 5px}
 h2{font-size:18px;margin:0 0 6px}p{margin:8px 0 14px;color:var(--text-2)}
 .panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px;margin-block:10px}

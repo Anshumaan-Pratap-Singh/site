@@ -7,8 +7,8 @@
 .pw-card{position:relative;min-width:0;width:100%;max-width:580px;margin:auto;padding:clamp(26px,3.4vw,46px);border:1px solid var(--orbi-dark-line);border-radius:30px;background:linear-gradient(145deg,#202e43ec,#142034f5 55%,#172439f5);box-shadow:0 24px 80px #050d1b66,0 0 48px #7ca6e517,inset 0 1px 0 #c9dfff24;overflow:visible}
 .pw-card::before{content:"";position:absolute;pointer-events:none;top:-1px;left:12%;right:12%;height:1px;background:linear-gradient(90deg,transparent,#cce0ff8c,transparent)}
 .pw-brand{display:flex;align-items:center;gap:10px;margin:0 0 clamp(20px,2.6vh,30px);font-size:clamp(16px,1.7vw,21px);font-weight:650;letter-spacing:-.035em;color:var(--pw-ink)}
-.pw-logo{display:block;width:34px;height:34px;flex:none;color:var(--pw-accent)}
-.pw-logo svg{width:100%;height:100%}
+.pw-logo{display:block;width:var(--orbi-mark-width,52px);height:var(--orbi-mark-height,52px);flex:none}
+.pw-logo img{display:block;width:100%;height:100%;object-fit:contain}
 .pw-card .pw-title{font-size:clamp(28px,3vw,42px);font-weight:700;letter-spacing:-.055em;line-height:1.13;margin:0 0 12px;text-align:left;color:var(--pw-ink);overflow-wrap:normal}
 .pw-title span{color:var(--pw-accent)}
 .pw-card .pw-sub{font-size:clamp(14px,1.2vw,17px);color:var(--pw-muted);margin:0 0 20px;line-height:1.6}
