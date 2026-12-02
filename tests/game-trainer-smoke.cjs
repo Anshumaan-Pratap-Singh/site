@@ -75,10 +75,12 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
   return {top:r(".playing-view>.hud").top,bottom:r(".tc-main~.g2-foot>.start").bottom,
    book:r(".tc-book").height,card:r(".tc-step .dk-card").height,button:r(".tc-book .mm-px").height,
    unused:r(".tc-main").bottom-r(".tc-mobile-tape").bottom,
+   shellBottom:r(".app").bottom,viewBottom:r(".playing-view").bottom,stageBottom:r(".playing-view>.oa-stage").bottom,
    scroll:el(".tc-main").scrollHeight-el(".tc-main").clientHeight,viewport:innerHeight};
  });
  console.log("Native tall trading ticket",JSON.stringify(ticket));
- assert.ok(ticket.top>=36&&ticket.bottom<=ticket.viewport-24,"Native system bars overlap trading controls");
+ assert.ok(ticket.top>=36&&ticket.bottom<=ticket.viewport-24,"Native system bars overlap trading controls: "+JSON.stringify(ticket));
+ assert.ok(ticket.viewBottom<=ticket.viewport-24&&ticket.bottom<=ticket.stageBottom+1,"Native trading scrollport must contain its primary control: "+JSON.stringify(ticket));
  assert.ok(ticket.card>=64&&ticket.button>=48,"Tall trading screen should enlarge cards and trade controls");
  assert.ok(ticket.scroll>3||ticket.unused<=24,"Trading order book leaves unused viewport");
  await touchPage.screenshot({path:"smoke-native-tall-trading.png"});

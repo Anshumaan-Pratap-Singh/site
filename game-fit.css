@@ -615,7 +615,9 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  }
  .playing-view>.oa-stage.g2>.oa-body>.g2-col:has(>.tc-main){
   display:grid;grid-template-rows:auto minmax(0,1fr) auto;
-  flex:1 1 0!important;min-height:0;height:100%;gap:5px!important;
+  /* A definite flex allocation, not a percentage height resolved against a
+     padded flex parent (which can overflow in WebKit). */
+  flex:1 1 0!important;min-height:0!important;height:0!important;max-height:100%;box-sizing:border-box;gap:5px!important;
  }
  .playing-view>.oa-stage.g2 .tc-main{
   min-height:0;overflow-y:auto;overscroll-behavior:contain;
@@ -779,10 +781,22 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(-125%,0,0)!important}
 }
 @media(max-width:999px){
- #root .app{transition:padding-bottom 250ms cubic-bezier(.3,.7,.3,1)}
+ /* Keep the rail's transform/opacity animated, but apply safe-area and
+    scrollport geometry immediately, including live native inset changes. */
+ #root .app{transition:none!important}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head)){
   padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
  }
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,calc(100% + 28px),0)!important}
 }
 @media(prefers-reduced-motion:reduce){#root .app,#root .app>.stats-top{transition:none!important}}
+
+/* Native insets are layout constraints, never animated. Bound the entire
+   practice shell to the visual viewport before sizing its inner grid. */
+@media(max-width:999px){
+ html[data-orbi-native-practice] #root .app:has(>.view.playing-view){
+  height:100dvh!important;max-height:100dvh!important;box-sizing:border-box!important;
+  padding-top:calc(max(var(--sat,0px),env(safe-area-inset-top,0px),var(--orbi-native-top,0px)) + 8px)!important;
+  padding-bottom:calc(max(var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
+ }
+}

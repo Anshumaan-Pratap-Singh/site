@@ -173,7 +173,8 @@ body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) [data-publi
  }
 }
 @media(max-width:999px){
- .orbi-public .orbi-public-scroll{transition:bottom 250ms cubic-bezier(.3,.7,.3,1)}
+ /* The rail still slides; the scrollport must respect inset changes immediately. */
+ .orbi-public .orbi-public-scroll{transition:none!important}
  body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) .orbi-public-scroll{
   bottom:max(var(--orb-mobile-bottom,0px),var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px))!important;
  }
