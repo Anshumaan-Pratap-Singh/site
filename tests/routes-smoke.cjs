@@ -81,6 +81,8 @@ const assert=require("node:assert/strict");
    assert.ok(lessonBounds.width>=width-70,"Lesson should use full workspace width "+width);
    if(width<1000)assert.ok(height-lessonBounds.y-lessonBounds.height<=48,"Lesson should reclaim dock space "+width);
    await p.locator(".orb-lesson-detail .orb-lesson-back").click();
+   await hidden();
+   await p.locator(".app>.view .orb-lesson-back").first().click();
    await shown();
    assert.ok(await p.evaluate(()=>window.__railTransitions)>=2,"Lesson rail must animate in both directions");
    await nav("Dashboard").click();
@@ -112,6 +114,8 @@ const assert=require("node:assert/strict");
      assert.ok(setupBounds.width>=width-70,"Settings should use full workspace width "+width);
      if(width<1000)assert.ok(height-setupBounds.y-setupBounds.height<=48,"Settings should reclaim dock space "+width);
      await p.locator(".setup-view .tm-titlebar button").first().click();
+     await hidden();
+     await p.locator(".orb-practice-library .orb-lesson-back").click();
      await shown();
    }
    await nav("Firms").click();
@@ -121,6 +125,9 @@ const assert=require("node:assert/strict");
    await p.getByRole("button",{name:/Market makers/}).click();
    await p.locator(".firm-category-library .rd-card").first().waitFor({timeout:5000});
    assert.match(await p.evaluate(()=>window.OrbiRoute.hash),/^#firms-.+-.+/,"full firm subroute");
+   await hidden();
+   await p.locator(".firm-category-library .orb-lesson-back").click();
+   await shown();
    await ctx.close();
    console.log("Library hub alignment, first-click Firms and dock clearance passed at "+width+"x"+height);
  }
