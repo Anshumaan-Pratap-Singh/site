@@ -33,7 +33,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
   const OWNER_KEY = "tip-cloud-owner";
   function clearLocalAccount() {
     try {
-      Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps" || k === OWNER_KEY).forEach(k => localStorage.removeItem(k));
+      Object.keys(localStorage).filter(k => k.startsWith(LOCAL) || SMALL.test(k) || k === "tip-cloud-stamps" || k === "tip-cloud-star-ops" || k === OWNER_KEY).forEach(k => localStorage.removeItem(k));
     } catch (e) {}
     stamps = {};
   }
@@ -85,14 +85,20 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
       if (s.exists() && (s.data().ts || 0) > (seen[name] || 0)) {
         if (typeof window.__tipMerge !== "function") throw Error("Progress merge is not ready");
         out = window.__tipMerge(data, JSON.parse(s.data().json));
+      } else if (s.exists() && typeof window.__tipMergeApplications === "function") {
+        const remoteApps = JSON.parse(s.data().json).apps;
+        if (remoteApps) out = { ...data, apps: window.__tipMergeApplications(data.apps, remoteApps) };
       }
       const ts = Math.max(Date.now(), (s.exists() ? Number(s.data().ts) || 0 : 0) + 1);
       tx.set(target, {json: JSON.stringify(out), ts});
-      return {ts, merged: out !== data};
+      return {ts, merged: out !== data, apps: out.apps};
     });
     // A background write cannot change the application's in-memory progress.
     // Let later writes merge again until the application reads the durable copy.
-    if (current(owner) && !committed.merged) seen[name] = Math.max(seen[name] || 0, committed.ts);
+    if (current(owner)) {
+      if (!committed.merged) seen[name] = Math.max(seen[name] || 0, committed.ts);
+      if (committed.apps) window.dispatchEvent(new CustomEvent("orbi-application-progress", { detail: committed.apps }));
+    }
   }
   const database = owner => ({
     doc(path) {
@@ -131,7 +137,50 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
   const rawSet = Storage.prototype.setItem;
   let stamps = {}, timer = null;
   try { stamps = JSON.parse(localStorage.getItem("tip-cloud-stamps") || "{}"); } catch (e) {}
+  const STARS_KEY = "tip-ready-stars", STAR_OPS_KEY = "tip-cloud-star-ops";
+  function starList(value) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) return [...new Set(parsed.filter(key => typeof key === "string" && /^[\w-]{1,100}$/.test(key)))];
+    } catch {}
+    return [];
+  }
+  function mergeStars(a, b) {
+    const ops = new Map();
+    for (const item of [a, b]) {
+      for (const key of starList(item?.v)) if (!ops.has(key)) ops.set(key, { on: true, t: 0 });
+      for (const [key, incoming] of Object.entries(item?.ops || {})) {
+        if (!/^[\w-]{1,100}$/.test(key) || typeof incoming?.on !== "boolean" || !Number.isSafeInteger(incoming.t)) continue;
+        const current = ops.get(key);
+        if (!current || incoming.t > current.t || incoming.t === current.t && !incoming.on) ops.set(key, incoming);
+      }
+    }
+    const entries = [...ops].sort(([left], [right]) => left.localeCompare(right));
+    return { v: JSON.stringify(entries.filter(([, state]) => state.on).map(([key]) => key)),
+      t: Math.max(a?.t || 0, b?.t || 0), ops: Object.fromEntries(entries) };
+  }
+  function localStars() {
+    let ops;
+    try { ops = JSON.parse(localStorage.getItem(STAR_OPS_KEY)); } catch {}
+    return { v: localStorage.getItem(STARS_KEY), t: stamps[STARS_KEY] || 0, ops };
+  }
+  function applyStars(item) {
+    const before = localStorage.getItem(STARS_KEY);
+    rawSet.call(localStorage, STAR_OPS_KEY, JSON.stringify(item.ops));
+    rawSet.call(localStorage, STARS_KEY, item.v);
+    if (before !== item.v) window.dispatchEvent(new Event("orbi-firm-favourites"));
+  }
   Storage.prototype.setItem = function (k, v) {
+    if (this === window.localStorage && k === STARS_KEY && usable(user)) {
+      const before = localStars(), after = new Set(starList(v)), previous = new Set(starList(before.v));
+      const ops = new Map(Object.entries(before.ops || {}));
+      for (const key of new Set([...previous, ...after])) {
+        if (previous.has(key) !== after.has(key)) ops.set(key, {
+          on: after.has(key), t: Math.max(Date.now(), (ops.get(key)?.t || 0) + 1),
+        });
+      }
+      rawSet.call(localStorage, STAR_OPS_KEY, JSON.stringify(Object.fromEntries(ops)));
+    }
     rawSet.call(this, k, v);
     if (this === window.localStorage && SMALL.test(k) && usable(user)) {
       stamps[k] = Date.now(); rawSet.call(localStorage, "tip-cloud-stamps", JSON.stringify(stamps));
@@ -154,12 +203,13 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
   function localSmall() {
     const out = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (SMALL.test(k)) out[k] = { v: localStorage.getItem(k), t: stamps[k] || 0 }; }
+    if (localStorage.getItem(STARS_KEY) !== null) out[STARS_KEY] = localStars();
     return out;
   }
   async function pushSmall(owner = scope()) {
     if (!current(owner)) return;
     const target = ref(owner, "small");
-    await runTransaction(fs, async tx => {
+    const committed = await runTransaction(fs, async tx => {
       assertCurrent(owner);
       const s = await tx.get(target);
       assertCurrent(owner);
@@ -167,11 +217,14 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
       const mine = localSmall(), out = { ...remote };
       for (const k in mine) {
         const r = remote[k];
-        if (!r) out[k] = mine[k];
+        if (k === STARS_KEY) out[k] = mergeStars(mine[k], r);
+        else if (!r) out[k] = mine[k];
         else { const j = joinVal(mine[k].v, r.v); out[k] = j != null ? { v: j, t: Math.max(mine[k].t, r.t) } : (mine[k].t >= r.t ? mine[k] : r); }
       }
       tx.set(target, { json: JSON.stringify(out), ts: Date.now() });
+      return out[STARS_KEY];
     });
+    if (committed && current(owner)) applyStars(mergeStars(localStars(), committed));
   }
   async function pullSmall() {
     const owner = scope();
@@ -182,6 +235,10 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
       const remote = JSON.parse(s.data().json);
       for (const k in remote) {
         if (!SMALL.test(k)) continue;
+        if (k === STARS_KEY) {
+          applyStars(mergeStars(localStars(), remote[k]));
+          continue;
+        }
         const here = localStorage.getItem(k);
         const v = here == null ? remote[k].v : (joinVal(here, remote[k].v) ?? ((stamps[k] || 0) >= remote[k].t ? here : remote[k].v));
         if (v !== here) rawSet.call(localStorage, k, v);

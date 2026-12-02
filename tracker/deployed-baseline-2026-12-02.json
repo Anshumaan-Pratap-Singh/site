@@ -1,0 +1,1946 @@
+{
+  "readSnapshot": "2026-12-02",
+  "baseline": "User provided 04:06:26 UTC; independently corroborated by read-only Cloudflare D1 lookup in this review.",
+  "deployment": "136d094f-01e1-4845-9a1d-d1672e4de22d",
+  "workerVersion": "a0afd67d-94df-42cb-9be6-9785b572e0f5",
+  "availabilityNote": "State is the stored pre-correction value; it is not independent application availability evidence.",
+  "sourceFailures": [
+    {
+      "id": "greenhouse-eu:davinciderivatives",
+      "error": "upstream",
+      "requests": 1,
+      "durationMs": 515,
+      "proposal": "technical",
+      "assessment": "Published European board; no documented dedicated API host or working tenant response.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "greenhouse-eu:eqtstudentcareers",
+      "error": "upstream",
+      "requests": 1,
+      "durationMs": 485,
+      "proposal": "technical",
+      "assessment": "The separate EU student portal is evidenced. eqtpartners is a distinct board whose job links also use the EU host.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "greenhouse-eu:imc",
+      "error": "upstream",
+      "requests": 1,
+      "durationMs": 464,
+      "proposal": "technical",
+      "assessment": "Standard greenhouse:imc succeeded. The EU public address exposes regional job links; snapshot equivalence remains unproven.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "greenhouse-eu:isam",
+      "error": "upstream",
+      "requests": 1,
+      "durationMs": 496,
+      "proposal": "technical",
+      "assessment": "European employer board exists. No working API domain and tenant pair was confirmed.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "greenhouse-eu:mangroup",
+      "error": "upstream",
+      "requests": 1,
+      "durationMs": 442,
+      "proposal": "technical",
+      "assessment": "European employer board and other recruiting portals coexist. No working authorised European board API was established.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:ardea-partners",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 738,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:blocktech",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 543,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:keyrock",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 583,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:talos-trading",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 566,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:voleon",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 558,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "ashby:wincent",
+      "error": "restricted",
+      "requests": 1,
+      "durationMs": 626,
+      "proposal": "permission",
+      "assessment": "Published board is indexed. One restricted request and no cached policy point to robots retrieval before the board. The old adapter did not preserve the status code. Tenant approval or permitted alternative remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "workable:arena-investors-lp",
+      "error": "redirect",
+      "requests": 1,
+      "durationMs": 449,
+      "proposal": "technical",
+      "assessment": "The Workable own-site API docs use curl -L but the old attempt did not record its destination. Confirm publisher API canonical route before enabling.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "workable:capula-investment-management-ltd",
+      "error": "redirect",
+      "requests": 2,
+      "durationMs": 716,
+      "proposal": "technical",
+      "assessment": "The Workable own-site API docs use curl -L but the old attempt did not record its destination. Confirm publisher API canonical route before enabling.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "workable:pension-services-corporation-limited",
+      "error": "redirect",
+      "requests": 1,
+      "durationMs": 377,
+      "proposal": "technical",
+      "assessment": "The Workable own-site API docs use curl -L but the old attempt did not record its destination. Confirm publisher API canonical route before enabling.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "workable:synthesisim",
+      "error": "redirect",
+      "requests": 1,
+      "durationMs": 372,
+      "proposal": "technical",
+      "assessment": "The Workable own-site API docs use curl -L but the old attempt did not record its destination. Confirm publisher API canonical route before enabling.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "greenhouse:quberesearchandtechnologies",
+      "error": "response_too_large",
+      "requests": 1,
+      "durationMs": 507,
+      "proposal": "enabled",
+      "assessment": "Oversized response. Use bounded metadata-first collection and selective details. Partial reconciliation never closes missing jobs.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "lever:wintermute-trading",
+      "error": "timeout",
+      "requests": 1,
+      "durationMs": 9609,
+      "proposal": "enabled",
+      "assessment": "Published Lever board and employer careers page corroborate the tenant. A shared robots policy was already cached before the timeout. The one recorded attempt points to the board request. Retain the bounded default and stage-aware backoff.",
+      "liveCandidateVerification": "not re-polled"
+    },
+    {
+      "id": "smartrecruiters:SocieteGenerale4",
+      "error": "robots_disallowed",
+      "requests": 1,
+      "durationMs": 675,
+      "proposal": "permission",
+      "assessment": "Existing robots denial retained. A separately authorised employer feed remains unresolved.",
+      "liveCandidateVerification": "not re-polled"
+    }
+  ],
+  "reviewEntries": [
+    {
+      "source": "greenhouse:dvtrading",
+      "title": "2027 Software Developer Intern (DV QES)",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4733880005",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:flowtraders",
+      "title": "Trading Intern",
+      "url": "https://job-boards.greenhouse.io/flowtraders/jobs/8102618",
+      "disposition": "publisher summer evidence",
+      "assessment": "Publisher provides a June–July cohort alongside a separate winter cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:genevatrading",
+      "title": "Systems Support Analyst Intern",
+      "url": "https://job-boards.greenhouse.io/genevatrading/jobs/5242246007",
+      "disposition": "exclude apprenticeship",
+      "assessment": "Employer description calls this an apprenticeship.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:gsacapital",
+      "title": "Quantitative Researcher - Intern",
+      "url": "https://job-boards.greenhouse.io/gsacapital/jobs/8570661002",
+      "disposition": "retain for review",
+      "assessment": "Official ATS description does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:gsacapital",
+      "title": "Software Developer - Intern",
+      "url": "https://job-boards.greenhouse.io/gsacapital/jobs/8570668002",
+      "disposition": "retain for review",
+      "assessment": "Official ATS description does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus AI/ML Researcher (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027938",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus AI Research Engineer - Deep Learning (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8052338",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus AI Research Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8052281",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus AI Research Engineer – Research Automation (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8052351",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Crypto Researcher (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/7362318",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus C++ Software Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027860",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Data Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8002998",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Python Software Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027923",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Researcher (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8010307",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Researcher (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027900",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Researcher (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027939",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Researcher (M1/M2 Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8059384",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Researcher, UG/MS (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/7982648",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Trader (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027941",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Trader (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/7848371",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Trader (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8050772",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Quantitative Trader (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027922",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Systems Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8007788",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Systems Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8027952",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus Systems Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8000323",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:jumptrading",
+      "title": "Campus UI Software Engineer (Intern)",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8003019",
+      "disposition": "retain for review",
+      "assessment": "The employer board’s public view was inaccessible or did not expose a dependable summer attendance window. Release remains pending programme-specific evidence.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:point72",
+      "title": "Machine Learning Researcher - Intern",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7302611002",
+      "disposition": "retain for review",
+      "assessment": "Employer posting does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:point72",
+      "title": "Quantitative Researcher - Intern",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7297657002",
+      "disposition": "retain for review",
+      "assessment": "Employer posting does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:point72",
+      "title": "Quantitative Research Intern",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7297667002",
+      "disposition": "retain for review",
+      "assessment": "Employer posting does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Compensation Accounting Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8171705",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Core Operations Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8172070",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Cybersecurity Operations Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8171696",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Data Science Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8171692",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Index Rebalancing Quantitative Research Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8311597",
+      "disposition": "retain for review",
+      "assessment": "The heading references summer, but employer advertises a 3–6 month term. Ask for the attendance window before representing it as an ordinary summer internship.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:schonfeld",
+      "title": "2027 Software Engineering Intern",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8346891",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "source": "greenhouse:transmarketgroup",
+      "title": "Quantitative Trader Intern",
+      "url": "https://job-boards.greenhouse.io/transmarketgroup/jobs/5151569007",
+      "disposition": "retain for review",
+      "assessment": "Eligibility dates describe graduation rather than internship dates. The current public description does not establish a summer cohort.",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "source": "greenhouse:veritiongroupllcinternships",
+      "title": "2027 Investment Internship (APAC)",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5264435007",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:veritiongroupllcinternships",
+      "title": "2027 Investment Internship (London)",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260610007",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:veritiongroupllcinternships",
+      "title": "2027 Investment Internship (US)",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260165007",
+      "disposition": "original verified seed",
+      "assessment": "Already present with official evidence from migration 0006.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:veritiongroupllcinternships",
+      "title": "2027 Technology Internship (London)",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260623007",
+      "disposition": "original verified seed",
+      "assessment": "Already present with official evidence from migration 0006.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:veritiongroupllcinternships",
+      "title": "2027 Technology Internship (US)",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260449007",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:virtu",
+      "title": "2027 Internship - Quantitative Researcher (Master or PhD)",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8631180002",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:virtu",
+      "title": "2027 Internship - Software Engineer",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8551566002",
+      "disposition": "publisher summer evidence",
+      "assessment": "The official posting explicitly describes the summer internship or lists the summer attendance window.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "source": "greenhouse:warburgpincusllc",
+      "title": "Berlin Investing - Internship",
+      "url": "https://job-boards.greenhouse.io/warburgpincusllc/jobs/4980971008",
+      "disposition": "retain for review",
+      "assessment": "Employer link could not establish the summer attendance window. Remains a review item.",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    }
+  ],
+  "storedOpportunities": [
+    {
+      "id": "deshaw-london-insight-2027",
+      "firm": "deshaw",
+      "source": "careers:deshaw-campus",
+      "url": "https://apply.deshaw.com/programs/Adv/IP27/InsightProgram2027",
+      "title": "London Insight Programme 2027",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "previous-verification",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "evidence:janestreet-campus:see-london-2027",
+      "firm": "janestreet",
+      "source": "evidence:janestreet-campus",
+      "url": "https://www.janestreet.com/apply-see-ldn/",
+      "title": "SEE, London 2027",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "previous-verification",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "evidence:optiver-apac:trading-2027-singapore",
+      "firm": "optiver",
+      "source": "evidence:optiver-apac",
+      "url": "https://www.optiver.com/join-us/jobs/trading/singapore/quantitative-trading-internship-singapore-2027/apply",
+      "title": "Quantitative Trading Internship (Singapore) - 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "previous-verification",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:aquaticcapitalmanagement:8489186002",
+      "firm": "aquatic-capital-management",
+      "source": "greenhouse:aquaticcapitalmanagement",
+      "url": "https://job-boards.greenhouse.io/aquaticcapitalmanagement/jobs/8489186002",
+      "title": "Quantitative Researcher, Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:aquaticcapitalmanagement:8489233002",
+      "firm": "aquatic-capital-management",
+      "source": "greenhouse:aquaticcapitalmanagement",
+      "url": "https://job-boards.greenhouse.io/aquaticcapitalmanagement/jobs/8489233002",
+      "title": "Software Engineer, Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:axq:6181069004",
+      "firm": "axq-capital",
+      "source": "greenhouse:axq",
+      "url": "https://job-boards.greenhouse.io/axq/jobs/6181069004",
+      "title": "Quantitative Research Intern (PhD, Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:bracebridgecapital:4733666005",
+      "firm": "bracebridge-capital",
+      "source": "greenhouse:bracebridgecapital",
+      "url": "https://job-boards.greenhouse.io/bracebridgecapital/jobs/4733666005",
+      "title": "Summer 2027 Investment Operations Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:bvpanalyst:4748559005",
+      "firm": "bessemer-venture-partners",
+      "source": "greenhouse:bvpanalyst",
+      "url": "https://job-boards.greenhouse.io/bvpanalyst/jobs/4748559005",
+      "title": "Summer Analyst 2028",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8827973002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8827973002",
+      "title": "Summer 2027 - Investment Internship NYC",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8828058002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8828058002",
+      "title": "Summer 2027 - Investment Internship LDN",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8859054002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8859054002",
+      "title": "Summer 2027 - Quant Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8867730002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8867730002",
+      "title": "Summer 2027 - Risk Tech Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8882130002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8882130002",
+      "title": "Summer 2027 - Execution Tech Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8888090002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8888090002",
+      "title": "Summer 2027 - Tech Enterprise Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:capstoneinvestmentadvisors:8888123002",
+      "firm": "capstone",
+      "source": "greenhouse:capstoneinvestmentadvisors",
+      "url": "https://job-boards.greenhouse.io/capstoneinvestmentadvisors/jobs/8888123002",
+      "title": "Summer 2027 - Risk Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8120300",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8120300",
+      "title": "(2028 Bachelor's/Master's graduates) Economics Consulting Analyst/Associate Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8128811",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8128811",
+      "title": "(2028 Bachelor's/Master's graduates) Cyber and Forensic Technology Consulting Analyst/Associate Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8160288",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8160288",
+      "title": "(2028 Bachelor's/Master's graduates) Accounting/Business/Finance Consulting Analyst/Associate Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8186451",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8186451",
+      "title": "[2028 graduates] Intern (Antitrust & Competition Economics Practice) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8413002",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8413002",
+      "title": "(2028 Bachelor's/Master's graduates) Economics Consulting Analyst/Associate Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:charlesriverassociates:8416829",
+      "firm": "charles-river-associates",
+      "source": "greenhouse:charlesriverassociates",
+      "url": "https://job-boards.greenhouse.io/charlesriverassociates/jobs/8416829",
+      "title": "Intern/Strategy Consulting (Life Sciences practice) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:chicagotradingcampus:4716930005",
+      "firm": "ctc",
+      "source": "greenhouse:chicagotradingcampus",
+      "url": "https://job-boards.greenhouse.io/chicagotradingcampus/jobs/4716930005",
+      "title": "Quant Trading Internship - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:chicagotradingcampus:4716932005",
+      "firm": "ctc",
+      "source": "greenhouse:chicagotradingcampus",
+      "url": "https://job-boards.greenhouse.io/chicagotradingcampus/jobs/4716932005",
+      "title": "Software Engineering Internship - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:ducerapartnerscampus:8030779003",
+      "firm": "ducera-partners",
+      "source": "greenhouse:ducerapartnerscampus",
+      "url": "https://job-boards.greenhouse.io/ducerapartnerscampus/jobs/8030779003",
+      "title": "2027 Investment Banking Summer Associate - New York",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:ducerapartnerscampus:8030829003",
+      "firm": "ducera-partners",
+      "source": "greenhouse:ducerapartnerscampus",
+      "url": "https://job-boards.greenhouse.io/ducerapartnerscampus/jobs/8030829003",
+      "title": "2028 Investment Banking Summer Analyst - New York",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:ducerapartnerscampus:8030857003",
+      "firm": "ducera-partners",
+      "source": "greenhouse:ducerapartnerscampus",
+      "url": "https://job-boards.greenhouse.io/ducerapartnerscampus/jobs/8030857003",
+      "title": "2028 Investment Banking Summer Analyst - Los Angeles",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:ducerapartnerscampus:8030860003",
+      "firm": "ducera-partners",
+      "source": "greenhouse:ducerapartnerscampus",
+      "url": "https://job-boards.greenhouse.io/ducerapartnerscampus/jobs/8030860003",
+      "title": "2028 Investment Banking Summer Analyst - San Francisco",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:dvtrading:4691295005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4691295005",
+      "title": "Quantitative Trading Intern (DV QES)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:dvtrading:4702083005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4702083005",
+      "title": "Quantitative Trading Intern - Summer 2027 (DV Equities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4719118005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4719118005",
+      "title": "Quantitative Risk Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4719119005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4719119005",
+      "title": "Software Engineer Intern - Summer 2027 (DV Commodities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4719125005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4719125005",
+      "title": "Software Engineer Intern - Summer 2027 (DV Commodities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4719135005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4719135005",
+      "title": "Trading Intern - Summer 2027 (DV Commodities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4722749005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4722749005",
+      "title": "Futures & Options Trading Analyst Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4732429005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4732429005",
+      "title": "AI Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4732697005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4732697005",
+      "title": "Client Platforms Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4732700005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4732700005",
+      "title": "Client Platforms Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4733133005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4733133005",
+      "title": "Quantitative Research Intern - Summer 2027 (DV Equities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4733138005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4733138005",
+      "title": "Software Developer Intern - Summer 2027 (DV Equities)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:dvtrading:4736603005",
+      "firm": "dv-trading",
+      "source": "greenhouse:dvtrading",
+      "url": "https://job-boards.greenhouse.io/dvtrading/jobs/4736603005",
+      "title": "Security Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:financialtechnologypartners:8928899002",
+      "firm": "ft-partners",
+      "source": "greenhouse:financialtechnologypartners",
+      "url": "https://job-boards.greenhouse.io/financialtechnologypartners/jobs/8928899002",
+      "title": "2028 Summer Analyst, Investment Banking (New York)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:financialtechnologypartners:8929161002",
+      "firm": "ft-partners",
+      "source": "greenhouse:financialtechnologypartners",
+      "url": "https://job-boards.greenhouse.io/financialtechnologypartners/jobs/8929161002",
+      "title": "2028 Summer Analyst, Investment Banking (San Francisco)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:fiveringsllc:5139668008",
+      "firm": "fiverings",
+      "source": "greenhouse:fiveringsllc",
+      "url": "https://job-boards.greenhouse.io/fiveringsllc/jobs/5139668008",
+      "title": "Summer Intern 2027 - Quantitative Trader",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:fiveringsllc:5349219008",
+      "firm": "fiverings",
+      "source": "greenhouse:fiveringsllc",
+      "url": "https://job-boards.greenhouse.io/fiveringsllc/jobs/5349219008",
+      "title": "Summer Intern 2027 - Quantitative Researcher (PhD)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:fiveringsllc:5349707008",
+      "firm": "fiverings",
+      "source": "greenhouse:fiveringsllc",
+      "url": "https://job-boards.greenhouse.io/fiveringsllc/jobs/5349707008",
+      "title": "Summer Intern 2027 - Software Developer",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:fiveringsllc:5420708008",
+      "firm": "fiverings",
+      "source": "greenhouse:fiveringsllc",
+      "url": "https://job-boards.greenhouse.io/fiveringsllc/jobs/5420708008",
+      "title": "Summer 2027 - Trading Operations Engineer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:flowtraders:8047166",
+      "firm": "flow",
+      "source": "greenhouse:flowtraders",
+      "url": "https://job-boards.greenhouse.io/flowtraders/jobs/8047166",
+      "title": "Quantitative Trading Intern Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:flowtraders:8260920",
+      "firm": "flow",
+      "source": "greenhouse:flowtraders",
+      "url": "https://job-boards.greenhouse.io/flowtraders/jobs/8260920",
+      "title": "Summer Trading Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gardacp:6238021004",
+      "firm": "garda-capital",
+      "source": "greenhouse:gardacp",
+      "url": "https://job-boards.greenhouse.io/gardacp/jobs/6238021004",
+      "title": "Software Engineer Intern (C#)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:7989281003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/7989281003",
+      "title": "2027 Fund Accounting Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:7992997003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/7992997003",
+      "title": "2027 ARS Research Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8003489003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8003489003",
+      "title": "2027 Investor Operations Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8004539003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8004539003",
+      "title": "2027 Valuation Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8004540003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8004540003",
+      "title": "2027 Treasury Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8015792003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8015792003",
+      "title": "2027 Software Engineering Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8015835003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8015835003",
+      "title": "2027 IT-Product & Strategy Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8035929003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8035929003",
+      "title": "2027 Cybersecurity Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8035967003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8035967003",
+      "title": "2027 IT Operations Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gcmgrosvenor:8208687003",
+      "firm": "gcm-grosvenor",
+      "source": "greenhouse:gcmgrosvenor",
+      "url": "https://job-boards.greenhouse.io/gcmgrosvenor/jobs/8208687003",
+      "title": "2027 Credit Summer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gelbergroup:4716779006",
+      "firm": "gelber-group",
+      "source": "greenhouse:gelbergroup",
+      "url": "https://job-boards.greenhouse.io/gelbergroup/jobs/4716779006",
+      "title": "Discretionary Trading Internship - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:genevatrading:5242063007",
+      "firm": "geneva",
+      "source": "greenhouse:genevatrading",
+      "url": "https://job-boards.greenhouse.io/genevatrading/jobs/5242063007",
+      "title": "C++ Developer (Intern)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:genevatrading:5242196007",
+      "firm": "geneva",
+      "source": "greenhouse:genevatrading",
+      "url": "https://job-boards.greenhouse.io/genevatrading/jobs/5242196007",
+      "title": "Python Developer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:grahamcapitalmanagement:4721074005",
+      "firm": "graham-capital-management",
+      "source": "greenhouse:grahamcapitalmanagement",
+      "url": "https://job-boards.greenhouse.io/grahamcapitalmanagement/jobs/4721074005",
+      "title": "2027 Graham Capital Summer Internship – CT / NYC",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:grahamcapitalmanagement:4733835005",
+      "firm": "graham-capital-management",
+      "source": "greenhouse:grahamcapitalmanagement",
+      "url": "https://job-boards.greenhouse.io/grahamcapitalmanagement/jobs/4733835005",
+      "title": "2027 Graham Capital Summer Internship – London",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:gsacapital:8518528002",
+      "firm": "gsa-capital",
+      "source": "greenhouse:gsacapital",
+      "url": "https://job-boards.greenhouse.io/gsacapital/jobs/8518528002",
+      "title": "Women in Trading & Technology Insight Programme - 2027",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:gsacapital:8870173002",
+      "firm": "gsa-capital",
+      "source": "greenhouse:gsacapital",
+      "url": "https://job-boards.greenhouse.io/gsacapital/jobs/8870173002",
+      "title": "General Trading & Technology Insight Programme - 2027",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:imc:4823946101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4823946101",
+      "title": "Research Analyst Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4842595101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4842595101",
+      "title": "Quant Performance Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4907399101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4907399101",
+      "title": "Quantitative Research Intern (BS/MS) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4907400101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4907400101",
+      "title": "Quantitative Research Intern (PhD) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4907430101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4907430101",
+      "title": "Deep Learning Research Intern - Summer 2027 - New York",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4912874101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4912874101",
+      "title": "Deep Learning Research Intern - Summer 2027 - Amsterdam",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4936262101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4936262101",
+      "title": "Quantitative Trader Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4939846101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4939846101",
+      "title": "Trader Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:4962456101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/4962456101",
+      "title": "Machine Learning Engineer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:imc:5039502101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/5039502101",
+      "title": "2027 Launchpad Software Engineer Program",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:imc:5040483101",
+      "firm": "imc",
+      "source": "greenhouse:imc",
+      "url": "https://job-boards.greenhouse.io/imc/jobs/5040483101",
+      "title": "2027 Launchpad Quant Trading Program",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:jumptrading:8049938",
+      "firm": "jump",
+      "source": "greenhouse:jumptrading",
+      "url": "https://job-boards.greenhouse.io/jumptrading/jobs/8049938",
+      "title": "Campus Quantitative Researcher, PhD (Intern)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:llrpartnersjobs:4479187009",
+      "firm": "llr-partners",
+      "source": "greenhouse:llrpartnersjobs",
+      "url": "https://job-boards.greenhouse.io/llrpartnersjobs/jobs/4479187009",
+      "title": "2027 LLR Diversity Collaborate - Summer 2028 Investment Team Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "spring-insight",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:llrpartnersjobs:4512321009",
+      "firm": "llr-partners",
+      "source": "greenhouse:llrpartnersjobs",
+      "url": "https://job-boards.greenhouse.io/llrpartnersjobs/jobs/4512321009",
+      "title": "2027 LLR Case Competition - Summer 2028 Investment Team Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "competition-with-conditional-interview",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:mavensecuritiesholdingltd:7806970",
+      "firm": "maven",
+      "source": "greenhouse:mavensecuritiesholdingltd",
+      "url": "https://job-boards.greenhouse.io/mavensecuritiesholdingltd/jobs/7806970",
+      "title": "London Trader Summer Internship 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:mavensecuritiesholdingltd:8048591",
+      "firm": "maven",
+      "source": "greenhouse:mavensecuritiesholdingltd",
+      "url": "https://job-boards.greenhouse.io/mavensecuritiesholdingltd/jobs/8048591",
+      "title": "Amsterdam Trader Summer Internship 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:mavensecuritiesholdingltd:8230037",
+      "firm": "maven",
+      "source": "greenhouse:mavensecuritiesholdingltd",
+      "url": "https://job-boards.greenhouse.io/mavensecuritiesholdingltd/jobs/8230037",
+      "title": "Women in Technology Spring Week 2027",
+      "previousCategory": "Spring",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:mwnaintern:8859122002",
+      "firm": "marshallwace",
+      "source": "greenhouse:mwnaintern",
+      "url": "https://job-boards.greenhouse.io/mwnaintern/jobs/8859122002",
+      "title": "2027 Summer Legal & Compliance Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:pdtpartners:8077685",
+      "firm": "pdt-partners",
+      "source": "greenhouse:pdtpartners",
+      "url": "https://job-boards.greenhouse.io/pdtpartners/jobs/8077685",
+      "title": "Summer 2027 Software Engineering Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:pdtpartners:8083292",
+      "firm": "pdt-partners",
+      "source": "greenhouse:pdtpartners",
+      "url": "https://job-boards.greenhouse.io/pdtpartners/jobs/8083292",
+      "title": "Summer 2027 Systems Engineering Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:pdtpartners:8263031",
+      "firm": "pdt-partners",
+      "source": "greenhouse:pdtpartners",
+      "url": "https://job-boards.greenhouse.io/pdtpartners/jobs/8263031",
+      "title": "Summer 2027 Quantitative Research Intern - PhD/Postdoctoral",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:7297642002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7297642002",
+      "title": "Summer 2027 Quantitative Research Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:7586061002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7586061002",
+      "title": "Quantitative Researcher Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:7609197002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/7609197002",
+      "title": "Quantitative Developer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8811167002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8811167002",
+      "title": "2027 Summer Internship - Investment Services",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8876354002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8876354002",
+      "title": "2028 Point72 Academy Investment Analyst Summer Internship Program - US",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8878966002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8878966002",
+      "title": "Corporate Access Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:point72:8885299002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8885299002",
+      "title": "2027 Summer Internship - MS/PhD Data Scientist, Proprietary Research",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8885693002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8885693002",
+      "title": "2027 Summer Internship - Fundamental Researcher, Canvas",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8885715002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8885715002",
+      "title": "2027 Summer Internship - Sector Analyst, Proprietary Research",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8885733002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8885733002",
+      "title": "2027 Summer Internship – Software Engineer",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8899750002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8899750002",
+      "title": "Long/Short Equity Support Research Intern, Hong Kong",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:point72:8899753002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8899753002",
+      "title": "2027 MI Data Research & AI Intern - APAC",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:point72:8931689002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8931689002",
+      "title": "2027 Asia Summer Internship - Investment Services",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:point72:8932943002",
+      "firm": "point72",
+      "source": "greenhouse:point72",
+      "url": "https://job-boards.greenhouse.io/point72/jobs/8932943002",
+      "title": "2027 Trader Intern (12-week program)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:schonfeld:8311595",
+      "firm": "schonfeld",
+      "source": "greenhouse:schonfeld",
+      "url": "https://job-boards.greenhouse.io/schonfeld/jobs/8311595",
+      "title": "2027 AI Forward Deployed Engineer Intern",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4735518005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735518005",
+      "title": "Research Analyst Intern (Economics & Finance) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "distinct-publisher-id-duplicate-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4735674005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735674005",
+      "title": "Research Analyst Intern (Economics) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4735791005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735791005",
+      "title": "Research Analyst Intern (Economics & Finance) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4735792005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735792005",
+      "title": "Research Analyst Intern (Economics & Finance) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "distinct-publisher-id-duplicate-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4735999005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735999005",
+      "title": "Energy Analyst Intern (Economics) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4736066005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4736066005",
+      "title": "Energy Analyst Intern (Economics) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:thebrattlegroup:4757511005",
+      "firm": "the-brattle-group",
+      "source": "greenhouse:thebrattlegroup",
+      "url": "https://job-boards.greenhouse.io/thebrattlegroup/jobs/4757511005",
+      "title": "Research Analyst Intern (Economics & Finance) - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:towerresearchcapital:8024128",
+      "firm": "tower",
+      "source": "greenhouse:towerresearchcapital",
+      "url": "https://job-boards.greenhouse.io/towerresearchcapital/jobs/8024128",
+      "title": "Quantitative Trader/Researcher Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:towerresearchcapital:8037860",
+      "firm": "tower",
+      "source": "greenhouse:towerresearchcapital",
+      "url": "https://job-boards.greenhouse.io/towerresearchcapital/jobs/8037860",
+      "title": "Quantitative Trader/Researcher Summer Internship 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:towerresearchcapital:8044334",
+      "firm": "tower",
+      "source": "greenhouse:towerresearchcapital",
+      "url": "https://job-boards.greenhouse.io/towerresearchcapital/jobs/8044334",
+      "title": "Quantitative Developer Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-view-unavailable"
+    },
+    {
+      "id": "greenhouse:towerresearchcapital:8212179",
+      "firm": "tower",
+      "source": "greenhouse:towerresearchcapital",
+      "url": "https://job-boards.greenhouse.io/towerresearchcapital/jobs/8212179",
+      "title": "Stagiaire en développement de logiciels (été 2027) / Software Developer Intern (Summer 2027)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "public-record-indexed-limited-text"
+    },
+    {
+      "id": "greenhouse:tpgcareers:8036208003",
+      "firm": "tpg",
+      "source": "greenhouse:tpgcareers",
+      "url": "https://job-boards.greenhouse.io/tpgcareers/jobs/8036208003",
+      "title": "Y Analytics, Responsible Investing, Summer Research Assistant, Internship",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:tudorgroup:8103095",
+      "firm": "tudor-group",
+      "source": "greenhouse:tudorgroup",
+      "url": "https://job-boards.greenhouse.io/tudorgroup/jobs/8103095",
+      "title": "Summer Internship 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:veritiongroupllcinternships:5260165007",
+      "firm": "verition-fund-management",
+      "source": "greenhouse:veritiongroupllcinternships",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260165007",
+      "title": "2027 Investment Internship (US)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:veritiongroupllcinternships:5260623007",
+      "firm": "verition-fund-management",
+      "source": "greenhouse:veritiongroupllcinternships",
+      "url": "https://job-boards.greenhouse.io/veritiongroupllcinternships/jobs/5260623007",
+      "title": "2027 Technology Internship (London)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:vikingglobalinvestors:6203682004",
+      "firm": "viking-global-investors",
+      "source": "greenhouse:vikingglobalinvestors",
+      "url": "https://job-boards.greenhouse.io/vikingglobalinvestors/jobs/6203682004",
+      "title": "Public Equity Investment Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:vikingglobalinvestors:6203684004",
+      "firm": "viking-global-investors",
+      "source": "greenhouse:vikingglobalinvestors",
+      "url": "https://job-boards.greenhouse.io/vikingglobalinvestors/jobs/6203684004",
+      "title": "Private Equity Investment Intern - Summer 2027",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:virtu:5208637002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/5208637002",
+      "title": "2027 Internship - Quantitative Trading",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:5513756002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/5513756002",
+      "title": "2027 Internship – Software Engineer",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:6329460002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/6329460002",
+      "title": "2027 Internship – Core Operations Engineer",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:7617953002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/7617953002",
+      "title": "2027 Internship - Quantitative Researcher (PhD)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:8624410002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8624410002",
+      "title": "2027 Internship - Software Engineer",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:8624424002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8624424002",
+      "title": "2027 Internship - Quantitative Researcher (PhD)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-evidence-reviewed-separately-or-view-limited"
+    },
+    {
+      "id": "greenhouse:virtu:8657286002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8657286002",
+      "title": "2027 Internship- Hardware Engineer (FPGA)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:virtu:8657500002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8657500002",
+      "title": "2027 Internship - Frontend Engineer (UI)",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "context-review",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:virtu:8745933002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8745933002",
+      "title": "2027 Summer Internship - Technical",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    },
+    {
+      "id": "greenhouse:virtu:8746197002",
+      "firm": "virtu",
+      "source": "greenhouse:virtu",
+      "url": "https://job-boards.greenhouse.io/virtu/jobs/8746197002",
+      "title": "2027 Summer Internship - Client Support",
+      "previousCategory": "Summer",
+      "previousState": "open",
+      "review": "explicit-title-season-availability-unverified",
+      "publisherIndexCheck": "publisher-text-returned"
+    }
+  ]
+}

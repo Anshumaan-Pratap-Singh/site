@@ -1,0 +1,117 @@
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { createServer } = require("node:http");
+const { join } = require("node:path");
+const { chromium } = require("playwright");
+
+(async () => {
+  const { adminPage } = await import("../worker/tracker-admin-page.mjs");
+  const server = createServer(async (req, res) => {
+    const path = new URL(req.url, "http://localhost").pathname;
+    if (path.startsWith("/tracker-admin/")) {
+      const page = adminPage(path, req.method);
+      res.writeHead(page.status, Object.fromEntries(page.headers));
+      return res.end(await page.text());
+    }
+    if (["/auth.css","/branding.css","/orbital-v21.css"].includes(path)) {
+      res.setHeader("content-type","text/css");
+      return res.end(fs.readFileSync("."+path));
+    }
+    if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("."+path));
+    res.writeHead(404).end();
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const origin = "http://127.0.0.1:"+server.address().port;
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
+  try {
+    for (const [width,height,scheme] of [[1440,960,"dark"],[820,1180,"light"],[1180,820,"dark"],[360,780,"dark"],[390,844,"light"]]) {
+      const context = await browser.newContext({viewport:{width,height},colorScheme:scheme,serviceWorkers:"block",hasTouch:width<=1180});
+      await context.route("**/cloud.js",route=>route.fulfill({contentType:"application/javascript",body:`
+        let callback;
+        const account={getIdToken:async()=> "test-browser-identity"};
+        window.tipCloud={user:account,ready:async()=>{},onChange:f=>{callback=f;},
+          signOut:()=>{window.tipCloud.user=null;callback(null);}};
+      `}));
+      const at = Date.now();
+      const summary = {
+        at,firms:220,sources:105,registeredInCode:105,enabled:85,disabled:20,permission:8,technical:12,attempted:86,
+        successful:68,failed:18,pending:0,administratorPaused:0,paused:0,stale:0,inProgress:0,dispatchedAwaitingCheck:0,
+        sourceSuccessRate:68/86,enabledFirms:76,successfulFirms:62,firmsWithoutSource:144,stored:129,initialSeeds:18,reviewedSeeds:0,
+        discovered:111,addedToday:111,updatedToday:2,
+        cron:{attempted:at-3000,succeeded:at-2800,nextExpected:at+600000,stale:false},
+        audit:{at:at-864000,stale:true,counts:[{code:"partial_coverage",total:79},{code:"classification_review",total:11}]},
+        usage:{limits:{dispatch:1350,source:1150,external:3500},counts:{dispatch:400,source:240,external:570},workerCpu:null},
+        availability:[{kind:"Spring",availability:"open",total:1},{kind:"Spring",availability:"unknown",total:4},
+          {kind:"Summer",availability:"unknown",total:124}],
+      };
+      let failures=false,overviewCalls=0;
+      await context.route("**/api/tracker-admin/**",route=>{
+        const {pathname,searchParams}=new URL(route.request().url());
+        assert.equal(route.request().headers().authorization,"Bearer test-browser-identity");
+        if(pathname.endsWith("/overview")){
+          overviewCalls++;
+          return failures?route.fulfill({status:503}):route.fulfill({json:summary});
+        }
+        if(pathname.endsWith("/sources")){
+          const after=searchParams.get("after"), q=searchParams.get("q");
+          const row=(firmName,id)=>({firmName,id,adapter:"greenhouse",coverage:"board snapshot",registry_state:"enabled",enabled:1,attempted:at,
+            succeeded:at,error:null,failures:0,detected:12,accepted:1,duration_ms:402,detail:{phase:"board",status:200,robots:"allowed"}});
+          const rows=q?[row("D. E. Shaw","careers:deshaw-campus")]:after?[row("Second page firm","greenhouse:second")]:[row("IMC","greenhouse:imc")];
+          return route.fulfill({json:{at,rows,after:q||after?null:"greenhouse:imc",
+            platformCounts:[{platform:"greenhouse",sources:85,enabled:85,success:67},{platform:"lever",sources:3,enabled:3,success:1}]}});
+        }
+        if(pathname.endsWith("/opportunities"))return route.fulfill({json:{at,rows:[{
+          id:"deshaw-london-insight-2027",firmName:"D. E. Shaw",programme:{prog:"London Insight Programme 2027",kind:"Spring",loc:["London"]},
+          availability:"open",url:"https://apply.deshaw.com/programs/Adv/IP27/InsightProgram2027",seen_at:at,created_at:at,
+        }],after:null}});
+        if(pathname.endsWith("/history"))return route.fulfill({json:{at,rows:[{at,state:"open",reason:"first_observation"}],after:null}});
+        return route.fulfill({json:{at,rows:[],after:null}});
+      });
+      const page=await context.newPage(), errors=[];
+      page.on("pageerror",error=>errors.push(error.message));
+      await page.goto(origin+"/tracker-admin/");
+      await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
+      assert.equal(await page.locator("html").getAttribute("data-theme"),scheme);
+      assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).backgroundColor),
+        scheme==="dark" ? "rgb(23, 24, 32)" : "rgb(246, 247, 251)");
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+      assert.ok(await page.getByText("Awaiting runtime telemetry",{exact:true}).count()===0);
+      assert.ok(await page.getByText("Unavailable",{exact:true}).count()>0);
+      await page.getByText("Awaiting refresh",{exact:true}).waitFor();
+      if (process.env.ORBI_SCREENSHOT_DIR) {
+        fs.mkdirSync(process.env.ORBI_SCREENSHOT_DIR,{recursive:true});
+        await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"tracker-admin-"+width+"-"+scheme+".png"),fullPage:true});
+      }
+      failures=true;
+      await page.getByRole("button",{name:"Refresh"}).click();
+      await page.getByText("Refresh failed.",{exact:false}).waitFor();
+      assert.ok(await page.getByRole("heading",{name:"Live source coverage"}).isVisible());
+      failures=false;
+      await page.evaluate(()=>Object.defineProperty(document,"hidden",{configurable:true,value:true}));
+      const before=overviewCalls;
+      await page.getByRole("button",{name:"Refresh"}).click();
+      assert.equal(overviewCalls,before);
+      await page.evaluate(()=>Object.defineProperty(document,"hidden",{configurable:true,value:false}));
+      await page.getByRole("button",{name:"Sources",exact:true}).click();
+      await page.getByRole("heading",{name:"Platform health"}).waitFor();
+      await page.getByRole("button",{name:"Next page"}).click();
+      await page.getByText("Second page firm").waitFor();
+      await page.getByRole("button",{name:"Previous page"}).click();
+      await page.getByText("greenhouse:imc",{exact:true}).waitFor();
+      await page.getByRole("searchbox",{name:"Search"}).fill("shaw");
+      await page.getByRole("button",{name:"Apply filters"}).click();
+      await page.locator("summary").filter({hasText:"careers:deshaw-campus"}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+      await page.getByRole("button",{name:"Opportunities"}).click();
+      await page.getByText("London Insight Programme 2027",{exact:false}).first().click();
+      await page.getByRole("button",{name:"Load history"}).click();
+      await page.getByText("first_observation",{exact:false}).waitFor();
+      await page.getByRole("button",{name:"Sign out"}).click();
+      await page.getByRole("heading",{name:"Administrator sign-in"}).waitFor();
+      assert.equal(await page.getByText("London Insight Programme 2027",{exact:false}).count(),0);
+      assert.deepEqual(errors,[]);
+      await context.close();
+      console.log("Tracker admin",width,height,scheme,"passed");
+    }
+  }finally{await browser.close();server.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});
