@@ -3200,3 +3200,17 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 @media(min-width:1000px){#root .app>.top>.brand{margin-top:-12px!important}}
 /* The measured Trading hub is the dashboard's outer border-box diameter. */
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){box-sizing:border-box!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;scale:1!important}
+
+
+/* Raise the common hub without changing its diameter, grid row or topic panel.
+   Dashboard alignment measures the same hub, and the connector renderer reads
+   its actual bounding rectangle, so both follow the new centre automatically. */
+#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{
+ top:calc(-1 * clamp(14px,2.3dvh,24px));
+}
+@media(max-width:999px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:-8px;}
+}
+@media(max-width:699px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:-6px;}
+}
