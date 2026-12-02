@@ -197,6 +197,9 @@
   }
   function exitPop(node) {
     node.style.pointerEvents = 'none';
+    // Outgoing DOM is visual only: never expose a second dialog or retain focus.
+    node.inert = true;
+    node.setAttribute('aria-hidden', 'true');
     var inner = node.classList.contains('scrim') ? node.firstElementChild : null;
     if (inner) inner.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.96)' }], { duration: OUT, easing: 'ease-in', fill: 'forwards' });
     var a = node.animate(inner
@@ -253,6 +256,9 @@
           slide(n, false, function () { if (n.parentNode) n.parentNode.removeChild(n); });
         } else if (n.matches(POP)) {
           n.__leaving = true;
+          // An exam replacing another exam must not reinsert the old React
+          // dialog above the new one. The incoming modal supplies the transition.
+          if (n.matches('.scrim.orb-exam-session') && m.target.querySelector(':scope > .scrim.orb-exam-session')) return;
           if (putBack(n, m.target, m.nextSibling)) exitPop(n);
         }
       });
