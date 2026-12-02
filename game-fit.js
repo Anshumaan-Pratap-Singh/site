@@ -118,8 +118,9 @@
     hide(demo,doc.body.dataset.publicView==='demo'&&!!doc.querySelector('#demo-root .view.game-view'));
   }
   const changesRail=records=>records.some(r=>r.type==='attributes'
-    ?r.target.matches?.('.view,.scrim')
-    :[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(focusNodes)||n.querySelector?.(focusNodes))));
+    ?r.target.matches?.('.view,.scrim,.app,.top,.tabs')
+    :r.target.matches?.('.app,.top,.view,.scrim')||
+      [...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(focusNodes)||n.querySelector?.(focusNodes))));
   // Only discover replacement stages on structural changes, not clock updates.
   const mo=new MutationObserver(records=>{
     if(changesRail(records))syncRail();

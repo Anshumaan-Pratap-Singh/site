@@ -69,7 +69,13 @@ const assert=require("node:assert/strict");
    const rail=p.locator(".top .tabs");
    assert.ok(await rail.evaluate(el=>getComputedStyle(el).transitionDuration.split(",").some(v=>parseFloat(v)>=.35&&v.trim().endsWith("s"))),"Navigator must use the slower activity transition");
    await rail.evaluate(el=>{window.__focusRail=el;window.__railTransitions=0;el.addEventListener("transitionrun",e=>{if(e.target===el&&e.propertyName==="opacity")window.__railTransitions++})});
-   const hidden=async()=>{await rail.waitFor({state:"hidden"});assert.equal(await rail.evaluate(el=>el.inert&&el===window.__focusRail&&Number(getComputedStyle(el).opacity)===0),true,"Focused rail must remain mounted and inert");};
+   const hidden=async()=>{
+     // Visibility alone can settle before the final composited opacity sample.
+     // Wait for the actual contract, including identity and keyboard isolation.
+     try{await p.waitForFunction(()=>{const el=document.querySelector(".top .tabs");return el&&el===window.__focusRail&&el.inert&&getComputedStyle(el).visibility==="hidden"&&Number(getComputedStyle(el).opacity)===0},{},{timeout:5000});}
+     catch(e){const state=await p.evaluate(()=>{const el=document.querySelector(".top .tabs");return {route:window.OrbiRoute.hash,view:document.querySelector(".app>.view")?.className,mounted:el===window.__focusRail,inert:el?.inert,opacity:el&&getComputedStyle(el).opacity,visibility:el&&getComputedStyle(el).visibility};});throw Error("Focused rail must remain mounted and inert "+JSON.stringify(state),{cause:e});}
+     await rail.waitFor({state:"hidden"});
+   };
    const shown=async()=>{await rail.waitFor({state:"visible"});await p.waitForFunction(()=>{const n=document.querySelector(".top .tabs");return n===window.__focusRail&&!n.inert&&Number(getComputedStyle(n).opacity)===1});};
    await nav("Lessons").click();
    await p.locator('[data-lesson-group="prob"]').click();

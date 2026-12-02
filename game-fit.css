@@ -735,14 +735,14 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  opacity:1;visibility:visible;
  transition:transform 350ms cubic-bezier(.3,.7,.3,1),opacity 350ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
 }
-#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{
+#root .app>.top .tabs[inert]{
  transform:translate3d(-110%,0,0)!important;opacity:0;visibility:hidden;
  transition:transform 350ms cubic-bezier(.3,.7,.3,1),opacity 350ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 350ms!important;
  pointer-events:none!important;
 }
 #root .app>.top .tabs[inert] *{pointer-events:none!important}
 @media(max-width:999px){
- #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,110%,0)!important}
+ #root .app>.top .tabs[inert]{transform:translate3d(0,110%,0)!important}
  #root .app:has(>.view:is(.setup-view,.orb-lesson-detail,.orb-lesson-formulas)){
   padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
  }
@@ -751,7 +751,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  }
 }
 @media(prefers-reduced-motion:reduce){
- #root .app>.top .tabs,#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transition:none!important}
+ #root .app>.top .tabs,#root .app>.top .tabs[inert]{transition:none!important}
 }
 
 
@@ -778,7 +778,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head)){padding-left:20px!important}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.stats-top{margin-left:calc(var(--orbit-nav) + 2px)!important}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view){padding-inline:0!important}
- #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(-125%,0,0)!important}
+ #root .app>.top .tabs[inert]{transform:translate3d(-125%,0,0)!important}
 }
 @media(max-width:999px){
  /* Keep the rail's transform/opacity animated, but apply safe-area and
@@ -787,7 +787,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head)){
   padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
  }
- #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,calc(100% + 28px),0)!important}
+ #root .app>.top .tabs[inert]{transform:translate3d(0,calc(100% + 28px),0)!important}
 }
 @media(prefers-reduced-motion:reduce){#root .app,#root .app>.stats-top{transition:none!important}}
 
