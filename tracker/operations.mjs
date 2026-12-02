@@ -1,5 +1,6 @@
 export const dayMs = 86_400_000;
 export const cronMs = 15 * 60_000;
+export const coverageRevision = 2;
 export const limits = Object.freeze({
   dispatch: 1350, source: 1150, link: 350, consume: 2200, external: 3500,
   audit: 4, retry: 2200, admin: 480, detail: 550, discovery: 20,

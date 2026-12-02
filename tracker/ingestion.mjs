@@ -3,7 +3,7 @@ import { noteCandidates } from "./discovery.mjs";
 import { body, observeResponse, request, requireOK, retryAfter, robotsAllows, SourceError } from "./http.mjs";
 import { normalise, plain, reviewCandidate } from "./listings.mjs";
 import { sources, sourceById, firmById } from "./registry.mjs";
-import { diagnostic, originLease, originRelease, record, reserve } from "./operations.mjs";
+import { coverageRevision, diagnostic, originLease, originRelease, record, reserve } from "./operations.mjs";
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 const slotLength = 15 * minute;
@@ -13,6 +13,11 @@ export const dispatchBudget = 14;
 export const sourceBudget = 12;
 const linkReserve = 2;
 const linkMax = 6;
+const auditKeys = "SELECT key,value FROM scheduler WHERE key IN ('audit','audit-dispatch','audit-revision')";
+const currentAudit = (rows, now) => {
+  const values = new Map(rows.map(row=>[row.key,row.value]));
+  return values.get("audit")===Math.floor(now/day) && values.get("audit-revision")===coverageRevision;
+};
 
 function registryPolicy(source) {
   return source.enabled === false ? source.blocked || "disabled" : "enabled";
@@ -49,8 +54,8 @@ export function nextInterval(source, job, now, changed = false, count = job.acce
   const peak = source.peakMonths?.includes(new Date(now).getUTCMonth() + 1);
   const recentChange = changed || job.last_change && now - job.last_change < 3 * day;
   if (recentChange || peak || timeSensitive || (observationPriority(source) >= 3 && count > 0)) return job.interval_minutes;
-  if (!count) return Math.min(360, job.interval_minutes * 3);
-  return Math.min(240, job.interval_minutes * 2);
+  const limit = count ? 240 : 360;
+  return Math.max(job.interval_minutes, Math.min(limit, job.interval_minutes * (count ? 2 : 3)));
 }
 const bind = (db, sql, ...values) => db.prepare(sql).bind(...values);
 const changed = result => result.meta.changes > 0;
@@ -173,10 +178,10 @@ export async function schedule(env, at = Date.now()) {
         AND h.registry_state='enabled' AND h.paused_until<=?)
       AND source IN (SELECT value->>'id' FROM json_each(?))
       ORDER BY next_link LIMIT ?`, at, at, at, active, linkMax),
-    bind(db, "SELECT key,value FROM scheduler WHERE key IN ('audit','audit-dispatch')"),
+    bind(db,auditKeys),
   ]);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
-  const needsAudit = audit.get("audit") !== Math.floor(at / day) &&
+  const needsAudit = !currentAudit(result[2].results,at) &&
     at - (audit.get("audit-dispatch") ?? -day) >= 6 * hour;
   const linkCount = Math.min(linkMax, Math.max(linkReserve, dispatchBudget - Number(needsAudit) - result[0].results.length));
   const messages = [
@@ -258,6 +263,11 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
         (SELECT CASE WHEN COUNT(DISTINCT ob.opportunity)=1 THEN MIN(ob.opportunity) END
           FROM observation ob JOIN opportunity op ON op.id=ob.opportunity
           WHERE ob.url IN (row->>'url',row->>'aliasUrl') AND op.firm=? AND ob.source<>?
+            AND ob.payload->>'kind'=json_extract(row->>'payload','$.kind')
+            AND (ob.payload->>'cycle' IS NULL OR row->>'payload' IS NULL OR
+              json_extract(row->>'payload','$.cycle') IS NULL OR ob.payload->>'cycle'=json_extract(row->>'payload','$.cycle'))
+            AND (ob.payload->>'programmeDate' IS NULL OR json_extract(row->>'payload','$.programmeDate') IS NULL OR
+              ob.payload->>'programmeDate'=json_extract(row->>'payload','$.programmeDate'))
             AND (SELECT COUNT(*) FROM incoming other WHERE other.row->>'url'=row->>'url')=1),
         row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.id, source.firm, source.id, source.id);
   const matches = await matched.all();
@@ -381,7 +391,7 @@ export async function checkSource(db, source, clock = Date.now, fetcher = fetch)
     }
     const changes = await storeSnapshot(db, source, job, token, result, candidates, review, now, now - start, metrics.requests);
     try {
-      if (source.adapter === "greenhouse") await noteCandidates(db, source, result.jobs, now);
+      await noteCandidates(db, source, result.jobs, now, result.publisherCandidates);
       await attempt(db, source, start, now, metrics, null, { detected: result.count,
         accepted: candidates.length, ambiguous: review.length, rejected: Math.max(0, result.jobs.length - candidates.length - review.length),
         partial: !!result.partial, continuation: !!result.more, ...changes });
@@ -418,7 +428,7 @@ export function canCheckLink(source, value) {
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.port || url.username || url.password || url.search || url.hash) return false;
-    if (source.adapter === "deshaw-campus") return false; // The application portal's automation policy was not established.
+    if (source.programme || source.adapter === "deshaw-campus") return false;
     if (url.origin !== new URL(source.evidence).origin) return false;
     const token = source.id.split(":")[1].toLowerCase();
     const path = url.pathname.toLowerCase().split("/");
@@ -487,6 +497,7 @@ export async function audit(db, now = Date.now()) {
     markets:firm.markets || [],
   })));
   const configured = JSON.stringify(sources.map(source => source.id));
+  const active = JSON.stringify(sources.filter(source=>registryPolicy(source)==="enabled").map(source=>source.id));
   const q = (sql, ...values) => bind(db, sql, ...values);
   await db.batch([
     q("DELETE FROM coverage"),
@@ -495,35 +506,43 @@ export async function audit(db, now = Date.now()) {
         f.value->>'id', f.value->>'name', ?
       FROM json_each(?) f LEFT JOIN source_health h ON h.firm=f.value->>'id'
         AND h.enabled=1 AND h.registry_state='enabled' AND h.id IN (SELECT value FROM json_each(?))
-      GROUP BY f.value->>'id'`, now, firms, configured),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+      GROUP BY f.value->>'id'`, now, firms, active),
+    q(`WITH enrolled AS (
+      SELECT h.* FROM source_health h WHERE h.registry_state='enabled' AND h.enabled=1
+        AND h.id IN (SELECT value FROM json_each(?))
+    )
+      INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'coverage_summary','registry',json_object(
         'registered',COUNT(*), 'new',SUM(value->>'discovery'<>'existing-registry'),
         'trackerLeads',SUM(value->>'discovery' IN ('tracker-lead','tracker-and-independent')),
         'independent',SUM(value->>'discovery' IN ('independent','tracker-and-independent')),
-        'enabledFirms',(SELECT COUNT(DISTINCT firm) FROM source_health WHERE registry_state='enabled' AND enabled=1),
-        'successfullyPolledFirms',(SELECT COUNT(DISTINCT firm) FROM source_health WHERE registry_state='enabled' AND enabled=1 AND succeeded IS NOT NULL),
+        'registeredSources',json_array_length(?),
+        'enabledSources',(SELECT COUNT(*) FROM enrolled),
+        'enabledFirms',(SELECT COUNT(DISTINCT firm) FROM enrolled),
+        'everPolledFirms',(SELECT COUNT(DISTINCT firm) FROM enrolled WHERE succeeded IS NOT NULL),
+        'successfullyPolledFirms',(SELECT COUNT(DISTINCT firm) FROM enrolled WHERE succeeded IS NOT NULL AND error IS NULL),
+        'awaitingFirstCheck',(SELECT COUNT(*) FROM enrolled WHERE attempted IS NULL),
         'comprehensiveFirms',0,'permissionPortals',SUM(value->>'permission'),'technicalPortals',SUM(value->>'technical')
-      ),? FROM json_each(?)`, now, firms),
+      ),? FROM json_each(?)`, active, configured, now, firms),
     q(`INSERT INTO coverage(code,subject,detail,detected_at)
-      SELECT 'missing_category',f.value->>'id'||':'||k.value, 'No recent or independently recorded opportunity in this category',?
+      SELECT 'missing_category',f.value->>'id'||':'||k.value, 'No programme evidence recorded within the audit window',?
       FROM json_each(?) f CROSS JOIN json_each('["Spring","Summer"]') k
       WHERE NOT EXISTS (SELECT 1 FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
         WHERE o.firm=f.value->>'id' AND ob.payload->>'kind'=k.value AND ob.review_required=0 AND
-          (ob.confirmed_at IS NOT NULL OR ob.evidence_seed=1 OR ob.seen_at>?))`,now,firms),
+          MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?)`,now,firms,now-400*day),
     q(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_region',f.value->>'id'||':'||m.value,
-        CASE WHEN EXISTS(SELECT 1 FROM source_health h WHERE h.firm=f.value->>'id' AND h.enabled=1 AND h.registry_state='enabled')
+        CASE WHEN EXISTS(SELECT 1 FROM source_health h WHERE h.firm=f.value->>'id' AND h.enabled=1 AND h.registry_state='enabled' AND h.id IN (SELECT value FROM json_each(?)))
         THEN 'Employer market recorded. Complete recruitment scope unverified.'
         ELSE 'Employer market recorded. No enabled recruitment route.' END,?
-      FROM json_each(?) f CROSS JOIN json_each(f.value->'markets') m`,now,firms),
+      FROM json_each(?) f CROSS JOIN json_each(f.value->'markets') m`,active,now,firms),
     q(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'source_policy',id,
         CASE WHEN registry_state<>'enabled' THEN registry_state WHEN enabled=0 THEN 'administrator'
           ELSE 'automatic_pause' END,?
       FROM source_health WHERE registry_state<>'enabled' OR enabled=0 OR paused_until>?`, now, now),
     q(`INSERT INTO coverage(code,subject,detail,detected_at)
-      SELECT 'source_health',id,COALESCE(error,'stale'),? FROM source_health
+      SELECT 'source_health',id,COALESCE(error,CASE WHEN attempted IS NULL THEN 'awaiting_first_check' ELSE 'stale' END),? FROM source_health
       WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
         AND (succeeded IS NULL OR succeeded<? OR error IS NOT NULL)`, now, configured, now - day),
     q(`INSERT INTO coverage(code,subject,detail,detected_at)
@@ -546,7 +565,8 @@ export async function audit(db, now = Date.now()) {
     q("DELETE FROM tracker_manual WHERE expires<?", now - 30 * day),
     q("DELETE FROM report WHERE submitted<?", now - 90 * day),
     q("DELETE FROM report_quota WHERE period<?", stamp - 2),
-    q("INSERT INTO scheduler(key,value) VALUES('audit',?) ON CONFLICT(key) DO UPDATE SET value=MAX(value,excluded.value)", stamp),
+    q(`INSERT INTO scheduler(key,value) VALUES('audit',?),('audit-revision',?)
+      ON CONFLICT(key) DO UPDATE SET value=MAX(value,excluded.value)`,stamp,coverageRevision),
   ]);
 }
 
@@ -557,14 +577,13 @@ export async function processCheck(db, message, deliveryAttempt = 1) {
   if (deliveryAttempt > 1) await reserve(db, "retry", 1, at);
   if (message.kind === "audit") {
     const current = Math.floor(at / day);
-    if (message.day !== current || (await bind(db, "SELECT value FROM scheduler WHERE key='audit'").first())?.value === current) return;
+    if (message.day !== current || currentAudit((await bind(db,auditKeys).all()).results,at)) return;
     const expires = at + 5 * minute;
     const lease = await bind(db, `INSERT INTO scheduler(key,value) VALUES('audit-lease',?)
       ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value<=?`,expires,at).run();
     if (!changed(lease)) return;
     try {
-      const applied = (await bind(db,"SELECT value FROM scheduler WHERE key='audit'").first())?.value;
-      if (applied !== current && await reserve(db, "audit", 1, at)) await audit(db, at);
+      if (!currentAudit((await bind(db,auditKeys).all()).results,at) && await reserve(db,"audit",1,at)) await audit(db,at);
     } finally {
       await bind(db,"DELETE FROM scheduler WHERE key='audit-lease' AND value=?",expires).run();
     }

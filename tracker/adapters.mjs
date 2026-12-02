@@ -1,4 +1,6 @@
 import { body, request, requireOK, SourceError, safeTarget } from "./http.mjs";
+import { hrtSummer, gResearchSummer, citadelDiscover, optiverFutureFocus, publisherCandidates } from "./publisher-programmes.mjs";
+import { janeStreetProgram } from "./jane-street.mjs";
 import { httpsUrl, plain } from "./listings.mjs";
 
 const pending = (response, jobs, count = jobs.length) => ({
@@ -70,7 +72,7 @@ function lever(data, source) {
     const token = source.id.split(":")[1];
     return { id: row.id, title: row.text, description: [row.descriptionPlain,
       ...(Array.isArray(row.lists) ? row.lists.map(list => list?.content) : []), row.additionalPlain].filter(Boolean).join(" "),
-      locations: row.categories?.allLocations || row.categories?.location,
+      locations: row.categories?.allLocations || row.categories?.location, publisherUrl:row.hostedUrl,
       url: `${origin}/${token}/${row.id}/apply` };
   });
 }
@@ -217,6 +219,20 @@ export async function snapshot(source, validators, fetcher, verify) {
   if (unchanged) {
     if (!Object.keys(conditional).length) throw new SourceError("format");
     return { unchanged };
+  }
+  const programmeReaders = {
+    "jane-street-programme":janeStreetProgram,
+    "hrt-summer":hrtSummer,
+    "g-research-summer":gResearchSummer,
+    "citadel-discover":citadelDiscover,
+    "optiver-futurefocus":optiverFutureFocus,
+  };
+  const programmeRead = Object.hasOwn(programmeReaders,source.adapter) && programmeReaders[source.adapter];
+  if (programmeRead) {
+    if (!response.headers.get("content-type")?.includes("text/html")) throw new SourceError("format");
+    const html=await body(response,500_000);
+    const jobs=programmeRead(html,source);
+    return { ...pending(response,unique(jobs)), partial:true, publisherCandidates:publisherCandidates(html,source) };
   }
   if (source.adapter === "deshaw-campus") {
     if (!response.headers.get("content-type")?.includes("text/html")) throw new SourceError("format");

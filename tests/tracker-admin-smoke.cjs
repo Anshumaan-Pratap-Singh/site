@@ -39,7 +39,7 @@ const { chromium } = require("playwright");
         sourceSuccessRate:68/86,enabledFirms:76,successfulFirms:62,firmsWithoutSource:144,stored:129,initialSeeds:18,reviewedSeeds:0,
         discovered:111,addedToday:111,updatedToday:2,
         cron:{attempted:at-3000,succeeded:at-2800,nextExpected:at+600000,stale:false},
-        audit:{at:at-864000,counts:[{code:"partial_coverage",total:79},{code:"classification_review",total:11}]},
+        audit:{at:at-864000,stale:true,counts:[{code:"partial_coverage",total:79},{code:"classification_review",total:11}]},
         usage:{limits:{dispatch:1350,source:1150,external:3500},counts:{dispatch:400,source:240,external:570},workerCpu:null},
         availability:[{kind:"Spring",availability:"open",total:1},{kind:"Spring",availability:"unknown",total:4},
           {kind:"Summer",availability:"unknown",total:124}],
@@ -77,6 +77,7 @@ const { chromium } = require("playwright");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
       assert.ok(await page.getByText("Awaiting runtime telemetry",{exact:true}).count()===0);
       assert.ok(await page.getByText("Unavailable",{exact:true}).count()>0);
+      await page.getByText("Awaiting refresh",{exact:true}).waitFor();
       if (process.env.ORBI_SCREENSHOT_DIR) {
         fs.mkdirSync(process.env.ORBI_SCREENSHOT_DIR,{recursive:true});
         await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"tracker-admin-"+width+"-"+scheme+".png"),fullPage:true});

@@ -57,7 +57,7 @@ export function category(title, description) {
   return !competitor && (internship.test(title) || describedInternship) && summer ? "Summer" : null;
 }
 
-function writtenDate(value, fallbackYear) {
+export function writtenDate(value, fallbackYear) {
   if (!value) return null;
   const iso = dateOnly(value.slice(0, 10));
   if (iso && (value === iso || /^T\d\d:\d\d/.test(value.slice(10)))) return iso;
@@ -164,13 +164,13 @@ export function locations(value) {
 
 export function normalise(raw, now) {
   const prog = plain(raw.title, 220), description = plain(raw.description);
-  const kind = category(prog, description);
+  const kind = raw.programmeScoped ? "Spring" : category(prog, description);
   if (!kind || !prog || !raw.url) return null;
   const dates = deadlines(description, raw.deadline, raw);
   const { loc, locationRaw, locationDetails } = locations(raw.locations);
   const eligibility = raw.eligibility || description.match(/\b(?:eligible|eligibility|who should apply|graduat(?:e|ing) (?:in|between)|penultimate year|first.year students)\b[^.!?]{0,180}[.!?]?/i)?.[0];
   const graduation = /\bgraduat(?:e|es|ing|ion date)(?:\s+(?:in|is|of|between|from|by|after|before|expected|no earlier than)){0,3}[^.!?]{0,52}/i.exec(description)?.[0];
-  const graduationYears = [...new Set(graduation?.match(/\b20\d{2}\b/g) || [])].slice(0,5);
+  const graduationYears = [...new Set([...(graduation?.match(/\b20\d{2}\b/g) || []),...(raw.graduationYears || [])])].slice(0,5);
   const explicitDegree = description.match(/(?:\b(?:pursuing|enrolled in|students? pursuing|candidates? in|working towards?)\b)[^.!?]{0,110}\b(?:PhD|doctorate|masters?|bachelors?|undergraduate|postgraduate)\b[^.!?]{0,65}/i)?.[0];
   const duration = /\b(\d{1,2})[ -](?:weeks?|days?)\b(?=.{0,27}\b(?:internship|program(?:me)?|experience)\b)/i.exec(description)?.[0] || null;
   const closed = raw.state === "closed" || /\bapplications (?:are (?:now |currently )?closed|have closed|are no longer open)\b/i.test(description.slice(0, 5000));
@@ -183,5 +183,9 @@ export function normalise(raw, now) {
   const fingerprint = cycle && loc.length ? [kind, cycle, identityTitle(prog), ...loc.map(identityTitle).sort()].join("|") : null;
   return { external: raw.id, prog, kind, url: raw.url, loc, locationRaw, locationDetails, cycle, fingerprint,
     graduationYears, degreeRequirement: plain(explicitDegree, 180) || null, duration,
-    eligibility: plain(eligibility, 320), programmeDate: writtenDate(raw.programmeDate), state, ...dates, legacyKeys: raw.legacyKeys || [] };
+    eligibility: plain(eligibility, 320), programmeDate: writtenDate(raw.programmeDate),
+    ...(raw.programmeEnd ? {programmeEnd:writtenDate(raw.programmeEnd)} : {}),
+    ...(raw.attendanceText ? {attendanceText:plain(raw.attendanceText,70)} : {}),
+    ...(raw.applicationWindows ? {applicationWindows:raw.applicationWindows} : {}),
+    state, ...dates, legacyKeys: raw.legacyKeys || [] };
 }

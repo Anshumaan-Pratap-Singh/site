@@ -21,6 +21,15 @@ const commodities = {
   prog:"Commodities Trading Intern", url:"https://job-boards.greenhouse.io/eqtcorporation/jobs/5422432008",
   state:"unknown", loc:["Chicago","London"],
 };
+const regional = {
+  ...fresh, id:"fixture:regional", firm:"Optiver", cat:"Quant & Prop Trading", prog:"FutureFocus: Quants 2027",
+  kind:"Spring", loc:["Amsterdam"], state:"unknown", deadlineKind:"unknown",
+  legacyKeys:["trk:Optiver|FutureFocus: Quants 2027"],
+  applicationWindows: [
+    {region:"UK / Ireland",closes:"2026-12-06",deadlineTime:"23:59 CET",programmeDates:["2027-04-05","2027-04-12"]},
+    {region:"EU",closes:"2027-02-01",deadlineTime:"23:59 CET",programmeDates:["2027-05-10"]},
+  ],
+};
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
   try {
@@ -32,7 +41,7 @@ const commodities = {
       let mode = "unavailable", submitted = false;
       await context.route("**/api/tracker/listings*", route => mode === "unavailable" ?
         route.fulfill({ status: 503 }) : route.fulfill({
-          json: { rows: mode === "fresh" ? [annual, fresh, commodities] : [annual], after: null },
+          json: { rows: mode === "fresh" ? [annual, fresh, commodities, regional] : [annual], after: null },
           headers: { "x-tracker-reporting": "enabled" },
         }));
       await context.route("**/api/tracker/report", route => {
@@ -86,6 +95,11 @@ const commodities = {
       await tracker.getByRole("button",{name:/EQT Corporation ·/}).click();
       await tracker.getByRole("link",{name:commodities.prog}).waitFor();
       await tracker.getByText("Chicago · London",{exact:true}).waitFor();
+      await search.fill("FutureFocus: Quants");
+      await tracker.getByRole("button",{name:/Optiver ·/}).click();
+      assert.equal(await tracker.getByRole("link",{name:regional.prog,exact:true}).count(),1);
+      await tracker.getByText(/UK \/ Ireland · 6 Dec 2026 23:59 CET/).waitFor();
+      await tracker.getByText(/EU · 1 Feb 2027 23:59 CET/).waitFor();
       assert.deepEqual(errors, []);
       const layout = await tracker.evaluate(element => {
         const boxes = [...element.querySelectorAll(".trk2-row, .trk-report form, .trk-head, .trk-prog")];

@@ -10082,13 +10082,14 @@ var TIP_TRACKER = (function() {
         const badge = r.verification === "verified" && r.s === "open" ?
           closing ? "Closing soon" : recentOpening ? "Newly opened" : now - r.discoveredAt < 7 * 86400000 ? "New listing" : "" : "";
         const date = value => value ? fmt(value) + (r.id ? "" : " (unverified)") : "Not listed";
+        const windows = Array.isArray(r.applicationWindows) ? r.applicationWindows : [];
         return TH("div", { key: r.id || legacyKey(r), className: "trk-row trk2-row" },
           TH("span", null, TH(Pill, { s: r.s }), badge && TH("small", { className: "trk-availability-note" }, badge)),
           TH("span", { className: "trk2-tr" }, TH(TTrack, { r })),
           TH("span", { className: "trk-prog" },
             TH("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.prog),
             TH("em", { className: "trk-kind k-" + r.kind }, r.kind === "Spring" ? "Spring / Insight" : "Summer internship"),
-            TH("span", { className: "trk-loc" }, [...r.loc, r.programmeDate && fmt(r.programmeDate)].filter(Boolean).join(" · ")),
+            TH("span", { className: "trk-loc" }, [...r.loc, r.programmeDate ? (fmt(r.programmeDate) + (r.programmeEnd ? "–" + fmt(r.programmeEnd) : "")) : r.attendanceText].filter(Boolean).join(" · ")),
             (r.eligibility || r.note) && TH("small", null, r.eligibility || r.note),
             TH("small", { className: "muted" },
               r.verification === "unavailable" ? "Source temporarily unavailable · " :
@@ -10096,7 +10097,11 @@ var TIP_TRACKER = (function() {
               r.verifiedAt ? "Last verified " + new Date(r.verifiedAt).toLocaleDateString("en-GB", { timeZone: "UTC" }) : "Archived entry",
               r.source ? TH("a", { href: r.source, target: "_blank", rel: "noopener noreferrer" }, " · Official source") : null)),
           TH("span", { className: "trk-d" }, TH("em", null, "Opens"), date(r.opens)),
-          TH("span", { className: "trk-d" }, TH("em", null, "Closes"), TH("span", null, r.deadlineKind === "rolling" ? "Rolling" : date(r.closes) + (r.deadlineEstimated ? " (estimated)" : ""))));
+          TH("span", { className: "trk-d" }, TH("em", null, "Closes"), windows.length ?
+            TH("span", null, windows.map(w => TH("small", { key:w.region, className:"trk-availability-note" },
+              w.region + " · " + date(w.closes) + (w.deadlineTime ? " " + w.deadlineTime : ""),
+              w.programmeDates?.length ? " (" + w.programmeDates.map(fmt).join(" / ") + ")" : ""))) :
+            TH("span", null, r.deadlineKind === "rolling" ? "Rolling" : date(r.closes) + (r.deadlineEstimated ? " (estimated)" : ""))));
       }));
   }
   function TypeAcc({ list }) {

@@ -13,7 +13,8 @@ import { firmId, firmById, sources, sourceById } from "../tracker/registry.mjs";
 import { body, robotsAllows, retryAfter, request } from "../tracker/http.mjs";
 
 import { limits, reserve } from "../tracker/operations.mjs";
-import { candidateBoard } from "../tracker/discovery.mjs";
+import { candidateBoard, noteCandidates } from "../tracker/discovery.mjs";
+import { coverageRevision } from "../tracker/operations.mjs";
 
 const hour = 3600000, day = 24 * hour;
 const at = Date.parse("2026-12-02T12:00:00Z");
@@ -40,6 +41,7 @@ function local(seed = false, upgrade = true) {
     db.exec(readFileSync(new URL("../tracker/migrations/" + migration, import.meta.url), "utf8"));
   }
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0007_operations.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0009_discovery_evidence.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -85,7 +87,7 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
   assert.deepEqual(inventory, sources);
-  assert.equal(firmById.size, 220);
+  assert.equal(firmById.size, 222);
   assert.equal(firmId("Gunvor Group"), "gunvor");
   assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
   for (const firm of firmById.values()) {
@@ -735,4 +737,309 @@ test("exact cross-board identity preserves saved aliases and never folds separat
   assert.equal(db.prepare(`SELECT payload->>'$.legacyKeys[0]' AS alias FROM observation WHERE source=?`).get(a.id).alias,"trk:IMC|Original role name");
   assert.equal(await checkSource(sql,c,()=>at+3*hour,mock(()=>board(job(30),job(31)))),true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,3);
+});
+
+const htmlResponse = body => new Response(body,{headers:{"content-type":"text/html; charset=utf-8","etag":"reviewed"}});
+
+test("Jane Street programme polling ignores catalogue badges and preserves distinct dated application windows",async()=>{
+  const source=sourceById.get("jane-street-programme:see");
+  assert.equal(source.exhaustive,false);
+  const notice='<title>SEE :: Jane Street</title><p>University students.</p><p>Accepting applications</p><a href="https://docs.google.com/forms/example">Sign up to be notified</a>';
+  const checked=[];
+  const read=body=>snapshot(source,{},async url=>{checked.push(url.href);return htmlResponse(body);},allow);
+  const pending=await read(notice);
+  assert.equal(pending.partial,true);assert.deepEqual(pending.jobs,[]);
+  const cohorts=notice+`
+    <article><p>University students. Programme dates: 29 March – 3 April 2027.</p>
+    <p>Applications are open until January 9, 2027.</p>
+    <a href="/apply-see-ldn/">Apply to London</a></article>
+    <article><p>University students. Event dates: April 8, 2027 to April 10, 2027.</p>
+    <p>Applications open 2 January 2027.</p><a href="/apply-see-hkg/">Apply to Hong Kong</a></article>`;
+  // Review the actual CTA cards. A neighbouring notice or an apply form status is not used.
+  const result=await read(cohorts.replace("<p>Accepting applications</p>",""));
+  assert.equal(result.jobs.length,2);
+  assert.deepEqual(result.jobs.map(job=>job.programmeDate),["2027-03-29","2027-04-08"]);
+  const parsed=result.jobs.map(job=>normalise(job,at));
+  assert.deepEqual(parsed.map(x=>[x.kind,x.state,x.closes,x.opens]),[
+    ["Spring","open","2027-01-09",null],
+    ["Spring","soon",null,"2027-01-02"],
+  ]);
+  assert.equal(parsed[0].programmeEnd,"2027-04-03");
+  assert.ok(checked.every(url=>url===source.url));
+  for(const invalid of [
+    notice.replace("SEE ::","INSIGHT ::"),
+    '<title>SEE :: Jane Street</title><p>University students.</p><a href="/apply-see-ldn/">Apply now</a>',
+    cohorts.replace("29 March","31 February").replace("3 April 2027","31 February 2027"),
+  ])await assert.rejects(read(invalid),/campus_(?:format|window_unverified)/);
+  const attacked=notice+'<!-- <a href="/apply-see-ldn/">Apply now</a> --><a href="https://www.janestreet.com.evil.com/apply-see-ldn/">Apply now</a>';
+  assert.equal((await read(attacked)).jobs.length,0);
+  assert.equal((await snapshot(source,{etag:'reviewed'},async (_,opt)=>{
+    assert.equal(opt.headers["if-none-match"],"reviewed");return new Response(null,{status:304});
+  },allow)).unchanged,true);
+});
+
+test("HRT student board uses its summer section and cohort evidence with no vacancy-open inference",async()=>{
+  const source=sourceById.get("hrt-summer:students");
+  const markup=`<title>Student Opportunities | Hudson River Trading</title>
+    <h2>Summer Internships</h2>
+    <p>For 2028 Grads</p><h4>Software Engineering Internship</h4>
+    <p>Summer 2027</p><p>NYC, London, Singapore &amp; Chicago</p>
+    <p>Interns contribute to trading technology.</p>
+    <a href="/hrt-job/software-engineering-internship-c-or-python-summer-2027/">↳ Apply Here</a>
+    <p>For PhD Students</p><h4>Algorithm Development PhD Internship</h4>
+    <p>Summer 2027</p><p>NYC, London &amp; Singapore</p>
+    <a href="/hrt-job/algorithm-development-quant-research-trading-phd-internship-summer-2027/">↳ Apply Here</a>
+    <h2>Winter Internships</h2><h4>Quant Research Internship</h4><p>Winter 2027</p>
+    <a href="/hrt-job/quant-research-internship-winter-2027/">Apply Here</a>`;
+  const result=await snapshot(source,{},mock(()=>htmlResponse(markup)),allow);
+  assert.equal(result.partial,true);assert.equal(result.jobs.length,2);
+  const [software,phd]=result.jobs.map(row=>normalise(row,at));
+  assert.deepEqual(software.loc,["New York City","London","Singapore","Chicago"]);
+  assert.deepEqual(software.graduationYears,["2028"]);
+  assert.equal(phd.eligibility,"For PhD students");
+  assert.equal(phd.state,"unknown");
+  await assert.rejects(snapshot(source,{},mock(()=>htmlResponse(markup.replace("/hrt-job/software-engineering","https://evil.com/hrt-job/software-engineering"))),allow),/campus_window_unverified/);
+  await assert.rejects(snapshot(source,{},mock(()=>htmlResponse(markup.replace("Summer Internships","Annual recruitment"))),allow),/campus_format/);
+});
+
+test("G-Research publisher scope retains the summer cohort when one application offers a longer spring start",async()=>{
+  const source=sourceById.get("g-research-summer:software-engineering");
+  const markup=`<h1>Software Engineering Internship</h1><p>London.</p>
+    <p>30th March 2027 - 17th September 2027</p>
+    <p>28th June 2027 - 17th September 2027</p>
+    <p>Students join a 12- week summer internship.</p>
+    <a href="https://gresearch.wd103.myworkdayjobs.com/G-Research/job/London-UK/Software-Engineering-Intern_R3746/apply">Apply Now</a>`;
+  const result=await snapshot(source,{},mock(()=>htmlResponse(markup)),allow);
+  assert.equal(result.partial,true);
+  const [raw]=result.jobs;
+  assert.equal(raw.id,"R3746-2027-06-28");
+  const listing=normalise(raw,at);
+  assert.equal(listing.kind,"Summer");assert.equal(listing.state,"unknown");
+  assert.equal(listing.programmeDate,"2027-06-28");assert.equal(listing.programmeEnd,"2027-09-17");
+  assert.deepEqual(listing.loc,["London"]);
+  for(const malformed of [
+    markup.replace("Software Engineering Internship","Generic Career Placement"),
+    markup.replace("28th June 2027 - 17th September 2027",""),
+    markup.replace("gresearch.wd103.myworkdayjobs.com","other.wd103.myworkdayjobs.com"),
+    markup.replace("12- week summer internship","12- week off-cycle internship"),
+  ])await assert.rejects(snapshot(source,{},mock(()=>htmlResponse(malformed)),allow),/campus_(?:format|window_unverified)/);
+});
+
+test("new publisher parsers fail closed on robots, timeouts, oversized pages, rate limits and redirects",async()=>{
+  for(const id of ["jane-street-programme:bridge","hrt-summer:students","g-research-summer:quant-research","citadel-discover:us","optiver-futurefocus:emea-quants"]){
+    const source={...sourceById.get(id),enabled:true},{db,sql}=local();
+    addSource(db,source);
+    let requests=0;
+    assert.equal(await checkSource(sql,source,()=>at,async url=>{
+      requests++;assert.equal(url.pathname,"/robots.txt");
+      return new Response("User-agent: *\nDisallow: /",{headers:{"content-type":"text/plain"}});
+    }),false);
+    assert.equal(requests,1);
+    assert.equal(db.prepare("SELECT error FROM source_health").get().error,"robots_disallowed");
+    for(const [response,code] of [
+      [()=>new Response(null,{status:429,headers:{"retry-after":"60"}}),"rate_limit"],
+      [()=>new Response(null,{status:503}),"upstream"],
+      [()=>Response.redirect("https://external.com/"),"redirect_rejected"],
+      [()=>new Response(null,{headers:{"content-type":"text/html","content-length":"500001"}}),"response_too_large"],
+      [()=>Response.json({untrusted:true}),"format"],
+      [()=>{throw new DOMException(" timed out","TimeoutError");},"timeout"],
+    ])await assert.rejects(snapshot(source,{},response,allow),error=>error.code===code);
+  }
+});
+
+test("joint Discover windows keep regional applications and deadline precision separate", async () => {
+  const us=sourceById.get("citadel-discover:us"), india=sourceById.get("citadel-discover:india");
+  const html=(name,location,date,deadline,eligibility)=>`<h1>Apply For Discover Citadel - ${name}</h1>
+    <p>Location: In-person in ${location}</p><p>Event Date: ${date}</p>
+    <p>Application Deadline: ${deadline}</p><p>Eligibility: ${eligibility}.</p>
+    <a href="https://169.254.169.254/latest/meta-data">Apply</a>`;
+  const parse=async(source,html)=>snapshot(source,{},async()=>new Response(html,{headers:{"content-type":"text/html"}}),allow);
+  const first=html("US","New York","Early April 2027","March 5, 2027","Undergraduates with an expected graduation date between December 2028 and June 2030");
+  const second=html("India","Hong Kong","End of March 2027","February 14, 2027","Undergraduates at an IIT with an expected graduation date from Dec 2028 onwards");
+  const a=normalise((await parse(us,first)).jobs[0],at), b=normalise((await parse(india,second)).jobs[0],at);
+  assert.equal(a.kind,"Spring");
+  assert.equal(a.url,us.evidence);
+  assert.equal(a.attendanceText,"Early April 2027");
+  assert.equal(a.programmeDate,null);
+  assert.equal(a.deadlinePrecision,"date");
+  assert.equal(a.deadlineAt,null);
+  assert.equal(a.state,"unknown");
+  assert.equal(b.closes,"2027-02-14");
+  assert.deepEqual(b.graduationYears,["2028"]);
+  assert.deepEqual(b.loc,["Hong Kong"]);
+  assert.notEqual(a.url,b.url);
+  await assert.rejects(parse(us,first+"<p>Application Deadline: March 7, 2027</p>"),{code:"campus_window_unverified"});
+});
+
+test("programme portal leads only include same-publisher programme pages and never schedule a candidate", async () => {
+  const source=sourceById.get("jane-street-programme:see");
+  const programme="https://www.janestreet.com/join-jane-street/programs-and-events/preview/";
+  const fixture=`<title>SEE :: Jane Street</title><p>Students: Sign up to be notified.</p>
+    <a href="${programme}">Preview</a><a href="${programme}?secret=no">Preview</a>
+    <a href="/join-jane-street/programs-and-events/insight/">Insight Programme</a>
+    <a href="https://external.invalid/join-jane-street/programs-and-events/preview/">Preview</a>
+    <a href="https://www.janestreet.com/apply-see-ldn/">Insight Programme</a>
+    <script><a href="/join-jane-street/programs-and-events/fake/">Preview</a></script>`;
+  const {db,sql}=local();
+  addSource(db,source);
+  let boardRequests=0;
+  assert.equal(await checkSource(sql,source,()=>at,async url=>{
+    if (url.pathname==="/robots.txt")return new Response(null,{status:404});
+    assert.equal(url.href,source.url);
+    boardRequests++;
+    return new Response(fixture,{headers:{"content-type":"text/html",etag:'"only-official"'}});
+  }),true);
+  assert.equal(boardRequests,1);
+  const found=db.prepare("SELECT candidate,evidence_url,status FROM tracker_discovery").all();
+  assert.deepEqual(found.map(row=>({...row})),[{candidate:programme,evidence_url:source.evidence,status:"review"}]);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation").get().n,0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM source_health").get().n,1);
+  await noteCandidates(sql,source,[],at+hour,[programme]);
+  assert.equal(db.prepare("SELECT SUM(used) AS n FROM tracker_usage WHERE kind='discovery'").get().n,1);
+});
+
+test("stale audit revisions refresh and verified category evidence requires recency", async () => {
+  const {db,sql}=local(true);
+  const current=Math.floor(at/day);
+  db.prepare("INSERT INTO scheduler(key,value) VALUES('audit',?),('audit-revision',1)").run(current);
+  db.prepare("INSERT INTO coverage(code,subject,detail,detected_at) VALUES('coverage_summary','registry','{}',?)").run(at-day);
+  const messages=[];
+  await schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>messages.push(...batch)}},at);
+  assert.ok(messages.some(({body})=>body.kind==="audit"),"same UTC day still requeues stale audit revision");
+  assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='audit-revision'").get().value,1);
+  db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES('fresh','blackrock',?),('expired','hsbc',?)").run(at,at-401*day);
+  const observation=db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at)
+    VALUES('fixture',?,?,100,'https://example.com/', '{"kind":"Spring"}','unknown',?)`);
+  observation.run("fresh","fresh",at);
+  observation.run("expired","expired",at-401*day);
+  await audit(sql,at);
+  assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='audit-revision'").get().value,coverageRevision);
+  const missing=db.prepare("SELECT subject FROM coverage WHERE code='missing_category' AND subject IN ('blackrock:Spring','blackrock:Summer','hsbc:Spring') ORDER BY subject");
+  assert.deepEqual(missing.all().map(x=>x.subject),["blackrock:Summer","hsbc:Spring"]);
+  const summary=JSON.parse(db.prepare("SELECT detail FROM coverage WHERE code='coverage_summary'").get().detail);
+  assert.equal(summary.registered,firmById.size);
+  assert.equal(summary.registeredSources,sources.length);
+  assert.equal(summary.enabledSources,sources.filter(x=>x.enabled!==false).length);
+  assert.equal(summary.comprehensiveFirms,0);
+});
+
+test("publisher evidence migration upgrades a populated database and is safe to replay", () => {
+  const {db}=local(true);
+  const tracked=new URL("../tracker/migrations/0008_verified_corrections.sql", import.meta.url);
+  db.exec(readFileSync(tracked,"utf8"));
+  addSource(db,sourceById.get("greenhouse:imc"));
+  db.prepare("UPDATE source_health SET enabled=0,registry_state='enabled'").run();
+  const seedCount=db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n;
+  const oldOpportunity=db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?, 'imc', ?)");
+  const oldObservation=db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at)
+    VALUES('greenhouse:imc',?,?,100,'https://job-boards.greenhouse.io/imc','{"kind":"Summer","cycle":"2026"}','closed',?)`);
+  for(let i=seedCount;i<151;i++){
+    const id="synthetic-pre-upgrade:"+i;
+    oldOpportunity.run(id,at-90*day);
+    oldObservation.run(id,id,at-90*day);
+  }
+  const before=db.prepare("SELECT id,firm,created_at FROM opportunity ORDER BY id").all();
+  const migration=readFileSync(new URL("../tracker/migrations/0010_publisher_opportunities.sql",import.meta.url),"utf8");
+  const evidence=JSON.parse(readFileSync(new URL("../tracker/verified-publisher-2026-12-02.json",import.meta.url),"utf8"));
+  db.exec("BEGIN;"+migration+"COMMIT");
+  const count=db.prepare("SELECT COUNT(*) AS n FROM opportunity_history").get().n;
+  db.exec("BEGIN;"+migration+"COMMIT");
+  assert.equal(before.length,151);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,before.length+evidence.length);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity_history").get().n,count);
+  for (const row of before) assert.deepEqual(db.prepare("SELECT id,firm,created_at FROM opportunity WHERE id=?").get(row.id),row);
+  assert.equal(db.prepare("SELECT enabled FROM source_health WHERE id='greenhouse:imc'").get().enabled,0);
+  const read=db.prepare("SELECT payload,url,state,evidence_seed FROM observation WHERE source=? AND external=?");
+  for (const entry of evidence) {
+    const row=read.get(entry.source,entry.external);
+    assert.equal(row.url,entry.url);
+    assert.equal(row.state,"unknown");
+    assert.equal(row.evidence_seed,1);
+    assert.deepEqual(JSON.parse(row.payload),entry.programme);
+  }
+  const optiver=JSON.parse(read.get("optiver-futurefocus:emea-quants","2027").payload);
+  assert.equal(optiver.closes,null);
+  assert.equal(optiver.applicationWindows[0].deadlineAt,Date.parse("2026-12-06T22:59:00Z"));
+  assert.equal(optiver.applicationWindows[1].deadlineAt,Date.parse("2027-02-01T22:59:00Z"));
+  const shaw=[...before].find(row=>row.id==="deshaw-london-insight-2027");
+  assert.ok(shaw);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation WHERE opportunity=?").get(shaw.id).n,1);
+  assert.equal(db.prepare("PRAGMA foreign_key_check").all().length,0);
+});
+
+test("individual audits and registry inventories describe every baseline coverage gap exactly once", () => {
+  const review=JSON.parse(readFileSync(new URL("../tracker/firm-coverage-research-2026-12-02.json", import.meta.url),"utf8"));
+  const published=JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url),"utf8"));
+  assert.deepEqual(published,sources);
+  assert.equal(review.length,144);
+  assert.equal(new Set(review.map(row=>row.id)).size,144);
+  for (const row of review) {
+    assert.ok(row.query.includes(row.employer) && firmById.has(row.id) && row.finding && row.nextAction);
+    assert.ok(row.registeredPortalsAtBaseline.every(portal=>portal.url.startsWith("https://")&&portal.reason&&portal.nextAction));
+    const gotEnabled=sources.some(source=>source.firm===row.id&&source.enabled!==false);
+    assert.equal(gotEnabled,row.coverage==="partial-configured-live-unverified",row.id);
+  }
+});
+
+test("Optiver preserves separate regional windows and validates named CET offsets", async () => {
+  const source=sourceById.get("optiver-futurefocus:emea-quants");
+  const html=`<h1>FutureFocus: Quants 2027</h1><h2>Application deadline:</h2>
+    <p>UK/Republic of Ireland participants Dec 6, 2026 | 23:59 CET</p>
+    <p>EU participants Feb 1, 2027 | 23:59 CET</p>
+    <p>Where: Optiver Amsterdam Headquarters</p><p>Apr 5, 2027 UK/Republic of Ireland Only</p>
+    <p>Apr 12, 2027 UK/Republic of Ireland Only</p><p>May 10, 2027 EU Only</p>
+    <p>Students gain first-hand experience over five days. Graduating in 2029.</p>
+    <a href="${source.evidence}/apply/">Apply Apply</a>`;
+  const fetchPage=html=>async()=>new Response(html,{headers:{"content-type":"text/html","etag":'"same"'}});
+  const result=await snapshot(source,{},fetchPage(html),allow);
+  const parsed=normalise(result.jobs[0],at);
+  assert.equal(parsed.kind,"Spring");
+  assert.equal(parsed.state,"unknown");
+  assert.equal(parsed.closes,null);
+  assert.equal(parsed.url,source.evidence+"/apply");
+  assert.deepEqual(parsed.graduationYears,["2029"]);
+  assert.deepEqual(parsed.applicationWindows.map(w=>[w.region,w.deadlineAt,w.programmeDates]),[
+    ["UK / Ireland",Date.parse("2026-12-06T22:59:00Z"),["2027-04-05","2027-04-12"]],
+    ["EU",Date.parse("2027-02-01T22:59:00Z"),["2027-05-10"]],
+  ]);
+  await assert.rejects(snapshot(source,{},fetchPage(html.replace("Feb 1, 2027","July 1, 2027")),allow),{code:"campus_window_unverified"});
+  await assert.rejects(snapshot(source,{},fetchPage(html.replace("May 10, 2027 EU Only","Notifications available")),allow),{code:"campus_window_unverified"});
+  assert.equal((await snapshot(source,{etag:'"same"'},async(_url,init)=>{
+    assert.equal(init.headers["if-none-match"],'"same"');
+    return new Response(null,{status:304});
+  },allow)).unchanged,true);
+});
+
+test("publisher terms holds cannot be dispatched or checked before approval", async () => {
+  const {db,sql}=local();
+  await configure(sql,at);
+  const held=sources.filter(source=>source.terms);
+  assert.equal(held.length,12);
+  const fetcher=async()=>assert.fail("A permission-held publisher must never be requested");
+  for (const source of held) {
+    assert.equal(source.enabled,false);
+    assert.equal(source.blocked,"permission");
+    assert.equal(db.prepare("SELECT registry_state FROM source_health WHERE id=?").get(source.id).registry_state,"permission");
+    assert.equal(await checkSource(sql,source,()=>at,fetcher),false);
+    await processCheck(sql,{kind:"source",id:source.id});
+    assert.equal(db.prepare("SELECT attempted FROM source_health WHERE id=?").get(source.id).attempted,null);
+  }
+});
+
+test("a reused publisher application URL keeps separate annual programmes and old saved keys", async () => {
+  const {db,sql}=local(), source=sourceById.get("jane-street-programme:see");
+  const application="https://www.janestreet.com/apply-see-ldn/";
+  addSource(db,source);
+  const prior={kind:"Spring",cycle:"2026",programmeDate:"2026-03-30",legacyKeys:["trk:Jane Street|SEE, London 2026"]};
+  db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES('previous-see','janestreet',?)").run(at-365*day);
+  db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at)
+    VALUES('prior-publisher-evidence','see-2026','previous-see',100,?,?,'closed',?)`).run(application,JSON.stringify(prior),at-365*day);
+  const fixture=`<title>SEE :: Jane Street</title><section><p>Students: Programme dates: 2027-03-29 to 2027-04-02</p>
+      <a href="${application}">Apply now</a></section>`;
+  assert.equal(await checkSource(sql,source,()=>at,mock(()=>htmlResponse(fixture))),true);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,2);
+  assert.deepEqual(JSON.parse(db.prepare("SELECT payload FROM observation WHERE opportunity='previous-see'").get().payload),prior);
+  const current=db.prepare("SELECT opportunity,state FROM observation WHERE source=?").get(source.id);
+  assert.notEqual(current.opportunity,"previous-see");
+  assert.equal(current.state,"unknown");
 });

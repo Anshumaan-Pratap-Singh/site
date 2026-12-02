@@ -1,5 +1,5 @@
 import { firmById, sourceById } from "./registry.mjs";
-import { cronMs, dayMs, limits, reserve } from "./operations.mjs";
+import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
 const json = (value, status = 200) => Response.json(value, { status, headers: {
@@ -16,6 +16,7 @@ async function overview(db, now) {
   const queries=await db.batch([
     q(`SELECT COUNT(*) AS sources, COUNT(DISTINCT CASE WHEN ${enabled} THEN firm END) AS enabledFirms,
       COUNT(DISTINCT CASE WHEN ${enabled} AND succeeded IS NOT NULL THEN firm END) AS successfulFirms,
+      COUNT(DISTINCT CASE WHEN ${enabled} AND succeeded IS NOT NULL AND error IS NULL THEN firm END) AS currentSuccessfulFirms,
       SUM(${enabled}) AS enabled, SUM(registry_state='permission') AS permission,
       SUM(registry_state='technical') AS technical, SUM(enabled=0) AS administratorPaused,
       SUM(attempted IS NOT NULL) AS attempted, SUM(${enabled} AND attempted IS NULL) AS pending,
@@ -39,7 +40,7 @@ async function overview(db, now) {
     now-3*dayMs, new Date(now).toISOString().slice(0,10), now-3*dayMs),
     q(`SELECT code,COUNT(*) AS total,MAX(detected_at) AS at,
       SUM(CASE WHEN code='classification_review' AND json_valid(detail) THEN json_array_length(detail) END) AS reviewEntries,
-      MAX(CASE WHEN code='coverage_summary' AND json_valid(detail) THEN json_extract(detail,'$.comprehensiveFirms') END) AS comprehensive
+      MAX(CASE WHEN code='coverage_summary' AND json_valid(detail) THEN detail END) AS summary
       FROM coverage GROUP BY code`),
     q("SELECT key,value FROM scheduler WHERE key<>'audit-lease'"),
     q("SELECT kind,used FROM tracker_usage WHERE day=?", Math.floor(now/dayMs)),
@@ -58,13 +59,17 @@ async function overview(db, now) {
   const running = times["cron-succeeded"] ?? null;
   const count = Object.fromEntries(Object.entries(health[0]).map(([key,value]) => [key,value ?? 0]));
   const stored = ops[0].stored;
+  const auditSummary=audit.find(row=>row.code==="coverage_summary");
+  const summary=auditSummary?.summary ? JSON.parse(auditSummary.summary) : null;
+  const auditStale=times["audit-revision"]!==coverageRevision || times.audit!==Math.floor(now/dayMs);
   return { at: now, firms: firmById.size, registeredInCode: sourceById.size, ...count,
     disabled: count.sources - count.enabled, firmsWithoutSource: firmById.size - count.enabledFirms,
     ...ops[0], ...provenance[0], discovered: stored-provenance[0].initialSeeds-provenance[0].reviewedSeeds, availability: state,
     sourceSuccessRate: count.successful + count.failed ? count.successful / (count.successful + count.failed) : null,
     cron: { attempted: times["cron-attempted"] ?? null, succeeded: running,
       nextExpected: (Math.floor(now/cronMs)+1)*cronMs, stale: running === null ? null : now-running>2*cronMs },
-    audit: { at: audit[0]?.at ?? null, counts: audit, comprehensiveFirms:audit.find(row=>row.code==="coverage_summary")?.comprehensive ?? null },
+    audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>row),
+      comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
     usage: { counts: Object.fromEntries(usage.map(row => [row.kind,row.used])), limits,
       windowStart: midnight, ...durations[0], dispatchDeferredAt: times["dispatch-budget"] ?? null,
       workerCpu: null, workerExecutions: null, queueBacklog: null, queueOperations: null, queueRetries: usage.find(row=>row.kind==="retry")?.used ?? null,
@@ -160,8 +165,8 @@ export async function admin(request, env) {
       WHERE opportunity=? AND seq<? ORDER BY seq DESC LIMIT 26`,id,Number(after || Number.MAX_SAFE_INTEGER)).all();
     result.results = result.results.map(row => ({ ...row,cursor:String(row.seq) }));
   } else if (route === "discovery") {
-    result = await bind(db, `SELECT source,candidate,status,first_seen,last_seen,candidate AS cursor
-      FROM tracker_discovery WHERE candidate>? ORDER BY candidate LIMIT 26`,after).all();
+    result = await bind(db, `SELECT source,candidate,status,first_seen,last_seen,platform,evidence_url,candidate||'|'||source AS cursor
+      FROM tracker_discovery WHERE candidate>=? AND (candidate||'|'||source)>? ORDER BY candidate,source LIMIT 26`,after.split("|",1)[0],after).all();
   } else {
     result = await bind(db, `SELECT code,subject,detail,detected_at,code||'|'||subject AS cursor
       FROM coverage WHERE (code||'|'||subject)>? AND (?='' OR code=?)

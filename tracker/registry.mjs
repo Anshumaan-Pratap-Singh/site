@@ -35,6 +35,7 @@ const priorityFirms = new Set(["imc", "drw", "maven", "point72", "akuna", "ctc",
 const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has(firm) ? 30 : 120) => {
   const blocked = adapter === "ashby" ? "permission" : ["greenhouse-eu","workable"].includes(adapter) || ["eqtpartners","straitsx"].includes(token) ? "technical" : null;
   const restriction = adapter === "ashby" ? "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed." :
+    token === "mangroup" ? "Man Group confirms the European candidate board. The previous API attempt failed before a robots policy was cached, and an authorised European data endpoint has not been confirmed." :
     (adapter === "greenhouse-eu" || ["eqtpartners","straitsx"].includes(token)) ? "Public employer board exists; the European feed hostname or tenant has not been corroborated." :
     adapter === "workable" ? "Initial live scan redirected; the exact canonical API destination remains unconfirmed." : null;
   const vendor = boards[adapter];
@@ -50,9 +51,63 @@ const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has
   };
 };
 
+function janeStreetProgramme(slug, label) {
+  const url="https://www.janestreet.com/join-jane-street/programs-and-events/"+slug+"/";
+  return { id:"jane-street-programme:"+slug,firm:"janestreet",adapter:"jane-street-programme",
+    url,evidence:url,policy:"https://www.janestreet.com/robots.txt",
+    interval:360,priority:105,exhaustive:false,relevance:2,programme:{slug,label},
+    permission:"publisher-public-facts", liveState:"publisher-page-reviewed" };
+}
+
+function employerProgramme(firm, adapter, slug, url, label) {
+  const terms = {
+    "citadel-discover":"https://www.citadel.com/terms-of-use/",
+    "g-research-summer":"https://www.gresearch.com/terms/",
+  }[adapter];
+  return {
+    id:adapter+":"+slug,firm,adapter,url,evidence:url,policy:new URL("/robots.txt",url).href,
+    interval:360,priority:104,exhaustive:false,relevance:2,programme:{slug,label},
+    ...(terms ? {
+      enabled:false,blocked:"permission",permission:"commercial-reuse-permission-required",terms,
+      liveState:"permission-review",restriction:"Publisher site terms restrict the proposed automated commercial use. Written permission or an authorised replacement feed is needed.",
+    } : { permission:"publisher-public-facts",liveState:"publisher-page-reviewed" }),
+  };
+}
+
+const discoverBase = "https://www.citadel.com/careers/programs-and-events/discover-citadel/";
+
 // Employer-branded public boards. Private, hidden, invite-only and unadvertised boards are excluded.
 export const sources = [
   board("imc", "imc"),
+  { ...board("janestreet", "janestreet", "greenhouse", 180), metadataFirst:true },
+  { ...board("xantium", "xantium"), publisherEvidence:"https://www.xantium.us/careers" },
+  { ...board("rclco", "rclco"), publisherEvidence:"https://www.rclco.com/careers/" },
+  employerProgramme("citadel","citadel-discover","us",discoverBase+"apply/","US"),
+  employerProgramme("citadel","citadel-discover","emea",discoverBase+"emea-apply/","EMEA"),
+  employerProgramme("citadel","citadel-discover","singapore",discoverBase+"singapore/","Singapore"),
+  employerProgramme("citadel","citadel-discover","hong-kong",discoverBase+"hong-kong/","Hong Kong"),
+  employerProgramme("citadel","citadel-discover","india",discoverBase+"apply-india/","India"),
+  { ...employerProgramme("optiver","optiver-futurefocus","emea-quants",
+    "https://www.optiver.com/join-us/jobs/trading/amsterdam/futurefocus-quants-2027","FutureFocus: Quants"),priority:105 },
+  janeStreetProgramme("bridge","Bridge"),
+  janeStreetProgramme("fttp","FTTP"),
+  janeStreetProgramme("insight","INSIGHT"),
+  janeStreetProgramme("see","SEE"),
+  employerProgramme("hrt","hrt-summer","students","https://www.hudsonrivertrading.com/student-opportunities/","Summer Internships"),
+  employerProgramme("gresearch","g-research-summer","quant-research",
+    "https://www.gresearch.com/vacancies/quant-research-internship/","Quant Research Internship"),
+  employerProgramme("gresearch","g-research-summer","software-engineering",
+    "https://www.gresearch.com/vacancies/software-engineering-intern/","Software Engineering Internship"),
+  employerProgramme("gresearch","g-research-summer","infrastructure",
+    "https://www.gresearch.com/vacancies/infrastructure-software-engineering-internship/","Infrastructure Software Engineering Internship"),
+  employerProgramme("gresearch","g-research-summer","data-science",
+    "https://www.gresearch.com/vacancies/data-science-internship/","Data Science Internship"),
+  employerProgramme("gresearch","g-research-summer","natural-language",
+    "https://www.gresearch.com/vacancies/natural-language-processing-internship/","Natural Language Processing Internship"),
+  employerProgramme("gresearch","g-research-summer","ml-research",
+    "https://www.gresearch.com/vacancies/machine-learning-research-internship/","Machine Learning Research Internship"),
+  employerProgramme("gresearch","g-research-summer","ml-engineering",
+    "https://www.gresearch.com/vacancies/machine-learning-engineer-intern/","Machine Learning Engineer Internship"),
   board("drw", "drweng"),
   board("jump", "jumptrading"),
   board("tower", "towerresearchcapital"),

@@ -1,0 +1,572 @@
+[
+  {
+    "id": "hrt-summer:students:software-engineering-internship-c-or-python-summer-2027",
+    "firm": "hrt",
+    "source": "hrt-summer:students",
+    "external": "software-engineering-internship-c-or-python-summer-2027",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://www.hudsonrivertrading.com/hrt-job/software-engineering-internship-c-or-python-summer-2027/",
+    "programme": {
+      "prog": "Software Engineering Internship – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City",
+        "London",
+        "Singapore",
+        "Chicago"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.hudsonrivertrading.com/student-opportunities/",
+      "eligibility": "For 2028 graduates.",
+      "graduationYears": [
+        "2028"
+      ],
+      "legacyKeys": []
+    }
+  },
+  {
+    "id": "hrt-summer:students:algorithm-development-quant-research-trading-internship-summer-2027",
+    "firm": "hrt",
+    "source": "hrt-summer:students",
+    "external": "algorithm-development-quant-research-trading-internship-summer-2027",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://www.hudsonrivertrading.com/hrt-job/algorithm-development-quant-research-trading-internship-summer-2027/",
+    "programme": {
+      "prog": "Algorithm Development Internship – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City",
+        "London",
+        "Singapore"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.hudsonrivertrading.com/student-opportunities/",
+      "eligibility": "For 2028 graduates.",
+      "graduationYears": [
+        "2028"
+      ],
+      "legacyKeys": [
+        "trk:Hudson River Trading|Algorithm Development (Quant Research & Trading) Internship – Summer 2027"
+      ]
+    }
+  },
+  {
+    "id": "hrt-summer:students:algorithm-development-quant-research-trading-phd-internship-summer-2027",
+    "firm": "hrt",
+    "source": "hrt-summer:students",
+    "external": "algorithm-development-quant-research-trading-phd-internship-summer-2027",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://www.hudsonrivertrading.com/hrt-job/algorithm-development-quant-research-trading-phd-internship-summer-2027/",
+    "programme": {
+      "prog": "Algorithm Development PhD Internship – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City",
+        "London",
+        "Singapore"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.hudsonrivertrading.com/student-opportunities/",
+      "eligibility": "For PhD students.",
+      "graduationYears": [],
+      "legacyKeys": []
+    }
+  },
+  {
+    "id": "hrt-summer:students:hardware-engineer-internship-summer-2027",
+    "firm": "hrt",
+    "source": "hrt-summer:students",
+    "external": "hardware-engineer-internship-summer-2027",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://www.hudsonrivertrading.com/hrt-job/hardware-engineer-internship-summer-2027/",
+    "programme": {
+      "prog": "Hardware Engineer Internship – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.hudsonrivertrading.com/student-opportunities/",
+      "eligibility": "For 2028 graduates.",
+      "graduationYears": [
+        "2028"
+      ],
+      "legacyKeys": []
+    }
+  },
+  {
+    "id": "optiver-futurefocus:emea-quants:2027",
+    "firm": "optiver",
+    "source": "optiver-futurefocus:emea-quants",
+    "external": "2027",
+    "verifiedAt": 1796203440000,
+    "priority": 105,
+    "url": "https://www.optiver.com/join-us/jobs/trading/amsterdam/futurefocus-quants-2027/apply",
+    "programme": {
+      "prog": "FutureFocus: Quants 2027",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "Amsterdam"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.optiver.com/join-us/jobs/trading/amsterdam/futurefocus-quants-2027",
+      "eligibility": "For students graduating in 2029. UK and Irish universities use the April cohorts. EU universities use the May cohort.",
+      "graduationYears": [
+        "2029"
+      ],
+      "duration": "5 days",
+      "legacyKeys": [
+        "trk:Optiver|FutureFocus: Quants 2027"
+      ],
+      "applicationWindows": [
+        {
+          "region": "UK / Ireland",
+          "closes": "2026-12-06",
+          "deadlineAt": 1796597940000,
+          "deadlineTime": "23:59 CET",
+          "programmeDates": [
+            "2027-04-05",
+            "2027-04-12"
+          ]
+        },
+        {
+          "region": "EU",
+          "closes": "2027-02-01",
+          "deadlineAt": 1801522740000,
+          "deadlineTime": "23:59 CET",
+          "programmeDates": [
+            "2027-05-10"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "evidence:blackrock-emea:12223",
+    "firm": "blackrock",
+    "source": "evidence:blackrock-emea",
+    "external": "12223",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://blackrock.tal.net/vx/lang-en-GB/mobile-0/brand-3/candidate/so/pm/1/pl/1/opp/12223-2027-Spring-Insight-Event-EMEA/en-GB",
+    "programme": {
+      "prog": "2027 Spring Insight Event – EMEA",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "London",
+        "Edinburgh"
+      ],
+      "opens": null,
+      "closes": "2026-12-04",
+      "deadlineKind": "fixed",
+      "state": "unknown",
+      "sourceUrl": "https://blackrock.tal.net/vx/lang-en-GB/mobile-0/brand-3/candidate/so/pm/1/pl/1/opp/12223-2027-Spring-Insight-Event-EMEA/en-GB",
+      "deadlinePrecision": "date",
+      "duration": "1 week",
+      "eligibility": "Undergraduate or master’s students from any subject graduating in 2029.",
+      "graduationYears": [
+        "2029"
+      ],
+      "programmeMonth": "2027-04",
+      "legacyKeys": [
+        "trk:BlackRock|2027 Spring Insight Event – EMEA (London, Edinburgh)"
+      ]
+    }
+  },
+  {
+    "id": "evidence:hsbc-early-talent:1376880057",
+    "firm": "hsbc",
+    "source": "evidence:hsbc-early-talent",
+    "external": "1376880057",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://apply.careers.hsbc.com/emergingtalent/job/Birmingham-Women-in-Banking-Insight-Programme-B1-1HQ/1376880057/",
+    "programme": {
+      "prog": "Women in Banking Insight Programme",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "Birmingham"
+      ],
+      "opens": "2026-11-06",
+      "closes": "2026-12-06",
+      "deadlineKind": "fixed",
+      "state": "unknown",
+      "sourceUrl": "https://apply.careers.hsbc.com/emergingtalent/job/Birmingham-Women-in-Banking-Insight-Programme-B1-1HQ/1376880057/",
+      "deadlinePrecision": "date",
+      "rollingReview": true,
+      "programmeDate": "2027-04-05",
+      "programmeEnd": "2027-04-08",
+      "eligibility": "On track for a 2:1. Eligible first- or second-year degrees depending on course length and graduation year. UK work eligibility without HSBC sponsorship.",
+      "graduationYears": [
+        "2029",
+        "2030"
+      ]
+    }
+  },
+  {
+    "id": "evidence:hsbc-early-talent:1376923057",
+    "firm": "hsbc",
+    "source": "evidence:hsbc-early-talent",
+    "external": "1376923057",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://apply.careers.hsbc.com/emergingtalent/job/Sheffield-Sheffield-Tech-Insight-Programme-S1-4NB/1376923057/",
+    "programme": {
+      "prog": "Sheffield Tech Insight Programme",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "Sheffield"
+      ],
+      "opens": "2026-11-06",
+      "closes": "2026-12-02",
+      "deadlineKind": "fixed",
+      "state": "unknown",
+      "sourceUrl": "https://apply.careers.hsbc.com/emergingtalent/job/Sheffield-Sheffield-Tech-Insight-Programme-S1-4NB/1376923057/",
+      "deadlinePrecision": "date",
+      "rollingReview": true,
+      "programmeDate": "2027-04-05",
+      "programmeEnd": "2027-04-06",
+      "eligibility": "Graduating in 2029 with a 2:1 expected, at a Yorkshire or East Midlands university or home within 80 miles of Sheffield. UK work eligibility without HSBC sponsorship.",
+      "graduationYears": [
+        "2029"
+      ]
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:14291",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "14291",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/jobs/14291?lang=en-us",
+    "programme": {
+      "prog": "Discovery Programme: Trading System Engineer (On-site)",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/jobs/14291?lang=en-us",
+      "eligibility": "Winter 2028 or spring 2029 graduates with interest in computing, engineering, physics, mathematics or statistics.",
+      "graduationYears": [
+        "2028",
+        "2029"
+      ]
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:14555",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "14555",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/jobs/14555?lang=en-us",
+    "programme": {
+      "prog": "Discovery Event: Women at Susquehanna (Virtual)",
+      "kind": "Spring",
+      "cycle": "2027",
+      "loc": [
+        "Remote"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/jobs/14555?lang=en-us",
+      "eligibility": "Early university students, particularly women, interested in trading, equity research, operations or technology.",
+      "graduationYears": []
+    }
+  },
+  {
+    "id": "greenhouse:xantium:4371217009",
+    "firm": "xantium",
+    "source": "greenhouse:xantium",
+    "external": "4371217009",
+    "verifiedAt": 1796203440000,
+    "priority": 100,
+    "url": "https://job-boards.greenhouse.io/xantium/jobs/4371217009",
+    "programme": {
+      "prog": "Quantitative Researcher Intern – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City",
+        "London"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.xantium.us/careers",
+      "eligibility": "Penultimate-year quantitative PhD students preferred. Strong bachelor’s or master’s candidates with a competitive mathematics background may be considered."
+    }
+  },
+  {
+    "id": "greenhouse:xantium:4360768009",
+    "firm": "xantium",
+    "source": "greenhouse:xantium",
+    "external": "4360768009",
+    "verifiedAt": 1796203440000,
+    "priority": 100,
+    "url": "https://job-boards.greenhouse.io/xantium/jobs/4360768009",
+    "programme": {
+      "prog": "Quantitative Developer Intern – Summer 2027",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "New York City",
+        "London"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.xantium.us/careers",
+      "eligibility": "Penultimate-year computer science students."
+    }
+  },
+  {
+    "id": "greenhouse:rclco:8243963",
+    "firm": "rclco",
+    "source": "greenhouse:rclco",
+    "external": "8243963",
+    "verifiedAt": 1796203440000,
+    "priority": 100,
+    "url": "https://job-boards.greenhouse.io/rclco/jobs/8243963",
+    "programme": {
+      "prog": "2027 Summer Intern, Investments & Portfolio Management",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Los Angeles"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.rclco.com/careers/",
+      "duration": "10 weeks"
+    }
+  },
+  {
+    "id": "greenhouse:rclco:8266046",
+    "firm": "rclco",
+    "source": "greenhouse:rclco",
+    "external": "8266046",
+    "verifiedAt": 1796203440000,
+    "priority": 100,
+    "url": "https://job-boards.greenhouse.io/rclco/jobs/8266046",
+    "programme": {
+      "prog": "2027 Summer Intern, Real Estate Economics & Consulting",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Austin",
+        "Los Angeles",
+        "Washington, D.C."
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://www.rclco.com/careers/"
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:10839",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "10839",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/jobs/10839?lang=en-us",
+    "programme": {
+      "prog": "Quantitative Trading Internship: Summer 2027 (Dublin)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/jobs/10839?lang=en-us",
+      "eligibility": "Penultimate-year students or recent graduates with three years of university completed by June 2027. Irish work eligibility required.",
+      "graduationYears": [],
+      "legacyKeys": [
+        "trk:SIG (Susquehanna)|Quantitative Trading Internship: Summer 2027 (Dublin)"
+      ],
+      "duration": "10 weeks"
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:10841",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "10841",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/jobs/10841",
+    "programme": {
+      "prog": "Quantitative Systematic Trading Internship: Summer 2027 (Dublin)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/jobs/10841",
+      "eligibility": "Penultimate-year PhD or research master’s students in a quantitative subject, class of 2027 or 2028.",
+      "graduationYears": [
+        "2027",
+        "2028"
+      ],
+      "legacyKeys": [],
+      "duration": "10 weeks"
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:10876",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "10876",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/global-susquehanna/jobs/10876?lang=en-us",
+    "programme": {
+      "prog": "Equity Research Analyst Internship: Summer 2027 (Dublin)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/global-susquehanna/jobs/10876?lang=en-us",
+      "eligibility": "Class of 2027 or 2028.",
+      "graduationYears": [
+        "2027",
+        "2028"
+      ],
+      "legacyKeys": [],
+      "duration": "10 weeks"
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:10843",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "10843",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/global-susquehanna/jobs/10843?lang=en-us",
+    "programme": {
+      "prog": "Quantitative Research Internship: Summer 2027 (Dublin)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/global-susquehanna/jobs/10843?lang=en-us",
+      "eligibility": null,
+      "graduationYears": [],
+      "legacyKeys": [],
+      "duration": null
+    }
+  },
+  {
+    "id": "evidence:susquehanna-dublin:11332",
+    "firm": "sig",
+    "source": "evidence:susquehanna-dublin",
+    "external": "11332",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/global-susquehanna/jobs/11332?lang=en-us",
+    "programme": {
+      "prog": "Quantitative Strategy Developer Internship: Summer 2027 (Dublin)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "Dublin"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/global-susquehanna/jobs/11332?lang=en-us",
+      "eligibility": "Full-time students.",
+      "graduationYears": [],
+      "legacyKeys": [],
+      "duration": "10 weeks"
+    }
+  },
+  {
+    "id": "evidence:susquehanna-london:11006",
+    "firm": "sig",
+    "source": "evidence:susquehanna-london",
+    "external": "11006",
+    "verifiedAt": 1796203440000,
+    "priority": 104,
+    "url": "https://careers.sig.com/jobs/11006?lang=en-us",
+    "programme": {
+      "prog": "Quantitative Systematic Trading Internship: Summer 2027 (London)",
+      "kind": "Summer",
+      "cycle": "2027",
+      "loc": [
+        "London"
+      ],
+      "opens": null,
+      "closes": null,
+      "deadlineKind": "unknown",
+      "state": "unknown",
+      "sourceUrl": "https://careers.sig.com/jobs/11006?lang=en-us",
+      "eligibility": null,
+      "graduationYears": [],
+      "legacyKeys": [],
+      "duration": "10 weeks"
+    }
+  }
+]

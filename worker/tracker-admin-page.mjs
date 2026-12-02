@@ -119,7 +119,7 @@ function dashboard() {
       ["Attempted",data.attempted],["Successful enabled sources",data.successful],["Failed enabled sources",data.failed],
       ["Pending",data.pending],["Capacity or host deferrals",data.deferred],["Administrator paused",data.administratorPaused],["Automatically paused",data.paused],
       ["Stale",data.stale],["Latest enabled-source success rate",data.sourceSuccessRate===null?null:Math.round(data.sourceSuccessRate*100)+"%"],
-      ["Firms with an enabled source",data.enabledFirms],["Firms ever successfully polled",data.successfulFirms],
+      ["Firms with an enabled source",data.enabledFirms],["Firms ever successfully polled",data.successfulFirms],["Firms with a healthy polled route",data.currentSuccessfulFirms],
       ["Firms without an enabled source",data.firmsWithoutSource],
     ]);
     const count = (key,field) => data.availability.filter(row=>row[key]===field).reduce((total,row)=>total+row.total,0);
@@ -130,7 +130,7 @@ function dashboard() {
       ["Spring Weeks & Insights",count("kind","Spring")],["Summer Internships",count("kind","Summer")],
     ]);
     const history=panel(root,"Latest coverage audit",[
-      ["Generated",time(data.audit.at)],["Comprehensively verified firms",data.audit.comprehensiveFirms],
+      ["Generated",time(data.audit.at)],["Audit state",data.audit.stale?"Awaiting refresh":"Current"],["Comprehensively verified firms",data.audit.comprehensiveFirms],
       ...data.audit.counts.filter(row=>titles[row.code]&&row.code!=="coverage_summary").map(row=>[titles[row.code],row.total]),
     ]);
     node("p","Audit counts reflect the last completed snapshot. The live counters above use current database state.",history);
@@ -160,9 +160,13 @@ function dashboard() {
       subtitle.className="source-state";
       if (row.programme) {
         const p=row.programme;
+        const windows=Array.isArray(p.applicationWindows)?p.applicationWindows:[];
         stats(card,[["Category",filters.opportunities[p.kind]],["Location",p.loc?.join(" · ")||null],["Location as supplied",p.locationRaw],
           ["Availability",row.availability],["Opening date",p.opens],["Deadline",(p.closes?p.closes+(p.deadlineEstimated?" (estimated)":""):null)||(p.deadlineKind==="rolling"?"Rolling":null)],
-          ["Eligibility",p.eligibility||null],["Graduation years",p.graduationYears?.join(", ")||null],["Degree requirement",p.degreeRequirement],["Duration",p.duration],["Programme attendance",p.programmeDate],["First discovered",time(row.created_at)],
+          ...windows.map(w=>["Application deadline · "+w.region,[w.closes,w.deadlineTime].filter(Boolean).join(" ")]),
+          ["Eligibility",p.eligibility||null],["Graduation years",p.graduationYears?.join(", ")||null],["Degree requirement",p.degreeRequirement],
+          ["Duration",p.duration],["Programme attendance",[p.programmeDate,p.programmeEnd].filter(Boolean).join(" – ")||p.attendanceText||p.programmeMonth],
+          ["First discovered",time(row.created_at)],
           ["Last seen",time(row.seen_at)],["Last confirmed",time(row.confirmed_at)],["Last changed",time(row.changed_at)],
           ["Source",row.source],["Application link check",row.link_status],["Classification review",row.review_required?"Review required":"No current flag"],["Duplicate review",row.duplicate_review?"Possible duplicate":"No audit flag"]]);
         const links=node("div",null,card); links.className="detail";
@@ -192,6 +196,7 @@ function dashboard() {
       } else if (row.candidate) {
         stats(card,[["Review status",row.status],["First seen",time(row.first_seen)],["Last seen",time(row.last_seen)]]);
         link(row.candidate,"Candidate recruitment portal",card);
+        if(row.evidence_url){node("span"," · ",card);link(row.evidence_url,"Referring publisher posting",card);}
       } else {
         node("p","Snapshot time "+time(row.detected_at),card);
         if(row.code==="classification_review"){
