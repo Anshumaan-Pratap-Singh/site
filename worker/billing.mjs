@@ -152,7 +152,7 @@ async function verifiedSession(req,env,uid=null){
   const at=now();
   const row=await stmt(env,"SELECT s.uid,s.expires_at,e.checked_at FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",await hash(token),at,at-MAX_CHECK_AGE).first();
   if(!row||(uid&&row.uid!==uid))return null;
-  return {expiresAt:Math.min(row.expires_at,row.checked_at+MAX_CHECK_AGE)};
+  return {uid:row.uid,expiresAt:Math.min(row.expires_at,row.checked_at+MAX_CHECK_AGE)};
 }
 async function entitled(req,env,uid=null){return !!await verifiedSession(req,env,uid);}
 function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
@@ -397,6 +397,39 @@ async function refreshBillingSession(req,env,user){
       verificationPending:true,sessionExpiresAt:prior.expiresAt});
   }
 }
+async function trackerApi(req,env,p){
+  const report=p==="/api/tracker/report";
+  if(!report&&p!=="/api/tracker/listings")deny(404,"Not found");
+  if(req.method!==(report?"POST":"GET"))deny(405,"Method not allowed");
+  if(report){
+    originCheck(req);
+    if(env.ORBI_ENVIRONMENT!=="production")deny(404,"Not found");
+  }
+  const siteRequest=req.headers.get("sec-fetch-site");
+  if(siteRequest&&siteRequest!=="same-origin")deny(403,"Cross-origin request blocked");
+  if(!paywallEnabled(env)||!env.BILLING_DB)deny(503,"Tracker unavailable");
+  const access=await verifiedSession(req,env);
+  if(!access)deny(403,"Subscription required");
+  if(!env.TRACKER)deny(503,"Live tracker unavailable");
+  const headers=new Headers();
+  if(report){
+    headers.set("content-type",req.headers.get("content-type")||"");
+    headers.set("x-tracker-reporter",await hash("tracker-report:"+access.uid));
+  }else if(req.headers.get("if-none-match")?.length<250){
+    headers.set("if-none-match",req.headers.get("if-none-match"));
+  }
+  const target=new URL(report?"https://tracker.internal/report":"https://tracker.internal/listings");
+  if(!report){
+    const after=new URL(req.url).searchParams.get("after");
+    if(after)target.searchParams.set("after",after);
+  }
+  const response=await env.TRACKER.fetch(new Request(target,{method:req.method,headers,body:report?req.body:null,duplex:"half"}));
+  const out=new Headers({"cache-control":"private, no-store","content-type":"application/json","x-content-type-options":"nosniff"});
+  const etag=response.headers.get("etag");
+  if(etag)out.set("etag",etag);
+  if(!report&&env.ORBI_ENVIRONMENT==="production")out.set("x-tracker-reporting","enabled");
+  return new Response(response.body,{status:response.status,headers:out});
+}
 async function api(req,env,p){
   if(p==="/api/billing/health"&&env.STRIPE_MODE==="test"&&req.method==="GET"){
     const status=await billingHealth(env);return json(status,status.ready?200:503);
@@ -453,6 +486,7 @@ export default {async fetch(req,env){
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
+    if(p.startsWith("/api/tracker/"))return await trackerApi(req,env,p);
     if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");

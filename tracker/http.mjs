@@ -1,0 +1,100 @@
+export const agent = "OrbiTradingTracker";
+const headers = { "user-agent": agent, accept: "application/json, text/html;q=0.8, text/plain;q=0.5" };
+
+export class SourceError extends Error {
+  constructor(code, retry = 0) {
+    super(code);
+    this.code = code;
+    this.retry = retry;
+  }
+}
+
+export function retryAfter(value, now = Date.now()) {
+  const ms = /^\d+$/.test(value || "") ? Number(value) * 1000 : Date.parse(value) - now;
+  return Number.isFinite(ms) ? Math.max(0, Math.min(86_400_000, ms)) : 0;
+}
+
+export async function request(url, options = {}, fetcher = fetch) {
+  try {
+    return await fetcher(url, {
+      ...options, headers: { ...headers, ...options.headers },
+      redirect: "manual", signal: AbortSignal.timeout(9000),
+    });
+  } catch (e) {
+    throw new SourceError(e.name === "TimeoutError" || e.name === "AbortError" ? "timeout" : "network");
+  }
+}
+
+export function requireOK(response) {
+  if (response.ok) return;
+  const status = response.status;
+  throw new SourceError(status === 429 ? "rate_limit" : status === 401 || status === 403 ? "restricted" :
+    status >= 500 ? "upstream" : status >= 300 && status < 400 ? "redirect" : "http_" + status,
+  retryAfter(response.headers.get("retry-after")));
+}
+
+export async function body(response, limit) {
+  const size = Number(response.headers.get("content-length"));
+  if (size > limit) {
+    await response.body?.cancel();
+    throw new SourceError("response_too_large");
+  }
+  if (!response.body) return "";
+  const reader = response.body.getReader(), decoder = new TextDecoder();
+  let count = 0, text = "";
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return text + decoder.decode();
+      count += value.byteLength;
+      if (count > limit) throw new SourceError("response_too_large");
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch (e) {
+    try { await reader.cancel(); } catch {}
+    throw e instanceof SourceError ? e : new SourceError("response_interrupted");
+  } finally { reader.releaseLock(); }
+}
+
+export function robotsAllows(rules, target) {
+  const groups = [];
+  let group;
+  for (const input of rules.split(/\r?\n/)) {
+    const match = input.split("#", 1)[0].match(/^\s*([\w-]+)\s*:\s*(.*?)\s*$/);
+    if (!match) continue;
+    const [, directive, value] = match;
+    const name = directive.toLowerCase();
+    if (name === "user-agent") {
+      if (!group || group.rules.length || group.delay) groups.push(group = { names: [], rules: [], delay: 0 });
+      group.names.push(value.toLowerCase());
+    } else if (group && /^(allow|disallow)$/.test(name)) {
+      if (value.startsWith("/")) group.rules.push([name, value]);
+    } else if (group && name === "crawl-delay") group.delay = Number(value) || 0;
+  }
+  const specific = groups.filter(g => g.names.includes(agent.toLowerCase()));
+  const chosen = specific.length ? specific : groups.filter(g => g.names.includes("*"));
+  const { pathname, search } = new URL(target);
+  let length = -1, allow = true;
+  for (const [name, pattern] of chosen.flatMap(g => g.rules)) {
+    const anchored = pattern.endsWith("$");
+    const rule = (anchored ? pattern.slice(0, -1) : pattern).split("*");
+    const targetPath = pathname + search;
+    const first = rule.shift();
+    if (!targetPath.startsWith(first)) continue;
+    if (!rule.length && anchored && targetPath !== first) continue;
+    const end = anchored && rule.length ? rule.pop() : "";
+    if (end && !targetPath.endsWith(end)) continue;
+    let position = first.length;
+    for (const part of rule) {
+      const match = targetPath.indexOf(part, position);
+      if (match === -1) { position = Infinity; break; }
+      position = match + part.length;
+    }
+    if (position <= targetPath.length - end.length &&
+      (pattern.length > length || pattern.length === length && name === "allow")) {
+      length = pattern.length;
+      allow = name === "allow";
+    }
+  }
+  return { allow, delay: Math.max(0, ...chosen.map(g => g.delay)) };
+}

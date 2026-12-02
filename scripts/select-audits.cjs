@@ -3,7 +3,7 @@
 // Unknown/shared changes and all changes to release tooling fail closed to full.
 const jobs=[
  {name:"quick",browser:"chromium",suites:"quick"},
- {name:"navigation",browser:"chromium",suites:"lazy-sections routes"},
+ {name:"navigation",browser:"chromium",suites:"lazy-sections routes tracker"},
  {name:"orbital",browser:"chromium",suites:"orbital"},
  {name:"account",browser:"chromium",suites:"paywall account-menu"},
  {name:"coding",browser:"chromium",suites:"coding-runner"},
@@ -26,7 +26,7 @@ function classify(paths,force=false){
  for(const p of paths){
   if(/^(README\.md|docs\/|\.gitignore$)/.test(p)||(/^android\//.test(p)&&p!=="android/VERSION"))continue;
   if(p==="tests/quick-smoke.cjs")continue;
-  if(p==="routing.js"||p==="tests/routes-smoke.cjs"||p==="tests/lazy-sections-smoke.cjs"){add(["navigation","orbital",...practice],p);continue;}
+  if(p==="routing.js"||p==="tests/routes-smoke.cjs"||p==="tests/lazy-sections-smoke.cjs"||p==="tests/tracker-smoke.cjs"){add(["navigation","orbital",...practice],p);continue;}
   if(/^(game-fit\.(css|js)|dice3d\.js|frac\.js|scripts\/optimise-(games|dice)\.cjs|tests\/game-trainer-smoke\.cjs)$/.test(p)){add([...practice,...pub],p);continue;}
   if(/^(demo\/|landing\/|public-site\.|demo-games\.|demo-runtime\.|landing-orbit-adapter\.|scripts\/build-(demo|landing-orbit)\.cjs$|tests\/public-site-smoke\.cjs$|robots\.txt$|sitemap\.xml$)/.test(p)){add(pub,p);continue;}
   if(/^(auth\.|paywall\.|cloud\.js$|worker\/billing\.mjs$|tests\/(account-menu|paywall)-smoke\.cjs$|legal\/)/.test(p)){add(["account",...pub,"navigation"],p);continue;}

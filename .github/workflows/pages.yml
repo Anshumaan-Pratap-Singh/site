@@ -46,7 +46,7 @@ jobs:
           node --check app-orbital-v21.js
           node --check sw.js
           node --check worker/billing.mjs
-          node --test tests/billing.test.mjs tests/game-engine.test.cjs tests/market-engine.test.cjs tests/leaderboard.test.mjs tests/readiness.test.cjs tests/release-health.test.cjs tests/select-audits.test.cjs
+          node --test tests/billing.test.mjs tests/game-engine.test.cjs tests/market-engine.test.cjs tests/leaderboard.test.mjs tests/readiness.test.cjs tests/release-health.test.cjs tests/select-audits.test.cjs tests/tracker.test.mjs
           grep -q '<title>OrbiTrading</title>' index.html
           node scripts/build-pages.cjs _site
       - name: Upload private web build

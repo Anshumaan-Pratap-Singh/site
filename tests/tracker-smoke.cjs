@@ -1,0 +1,91 @@
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+
+const origin = "http://127.0.0.1:8765";
+const annual = {
+  id: "deshaw-london-insight-2027", firm: "D. E. Shaw", cat: "Hedge Fund",
+  prog: "London Insight Programme 2027", kind: "Spring", loc: ["London"],
+  url: "https://apply.deshaw.com/programs/Adv/IP27/InsightProgram2027",
+  source: "https://campus.deshaw.com/", state: "open", opens: null, closes: "2027-01-04",
+  programmeDate: "2027-04-08", verifiedAt: 1796169600000, discoveredAt: 1796169600000,
+  verification: "verified", legacyKeys: ["trk:D. E. Shaw|Insight Programme (London)"],
+};
+const fresh = {
+  id: "fixture:2", firm: "D. E. Shaw", cat: "Hedge Fund", prog: "Tracker test fixture internship",
+  kind: "Summer", loc: ["London"], url: "https://campus.deshaw.com/", state: "open",
+  deadlineKind: "rolling", verification: "verified", verifiedAt: Date.now(),
+};
+
+(async () => {
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
+  try {
+    for (const [width, height, colorScheme] of [
+      [1366, 850, "dark"], [820, 1180, "light"], [1180, 820, "dark"], [360, 800, "light"], [390, 844, "dark"], [844, 390, "light"],
+    ]) {
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: width < 1000, serviceWorkers: "block" });
+      for (const file of ["auth.js", "cloud.js"]) await context.route("**/" + file, route => route.fulfill({ body: "", contentType: "application/javascript" }));
+      let mode = "unavailable", submitted = false;
+      await context.route("**/api/tracker/listings*", route => mode === "unavailable" ?
+        route.fulfill({ status: 503 }) : route.fulfill({
+          json: { rows: mode === "fresh" ? [annual, fresh] : [annual], after: null },
+          headers: { "x-tracker-reporting": "enabled" },
+        }));
+      await context.route("**/api/tracker/report", route => {
+        submitted = route.request().postDataJSON().details === "Calendar listing needs verification.";
+        return route.fulfill({ status: 201, json: { ok: true } });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(origin + "/firms/?view=tracker");
+      const tracker = page.locator(".firm-tracker-library");
+      const search = tracker.getByPlaceholder("Search firms or programmes…");
+      await search.fill("D. E. Shaw");
+      const firm = tracker.getByRole("button", { name: /D\. E\. Shaw ·/ });
+      const panel = tracker.locator(".trk-accp");
+      await firm.click();
+      const old = panel.locator(".trk2-row").filter({ has: page.getByRole("link", { name: "Insight Programme (London)", exact: true }) });
+      await old.getByRole("combobox", { name: "Application status" }).selectOption("applied");
+      await page.getByText("Live feed unavailable. Showing last available listings.").waitFor();
+
+      mode = "live";
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      const listing = panel.locator(".trk2-row").filter({ has: page.getByRole("link", { name: annual.prog, exact: true }) });
+      await listing.waitFor();
+      assert.equal(await listing.getByRole("combobox").inputValue(), "applied");
+      assert.equal(await old.count(), 0);
+      await listing.getByRole("combobox").selectOption("phone");
+      await page.reload();
+      await search.fill("D. E. Shaw");
+      await firm.click();
+      await listing.waitFor();
+      assert.equal(await listing.getByRole("combobox").inputValue(), "phone");
+      assert.equal(await listing.getByRole("link", { name: annual.prog }).getAttribute("href"), annual.url);
+
+      mode = "fresh";
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await panel.getByRole("link", { name: fresh.prog }).waitFor();
+      await panel.getByText("Rolling", { exact: true }).waitFor();
+      mode = "unavailable";
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.getByText("Live feed unavailable. Showing last available listings.").waitFor();
+      assert.equal(await panel.getByRole("link", { name: fresh.prog }).count(), 1);
+      mode = "fresh";
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await tracker.getByText("Report a missing or incorrect opportunity", { exact: true }).click();
+      await tracker.getByLabel("Firm, programme and official link", { exact: false }).fill("Calendar listing needs verification.");
+      await tracker.getByRole("button", { name: "Send report" }).click();
+      await tracker.getByText("Report received.", { exact: true }).waitFor();
+      assert.ok(submitted);
+      assert.deepEqual(errors, []);
+      const layout = await tracker.evaluate(element => {
+        const boxes = [...element.querySelectorAll(".trk2-row, .trk-report form, .trk-head, .trk-prog")];
+        return { overflow: element.scrollWidth - element.clientWidth,
+          internalOverflow: Math.max(0, ...boxes.map(box => box.scrollWidth - box.clientWidth)) };
+      });
+      assert.ok(layout.overflow <= 2 && layout.internalOverflow <= 2, JSON.stringify({ width, height, layout }));
+      console.log(`Tracker interaction passed at ${width}×${height} in ${colorScheme} mode`);
+      await context.close();
+    }
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });
