@@ -518,6 +518,12 @@ async function authHelper(req,p){
 export default {async fetch(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
+    // Public Microsoft Entra publisher-domain proof; never gated on billing.
+    if(p==="/.well-known/microsoft-identity-association.json"){
+      const headers={"content-type":"application/json","cache-control":"no-store","x-content-type-options":"nosniff"};
+      if(req.method!=="GET"&&req.method!=="HEAD")return new Response(null,{status:405,headers:{...headers,allow:"GET, HEAD"}});
+      return new Response(req.method==="HEAD"?null:JSON.stringify({associatedApplications:[{applicationId:"4341778c-a0a2-45c7-a309-b6475285a719"}]}),{status:200,headers});
+    }
     if(LIVE_HOSTS.has(u.hostname)&&(env.ORBI_ENVIRONMENT!=="production"||!paywallEnabled(env)))deny(503,"Production subscription gateway unavailable");
     if((env.STRIPE_MODE==="test"||env.STRIPE_MODE==="live") && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){

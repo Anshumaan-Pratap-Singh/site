@@ -278,3 +278,14 @@ test("oversized webhook body is rejected before signature verification",async()=
 });
 
 test("both checkout modes allow Stripe-validated promotion codes without changing the trusted plan",()=>{const e={STRIPE_PRICE_ID:"price_Test"};for(const make of [elementCheckoutFields,hostedCheckoutFields]){const f=make(e,{uid:"u"},"cus_test","https://example.com/");assert.equal(f.allow_promotion_codes,"true");assert.equal(f["line_items[0][price]"],"price_Test");assert.equal(f["discounts[0][coupon]"],undefined);}});
+
+test("Microsoft publisher-domain proof is public, exact and independent of billing",async()=>{
+ const p="/.well-known/microsoft-identity-association.json";
+ const proofEnv={ORBI_ENVIRONMENT:"production",PAYWALL_MODE:"enforced"};
+ const get=method=>worker.fetch(new Request("https://orbitrading.org"+p,{method}),proofEnv);
+ const r=await get("GET");assert.equal(r.status,200);assert.equal(r.headers.get("content-type"),"application/json");assert.equal(r.headers.get("cache-control"),"no-store");
+ assert.deepEqual(await r.json(),{associatedApplications:[{applicationId:"4341778c-a0a2-45c7-a309-b6475285a719"}]});
+ const head=await get("HEAD");assert.equal(head.status,200);assert.equal(await head.text(),"");
+ const post=await get("POST");assert.equal(post.status,405);assert.equal(post.headers.get("allow"),"GET, HEAD");
+ assert.equal((await worker.fetch(request("/.well-known/unrelated.json"),env)).status,403);
+});
