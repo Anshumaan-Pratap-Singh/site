@@ -823,3 +823,21 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 .tip-setup .tip-wide .tip-tile.edit:has(>select.tip-sel){padding-block:2px;}
 .tip-setup .tip-wide .tip-tile.edit>select.tip-sel{box-sizing:border-box;min-height:36px;padding-block:5px;line-height:24px;}
 @media(pointer:coarse){.tip-setup .tip-wide .tip-tile.edit>select.tip-sel{min-height:40px;}}
+
+/* Stable practice geometry: no entrance movement or score scaling between answers. */
+.playing-view>.oa-stage[data-orbi-stable-stage] :is(.mt-q,.oa-q,.oa-choice,.oa-pop){animation:none!important}
+.playing-view>.oa-stage[data-orbi-stable-stage] .oa-stat b{min-inline-size:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.playing-view>.oa-stage.mt-stage .mt-q{width:100%;box-sizing:border-box;min-width:0}
+.playing-view>.oa-stage.mt-stage .mt-text{width:100%;min-block-size:2.15em;align-content:center;overflow-wrap:anywhere}
+.playing-view>.oa-stage.mt-stage .mt-sub{min-block-size:2.5em;line-height:1.25;text-align:center;align-content:center}
+.playing-view>.oa-stage.mt-stage .mt-ans{display:grid;grid-template-columns:1.2ch minmax(0,10ch);justify-content:center;align-items:baseline;width:100%;max-width:100%;gap:10px}
+.playing-view>.oa-stage.mt-stage .mt-typed{box-sizing:border-box;width:100%;min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.playing-view>.oa-stage[data-orbi-stable-stage]>.oa-body>.oa-q{justify-content:flex-start}
+/* Shift the complete desktop arc and reclaim the same amount of content width.
+   Do not touch the phone dock or the focused-workspace hide animation. */
+@media(min-width:1000px){
+ :root{--orbi-nav-nudge:clamp(6px,2.5dvh,18px);--orbit-nav:calc(204px - var(--orbi-nav-nudge))}
+ #root .app>.top .tabs{left:calc(-1 * var(--orbi-nav-nudge))!important}
+ #root .app>.stats-top{padding-left:var(--orbi-nav-nudge)}
+}
+@media(min-width:1000px) and (max-width:1220px){:root{--orbit-nav:calc(186px - var(--orbi-nav-nudge))}}

@@ -180,3 +180,9 @@ body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) [data-publi
  }
 }
 @media(prefers-reduced-motion:reduce){.orbi-public #demo-root,.orbi-public .orbi-public-scroll{transition:none!important}}
+
+/* Match the authenticated desktop navigator's smaller footprint. */
+@media(min-width:1000px){
+ .orbi-public{--orbi-nav-nudge:clamp(6px,2.5dvh,18px);--landing-rail-space:calc(max(220px,min(25vw,34svh)) - var(--orbi-nav-nudge))}
+ .orbi-public .landing-orbit{left:calc(-1 * var(--orbi-nav-nudge))!important}
+}

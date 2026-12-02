@@ -7,7 +7,7 @@
   // clear of system bars even before the first native inset callback.
   if(window.WBAndroid)document.documentElement.setAttribute('data-orbi-native-practice','');
   const doc=document,root=doc.documentElement,selector='.playing-view > .oa-stage';
-  let stage=null,view=null,scrollBox=null,raf=0,fit=1;
+  let stage=null,view=null,scrollBox=null,raf=0,fit=1,stableStage=false,stableGeometry='';
   const useZoom=typeof CSS!=='undefined'&&CSS.supports('zoom','0.9');
   const vv=window.visualViewport;
   const phoneWorkspace=matchMedia('(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape)');
@@ -48,11 +48,18 @@
   function sync(){
     const next=[...doc.querySelectorAll(selector)].find(el=>el.getClientRects().length&&el.closest('[hidden],[aria-hidden="true"],[inert]')===null);
     if(next===stage)return;
-    if(stage){stage.style.removeProperty('--orbi-stage-fit');stage.style.removeProperty('--orbi-stage-collapse');stage.removeAttribute('data-orbi-transform-fit');stage.style.removeProperty('--orbi-stage-height');stage.style.removeProperty('--orbi-stage-room');}
+    if(stage){stage.style.removeProperty('--orbi-stage-fit');stage.style.removeProperty('--orbi-stage-collapse');stage.removeAttribute('data-orbi-transform-fit');stage.style.removeProperty('--orbi-stage-height');stage.style.removeProperty('--orbi-stage-room');stage.removeAttribute('data-orbi-stable-stage');}
     ro?.disconnect();stage=next||null;view=stage?.closest('.playing-view')||null;
     scrollBox=view?.closest('#root')?view:view?.closest('.orbi-public-pane')||view?.closest('.orbi-public-scroll')||null;
-    fit=1;
-    if(stage){[stage,view,scrollBox,stage.querySelector('.oa-body'),...stage.querySelectorAll('.oa-body > *')].filter(Boolean).forEach(el=>ro?.observe(el));queue();}
+    fit=1;stableGeometry='';
+    stableStage=!!stage&&(stage.matches('.mt-stage')||!!stage.querySelector(':scope > .oa-body > .oa-q'));
+    if(stage){
+      stage.toggleAttribute('data-orbi-stable-stage',stableStage);
+      // A trainer's question nodes are replaced on every answer. Observe only
+      // its viewport, not the changing content, to avoid a resize feedback loop.
+      const targets=stableStage?[view,scrollBox]:[stage,view,scrollBox,stage.querySelector('.oa-body'),...stage.querySelectorAll('.oa-body > *')];
+      [...new Set(targets.filter(Boolean))].forEach(el=>ro?.observe(el));queue();
+    }
   }
   function measure(){
     raf=0;sync();
@@ -60,6 +67,7 @@
     // Phone layout uses native flow, not measurement-driven scaling. Avoid
     // forcing layout on timer-driven updates or reacting to its own resize.
     if(phoneWorkspace.matches){
+      stableGeometry='';
       stage.style.removeProperty('--orbi-stage-fit');
       stage.style.removeProperty('--orbi-stage-collapse');
       stage.style.removeProperty('--orbi-stage-height');
@@ -67,6 +75,10 @@
       stage.removeAttribute('data-orbi-transform-fit');
       return;
     }
+    // Keep the same zoom, stage height and spacing throughout a drill. Only
+    // refit on actual viewport/container or input-mode changes.
+    const geometry=stableStage?[view.offsetWidth,view.offsetHeight,scrollBox?.offsetWidth,scrollBox?.offsetHeight,Math.round(vv?.width??innerWidth),Math.round(vv?.height??innerHeight),Math.round(vv?.offsetTop??0),root.dataset.size,needsPad].join(':'):'';
+    if(stableStage&&geometry===stableGeometry)return;
     stage.setAttribute('data-orbi-measuring','');
     const r=stage.getBoundingClientRect(),box=scrollBox?.getBoundingClientRect();
     const bottom=Math.min(vv?vv.offsetTop+vv.height:innerHeight,box?.bottom??innerHeight);
@@ -87,6 +99,7 @@
     apply(Math.max(0,available-natural));
     stage.removeAttribute('data-orbi-measuring');
     if(!compact&&stage.getBoundingClientRect().height>available+2){apply(0);const shown=stage.getBoundingClientRect().height;if(shown>available+2){fit=Math.max(.05,Math.floor(fit*available/shown*1000)/1000);apply(0);}}
+    if(stableStage)stableGeometry=geometry;
 
   }
   // Disable hidden navigation immediately for keyboard and assistive input.
@@ -111,7 +124,7 @@
   const mo=new MutationObserver(records=>{
     if(changesRail(records))syncRail();
     if(stage&&!stage.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.playing-view,.oa-stage')||n.querySelector?.(selector))))){sync();queue();return;}
-    if(stage&&records.some(r=>stage.contains(r.target)&&r.target.closest?.('.oa-body')&&!r.target.closest?.('svg,canvas,.d3-wrap')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches?.('svg *,canvas'))))queue();
+    if(stage&&!stableStage&&records.some(r=>stage.contains(r.target)&&r.target.closest?.('.oa-body')&&!r.target.closest?.('svg,canvas,.d3-wrap')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches?.('svg *,canvas'))))queue();
   });
   function start(){
     mo.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
@@ -122,7 +135,7 @@
   }
   window.addEventListener('resize',queue,{passive:true});vv?.addEventListener('resize',queue,{passive:true});
   doc.addEventListener('animationend',e=>{if(e.target===stage||e.target===view)queue()});
-  doc.fonts?.ready.then(queue);
+  doc.fonts?.ready.then(()=>{stableGeometry='';queue();});
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
 
