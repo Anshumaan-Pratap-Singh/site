@@ -60,6 +60,27 @@ const assert=require("node:assert/strict");
    await nav("Dashboard").click();await p.locator(".hero .grid4>.stat").first().waitFor();await p.waitForTimeout(700);
    const core=await p.locator(".hero .grid4>.stat").first().boundingBox();
    assert.ok(trading&&core&&["x","y","width","height"].every(k=>Math.abs(trading[k]-core[k])<=3),"Dashboard/Trading hub mismatch "+width+" "+JSON.stringify({trading,core}));
+   // The same mounted rail slides out for activities and back for libraries.
+   const rail=p.locator(".top .tabs");
+   await rail.evaluate(el=>{window.__focusRail=el;window.__railTransitions=0;el.addEventListener("transitionrun",e=>{if(e.target===el&&e.propertyName==="opacity")window.__railTransitions++})});
+   const hidden=async()=>{await rail.waitFor({state:"hidden"});assert.equal(await rail.evaluate(el=>el.inert&&el===window.__focusRail&&Number(getComputedStyle(el).opacity)===0),true,"Focused rail must remain mounted and inert");};
+   const shown=async()=>{await rail.waitFor({state:"visible"});await p.waitForFunction(()=>{const n=document.querySelector(".top .tabs");return n===window.__focusRail&&!n.inert&&Number(getComputedStyle(n).opacity)===1});};
+   await nav("Lessons").click();
+   await p.locator('[data-lesson-group="prob"]').click();
+   await p.locator('[data-lesson-id="counting"] .start').click();
+   await p.locator(".orb-lesson-detail").waitFor();
+   await hidden();
+   await p.locator(".orb-lesson-detail .orb-lesson-back").click();
+   await shown();
+   assert.ok(await p.evaluate(()=>window.__railTransitions)>=2,"Lesson rail must animate in both directions");
+   await nav("Dashboard").click();
+   await p.getByRole("button",{name:"Start mock",exact:true}).click();
+   await p.getByRole("dialog").getByRole("button",{name:"Start",exact:true}).click();
+   await p.locator(".tip-mock-dots").waitFor();
+   await hidden();
+   await p.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
+   await p.getByRole("button",{name:"Quit without saving"}).click();
+   await shown();
    // Explicit first-click regression on both practice categories.
    for(const [label,key,group,id] of [["Trainers","trainers","mental","mmt"],["Market Games","games","make","trading"]]){
      await nav(label).click();
@@ -68,6 +89,11 @@ const assert=require("node:assert/strict");
      await home.locator('[data-practice-group="'+group+'"]').click();
      await p.locator('.orb-practice-library[data-orb-library="'+key+'"] [data-practice-id="'+id+'"]').waitFor({timeout:8000});
      assert.equal(await p.evaluate(()=>window.OrbiRoute.hash),"#"+key+"-group"+group);
+     await p.locator('[data-practice-id="'+id+'"] .start').click();
+     await p.locator(".setup-view").waitFor();
+     await hidden();
+     await p.locator(".setup-view .tm-titlebar button").first().click();
+     await shown();
    }
    await nav("Firms").click();
    await p.locator(".orb-firms-map .orb-lesson-topics").waitFor();

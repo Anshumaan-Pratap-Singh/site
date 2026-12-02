@@ -136,3 +136,30 @@ body.orbi-public[data-orbi-shared-shell]{position:fixed;inset:0;width:100%;heigh
  #demo-root.orbi-demo-workspace .orb-lesson-hub-text p{font-size:12px!important;line-height:1.25}
  #demo-root.orbi-demo-workspace .orb-lesson-hub-text>.orb-refined-hub-icon{width:28px!important}
 }
+
+/* Public demo uses the same motion as the authenticated activity rail. */
+.orbi-public .landing-orbit{
+ opacity:1;visibility:visible;
+ transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
+}
+body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landing-orbit{
+ transform:translate3d(-110%,0,0)!important;opacity:0;visibility:hidden;
+ transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 250ms!important;
+ pointer-events:none!important;
+}
+.orbi-public .landing-orbit[inert] *{pointer-events:none!important}
+@media(max-width:999px){
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landing-orbit{
+  transform:translate3d(0,110%,0)!important;
+ }
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.setup-view) .orbi-public-scroll{
+  bottom:max(var(--orb-mobile-bottom,0px),var(--orbi-native-bottom,0px))!important;
+ }
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.playing-view) .orbi-public-scroll{
+  bottom:max(var(--orb-mobile-bottom,0px),var(--orbi-native-bottom,0px))!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ .orbi-public .landing-orbit,
+ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landing-orbit{transition:none!important}
+}

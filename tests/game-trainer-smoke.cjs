@@ -144,8 +144,10 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      }
      if(id==="mmt"&&!touch)assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
+   const activityRail=p.locator("#root .app>.top .tabs");
+   await activityRail.waitFor({state:"hidden"});
+   assert.equal(await activityRail.evaluate(el=>el.inert&&Number(getComputedStyle(el).opacity)===0),true,type+"/"+id+" rail must be hidden and inert");
    if(touch){
-     assert.equal(await p.locator("#root .app>.top .tabs").isVisible(),false,type+"/"+id+" dock must not take gameplay space");
      await p.screenshot({path:`smoke-phone-${width}-${height}-${id}.png`});
    }
    if(touch&&id==="trading"){

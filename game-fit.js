@@ -89,17 +89,36 @@
     if(!compact&&stage.getBoundingClientRect().height>available+2){apply(0);const shown=stage.getBoundingClientRect().height;if(shown>available+2){fit=Math.max(.05,Math.floor(fit*available/shown*1000)/1000);apply(0);}}
 
   }
+  // Disable hidden navigation immediately for keyboard and assistive input.
+  // The CSS rail remains mounted so an interrupted transition can reverse.
+  const activity=':has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))';
+  const focusNodes='.app,.view,.scrim,.tabs,.tip-mock-dots,.tip-mres,.wb-exam-head,#demo-root,.landing-orbit';
+  function syncRail(){
+    const app=doc.querySelector('#root .app'),rail=app?.querySelector(':scope > .top .tabs');
+    const demo=doc.querySelector('.orbi-public .landing-orbit');
+    const hide=(el,hidden)=>{
+      if(!el||el.inert===hidden)return;
+      if(hidden&&el.contains(doc.activeElement))doc.activeElement.blur();
+      el.inert=hidden;
+    };
+    hide(rail,!!app?.matches(activity));
+    hide(demo,doc.body.dataset.publicView==='demo'&&!!doc.querySelector('#demo-root .view.game-view'));
+  }
+  const changesRail=records=>records.some(r=>r.type==='attributes'
+    ?r.target.matches?.('.view,.scrim')
+    :[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.(focusNodes)||n.querySelector?.(focusNodes))));
   // Only discover replacement stages on structural changes, not clock updates.
   const mo=new MutationObserver(records=>{
+    if(changesRail(records))syncRail();
     if(stage&&!stage.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches?.('.playing-view,.oa-stage')||n.querySelector?.(selector))))){sync();queue();return;}
     if(stage&&records.some(r=>stage.contains(r.target)&&r.target.closest?.('.oa-body')&&!r.target.closest?.('svg,canvas,.d3-wrap')&&[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&!n.matches?.('svg *,canvas'))))queue();
   });
   function start(){
-    mo.observe(doc.body,{childList:true,subtree:true});
+    mo.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
     new MutationObserver(queue).observe(root,{attributes:true,attributeFilter:['data-size','data-public-view']});
     // The public route is stored on body, not html; the demo pane is persistent.
-    new MutationObserver(()=>{sync();queue();}).observe(doc.body,{attributes:true,attributeFilter:['data-public-view']});
-    sync();queue();
+    new MutationObserver(()=>{syncRail();sync();queue();}).observe(doc.body,{attributes:true,attributeFilter:['data-public-view']});
+    syncRail();sync();queue();
   }
   window.addEventListener('resize',queue,{passive:true});vv?.addEventListener('resize',queue,{passive:true});
   doc.addEventListener('animationend',e=>{if(e.target===stage||e.target===view)queue()});

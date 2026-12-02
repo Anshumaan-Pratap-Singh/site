@@ -219,9 +219,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
    and Restart accessible in the HUD; restore the orbital dock when leaving. */
 @media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
  #root .app:has(>.view.playing-view){padding-bottom:calc(var(--orb-mobile-bottom,0px) + 6px)!important;padding-inline:8px!important}
- #root .app:has(>.view.playing-view)>.top .tabs{display:none!important}
  #root .app>.view.playing-view{padding-bottom:8px!important;scroll-padding-bottom:8px!important}
- body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .landing-orbit{display:none!important}
  body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .orbi-public-scroll{bottom:var(--orb-mobile-bottom,0px)!important}
  body.orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) [data-public-demo-footer]{display:none!important}
  body.orbi-public[data-public-view="demo"] #demo-root:has(.playing-view){width:calc(100% - 16px);min-height:0;padding:6px 0}
@@ -280,7 +278,9 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
    mathematical options instead of overflowing the viewport. Shared by demo
    and premium. Preserve game mechanics, timer and artwork animations. */
 @media(max-width:699px), (max-width:999px) and (max-height:499px) and (orientation:landscape){
- #root .app:has(>.view.playing-view)>.top{display:none!important}
+ /* Keep the fixed rail mounted while the compact HUD replaces the header. */
+ #root .app:has(>.view.playing-view)>.top{display:contents!important}
+ #root .app:has(>.view.playing-view)>.top>:not(.tabs){display:none!important}
  #root .app:has(>.view.playing-view)>.stats-top{display:none!important}
  #root .app:has(>.view.playing-view){padding-top:calc(var(--orb-mobile-top,0px) + 6px)!important}
  .orbi-public[data-public-view="demo"]:has(#demo-root .playing-view) .site-header{display:none!important}
@@ -725,4 +725,29 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  }
  .playing-view>.oa-stage.mt-stage>.oa-body>.mt-pad{margin:0}
  #root .app>.view.tip-setup{overflow-y:auto!important;overscroll-behavior:contain}
+}
+
+/* Focused activities: transition the existing rail, never remount it.
+   The lesson back control remains the way out; the rail cannot intercept input. */
+#root .app>.top .tabs{
+ opacity:1;visibility:visible;
+ transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
+}
+#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{
+ transform:translate3d(-110%,0,0)!important;opacity:0;visibility:hidden;
+ transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 250ms!important;
+ pointer-events:none!important;
+}
+#root .app>.top .tabs[inert] *{pointer-events:none!important}
+@media(max-width:999px){
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,110%,0)!important}
+ #root .app:has(>.view:is(.setup-view,.orb-lesson-detail,.orb-lesson-formulas)){
+  padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
+ }
+ #root .app:has(>.view.playing-view){
+  padding-bottom:calc(max(var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.top .tabs,#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transition:none!important}
 }
