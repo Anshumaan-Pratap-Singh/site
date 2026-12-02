@@ -486,6 +486,11 @@ const { chromium } = require('playwright');
           if(panel)panel.scrollTop=panel.scrollHeight;
           v.scrollTop=v.scrollHeight;
         });
+        const scrollEnds=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),p=v.querySelector('.orb-lesson-topics');return {outer:Math.max(0,v.scrollHeight-v.clientHeight-v.scrollTop),panel:p?Math.max(0,p.scrollHeight-p.clientHeight-p.scrollTop):0};});
+        if(scrollEnds.outer>2||scrollEnds.panel>2)throw Error('Cannot reach scroll end '+width+' '+tab+' '+JSON.stringify(scrollEnds));
+        // A landscape viewport can clip the card's top at absolute scroll end.
+        // Verify full visibility at the actual reachable scroll position.
+        await page.evaluate(()=>document.querySelector('.orb-lesson-topics .orb-lesson-topic:last-child')?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'}));
         const bottom=await page.evaluate(()=>{
           const v=document.querySelector('.app>.view'),n=document.querySelector('.top .tabs');
           const panel=v.querySelector('.orb-lesson-topics'),last=panel?.querySelector('.orb-lesson-topic:last-child');
@@ -500,7 +505,7 @@ const { chromium } = require('playwright');
             reachable:!last||!!hit&&last.contains(hit)
           };
         });
-        if(bottom.remaining>2||bottom.clearance<5||bottom.panelRemaining>2||bottom.panelClipping>2||bottom.viewportClipping>2||!bottom.reachable)throw Error('Last card obscured '+width+' '+tab+' '+JSON.stringify(bottom));
+        if(bottom.clearance<5||bottom.panelClipping>2||bottom.viewportClipping>2||!bottom.reachable)throw Error('Last card obscured '+width+' '+tab+' '+JSON.stringify(bottom));
         await page.evaluate(()=>{
           const v=document.querySelector('.app>.view'),panel=v.querySelector('.orb-lesson-topics');
           if(panel)panel.scrollTop=0;

@@ -96,30 +96,49 @@
      checkoutThemeObserver=new MutationObserver(()=>{if(card.isConnected&&typeof checkout.changeAppearance==="function")checkout.changeAppearance(getAppearance());});checkoutThemeObserver.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
      const result=await checkout.loadActions();
      if(result.type!=="success")throw Error(result.error?.message||"Payment form could not load.");
-     const actions=result.actions, session=actions.getSession();
+     const actions=result.actions, session=actions.getSession();let promoBusy=false,paymentReady=false;
      const title=card.querySelector(".pw-title");title.replaceChildren(el("span","Secure checkout"));
      card.querySelector(".pw-sub").textContent="Complete your OrbiTrading Premium subscription.";
      card.querySelector(".pw-features")?.remove();card.querySelector(".pw-actions")?.remove();card.querySelector(".pw-consent")?.remove();
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
-     const amount=session.total?.total?.amount||card.querySelector(".pw-price strong")?.textContent||"";
+     const baseAmount=card.querySelector(".pw-price strong")?.textContent||"";const amount=session.total?.total?.amount||baseAmount;
      const renewal=el("p","Your subscription renews automatically. You can cancel from your account menu.","pw-renewal");
      const submit=el("button",amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
-     const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming)panel(state);};
+     const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming&&!promoBusy)panel(state);};
      const note=el("p","Secure payments powered by Stripe. Card details are handled by Stripe.","pw-secure-note");
-     const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay with card","pw-wallet-separator");express.hidden=false;separator.hidden=true;express.append(walletMount,separator);form.append(express,mount,renewal,submit,back,note);card.append(form);
+     const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay with card","pw-wallet-separator");express.hidden=false;separator.hidden=true;express.append(walletMount,separator);const promo=el("section","","pw-promo"),promoLabel=el("label","Promo code"),promoRow=el("div","","pw-promo-row"),promoInput=el("input"),apply=el("button","Apply","pw-button pw-secondary"),remove=el("button","Remove","pw-button pw-secondary"),promoStatus=el("p","","pw-promo-status"),summary=el("p","","pw-promo-summary");
+     promoInput.id="pw-promo-code";promoInput.type="text";promoInput.maxLength=128;promoInput.autocomplete="off";promoInput.autocapitalize="characters";promoInput.spellcheck=false;promoInput.placeholder="Enter code";promoLabel.htmlFor=promoInput.id;apply.type=remove.type="button";remove.hidden=true;promoStatus.setAttribute("role","status");promoStatus.setAttribute("aria-live","polite");summary.hidden=true;
+     promoRow.append(promoInput,apply,remove);promo.append(promoLabel,promoRow,promoStatus,summary);
+     const canPromo=typeof actions.applyPromotionCode==="function"&&typeof actions.removePromotionCode==="function";promo.hidden=!canPromo;
+     const syncControls=()=>{submit.disabled=!paymentReady||confirming||promoBusy;back.disabled=confirming||promoBusy;apply.disabled=confirming||promoBusy||!promoInput.value.trim();remove.disabled=confirming||promoBusy;promoInput.disabled=confirming||promoBusy;walletMount.inert=promoBusy||confirming;};
+     const updatePrice=s=>{const due=s.total?.total?.amount||baseAmount,discount=s.discountAmounts?.find(d=>d.promotionCode),next=s.recurring?.dueNext?.total?.amount;
+       submit.textContent=due?"Subscribe · "+due:"Confirm subscription";
+       remove.hidden=!discount;apply.hidden=!!discount;if(discount)promoInput.value=discount.promotionCode;
+       summary.hidden=!discount;summary.textContent=discount?"Discount: "+(discount.percentOff!=null?discount.percentOff+"%":discount.amount)+" · Due today: "+due:"";
+       const duration=discount?.recurring?.type==="forever"?"Discount applies to recurring payments.":discount?.recurring?.type==="repeating"?"Discount applies for "+discount.recurring.durationInMonths+" months.":"Discount applies to the first payment.";
+       renewal.textContent=(discount?duration+" Standard price: "+baseAmount+" per "+(state.price?.interval||"month")+". "+(next?"Next payment: "+next+". ":""):"")+"Your subscription renews automatically. You can cancel from your account menu.";
+       syncControls();
+     };
+     const changePromo=async clear=>{if(promoBusy||confirming||!canPromo||(!clear&&!promoInput.value.trim()))return;promoBusy=true;promoStatus.textContent="Checking code…";syncControls();
+       try{const r=clear?await actions.removePromotionCode():await actions.applyPromotionCode(promoInput.value.trim());if(r.type!=="success")throw Error(r.error?.message||"Promo code could not be applied.");if(clear)promoInput.value="";updatePrice(r.session||actions.getSession());promoStatus.textContent=clear?"Promo code removed.":"Promo code applied.";}
+       catch(e){promoStatus.textContent=e.message||"Promo code could not be applied.";updatePrice(actions.getSession());}
+       finally{promoBusy=false;syncControls();}
+     };
+     promoInput.oninput=syncControls;promoInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();changePromo(false);}};apply.onclick=()=>changePromo(false);remove.onclick=()=>changePromo(true);
+     form.append(promo,express,mount,renewal,submit,back,note);card.append(form);updatePrice(session);
      paymentElement=checkout.createPaymentElement({layout:"accordion"});
-     paymentElement.on("ready",()=>{submit.disabled=false;});
+     paymentElement.on("ready",()=>{paymentReady=true;syncControls();});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
      paymentElement.mount(mount);
-     const confirmPayment=async walletEvent=>{if(confirming)return;confirming=true;submit.disabled=true;back.disabled=true;message("");const label=submit.textContent;submit.textContent="Confirming payment…";
+     const confirmPayment=async walletEvent=>{if(confirming||promoBusy){walletEvent?.paymentFailed?.({reason:"fail",message:"Please wait until the promo code has been checked."});return;}confirming=true;syncControls();message("");const label=submit.textContent;submit.textContent="Confirming payment…";
        try{
          // The authenticated Stripe Customer already supplies the email. Passing it again causes Stripe to reject confirmation.
          const confirmation=await actions.confirm(walletEvent?{expressCheckoutConfirmEvent:walletEvent}:undefined);
          if(confirmation.type==="error")throw Error(confirmation.error?.message||"Payment could not be confirmed.");
          // Stripe may navigate to the return URL. Never unlock content on the browser result.
          location.replace(location.origin+"/dashboard/?billing=success");
-       }catch(err){walletEvent?.paymentFailed?.({reason:"fail",message:err.message});message(err.message);confirming=false;submit.disabled=false;back.disabled=false;submit.textContent=label;}
+       }catch(err){walletEvent?.paymentFailed?.({reason:"fail",message:err.message});message(err.message);confirming=false;submit.textContent=label;syncControls();}
      };
      form.onsubmit=e=>{e.preventDefault();return confirmPayment();};
      // Stripe decides which official wallet buttons are actually available. Never simulate wallet brands.

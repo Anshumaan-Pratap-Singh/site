@@ -91,3 +91,6 @@ html[data-theme="light"] .pw-screen .pw-text:hover{color:var(--pw-ink)}
 html[data-theme="light"] .pw-screen .pw-button:focus-visible{outline-color:var(--pw-accent)}
 html[data-theme="light"] .pw-art-svg{filter:saturate(.9)}
 html[data-theme="light"] .pw-billing-dialog::backdrop{background:#24334966}
+
+/* Stripe-backed promotion codes use the same payment controls and theme. */
+.pw-promo[hidden],.pw-promo [hidden]{display:none!important}.pw-promo{display:grid;gap:7px;min-width:0}.pw-promo label{font-size:13px;font-weight:550;color:var(--pw-muted)}.pw-promo-row{display:flex;gap:8px;align-items:center}.pw-promo-row input{min-width:0;flex:1 1 0;height:44px;padding:0 12px;border:1px solid var(--orbi-dark-field-line);border-radius:12px;background:var(--orbi-dark-field);color:var(--pw-ink);font:inherit}.pw-promo-row input:focus{outline:2px solid var(--pw-accent);outline-offset:1px}.pw-screen .pw-promo-row .pw-button{width:auto;min-height:44px;padding:8px 14px;flex:none}.pw-promo-status,.pw-promo-summary{margin:0;font-size:13px;color:var(--pw-muted);overflow-wrap:anywhere}.pw-promo-status:empty{display:none}.pw-promo-summary{font-weight:600;color:var(--pw-ink)}

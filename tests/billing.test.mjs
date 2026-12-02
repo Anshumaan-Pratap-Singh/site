@@ -276,3 +276,5 @@ test("oversized webhook body is rejected before signature verification",async()=
  const options={method:"POST",headers:{"stripe-signature":"example"},body:"x".repeat(1000001)};
  assert.equal((await worker.fetch(request("/api/billing/webhook",options),env)).status,413);
 });
+
+test("both checkout modes allow Stripe-validated promotion codes without changing the trusted plan",()=>{const e={STRIPE_PRICE_ID:"price_Test"};for(const make of [elementCheckoutFields,hostedCheckoutFields]){const f=make(e,{uid:"u"},"cus_test","https://example.com/");assert.equal(f.allow_promotion_codes,"true");assert.equal(f["line_items[0][price]"],"price_Test");assert.equal(f["discounts[0][coupon]"],undefined);}});

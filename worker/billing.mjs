@@ -185,7 +185,7 @@ export const CONSENT_TEXT="I expressly request immediate access to the digital c
 export function validCheckoutConsent(body){return body?.policyVersion===POLICY_VERSION&&body.adultUk===true&&body.acceptTerms===true&&body.immediateAccess===true;}
 export function consentMetadata(timestamp){return {"metadata[orbi_policy]":POLICY_VERSION,"metadata[orbi_adult_uk]":"true","metadata[orbi_terms]":"true","metadata[orbi_immediate_access]":"true","metadata[orbi_consent_at]":String(timestamp),"subscription_data[metadata][orbi_policy]":POLICY_VERSION};}
 export function elementCheckoutFields(env,user,id,origin){
-  return {mode:"subscription",ui_mode:"custom",customer:id,
+  return {mode:"subscription",ui_mode:"custom",customer:id,allow_promotion_codes:"true",
     "line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1",
     "payment_method_types[0]":"card",...(env.STRIPE_PAYPAL_ENABLED==="true"?{"payment_method_types[1]":"paypal"}:{}),client_reference_id:user.uid,
     "metadata[firebase_uid]":user.uid,"metadata[orbi_price]":env.STRIPE_PRICE_ID,"metadata[orbi_wallets]":env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1",
@@ -224,7 +224,7 @@ async function checkout(req,env,user){
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
     const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
-    const existing=owned.find(s=>s.ui_mode===uiMode&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
+    const existing=owned.find(s=>s.allow_promotion_codes===true&&s.ui_mode===uiMode&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1")&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id,price)).existing)deny(409,"A subscription already exists.");
@@ -318,7 +318,7 @@ async function queueContractConfirmation(env,event){
   if(!row||row.uid!==m.firebase_uid)return;
   const email=s.customer_details?.email||s.customer_email;
   if(typeof email!=="string"||!email.includes("@"))deny(503,"Confirmation recipient unavailable");
-  const body=[env.STRIPE_MODE==="test"?"TEST MODE - no real purchase. Pre-launch policy snapshot.":"OrbiTrading Premium - subscription confirmation","Plan: GBP 9.99 per month, automatically renews until cancelled.","Accepted terms version: "+POLICY_VERSION,"Consent recorded (UTC): "+new Date(Number(m.orbi_consent_at)).toISOString(),"I confirm I am 18 or older and ordinarily resident in the United Kingdom.","I agree to the Terms of service and Subscription and refund policy.",CONSENT_TEXT,"Cancel renewal via Account > Manage subscription, or contact support@orbitrading.org for statutory cancellation or refund requests.","Trader: Anshumaan Pratap Singh, trading as OrbiTrading. Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom.","Your statutory rights remain unaffected.","Terms and subscription policy as recorded at contract creation:",CONTRACT_SNAPSHOT].join("\n\n");
+  const body=[env.STRIPE_MODE==="test"?"TEST MODE - no real purchase. Pre-launch policy snapshot.":"OrbiTrading Premium - subscription confirmation","Standard plan: GBP 9.99 per month, automatically renews until cancelled; any applied discount follows its disclosed terms.",...(Number.isInteger(s.amount_total)&&s.currency==="gbp"?["Initial charge: GBP "+(s.amount_total/100).toFixed(2),"Initial discount: GBP "+((s.total_details?.amount_discount||0)/100).toFixed(2)]:[]),"Accepted terms version: "+POLICY_VERSION,"Consent recorded (UTC): "+new Date(Number(m.orbi_consent_at)).toISOString(),"I confirm I am 18 or older and ordinarily resident in the United Kingdom.","I agree to the Terms of service and Subscription and refund policy.",CONSENT_TEXT,"Cancel renewal via Account > Manage subscription, or contact support@orbitrading.org for statutory cancellation or refund requests.","Trader: Anshumaan Pratap Singh, trading as OrbiTrading. Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom.","Your statutory rights remain unaffected.","Terms and subscription policy as recorded at contract creation:",CONTRACT_SNAPSHOT].join("\n\n");
   await stmt(env,"INSERT OR IGNORE INTO contract_confirmations(session_id,uid,email,policy_version,consent_at,body,created_at) VALUES(?,?,?,?,?,?,?)",s.id,row.uid,email,POLICY_VERSION,Number(m.orbi_consent_at),body,now()).run();
 }
 async function webhook(req,env){

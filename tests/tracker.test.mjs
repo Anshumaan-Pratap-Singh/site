@@ -1058,3 +1058,5 @@ test("a reused publisher application URL keeps separate annual programmes and ol
   assert.notEqual(current.opportunity,"previous-see");
   assert.equal(current.state,"unknown");
 });
+
+test("tracker Big 4 contains only Deloitte, EY, KPMG and PwC",()=>{const firms=JSON.parse(readFileSync(new URL("../tracker/firms.json",import.meta.url),"utf8"));assert.deepEqual(firms.filter(f=>f.sector==="Big 4").map(f=>f.id).sort(),["deloitte","ey","kpmg","pwc"]);assert.equal(firmById.get("bdo").sector,"Accounting & Advisory");});
