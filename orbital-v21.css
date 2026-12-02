@@ -3309,3 +3309,15 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orb-lesson-detail .orb-lesson-detail-art .tart-svg{
  display:block;width:100%!important;height:100%!important;max-width:640px;max-height:100%;min-height:0;min-width:0;object-fit:contain;
 }
+
+/* Centre the artwork viewport itself, including narrow SVGs in wide banners. */
+#root .app .orb-lesson-detail .orb-lesson-detail-art{
+ display:grid!important;place-items:center!important;
+}
+#root .app .orb-lesson-detail .orb-lesson-detail-art .orbi-lazy-art{
+ display:flex!important;align-items:center!important;justify-content:center!important;
+}
+#root .app .orb-lesson-detail .orb-lesson-detail-art .tart-svg{
+ place-self:center!important;flex:0 1 640px;margin:auto!important;
+ position:static!important;inset:auto!important;transform:none!important;
+}
