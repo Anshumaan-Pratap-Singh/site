@@ -1,3 +1,4 @@
+import { admin } from "./admin.mjs";
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 
@@ -33,6 +34,7 @@ async function listings(request, db) {
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
   const filter = [], args = [];
   if (view === "recent") {
+    filter.push("EXISTS (SELECT 1 FROM observation eligible WHERE eligible.opportunity=opportunity.id AND eligible.review_required=0)");
     filter.push(`(created_at>=? OR id IN (
       SELECT active.opportunity FROM observation active JOIN source_health fresh ON fresh.id=active.source
       WHERE active.state IN ('open','soon') AND active.missing_since IS NULL AND fresh.succeeded>=?
@@ -62,16 +64,20 @@ async function listings(request, db) {
       SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
       ORDER BY ${order} LIMIT 61
     )
-    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,
+    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,h.snapshot_at,
       h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,
+      (SELECT json_group_array(alias) FROM (
+        SELECT DISTINCT token.value AS alias FROM observation alias_source,
+          json_each(alias_source.payload,'$.legacyKeys') token
+        WHERE alias_source.opportunity=p.id AND token.type='text' LIMIT 30)) AS aliases,
       (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND state='open'
         AND reason<>'first_observation') AS opened_at
     FROM page p JOIN observation ob ON ob.rowid=(
       SELECT candidate.rowid FROM observation candidate
       LEFT JOIN source_health health ON health.id=candidate.source
       WHERE candidate.opportunity=p.id
-      ORDER BY (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
-        AND COALESCE(candidate.payload->>'deadlineAt',?)>?
+      ORDER BY candidate.review_required ASC, (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
+        AND candidate.confirmed_at IS NOT NULL AND COALESCE(CASE WHEN candidate.payload->>'deadlinePrecision'='instant' THEN candidate.payload->>'deadlineAt' END,?)>?
         AND (health.id IS NULL OR health.registry_state='enabled' AND health.enabled=1 AND health.error IS NULL)) DESC,
         candidate.priority DESC,candidate.seen_at DESC,candidate.source ASC LIMIT 1
     )
@@ -84,16 +90,16 @@ async function listings(request, db) {
     const p = JSON.parse(row.payload);
     const firm = firmById.get(row.firm);
     const source = sourceById.get(row.source);
-    const verifiedAt = row.missing_since || row.state === "closed" || !source?.exhaustive ? row.seen_at : row.succeeded || row.seen_at;
-    const state = p.deadlineAt && now >= p.deadlineAt ? "closed" :
+    const verifiedAt = Math.max(row.seen_at, source?.exhaustive && !row.missing_since && row.state !== "closed" ? row.snapshot_at || 0 : 0);
+    const state = row.review_required ? "unknown" : p.deadlinePrecision === "instant" && p.deadlineAt && now >= p.deadlineAt ? "closed" :
       row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ||
-      row.state === "open" && !row.succeeded && now - row.seen_at > 3 * day ? "unknown" : row.state;
-    const verification = row.missing_since && state !== "closed" ? "unverified" :
+      row.state === "open" && (!row.confirmed_at || row.missing_since || now - row.confirmed_at > 3 * day) ? "unknown" : row.state;
+    const verification = row.review_required ? "unverified" : row.missing_since && state !== "closed" ? "unverified" :
       source && (row.error || row.paused_until > now) ? "unavailable" :
         (!source && !p.sourceUrl) || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
     return {
-      ...p, id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
-      discoveredAt: row.created_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
+      ...p, legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
+      discoveredAt: row.created_at, confirmedAt: row.confirmed_at, changedAt: row.changed_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
     };
   });
   return json({ rows, after }, 200, { etag });
@@ -140,6 +146,7 @@ export default {
   async fetch(request, env) {
     try {
       const path = new URL(request.url).pathname;
+      if (path.startsWith("/admin/")) return await admin(request, env);
       if (path === "/listings" && request.method === "GET") return await listings(request, env.TRACKER_DB);
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
@@ -154,7 +161,7 @@ export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
       try {
-        await processCheck(env.TRACKER_DB, message.body);
+        await processCheck(env.TRACKER_DB, message.body, message.attempts);
         message.ack();
       } catch {
         console.error(JSON.stringify({ event: "tracker_check_interrupted", type: ["source","link","audit"].includes(message.body?.kind) ? message.body.kind : "unknown" }));

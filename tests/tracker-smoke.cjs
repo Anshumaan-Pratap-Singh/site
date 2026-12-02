@@ -16,6 +16,11 @@ const fresh = {
   deadlineKind: "rolling", verification: "verified", verifiedAt: Date.now(),
 };
 
+const commodities = {
+  ...fresh, id:"fixture:commodities", firm:"EQT Corporation", cat:"Commodities",
+  prog:"Commodities Trading Intern", url:"https://job-boards.greenhouse.io/eqtcorporation/jobs/5422432008",
+  state:"unknown", loc:["Chicago","London"],
+};
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
   try {
@@ -27,7 +32,7 @@ const fresh = {
       let mode = "unavailable", submitted = false;
       await context.route("**/api/tracker/listings*", route => mode === "unavailable" ?
         route.fulfill({ status: 503 }) : route.fulfill({
-          json: { rows: mode === "fresh" ? [annual, fresh] : [annual], after: null },
+          json: { rows: mode === "fresh" ? [annual, fresh, commodities] : [annual], after: null },
           headers: { "x-tracker-reporting": "enabled" },
         }));
       await context.route("**/api/tracker/report", route => {
@@ -77,6 +82,10 @@ const fresh = {
       await tracker.getByRole("button", { name: "Send report" }).click();
       await tracker.getByText("Report received.", { exact: true }).waitFor();
       assert.ok(submitted);
+      await search.fill("EQT Corporation");
+      await tracker.getByRole("button",{name:/EQT Corporation ·/}).click();
+      await tracker.getByRole("link",{name:commodities.prog}).waitFor();
+      await tracker.getByText("Chicago · London",{exact:true}).waitFor();
       assert.deepEqual(errors, []);
       const layout = await tracker.evaluate(element => {
         const boxes = [...element.querySelectorAll(".trk2-row, .trk-report form, .trk-head, .trk-prog")];

@@ -33,6 +33,10 @@ const boards = {
 const priorityFirms = new Set(["imc", "drw", "maven", "point72", "akuna", "ctc", "qrt",
   "flow", "belvedere", "capula", "jump", "tower", "xtx"]);
 const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has(firm) ? 30 : 120) => {
+  const blocked = adapter === "ashby" ? "permission" : ["greenhouse-eu","workable"].includes(adapter) || ["eqtpartners","straitsx"].includes(token) ? "technical" : null;
+  const restriction = adapter === "ashby" ? "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed." :
+    (adapter === "greenhouse-eu" || ["eqtpartners","straitsx"].includes(token)) ? "Public employer board exists; the European feed hostname or tenant has not been corroborated." :
+    adapter === "workable" ? "Initial live scan redirected; the exact canonical API destination remains unconfirmed." : null;
   const vendor = boards[adapter];
   return {
     id: `${adapter}:${token}`, firm, adapter: adapter === "greenhouse-eu" ? "greenhouse" : adapter, interval,
@@ -40,6 +44,9 @@ const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has
     url: vendor.api + token + (adapter.startsWith("greenhouse") ? "/jobs?content=true" : adapter === "workable" ? "?details=true" : ""),
     priority: 100, exhaustive: true, relevance: priorityFirms.has(firm) ? 3 : 1,
     permission: "vendor-public-read", liveState: "unverified",
+    ...(blocked ? { enabled: false, blocked, restriction } : {}),
+    ...(blocked === "permission" ? { permission: "publisher-approval-pending" } : {}),
+    ...(firm === "qrt" ? { metadataFirst: true } : {}),
   };
 };
 
@@ -91,7 +98,9 @@ export const sources = [
     url: "https://api.smartrecruiters.com/v1/companies/SocieteGenerale4/postings",
     evidence: "https://careers.smartrecruiters.com/SocieteGenerale4/internships",
     policy: "https://developers.smartrecruiters.com/docs/posting-api",
-    priority: 100, exhaustive: false, permission: "vendor-public-read", liveState: "unverified",
+    priority: 100, exhaustive: false, enabled: false, blocked: "permission",
+    permission: "publisher-approval-pending", liveState: "robots_disallowed",
+    restriction: "Live robots policy disallowed the Posting API route. Employer-authorised replacement required.",
   },
   {
     id: "careers:deshaw-campus", firm: "deshaw", adapter: "deshaw-campus", interval: 60,

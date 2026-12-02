@@ -1,0 +1,281 @@
+const base = "/tracker-admin/";
+const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recruitment tracker · OrbiTrading</title><link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
+<link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
+<script defer src="/tracker-admin/view.js"></script></head><body><main>
+<header><a class="brand" href="/dashboard/"><img src="/icons/icon-192.png" alt="">OrbiTrading</a>
+<label>Theme <select id="theme"><option value="system">System</option><option>Light</option><option>Dark</option></select></label></header>
+<h1>Recruitment tracker</h1>
+<p id="status" role="status">Checking administrator access…</p>
+<form class="panel" id="signin" hidden><h2>Administrator sign-in</h2>
+<label>Email <input type="email" name="email" autocomplete="username" required></label>
+<label>Password <input type="password" name="password" autocomplete="current-password" required></label>
+<div class="controls"><button type="submit">Sign in</button><button type="button" id="google">Continue with Google</button></div></form>
+<div id="dashboard" hidden><nav aria-label="Tracker administration">
+<button data-section="overview" aria-pressed="true">Overview</button><button data-section="sources" aria-pressed="false">Sources</button>
+<button data-section="opportunities" aria-pressed="false">Opportunities</button><button data-section="audit" aria-pressed="false">Coverage audit</button>
+<button data-section="discovery" aria-pressed="false">Source discovery</button></nav>
+<div class="controls"><button id="refresh">Refresh</button><button id="leave">Sign out</button></div>
+<form id="filters" class="controls" hidden><label>Search <input type="search" name="q" maxlength="100"></label>
+<label>Status <select name="filter"></select></label>
+<label id="platform">Platform <input name="platform" maxlength="30" placeholder="All platforms"></label>
+<label id="error">Error <input name="error" maxlength="100" placeholder="All errors"></label>
+<label id="firm">Employer ID <input name="firm" maxlength="100" placeholder="All employers"></label>
+<label id="sort">Sort <select name="sort"><option value="newest">Newest</option><option value="updated">Recently updated</option></select></label>
+<button>Apply filters</button></form>
+<section id="result" aria-label="Current view"></section>
+<div class="controls"><button id="prev" hidden>Previous page</button><button id="next" hidden>Next page</button></div>
+</div></main></body></html>`;
+
+const css = `
+*{box-sizing:border-box}html{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+body{margin:0;font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+main{max-width:1140px;margin:auto;padding:24px clamp(14px,4vw,40px) 48px}
+header,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
+header{justify-content:space-between}
+.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--text);text-decoration:none}
+.brand img{width:34px;height:34px;border-radius:9px}
+h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.035em;margin:18px 0 5px}
+h2{font-size:18px;margin:0 0 6px}p{margin:8px 0 14px;color:var(--text-2)}
+.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px;margin-block:10px}
+#signin{max-width:440px}#signin label{margin:10px 0}
+button,input,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:14px;min-height:42px;padding:8px 12px;max-width:100%}
+button{cursor:pointer}button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
+a{color:var(--text);text-underline-offset:3px}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+label{display:grid;gap:3px;font-size:.85rem;color:var(--text-2)}.controls{align-items:end}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:0}
+.metrics div{padding:7px 0;border-bottom:1px solid var(--line);min-width:0}.metrics dt{color:var(--text-2);font-size:.85rem}
+dd{margin:0;font-weight:650;overflow-wrap:anywhere}.value{min-width:0;overflow-wrap:anywhere}
+summary{cursor:pointer;font-weight:650;min-height:32px;overflow-wrap:anywhere}
+table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.detail{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.source-state{color:var(--text-2);font-weight:450;display:block}
+[hidden]{display:none!important}
+@media(max-width:520px){.controls label{flex:1 1 135px}.controls label input,.controls label select{width:100%}td,th{padding:5px}}
+@media(prefers-reduced-motion:no-preference){.panel{animation:orb-open .16s ease-out}}
+`;
+
+function dashboard() {
+  const by = id => document.getElementById(id);
+  const result = by("result"), status = by("status"), nav = Array.from(document.querySelectorAll("[data-section]"));
+  const form = by("filters"), auth = window.tipCloud;
+  const format = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
+  const time = value => Number.isFinite(value) && value>0 && value<8.64e15 ? format.format(value)+" UTC" : "Unavailable";
+  const valueText = value => value === null || value === undefined ? "Unavailable" : String(value);
+  const node = (tag,text,parent) => { const el = document.createElement(tag); if (text !== null) el.textContent=text; parent?.append(el); return el; };
+  const link = (raw,label,parent) => {
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || url.username || url.password) return;
+      const a=node("a",label,parent); a.href=url.href; a.target="_blank"; a.rel="noopener noreferrer";
+    } catch {}
+  };
+  const stats = (root, entries) => {
+    const list = node("dl",null,root); list.className="metrics";
+    for (const [key,value] of entries) {
+      const row = node("div",null,list); node("dt",key,row); node("dd",valueText(value),row);
+    }
+  };
+  const panel = (root,title,entries) => {
+    const section=node("section",null,root); section.className="panel"; node("h2",title,section); stats(section,entries); return section;
+  };
+  const titles = {
+    no_source:"Firms without an enabled source",partial_coverage:"Partial firm coverage",source_health:"Source health issues",
+    source_policy:"Configuration and permission restrictions",possible_duplicate:"Potential duplicate opportunities",
+    classification_review:"Boards with classification reviews",broken_link:"Broken application links",
+    unverified_listing:"Stale or unverified listings",coverage_summary:"Coverage summary",missing_region:"Recruitment regions to review",
+    missing_category:"Programme categories without verified evidence",
+  };
+  const filters = {
+    sources:{success:"Successful",failed:"Failed",pending:"Pending",running:"In progress",disabled:"Disabled",
+      permission:"Permission restricted",deferred:"Deferred",paused:"Temporarily paused",stale:"Stale",technical:"Technical blocker"},
+    opportunities:{open:"Applications open",closed:"Closed",soon:"Upcoming",unknown:"Unknown availability",
+      Spring:"Spring Weeks & Insights",Summer:"Summer Internships"},
+    audit:titles,
+  };
+  let section="overview", after="", cursors=[], next=null, applied={}, current, last=0, account, authenticated=false;
+  const select = by("theme"), preference = "tradermath-theme", media=matchMedia("(prefers-color-scheme: dark)");
+  try { const saved=localStorage.getItem(preference); select.value=saved==="dark"?"Dark":saved==="light"?"Light":"system"; } catch {}
+  function theme() {
+    document.documentElement.dataset.theme = select.value==="system" ? (media.matches?"dark":"light") : select.value.toLowerCase();
+  }
+  theme(); media.addEventListener("change",theme); select.onchange=()=>{
+    theme();
+    try { if(select.value==="system")localStorage.removeItem(preference);else localStorage.setItem(preference,select.value.toLowerCase()); } catch {}
+  };
+  function renderOverview(root,data) {
+    const cron=data.cron, usage=data.usage;
+    panel(root,"Scheduled execution",[
+      ["Status",cron.stale===null?"Awaiting runtime telemetry":cron.stale?"Cron overdue":"Cron current"],
+      ["Last attempt",time(cron.attempted)],["Last success",time(cron.succeeded)],["Next expected",time(cron.nextExpected)],
+      ["In-progress checks",data.inProgress],["Dispatched awaiting a check",data.dispatchedAwaitingCheck],
+      ["Queue backlog",usage.queueBacklog],
+    ]);
+    panel(root,"Live source coverage",[
+      ["Registered firms",data.firms],["Registered sources",data.sources],["Configured in Worker",data.registeredInCode],["Enabled",data.enabled],
+      ["Disabled",data.disabled],["Permission restricted",data.permission],["Technical blockers",data.technical],
+      ["Attempted",data.attempted],["Successful enabled sources",data.successful],["Failed enabled sources",data.failed],
+      ["Pending",data.pending],["Capacity or host deferrals",data.deferred],["Administrator paused",data.administratorPaused],["Automatically paused",data.paused],
+      ["Stale",data.stale],["Latest enabled-source success rate",data.sourceSuccessRate===null?null:Math.round(data.sourceSuccessRate*100)+"%"],
+      ["Firms with an enabled source",data.enabledFirms],["Firms ever successfully polled",data.successfulFirms],
+      ["Firms without an enabled source",data.firmsWithoutSource],
+    ]);
+    const count = (key,field) => data.availability.filter(row=>row[key]===field).reduce((total,row)=>total+row.total,0);
+    panel(root,"Live opportunity counts",[
+      ["Stored opportunities",data.stored],["Original seed opportunities",data.initialSeeds],["Added from reviewed postings",data.reviewedSeeds],["Discovered by ingestion",data.discovered],
+      ["Added today",data.addedToday],["Updated today",data.updatedToday],["Open",count("availability","open")],["Closed",count("availability","closed")],
+      ["Upcoming",count("availability","soon")],["Unknown availability",count("availability","unknown")],
+      ["Spring Weeks & Insights",count("kind","Spring")],["Summer Internships",count("kind","Summer")],
+    ]);
+    const history=panel(root,"Latest coverage audit",[
+      ["Generated",time(data.audit.at)],["Comprehensively verified firms",data.audit.comprehensiveFirms],
+      ...data.audit.counts.filter(row=>titles[row.code]&&row.code!=="coverage_summary").map(row=>[titles[row.code],row.total]),
+    ]);
+    node("p","Audit counts reflect the last completed snapshot. The live counters above use current database state.",history);
+    const operational=panel(root,"Daily workload",[
+      ["Window starts",time(usage.windowStart)],["Source attempts recorded",usage.attempts],["Source HTTP attempts",usage.sourceRequests],
+      ["Mean source duration (ms)",usage.averageMs],["95th percentile duration (ms)",usage.p95Ms],["Dispatch budget last reached",time(usage.dispatchDeferredAt)],
+      ...Object.entries(usage.limits).map(([key,limit])=>[key+" reservations",(usage.counts[key]??0)+" / "+limit]),
+      ["Worker executions",usage.workerExecutions],["Worker CPU",usage.workerCpu],["Recorded Queue retry invocations",usage.queueRetries],
+      ["Queue operations",usage.queueOperations],["Recorded source snapshot reads",usage.sourceSnapshotReads],["Recorded source snapshot writes",usage.sourceSnapshotWrites],
+      ["Account D1 reads",usage.databaseReads],["Account D1 writes",usage.databaseWrites],
+      ["Database size",usage.databaseSize],["Account-wide capacity remaining",usage.accountRemaining],
+    ]);
+    link("https://dash.cloudflare.com/","Cloudflare analytics and billing",operational);
+  }
+  function renderList(root,data) {
+    if (data.platformCounts?.length) {
+      const summary=node("section",null,root); summary.className="panel"; node("h2","Platform health",summary);
+      const table=node("table",null,summary), head=node("tr",null,node("thead",null,table));
+      for (const label of ["Platform","Sources","Enabled","Successful"]) node("th",label,head).scope="col";
+      const body=node("tbody",null,table);
+      for (const p of data.platformCounts) { const row=node("tr",null,body); for(const value of [p.platform,p.sources,p.enabled,p.success]) node("td",valueText(value),row); }
+    }
+    for (const row of data.rows) {
+      const card=node("details",null,root); card.className="panel";
+      const title=node("summary",row.programme?.prog||row.firmName||titles[row.code]||row.candidate,card);
+      const subtitle=node("span",row.programme?row.firmName+" · "+row.availability:row.id||row.subject||row.source,title);
+      subtitle.className="source-state";
+      if (row.programme) {
+        const p=row.programme;
+        stats(card,[["Category",filters.opportunities[p.kind]],["Location",p.loc?.join(" · ")||null],["Location as supplied",p.locationRaw],
+          ["Availability",row.availability],["Opening date",p.opens],["Deadline",(p.closes?p.closes+(p.deadlineEstimated?" (estimated)":""):null)||(p.deadlineKind==="rolling"?"Rolling":null)],
+          ["Eligibility",p.eligibility||null],["Graduation years",p.graduationYears?.join(", ")||null],["Degree requirement",p.degreeRequirement],["Duration",p.duration],["Programme attendance",p.programmeDate],["First discovered",time(row.created_at)],
+          ["Last seen",time(row.seen_at)],["Last confirmed",time(row.confirmed_at)],["Last changed",time(row.changed_at)],
+          ["Source",row.source],["Application link check",row.link_status],["Classification review",row.review_required?"Review required":"No current flag"],["Duplicate review",row.duplicate_review?"Possible duplicate":"No audit flag"]]);
+        const links=node("div",null,card); links.className="detail";
+        link(row.sourceUrl||p.sourceUrl,"Official source",links); link(row.url,"Application",links);
+        const history=node("div",null,card);
+        const button=node("button","Load history",history); let cursor="";
+        button.onclick=async()=>{
+          button.disabled=true;
+          try{
+            const records=await api("history",{id:row.id,after:cursor});
+            if(!history.querySelector("ul")) node("ul",null,history);
+            const list=history.querySelector("ul");
+            if(!records.rows.length) node("li","No transitions recorded",list);
+            for(const event of records.rows) node("li",time(event.at)+" · "+event.state+" · "+event.reason,list);
+            cursor=records.after;button.hidden=!cursor;button.textContent="More history";
+          }catch{node("p","History is temporarily unavailable.",history);}
+          finally{button.disabled=false;}
+        };
+      } else if (row.firmName) {
+        const detail=row.detail||{};
+        stats(card,[["Platform",row.adapter],["Coverage",row.coverage],["Geography",Array.isArray(row.geography)?row.geography.join(", "):row.geography],
+          ["Status",!row.enabled?"Administrator disabled":row.registry_state!=="enabled"?row.registry_state:row.lease_until>Date.now()?"In progress":row.error|| (row.succeeded?"Successful":"Pending")],
+          ["Policy",row.registry_state],["Last attempt",time(row.attempted)],["Last success",time(row.succeeded)],["Next check",time(row.next_at)],
+          ["Failure count",row.failures],["Freshness",row.succeeded?(Date.now()-row.succeeded>86400000?"Stale":"Current"):"No successful check"],["Latest error",row.error],["Request phase",detail.phase],["HTTP status",detail.status],["Redirect outcome",detail.redirectCategory],["Robots policy",detail.robots],
+          ["Requests",row.requests],["Duration (ms)",row.duration_ms],["Payload bytes",detail.bytes],["Jobs detected",row.detected],
+          ["Jobs accepted",row.accepted],["Ambiguous in attempt",detail.ambiguous],["New discoveries",row.new_count],["Retry reason",detail.reason]]);
+      } else if (row.candidate) {
+        stats(card,[["Review status",row.status],["First seen",time(row.first_seen)],["Last seen",time(row.last_seen)]]);
+        link(row.candidate,"Candidate recruitment portal",card);
+      } else {
+        node("p","Snapshot time "+time(row.detected_at),card);
+        if(row.code==="classification_review"){
+          let reviewed=[];try{reviewed=JSON.parse(row.detail);}catch{}
+          for(const entry of reviewed){const p=node("p",entry.title+" ",card);link(entry.url,"Official posting",p);}
+        }else{const detail=node("p",row.detail,card);detail.className="value";}
+      }
+    }
+    if (!data.rows.length) node("p","No records match this view.",root);
+  }
+  async function api(route,params,signal) {
+    const token=await auth.user?.getIdToken();
+    if(!token) throw Object.assign(new Error("Sign in first."),{status:401});
+    const res=await fetch("/api/tracker-admin/"+route+"?"+new URLSearchParams(params), {
+      headers:{authorization:"Bearer "+token},cache:"no-store",signal,
+    });
+    if(!res.ok) throw Object.assign(new Error("Dashboard request failed."),{status:res.status});
+    return res.json();
+  }
+  async function refresh(forced=false) {
+    if(document.hidden||!account||(!forced&&current)) return;
+    current?.abort();
+    const request=new AbortController(); current=request;
+    const target=section;
+    try {
+      const data=await api(target,{...applied,after},request.signal);
+      if(request.signal.aborted||current!==request) return;
+      const layer=document.createDocumentFragment();
+      if(target==="overview")renderOverview(layer,data);else renderList(layer,data);
+      result.replaceChildren(layer); result.dataset.view=target;
+      next=data.after;by("prev").hidden=!cursors.length;by("next").hidden=!next;
+      authenticated=true;by("dashboard").hidden=false;by("signin").hidden=true;
+      last=Date.now();status.textContent=(target==="audit"?"Retrieved ":"Updated ")+time(data.at);
+    }catch(error){
+      if(request.signal.aborted||current!==request)return;
+      if([401,403].includes(error.status)){
+        result.replaceChildren();by("dashboard").hidden=true;authenticated=false;by("signin").hidden=error.status===403;
+        status.replaceChildren(document.createTextNode(error.status===403?"This account has no tracker administration access. ":"Sign in with your administrator account."));
+        if(error.status===403){const button=node("button","Switch account",status);button.onclick=()=>auth.signOut();}
+      }else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable.";
+    }finally{if(current===request)current=null;}
+  }
+  function resetPage() { after="";cursors=[];next=null;by("prev").hidden=true;by("next").hidden=true; }
+  for(const button of nav)button.onclick=()=>{
+    section=button.dataset.section;resetPage();applied={};form.reset();
+    for(const item of nav)item.setAttribute("aria-pressed",String(item===button));
+    form.hidden=["overview","discovery"].includes(section);
+    form.elements.filter.replaceChildren(new Option("Any status",""),...Object.entries(filters[section]||{}).map(([key,title])=>new Option(title,key)));
+    by("platform").hidden=by("error").hidden=section!=="sources";by("firm").hidden=!["sources","opportunities"].includes(section);by("sort").hidden=section!=="opportunities";
+    refresh(true);
+  };
+  form.onsubmit=event=>{event.preventDefault();resetPage();applied=Object.fromEntries([...new FormData(form)].filter(([key])=>!form.elements[key].closest("label").hidden));refresh(true);};
+  by("refresh").onclick=()=>refresh(true);
+  by("next").onclick=()=>{if(next){cursors.push(after);after=next;refresh(true);}};
+  by("prev").onclick=()=>{if(cursors.length){after=cursors.pop();refresh(true);}};
+  by("leave").onclick=()=>auth.signOut();
+  by("signin").onsubmit=async event=>{
+    event.preventDefault();const fields=new FormData(event.currentTarget);
+    try {await auth.signIn(fields.get("email"),fields.get("password"));by("signin").reset();}
+    catch{status.textContent="Sign-in failed. Check your account and try again.";}
+  };
+  by("google").onclick=async()=>{try{await auth.google();}catch{status.textContent="Google sign-in failed. Try again or use email."; }};
+  if(!auth){status.textContent="Sign-in is temporarily unavailable.";return;}
+  function changed(user){
+    current?.abort();current=null;account=user;authenticated=false;resetPage();result.replaceChildren();by("dashboard").hidden=true;
+    by("signin").hidden=!!user;status.textContent=user?"Checking administrator access…":"Sign in with your administrator account.";
+    if(user){section="overview";nav[0].click();}
+  }
+  auth.ready().then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(()=>{status.textContent="Sign-in is temporarily unavailable.";});
+  setInterval(()=>{if(section==="overview"&&authenticated)refresh();},120000);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){current?.abort();current=null;}
+    else if(account&&Date.now()-last>120000)refresh();
+  });
+  window.addEventListener("pagehide",()=>{current?.abort();result.replaceChildren();by("dashboard").hidden=true;last=0;});
+  window.addEventListener("pageshow",event=>{if(event.persisted)refresh(true);});
+}
+
+export function adminPage(path, method) {
+  const asset = path === base+"style.css" ? [css,"text/css"] : path === base+"view.js" ?
+    ["("+dashboard.toString()+")();","text/javascript"] : [html,"text/html"];
+  return new Response(method === "HEAD" ? null : asset[0],{headers:{
+    "content-type":asset[1]+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
+    "x-robots-tag":"noindex, nofollow","referrer-policy":"no-referrer",
+    "content-security-policy":"default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  }});
+}

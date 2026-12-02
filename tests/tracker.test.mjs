@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
@@ -5,10 +6,13 @@ import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
-import { category, deadlines, httpsUrl, normalise, plain } from "../tracker/listings.mjs";
-import { backoff, configure, dispatchBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink } from "../tracker/ingestion.mjs";
+import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
+import { backoff, configure, dispatchBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink, processCheck } from "../tracker/ingestion.mjs";
 import { firmId, firmById, sources, sourceById } from "../tracker/registry.mjs";
-import { robotsAllows, retryAfter, request } from "../tracker/http.mjs";
+import { body, robotsAllows, retryAfter, request } from "../tracker/http.mjs";
+
+import { limits, reserve } from "../tracker/operations.mjs";
+import { candidateBoard } from "../tracker/discovery.mjs";
 
 const hour = 3600000, day = 24 * hour;
 const at = Date.parse("2026-12-02T12:00:00Z");
@@ -23,17 +27,18 @@ const campusHtml = `<h2>Insight Programme</h2>
 Applications are open until 11:59 PM BST on 4 January. <a href="https://apply.deshaw.com/programs/Adv/IP27/InsightProgram2027">Apply</a></p>
 <p>Full-time undergraduate or master’s students at a UK or European institution graduating in 2029.</p><h2>Other</h2>`;
 const raw = (id, title = "Quantitative Research Intern – Summer 2027") => ({
-  id, internal_job_id: id, title, content: text, location: { name: "London" }, absolute_url: "https://untrusted.invalid/",
+  id, internal_job_id: id, title, content: text + " Applications are now open.", location: { name: "London" }, absolute_url: "https://untrusted.invalid/",
 });
 const board = (...jobs) => Response.json({ jobs, meta: { total: jobs.length } }, { headers: { etag: '"board"' } });
 
-function local(seed = false) {
+function local(seed = false, upgrade = true) {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../tracker/migrations/0001_tracker.sql", import.meta.url), "utf8"));
   db.exec(readFileSync(new URL("../tracker/migrations/0005_source_policy.sql", import.meta.url), "utf8"));
-  if (seed) for (const migration of ["0002_verified_london_insight.sql", "0003_verified_imc.sql", "0004_verified_graham.sql"]) {
+  if (seed) for (const migration of ["0002_verified_london_insight.sql", "0003_verified_imc.sql", "0004_verified_graham.sql", "0006_verified_expansion.sql"]) {
     db.exec(readFileSync(new URL("../tracker/migrations/" + migration, import.meta.url), "utf8"));
   }
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0007_operations.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -79,7 +84,7 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
   assert.deepEqual(inventory, sources);
-  assert.equal(firmById.size, 206);
+  assert.equal(firmById.size, 220);
   assert.equal(firmId("Gunvor Group"), "gunvor");
   assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
   for (const firm of firmById.values()) {
@@ -187,8 +192,11 @@ test("start and deadline transitions do not confuse observation and application 
   await audit(sql, date);
   const close = db.prepare("SELECT seen_at,state FROM observation WHERE source=?").get(campus.id);
   assert.equal(close.seen_at, Date.parse("2026-12-02"));
-  assert.equal(close.state, "closed");
-  assert.equal(db.prepare("SELECT at FROM opportunity_history WHERE reason='published_deadline'").get().at, date);
+  assert.equal(close.state, "open");
+  assert.equal(db.prepare("SELECT at FROM opportunity_history WHERE opportunity=? AND reason='published_deadline'").get("deshaw-london-insight-2027"), undefined);
+  db.prepare("UPDATE observation SET payload=json_set(payload,'$.deadlinePrecision','instant') WHERE source=?").run(campus.id);
+  await audit(sql, date + day);
+  assert.equal(db.prepare("SELECT at FROM opportunity_history WHERE opportunity=? AND reason='published_deadline'").get("deshaw-london-insight-2027").at, date + day);
 });
 
 test("robots policies enforce longest rules and bounded backoff respects Retry-After", async () => {
@@ -200,7 +208,7 @@ test("robots policies enforce longest rules and bounded backoff respects Retry-A
   assert.equal(backoff(30, 2, 4 * hour), 4 * hour);
   assert.equal(retryAfter("120", at), 120000);
   assert.equal(retryAfter(new Date(at + 60000).toUTCString(), at), 60000);
-  await assert.rejects(request("https://fixture.invalid", {}, async () => {
+  await assert.rejects(request("https://fixture.example.com", {}, async () => {
     throw new DOMException("Timed out", "TimeoutError");
   }), /timeout/);
 });
@@ -262,7 +270,7 @@ test("expanded scheduling remains bounded and automatic backoff probes recover",
     assert.equal(new Set(bySource.map(source => source.firm)).size, bySource.length);
     assert.ok(bySource.every(source => source.enabled !== false));
   } } };
-  assert.ok(await schedule(env, at) > 15);
+  assert.equal(await schedule(env, at), 12);
   db.prepare("UPDATE source_health SET failures=4,next_at=0 WHERE id=?").run(greenhouse.id);
   await checkSource(sql, greenhouse, () => at, mock(() => new Response(null,{status:503})));
   const read = () => db.prepare("SELECT failures,paused_until FROM source_health WHERE id=?").get(greenhouse.id);
@@ -281,6 +289,9 @@ test("unknown availability is not an open state and deadlines preserve explicit 
   assert.equal(date.deadlineAt,Date.parse("2027-01-04T14:15:00Z"));
   assert.equal(date.deadlinePrecision,"instant");
   assert.equal(deadlines("Applications close 11:59 PM BST on 4 January 2027.",null).deadlinePrecision,"date");
+  assert.equal(deadlines("Applications close 11:59 PM BST on 4 July 2027.",null).deadlineAt,Date.parse("2027-07-04T22:59:00Z"));
+  assert.equal(deadlines("Applications close at 2:15 PM ET on 4 July 2027.",null).deadlineAt,Date.parse("2027-07-04T18:15:00Z"));
+  assert.equal(deadlines("Applications close at 1:30 AM ET on 1 November 2026.",null).deadlineAt,null);
 });
 
 test("recent delivery is stable under archived growth, and saved IDs and search retrieve older rows", async () => {
@@ -300,7 +311,7 @@ test("recent delivery is stable under archived growth, and saved IDs and search 
   const page=await get("view=archive");
   const following=await get("view=archive&after="+encodeURIComponent(page.after));
   assert.equal(page.rows.length,60);
-  assert.equal(new Set([...page.rows,...following.rows].map(row=>row.id)).size,80);
+  assert.equal(new Set([...page.rows,...following.rows].map(row=>row.id)).size,93);
 });
 
 test("rate-limit, schema failures and interrupted work preserve listings; absence must persist before closure", async () => {
@@ -352,11 +363,11 @@ test("unexpected board-wide count changes do not start closure on the first redu
   addSource(db, greenhouse);
   assert.equal(await checkSource(sql, greenhouse, () => at, mock(() => board(...Array.from({ length: 6 }, (_, i) => raw(i + 1))))), true);
   assert.equal(await checkSource(sql, greenhouse, () => at + hour, mock(() => board())), false);
-  assert.equal(db.prepare("SELECT error FROM source_health").get().error, "count_drop");
+  assert.equal(db.prepare("SELECT error FROM source_health").get().error, "unexpected_empty_board");
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation WHERE missing_since IS NOT NULL").get().n, 0);
 });
 
-test("per-firm lease prevents concurrent updates and cross-source matches preserve stable identity", async () => {
+test("per-firm lease prevents concurrent updates and similar jobs from a regional board retain distinct stable identities", async () => {
   const { db, sql } = local();
   const mirror = { ...greenhouse, id: "greenhouse:imc-london" };
   addSource(db, greenhouse);
@@ -368,10 +379,10 @@ test("per-firm lease prevents concurrent updates and cross-source matches preser
   pending.resolve(board(raw(3)));
   assert.equal(await first, true);
   assert.equal(await checkSource(sql, mirror, () => at + hour, mock(() => board(raw(5)))), true);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n, 2);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation").get().n, 2);
   assert.equal(await checkSource(sql, greenhouse, () => at + 2 * hour, mock(() => board(raw(3, "Research Intern – Summer 2027")))), true);
-  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n, 1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n, 2);
 });
 
 test("link results cannot close a listing and use only an approved path and origin", async () => {
@@ -451,4 +462,271 @@ test("website tracker routes gate every service call and strip user credentials"
   }), sandboxEnv)).status, 404);
   delete env.TRACKER;
   assert.equal((await get("listings", { cookie })).status, 503);
+});
+
+test("metadata-first Greenhouse persists bounded details, reuses validators, and never closes unseen postings", async () => {
+  const { db, sql }=local();
+  const source={...sourceById.get("greenhouse:quberesearchandtechnologies"),metadataFirst:false};
+  addSource(db,source);
+  await checkSource(sql,source,()=>at,mock(()=>board(raw(99))));
+  const metadata=Array.from({length:6},(_,i)=>({...raw(i+1),updated_at:"2026-12-02T09:00:00Z", content:undefined}));
+  const requested=[];
+  const fetcher=async (url, options) => {
+    const {pathname,search}=new URL(url);
+    if(pathname==="/robots.txt")return new Response(null,{status:404});
+    if(search) return new Response(null,{headers:{"content-type":"application/json","content-length":2000001}});
+    const id=pathname.match(/\/jobs\/(\d+)$/)?.[1];
+    if(id){requested.push(Number(id));return Response.json(raw(Number(id)));}
+    if(options.headers["if-none-match"]==='"metadata"')return new Response(null,{status:304});
+    return Response.json({jobs:metadata,meta:{total:metadata.length}},{headers:{etag:'"metadata"'}});
+  };
+  assert.equal(await checkSource(sql,source,()=>at+hour,fetcher),true);
+  assert.deepEqual(requested,[1,2,3,4]);
+  assert.equal(await checkSource(sql,source,()=>at+2*hour,fetcher),true);
+  assert.deepEqual(requested,[1,2,3,4,5,6]);
+  assert.equal(db.prepare("SELECT missing_since FROM observation WHERE external='99'").get().missing_since,null);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,7);
+  assert.equal(db.prepare("SELECT snapshot_at FROM source_health").get().snapshot_at,at);
+});
+
+test("publisher robots, authentication, DNS, TLS and Workable redirects are diagnosed by stage", async () => {
+  const workable=sourceById.get("workable:capula-investment-management-ltd");
+  const opened=[],robots=[];
+  const response=await snapshot(workable,{etag:'"stale"'},async(url,opt)=>{
+    opened.push([url.hostname,opt.headers["if-none-match"] || null]);
+    if(opened.length===1)return new Response(null,{status:301,headers:{location:workable.url.replace("www.workable.com","apply.workable.com")}});
+    return Response.json({jobs:[]});
+  },async url=>robots.push(url.hostname));
+  assert.equal(response.count,0);
+  assert.deepEqual(opened,[["www.workable.com",'"stale"'],["apply.workable.com",null]]);
+  assert.deepEqual(robots,opened.map(row=>row[0]));
+  for(const target of ["http://apply.workable.com/api/accounts/a?details=true","https://169.254.169.254/latest","https://apply.workable.com/api/accounts/someone-else?details=true","https://evil.com/"]) {
+    await assert.rejects(snapshot(workable,{},async()=>new Response(null,{status:302,headers:{location:target}}),allow),
+      error=>error.code==="redirect_rejected" && error.phase==="board");
+  }
+  await assert.rejects(snapshot(workable,{},async()=>new Response(null,{status:301,headers:{location:workable.url}}),allow),/redirect_loop/);
+  for(const [phase,status,category] of [["robots",403,"restricted"],["board",401,"authentication_required"],["board",404,"endpoint_missing"],["board",503,"upstream"]]){
+    const {db,sql}=local();addSource(db,greenhouse);
+    await checkSource(sql,greenhouse,()=>at,async url=>new Response(null,{status:url.pathname==="/robots.txt" && phase==="board" ? 404:status}));
+    const detail=JSON.parse(db.prepare("SELECT diagnostics FROM source_health").get().diagnostics);
+    assert.equal(detail.phase,phase);
+    assert.equal(detail.status,status);
+    assert.equal(detail.category,category);
+  }
+  for(const [network,code] of [["EAI_AGAIN","dns"],["ERR_TLS_CERT_ALTNAME_INVALID","tls"]]){
+    await assert.rejects(request("https://example.com",{},async()=>{throw new Error("secret",{cause:{code:network}});}),
+      error=>error.code===code&&!error.message.includes("secret"));
+  }
+  const {db,sql}=local();
+  const smart={...sourceById.get("smartrecruiters:SocieteGenerale4"),enabled:true};
+  addSource(db,smart);
+  let wire=0;
+  assert.equal(await checkSource(sql,smart,()=>at,async()=>{wire++;return new Response("User-agent: *\nDisallow: /", {headers:{"content-type":"text/plain"}});}),false);
+  assert.equal(wire,1);
+  assert.equal(db.prepare("SELECT paused_until FROM source_health").get().paused_until,Number.MAX_SAFE_INTEGER);
+  await assert.rejects(body(new Response("large"),2),/response_too_large/);
+});
+
+test("concurrent UTC daily budget reservations and approved validation requests share ordinary scheduling", async () => {
+  const { db,sql }=local();
+  const grants=await Promise.all(Array.from({length:8},()=>reserve(sql,"audit",1,at)));
+  assert.equal(grants.filter(Boolean).length,limits.audit);
+  assert.equal(await reserve(sql,"audit",1,at+day),true);
+  await configure(sql,at);
+  db.prepare("UPDATE source_health SET next_at=?").run(at+day);
+  db.prepare("UPDATE source_health SET next_at=? WHERE id IN (?,?)").run(at,greenhouse.id,campus.id);
+  db.prepare("INSERT INTO tracker_manual VALUES('local','adapter','greenhouse',?,?,1)").run(at,at+day);
+  const messages=[];
+  const e={TRACKER_DB:sql,TRACKER_CHECKS:{async sendBatch(batch){messages.push(...batch.map(entry=>entry.body));}}};
+  await Promise.all([schedule(e,at),schedule(e,at)]);
+  await schedule(e,at+15*60000);
+  assert.equal(messages.filter(m=>m.id===greenhouse.id).length,1);
+  assert.equal(messages.filter(m=>m.id===campus.id).length,0);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_manual_dispatch").get().n,1);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='dispatch'").get().used,messages.length);
+});
+
+test("programme evidence preserves stages, explicit degrees, locations and review items", async () => {
+  assert.equal(category("2027 Software Developer Intern (DV QES)","We seek a student for the 2027 Summer Internship."),"Summer");
+  assert.equal(category("2027 Investment Internship (London)","Mentors support your growth throughout the summer."),"Summer");
+  assert.equal(category("Systems Support Analyst Intern","We are looking for students to join our systems support team for a systems support analyst apprenticeship next year."),null);
+  assert.equal(category("Academy","Professional training for students."),null);
+  assert.equal(category("Trading Competition","The winning student may be offered a summer internship."),null);
+  assert.equal(category("Trading Intern","Internship Duration: June 2027 - July 2027/ December 2027 - January 2028"),"Summer");
+  assert.equal(category("2027 LLR Diversity Collaborate - Summer 2028 Investment Team Internship",
+    "The virtual event has a Day in the Life panel and networking with the investment team. Selected participants will have the opportunity to attend an early Superday for our Summer 2028 internship."),"Spring");
+  assert.equal(category("Quant Research Intern","The Schonfeld Summer Internship runs over the course of 3-6 months."),null);
+  assert.equal(deadlines("Application expected to close: 11/23/2026.",null).closes,"2026-11-23");
+  assert.equal(deadlines("Application expected to close: 11/23/2026.",null).deadlineEstimated,true);
+  assert.equal(deadlines("Application expected to close: 11/23/2026.",null).deadlineAt,null);
+  assert.equal(category("Quant Researcher Intern","PhD candidates with experience in research. Applications are rolling."),null);
+  assert.equal(category("暑期实习","工程学院学生"),"Summer");
+  assert.equal(category("Investment Summer Associate 2027","This investment programme is a 10-week internship during Summer 2027."),"Summer");
+  const data=locations(["NYC; Stamford, Connecticut; London, Singapore","Chicago, IL, United States","Hong Kong Japan"]);
+  assert.deepEqual(data.loc,["New York City","Stamford, Connecticut","London","Singapore","Chicago, IL, United States","Hong Kong Japan"]);
+  assert.deepEqual(data.locationDetails[4],{label:"Chicago, IL, United States",city:"Chicago",region:"IL",country:"United States",mode:null});
+  assert.equal(data.locationDetails[5].country,null);
+  assert.equal(normalise({id:"1",title:"Summer internship",description:"Applicants graduating in 2028.",url:"https://example.com/job",state:"open"},at).state,"unknown");
+  const {db,sql}=local();
+  addSource(db,greenhouse);
+  await checkSource(sql,greenhouse,()=>at,mock(()=>board(raw(1))));
+  await checkSource(sql,greenhouse,()=>at+hour,mock(()=>board({...raw(1),title:"Graduate scheme",content:"Full-time position."})));
+  assert.equal(db.prepare("SELECT review_required FROM observation").get().review_required,1);
+  assert.equal(db.prepare("SELECT missing_since FROM observation").get().missing_since,null);
+  assert.equal(candidateBoard(greenhouse,"https://boards.greenhouse.io/new-public/jobs/123"),"https://job-boards.greenhouse.io/new-public");
+  assert.equal(candidateBoard(greenhouse,"https://job-boards.greenhouse.io/imc/jobs/123"),null);
+  assert.equal(candidateBoard(greenhouse,"https://evilhiring.com/new-public/jobs/123"),null);
+});
+
+test("new migration upgrades a populated database and preserves seed, prior history and admin disables", async () => {
+  const {db,sql}=local(true,false);
+  addSource(db,greenhouse);
+  db.exec("UPDATE source_health SET enabled=0,failures=3 WHERE id='greenhouse:imc'");
+  const populated=Date.parse("2026-12-02T04:06:26Z");
+  db.exec("BEGIN");
+  for(let n=0;n<111;n++){
+    const id="fixture:"+n;
+    db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run(id,"imc",populated);
+    db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES(?,?,?,?,?,?,?,?)")
+      .run(greenhouse.id,"fixture-"+n,id,100,"https://job-boards.greenhouse.io/imc/jobs/"+(n+1),JSON.stringify({prog:"Fixture "+n,kind:n<5?"Spring":"Summer"}),"open",populated);
+  }
+  db.exec("COMMIT");
+  const before=db.prepare("SELECT opportunity,at,state,reason FROM opportunity_history ORDER BY seq").all();
+  const newMigration=readFileSync(new URL("../tracker/migrations/0007_operations.sql",import.meta.url),"utf8");
+  db.exec(newMigration);
+  assert.deepEqual(db.prepare("SELECT opportunity,at,state,reason FROM opportunity_history ORDER BY seq").all(),before);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,129);
+  assert.equal(db.prepare("SELECT COUNT(DISTINCT opportunity) AS n FROM observation WHERE initial_seed=1").get().n,18);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation WHERE confirmed_at IS NULL").get().n,111);
+  assert.equal(db.prepare("SELECT enabled,failures FROM source_health WHERE id=?").get(greenhouse.id).enabled,0);
+  assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
+  db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("old-worker-new-row","imc",populated);
+  assert.equal((await worker.fetch(new Request("https://tracker.internal/listings"),{TRACKER_DB:sql})).status,200);
+});
+
+test("dashboard admin access uses verified Firebase UID and a private service credential independently of subscription", async() => {
+  const { db, sql }=local(true);
+  await configure(sql,at);await audit(sql,at);
+  const {default: isolated}=await import("../worker/billing.mjs?tracker-admin-test");
+  const {publicKey,privateKey}=generateKeyPairSync("rsa",{modulusLength:2048});
+  const jwk={...publicKey.export({format:"jwk"}),kid:"test-administration"};
+  const time=Math.floor(Date.now()/1000);
+  const b64=data=>Buffer.from(JSON.stringify(data)).toString("base64url");
+  const mint=(sub,exp=time+1800)=>{
+    const raw=b64({alg:"RS256",kid:jwk.kid})+"."+b64({sub,exp,iat:time,auth_time:time,
+      aud:"trading-practice-aps",iss:"https://securetoken.google.com/trading-practice-aps",email_verified:true,
+      firebase:{sign_in_provider:"password"}});
+    return raw+"."+sign("RSA-SHA256",Buffer.from(raw),privateKey).toString("base64url");
+  };
+  const secret="local-testing-service-credential-long-enough";
+  let calls=0;
+  const bindings={TRACKER_ADMIN_UIDS:'["admin"]',TRACKER_ADMIN_SERVICE_TOKEN:secret,TRACKER:{
+    fetch(req){calls++;assert.equal(req.headers.get("authorization"),"Bearer "+secret);
+      assert.equal(req.headers.has("cookie"),false);return worker.fetch(req,{TRACKER_DB:sql,TRACKER_ADMIN_SERVICE_TOKEN:secret});}
+  }};
+  const get=(path,token,env=bindings,extra={})=>isolated.fetch(new Request("https://preview.example.com"+path,
+    {headers:{...(token?{authorization:"Bearer "+token}:{}),cookie:"secret-ignored",...extra}}),env);
+  const original=globalThis.fetch;globalThis.fetch=async()=>Response.json({keys:[jwk]});
+  try{
+    const path="/api/tracker-admin/overview";
+    for(const [token,status] of [[null,401],["broken",401],[mint("admin",time-1),401],[mint("subscriber"),403]])
+      assert.equal((await get(path,token)).status,status);
+    assert.equal((await get(path,mint("admin"),{...bindings,TRACKER_ADMIN_UIDS:'["someone-else"]'})).status,403);
+    assert.equal((await get(path,mint("admin"),bindings,{"sec-fetch-site":"cross-site"})).status,403);
+    assert.equal(calls,0);
+    const overview=await get(path,mint("admin"));
+    assert.equal(overview.status,200);
+    assert.equal(overview.headers.get("cache-control"),"private, no-store");
+    const data=await overview.json();assert.equal(data.audit.at,at);assert.equal(data.initialSeeds,18);assert.equal(data.usage.workerCpu,null);
+    const list=await (await get("/api/tracker-admin/sources",mint("admin"))).json();
+    assert.equal(list.rows.length,25);assert.ok(list.after);
+    const more=await (await get("/api/tracker-admin/sources?after="+encodeURIComponent(list.after),mint("admin"))).json();
+    assert.notEqual(list.rows[0].id,more.rows[0].id);
+    const q=await (await get("/api/tracker-admin/sources?filter=permission&q=shaw",mint("admin"))).json();
+    assert.equal(q.rows[0].id,campus.id);
+    for(const route of ["opportunities","history?id=deshaw-london-insight-2027","audit","discovery"])
+      assert.equal((await get("/api/tracker-admin/"+route,mint("admin"))).status,200,route);
+    assert.equal((await get("/tracker-admin/",null)).status,200);
+    assert.equal((await get("/tracker-admin/",null,{})).status,404);
+    assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/overview"),{TRACKER_DB:sql,TRACKER_ADMIN_SERVICE_TOKEN:secret})).status,403);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_usage WHERE kind='external'").get().n,0);
+  }finally{globalThis.fetch=original;}
+});
+
+test("reviewed corrections are idempotent, preserve LLR and evidence identity, and never invent an opening", async () => {
+  const {db,sql}=local(true);
+  const original = "greenhouse:llrpartnersjobs:4479187009", contest = "greenhouse:llrpartnersjobs:4512321009";
+  for (const id of [original,contest]) {
+    const external=id.split(":").at(-1);
+    db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run(id,"llr-partners",at);
+    db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at)
+      VALUES('greenhouse:llrpartnersjobs',?,?,100,?,?,'open',?)`).run(external,id,
+      "https://job-boards.greenhouse.io/llrpartnersjobs/jobs/"+external,
+      JSON.stringify({prog:"Historical title",kind:"Summer",loc:["Philadelphia"]}),at);
+  }
+  const migration=readFileSync(new URL("../tracker/migrations/0008_verified_corrections.sql",import.meta.url),"utf8");
+  db.exec(migration);
+  db.exec(migration);
+  const ledgers=db.prepare("SELECT opportunity,initial_seed,evidence_seed,state,payload FROM observation ORDER BY opportunity").all();
+  assert.equal(ledgers.filter(row=>row.evidence_seed).length,22);
+  assert.equal(ledgers.filter(row=>row.initial_seed).length,18);
+  assert.ok(ledgers.filter(row=>row.evidence_seed).every(row=>row.state==="unknown"&&!JSON.parse(row.payload).opens));
+  assert.equal(JSON.parse(ledgers.find(row=>row.opportunity===original).payload).kind,"Spring");
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity_history WHERE opportunity=?").get(original).n,1);
+  const dbFetch=route=>worker.fetch(new Request("https://tracker.internal/listings?"+route),{TRACKER_DB:sql}).then(r=>r.json());
+  assert.ok(!(await dbFetch("view=recent")).rows.some(row=>row.id===contest));
+  const saved=(await dbFetch("view=saved&ids="+contest)).rows[0];
+  assert.equal(saved.id,contest);assert.equal(saved.state,"unknown");
+});
+
+test("independent firms share an origin lease while unrelated hosts can proceed", async () => {
+  const {db,sql}=local();
+  const other=sourceById.get("greenhouse:drweng");
+  for(const source of [greenhouse,other,lever])addSource(db,source);
+  const blocker=Promise.withResolvers(), started=Promise.withResolvers();
+  const base=checkSource(sql,greenhouse,()=>at,async(url)=>{
+    if(url.pathname==="/robots.txt")return new Response(null,{status:404});
+    started.resolve();return blocker.promise;
+  });
+  await started.promise;
+  assert.equal(await checkSource(sql,other,()=>at,async()=>{throw Error("origin not exclusive");}),false);
+  assert.equal(db.prepare("SELECT error,failures FROM source_health WHERE id=?").get(other.id).error,"host_cooldown");
+  assert.equal(db.prepare("SELECT failures FROM source_health WHERE id=?").get(other.id).failures,0);
+  assert.equal(await checkSource(sql,lever,()=>at,mock(()=>Response.json([]))),true);
+  blocker.resolve(board(raw(1)));
+  assert.equal(await base,true);
+  assert.equal(await checkSource(sql,other,()=>at+hour,mock(()=>board(raw(2)))),true);
+});
+
+test("duplicate audit messages reconcile once while each retry consumes a persistent reservation",async()=>{
+  const {db,sql}=local();
+  const stamp=Math.floor(Date.now()/day);
+  await Promise.all([processCheck(sql,{kind:"audit",day:stamp},1),processCheck(sql,{kind:"audit",day:stamp},2)]);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='audit'").get().used,1);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='consume'").get().used,2);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='retry'").get().used,1);
+  assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='audit'").get().value,stamp);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM scheduler WHERE key='audit-lease'").get().n,0);
+});
+
+test("exact cross-board identity preserves saved aliases and never folds separate jobs sharing a link",async()=>{
+  const {db,sql}=local();
+  const a={...greenhouse,applyOrigin:"https://www.imc.com",applyPath:"/careers/jobs/"};
+  const b={...a,id:"greenhouse:imc-example-mirror"};
+  const c={...a,id:"greenhouse:imc-example-other"};
+  for(const source of [a,b,c])addSource(db,source);
+  const absolute_url="https://www.imc.com/careers/jobs/global/quant/2027";
+  const job=id=>({...raw(id),absolute_url});
+  assert.equal(await checkSource(sql,a,()=>at,mock(()=>board(job(10)))),true);
+  db.exec(`UPDATE observation SET payload=json_set(payload,'$.legacyKeys',json('["trk:IMC|Original role name"]'))`);
+  assert.equal(await checkSource(sql,b,()=>at+hour,mock(()=>board(job(20)))),true);
+  const stable="greenhouse:imc:10";
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,1);
+  assert.equal(db.prepare("SELECT opportunity FROM observation WHERE source=?").get(b.id).opportunity,stable);
+  const page=await worker.fetch(new Request("https://tracker.internal/listings?view=saved&ids="+stable),{TRACKER_DB:sql});
+  assert.deepEqual((await page.json()).rows[0].legacyKeys,["trk:IMC|Original role name"]);
+  assert.equal(await checkSource(sql,a,()=>at+2*hour,mock(()=>board({...job(10),title:"Renamed Research Summer Intern"}))),true);
+  assert.equal(db.prepare(`SELECT payload->>'$.legacyKeys[0]' AS alias FROM observation WHERE source=?`).get(a.id).alias,"trk:IMC|Original role name");
+  assert.equal(await checkSource(sql,c,()=>at+3*hour,mock(()=>board(job(30),job(31)))),true);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,3);
 });

@@ -1,4 +1,199 @@
-# OrbiTrading recruitment tracker coverage and rollout
+# OrbiTrading recruitment tracker
+
+## December correction for draft PR #1
+
+This candidate upgrades the already populated private tracker in place. Production website, Android APK, billing databases, Firebase configuration, Worker settings and remote data were left at their existing versions. Read-only Cloudflare checks confirmed the tracker resource and the first scan. No remote scan was triggered during this review.
+
+| Measure | Reviewed live deployment | Proposed configuration or local result |
+| --- | ---: | ---: |
+| Registry | 206 firms | 220 firms |
+| Recruitment routes | 87 | 105 |
+| Enabled routes | 86 | 85 |
+| Disabled routes | 1 | 20, including 8 permission holds and 12 technical holds |
+| Firms with an enabled route | 79 (38.3%) | 76 (34.5%) |
+| Firms without an enabled route | 127 | 144 |
+| Sources ever successfully polled | 68 of 86 (79.1%) | 68 historical successes retained. New code and new routes await live validation |
+| Firms ever successfully polled | 62 | No post-change live measurement |
+| Comprehensive coverage | 0 | 0 |
+| Initial evidence records | 18 | 18 retained |
+| Automatically discovered records | 111, including 5 insight and 106 summer | All retained. Classification corrections preserve IDs |
+| Stored opportunities | 129 | 151 if no seed collisions and the database has not otherwise changed |
+| Application availability | Old adapter marked all 129 open | An ATS posting is publication evidence. Availability needs a separate signal |
+
+The latest daily audit observed 56 successfully polled firms. The later database query counted 62. The dashboard presents both with their respective timestamps. The live deployment is `136d094f-01e1-4845-9a1d-d1672e4de22d`, with Worker version `a0afd67d-94df-42cb-9be6-9785b572e0f5`. Read-only inspection found six applied migrations, a 417,792-byte Western Europe D1 database, the configured 15-minute Cron, the existing Queue settings and zero active source leases at the later query. The public Worker hostname and previews were disabled when inspected.
+
+- [Firm inventory](../tracker/firms.json) lists stable identities, aliases, categories, evidence, regions, known portals and policy. [Source inventory](../tracker/sources.json) is the exact proposed runtime registry.
+- [Individual coverage research](../tracker/firm-coverage-research-2026-12-02.json) records searches for each of the 144 employers still lacking an enabled source. The employer-domain search matched publisher pages for 103 of these identities. Search results and a published programme do not establish an approved feed.
+- [Deployed baseline](../tracker/deployed-baseline-2026-12-02.json) records all 129 previously stored postings, all 44 review entries from 11 boards, and safe evidence for all 18 failures. The former audit had nine review boards before Virtu and Warburg Pincus appeared in source health.
+- [Reviewed posting evidence](../tracker/verified-corrections-2026-12-02.json) records new opportunities and official application links. Migration 0008 independently preserves the historical EQT Real Estate record and upgrades its legacy link.
+
+### The 18 failed sources
+
+The old adapter had no request-stage or status diagnostics. The live robots cache resolves part of that ambiguity. Both Ashby and European Greenhouse had one request per failed attempt, absent robots cache rows for those origins, and no confirmed successful board fetch. The ingestion code always checked robots before dispatching the board request and cached each successfully parsed policy. This points to robots retrieval for the observed failures. The precise HTTP or TLS/DNS result beyond each previous category was not retained. This workspace’s direct API probes hit an Envoy CONNECT 403 before contacting the employer. Indexed publisher pages establish board identity, not current API delivery.
+
+| Route | Original result | Evidence and disposition in the candidate |
+| --- | --- | --- |
+| [greenhouse-eu:davinciderivatives](https://job-boards.eu.greenhouse.io/davinciderivatives) | upstream, one request | European public tenant. Dedicated feed host/tenant unresolved. Technical hold |
+| [greenhouse-eu:eqtstudentcareers](https://job-boards.eu.greenhouse.io/eqtstudentcareers) | upstream, one request | Separate student board. EQT Group's other public board links back to European hosted jobs. Both held pending an authorised endpoint |
+| [greenhouse-eu:imc](https://job-boards.eu.greenhouse.io/imc) | upstream, one request | Standard IMC board succeeded. Regional working-student and assistant postings do not establish that the two complete streams are equivalent. EU held, standard retained |
+| [greenhouse-eu:isam](https://job-boards.eu.greenhouse.io/isam) | upstream, one request | Employer board indexed on regional and public aliases. Canonical API login and tenant unresolved. Technical hold |
+| [greenhouse-eu:mangroup](https://job-boards.eu.greenhouse.io/mangroup) | upstream, one request | Public standard alias exposes European hosted roles. Technical hold until an authoritative feed is confirmed |
+| [ashby:ardea-partners](https://jobs.ashbyhq.com/ardea-partners) | restricted, one request | Employer board visible. API-robots restriction and commercial reuse remain unresolved. Permission hold |
+| [ashby:blocktech](https://jobs.ashbyhq.com/blocktech) | restricted, one request | Same shared robots symptom. Publisher summer postings do not grant permission to poll. Permission hold |
+| [ashby:keyrock](https://jobs.ashbyhq.com/keyrock) | restricted, one request | Same shared robots symptom. Other employer internship pages do not establish an approved feed. Permission hold |
+| [ashby:talos-trading](https://jobs.ashbyhq.com/talos-trading) | restricted, one request | Documented public endpoint shape. Robots policy could not be established. Permission hold |
+| [ashby:voleon](https://jobs.ashbyhq.com/voleon) | restricted, one request | Documented public endpoint shape. Robots policy could not be established. Permission hold |
+| [ashby:wincent](https://jobs.ashbyhq.com/wincent) | restricted, one request | Employer internship page and board are distinct publications. Permission hold. [Employer internships](https://www.wincent.com/careers/internships) |
+| [workable:arena-investors-lp](https://apply.workable.com/arena-investors-lp/) | redirect, one request | Cached robots existed. The tenant uses CCaventus branding despite its slug. Keep `ccaventus` and avoid treating Arena Investors as an alias for the whole employer. Technical hold. [Employer firm news](https://www.ccaventus.com/firm-news) |
+| [workable:capula-investment-management-ltd](https://apply.workable.com/capula-investment-management-ltd/) | redirect, two requests | Its attempt populated the Workable robots cache, then reached a board redirect. Location header was never recorded. Technical hold pending confirmation |
+| [workable:pension-services-corporation-limited](https://apply.workable.com/pension-services-corporation-limited/) | redirect, one request | Cached robots existed. Board redirect destination was never recorded. Technical hold |
+| [workable:synthesisim](https://apply.workable.com/synthesisim/) | redirect, one request | Cached robots existed. Board redirect destination was never recorded. Technical hold |
+| [greenhouse:quberesearchandtechnologies](https://job-boards.greenhouse.io/quberesearchandtechnologies) | response_too_large | Metadata without `content=true` first, then four validated detail IDs per check. Conditional metadata, bounded continuations and protection against closure from partial snapshots. Enabled for post-approval validation |
+| [lever:wintermute-trading](https://jobs.lever.co/wintermute-trading) | timeout at 9.6 seconds, one request | The shared robots cache was written at 03:54:20, before this 04:05 attempt. Evidence points to the board request. Retain the bounded timeout, classify its stage and back off. [Employer careers](https://www.wintermute.com/company/careers) |
+| [smartrecruiters:SocieteGenerale4](https://careers.smartrecruiters.com/SocieteGenerale4/internships) | robots_disallowed | Robots denial was independently evidencable in the deployed cache. No authorised replacement established. Permission hold. [Employer careers](https://careers.societegenerale.com/) |
+
+Source tests use mocked HTTP outcomes, including phase-specific 401/403/404/503, regional Greenhouse and oversized metadata, Workable same-tenant redirects and rejected destinations, Lever timeouts, and SmartRecruiters robots denial. None of the corrected adapter routes were live-polled in this change. Workable’s fixture verifies a hop within explicit vendor hosts, only an exact same-tenant API path and public query, at most two hops, no validator reuse across hops, and fresh destination robots policy. Unexpected redirect destinations remain blocked. Request telemetry records the redirect category, without raw destination or response content. [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html) · [Ashby posting API](https://developers.ashbyhq.com/docs/public-job-posting-api) · [Workable integration examples](https://help.workable.com/hc/en-us/articles/4903195036183-Troubleshooting-API-issues) · [Lever API](https://github.com/lever/postings-api) · [SmartRecruiters posting API](https://developers.smartrecruiters.com/docs/posting-api)
+
+D. E. Shaw stays permission-held. Its London Insight 2027 ID, official application link, eligibility, application calendar deadline, and saved alias are unchanged. The application cutoff remains calendar-only because the source's January BST notation is inconsistent. The careers and independent campus portals require separate authorisation. [Campus](https://campus.deshaw.com/) · [Careers](https://www.deshaw.com/careers) · [Use terms](https://www.deshaw.com/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf)
+
+### Expansion and remaining gaps
+
+| Employer and official site | Sector | Publisher routes |
+| --- | --- | --- |
+| [Alpha Financial Markets Consulting](https://alphafmc.com/) | Consulting | [greenhouse:alphafmcrolesearlycareers](https://job-boards.greenhouse.io/alphafmcrolesearlycareers) · [greenhouse:alphafmcroles](https://job-boards.greenhouse.io/alphafmcroles) |
+| [DeepFin Research](https://deepfinresearch.com/) | Quant & Prop Trading | [greenhouse-eu:deepfinresearch](https://job-boards.eu.greenhouse.io/deepfinresearch) (held) |
+| [Engineers Gate](https://www.eglp.com/) | Hedge Fund | [greenhouse:engineersgate](https://job-boards.greenhouse.io/engineersgate) |
+| [EQT Corporation](https://www.eqt.com/) | Commodities | [greenhouse:eqtcorporation](https://job-boards.greenhouse.io/eqtcorporation) |
+| [General Atlantic](https://www.generalatlantic.com/) | Private Equity | [greenhouse:generalatlantic](https://job-boards.greenhouse.io/generalatlantic) · [greenhouse:gacampus](https://job-boards.greenhouse.io/gacampus) |
+| [Harrison Street Asset Management](https://harrisonst.com/) | Asset Management | [lever:harrisonst](https://jobs.lever.co/harrisonst) |
+| [iCapital](https://icapital.com/) | Asset Management | [greenhouse:icapitalnetwork](https://job-boards.greenhouse.io/icapitalnetwork) |
+| [Life Trading](https://www.lifetrading.com.au/) | Quant & Prop Trading | [greenhouse:lifetrading](https://job-boards.greenhouse.io/lifetrading) |
+| [MEMX](https://memx.com/) | Market Infrastructure | [greenhouse:memx](https://job-boards.greenhouse.io/memx) |
+| [Princeton University Investment Company](https://princo.princeton.edu/) | Asset Management | [greenhouse:princo-investment-analyst](https://job-boards.greenhouse.io/princo-investment-analyst) |
+| [Rock Bund Capital](https://www.rockbundcapital.com/) | Quant & Prop Trading | [greenhouse:rockbund](https://job-boards.greenhouse.io/rockbund) |
+| [Rothesay](https://www.rothesay.com/) | Insurance | [greenhouse:rothesaygraduates](https://job-boards.greenhouse.io/rothesaygraduates) · [greenhouse:rothesaylife](https://job-boards.greenhouse.io/rothesaylife) |
+| [StraitsX](https://www.straitsx.com/) | Financial Technology | [greenhouse:straitsx](https://job-boards.greenhouse.io/straitsx) (held) |
+| [Tanius Technology](https://www.tanius.com/) | Quant & Prop Trading | [greenhouse:tanius](https://job-boards.greenhouse.io/tanius) |
+
+The exact list of routing changes is in the source inventory. EQT Group's main `eqtpartners` board is an additional technical lead for an existing employer. It differs from the student board and from EQT Corporation, a U.S. energy business. The candidate includes mainstream, regional and specialist employers. Region tags are known employer markets or historic locations, not verified job-board geography. The new routes especially improve U.S. private markets, market infrastructure and energy, plus Australia and Singapore. Several firms have separate early-career, graduate, regional or main boards. An indexed role can show that a programme exists while its feeder route remains unavailable.
+
+Remaining gaps include Jane Street's independent campus application, Optiver’s separate events, Citadel and Citadel Securities campus, HRT, Susquehanna's iCIMS portals, Two Sigma’s U.S. and China recruitment, G-Research, Squarepoint and Millennium’s independent campus portal. Goldman Sachs, JPMorgan, Morgan Stanley, Bank of America, Barclays, UBS, Deutsche Bank, HSBC, BlackRock and other major employers still need stable authorised feeds for the relevant regional and campus portals. Official pages and individual blockers are linked per firm. No competitor feed is enabled. The preceding research used The Trackr, Internvest, Ahmad's Trackr, SimplyTK, Jorb, Fyntraq, Bright Network, Higherin, targetjobs and eFinancialCareers as leads and recorded licensing and access limitations. All 14 new firms have independent publisher evidence. Subsequent comparator review also found iCapital and General Atlantic on Jorb. Appearance on other trackers was not established for the rest. [iCapital](https://www.jorb.ai/firms/icapital) · [General Atlantic](https://www.jorb.ai/us/summer-internships/private-equity)
+
+Indexed employer opportunities that need a usable primary description or a permitted connection include Capula’s global and Tokyo Trading and Research summer internships, BlockTech’s software and quantitative research summer postings, Synthesis’s Quantitative Research summer internship, AIG Data Office, Arch Actuarial, Baillie Gifford Cloud, Infrastructure & Security, and TP ICAP Global Broking London. Official publisher titles were found, but JS-only, unavailable or restricted descriptions prevented full validation. They are research leads. [Capula global](https://apply.workable.com/capula-investment-management-ltd/j/A15A62A8BE/) · [Capula Tokyo](https://apply.workable.com/capula-investment-management-ltd/j/41570BAEFB/) · [BlockTech software](https://jobs.ashbyhq.com/blocktech/0b610536-94c4-4a42-b937-c163ea2cc8a1) · [BlockTech research](https://jobs.ashbyhq.com/blocktech/bf4262c6-4bfc-4359-a983-1c01e95f7a3f) · [Synthesis](https://apply.workable.com/synthesisim/j/C2932F1DE5) · [Arch](https://archgroup.wd1.myworkdayjobs.com/Careers/job/Actuarial-Summer-Internship---2027_R26_1214) · [Baillie Gifford](https://bailliegifford.wd3.myworkdayjobs.com/en-US/BaillieGiffordEarlyCareers/job/Cloud--Infrastructure---Security-Summer-Internship-2027_R0004565) · [TP ICAP](https://tp.wd107.myworkdayjobs.com/tp-icap/job/London/Global-Broking-Summer-Internship-2027--London_R5893).
+
+Discovery is deliberately limited to exact public Greenhouse application identifiers embedded in a permitted board payload. An unregistered canonical board becomes a review candidate, with bounded daily writes. The crawler does not visit it or turn it on. Website-source migrations advertised only on custom employer pages still require research or an authorised change feed. The automated audit reports markets lacking verified coverage, categories lacking recent evidence, stale and failed routes, review items, broken links and possible duplicates. Keeping distinct publication, polling and completeness evidence avoids overstating coverage.
+
+### Programme accuracy and identity
+
+- The two public categories remain **Spring Weeks & Insights** and **Summer Internships**. An outright apprenticeship, graduate role, placement, ordinary off-cycle intake, talent community, and a contest offering only a chance to interview stay out. Corrected patterns consider explicit programme descriptions, date windows, event structure, educational context, and some multilingual terms. They do not infer summer from “intern” or insight from “academy.” Some international variants still require fixtures and employer evidence.
+- The LLR Diversity Collaborate application was for a virtual January 2027 insight session with panels, networking and practical learning. It was moved from Summer to Spring in place. The separate Case Competition posting offered possible early interviews and is held out of the recent feed while its saved ID and archived record remain. [Insight event](https://job-boards.greenhouse.io/llrpartnersjobs/jobs/4479187009) · [Competition](https://job-boards.greenhouse.io/llrpartnersjobs/jobs/4512321009)
+- Employer pages resolve DV Trading DV QES, Flow Traders Hong Kong's June–July cohort, five Schonfeld roles, three Verition roles and two Virtu Dublin roles. Geneva Systems Support describes an apprenticeship. GSA, the unseasoned Point72 examples, TransMarket and the indexed Jump postings without a dependable attendance window remain in review. Schonfeld's Hong Kong index-rebalancing role advertises a three-to-six-month commitment, so it is held for duration confirmation. Use the machine-readable audit for individual details and source links.
+- Point72's IAC Quantitative Researcher includes an expressly advertised summer option alongside off-cycle cohorts. Flow's shared application similarly covers summer and winter dates. The summer posting is represented by the official shared application, with any confirmed separate cohort documented. A later eligibility year never overrides a programme's explicit year. Actual 2028 Ducera, FT Partners and Point72 postings describe future summer cohorts and do not prove current acceptance.
+- Brattle Washington IDs `4735792005` and `4735518005` use separate application records with substantially overlapping public descriptions. Publisher evidence did not identify separate hiring teams or prove a shared application. Both are kept. Stable exact same-employer application URLs can still reconcile across sources. Title/location/cycle alone triggers review instead of merging. [Brattle first posting](https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735792005) · [Brattle second posting](https://job-boards.greenhouse.io/thebrattlegroup/jobs/4735518005)
+- First discovery, last presence, last confirmation and last change are separate. Fresh public listings without acceptance evidence appear as unknown. Confirmed openings require explicit language or independent verification, confirmed closures require unambiguous cutoff, explicit closure, or repeated absence from complete healthy snapshots. An unexpectedly empty board cannot trigger closures. Count drops require repeated verification, while partial retrieval, parser exclusions and broken links cannot count as absence. Days without a known time and zone stay calendar dates. The two Geneva development roles' stated expected dates are labelled estimates. Explicit offsets and supported named zones use their actual date and daylight-saving alignment. A contradictory zone or ambiguous clock change stays date-only.
+- Longer location text is retained and legitimate separators preserve multi-location listings, city, region, country and remote or hybrid details where explicit. “NYC” is normalised for filtering. An ambiguous “Hong Kong Japan” is retained verbatim. Eligibility, degree, graduation year, duration and attendance are extracted when stated. Existing aliases, favourites, notes and tombstones remain in their original client stores. No user application or billing data was queried for this audit.
+- The reviewed baseline accounts for every stored record. Public index checks returned substantive employer text for 91, limited text for 15, and an unavailable page for six. Seventeen have separately reviewed historical evidence or a limited publisher view. Archived postings could not all be independently re-verified. A stored title or historical publisher description cannot establish live acceptance. The full 129 application-flow checks remain open.
+
+### Scheduling, costs and measured baseline
+
+Keep `*/15 * * * *`, concurrency 2, consumer batch 1, five-second batch timeout, two retries at 60 seconds and 24-hour retention. A five-minute Cron would add 192 executions per day and require allowance and host pacing changes. The existing slots have enough capacity for the forecast under adaptive cadence. Four consumers would mainly compete over the same Greenhouse origin. Source time priority combines age, registry relevance and recent changes. Near deadlines, historically observed opening months and currently active priority boards use faster intervals where capacity remains. Quiet boards lengthen to a maximum configured cadence of six hours before dispatch contention or failures. Eight-hour or longer freshness is possible during partner or host outages.
+
+A tick selects at most 14 total messages, with up to 12 due sources and two slots for links. Links can use up to six spare slots. Dispatches for a common host are staggered by 12 seconds, and a private D1 origin lease serialises active requests. Robots caching, publisher crawl delays, HTTP expiry, conditional requests, bounded detail pages and a duplicate Cron gate reduce upstream traffic. A failed queue publication may leave a 30-minute pending reservation. No data is closed. An expired reservation can be dispatched by a later tick. Source leases bound incomplete work to 12 minutes. Older queued messages remain subject to the current registry and administrator pause.
+
+UTC persistent budgets are 1,350 dispatch reservations, 1,150 source attempts, 350 link HTTP checks, 2,200 consumer attempts, 3,500 external requests inclusive of cached-policy misses, 550 detail requests, four audits, 20 reviewed source candidates and 480 authenticated dashboard reads per day. Retry reservations are a subset of consumer invocations. Source and link HTTP operations are reserved before sending, on a shared atomic database counter. A partial attempt interrupted by budget exhaustion preserves the prior snapshot and resumes after UTC reset. The usual one audit per day owns scheduler data. Histories of diagnostic attempts are kept for 14 days, workload counters for 35 days, manual requests for 30 days beyond expiry, and user reports for 90 days. Listings, aliases and opportunity history are retained.
+
+| Metric | Prior envelope or measurement | Candidate estimate/day | Candidate estimate per 30 days |
+| --- | --- | ---: | ---: |
+| Cron invocations | 96/day | 96 | 2,880 |
+| Sources checked | Prior dispatch max 1,632/day | 500–1,150. 1,434 nominal base-interval checks, 728 at double cadence, 500 at triple cadence before pauses and prioritisation | 15,000–34,500 |
+| Application links | Prior upper dispatch bound 960/day | 130–350 due link attempts. Near deadlines use six hours, stable links 24 hours | 3,900–10,500 |
+| Queue messages | 1,920/day prior theoretical | About 630–1,344 including links and audit | 18,900–40,320 |
+| Queue billed operations | Prior theoretical 5,760 with no retries, 9,600 with two retries | Approx. 1,890–4,032 without retries. Up to 6,720 if every 1,344 scheduled message were read three times, before prior-day carryover | 56,700–120,960 normally |
+| Background Worker invocations | Prior up to 2,016 without retries | About 726–1,440 without retries. Consumer delivery retries can add up to 2,688 dispatch-day reads, even when the application budget acknowledges further work without doing it | 21,780–43,200 normally |
+| Employer HTTP requests | 68 board HTTP calls in the 68 successful baseline source observations. Robots cache was shared | About 700–2,300, 3,500 reserved ceiling. Links, redirects and details included | 21,000–69,000 normally |
+| D1 operations | Baseline snapshot statements reported 1,856 reads and 1,745 writes over 68 successful sources. These omit scheduling, links and other work | Planning envelope 45k–180k reads and 7k–37k writes for background work, including indexes and bounded audit/retention. Listing and dashboard traffic added separately | 1.35–5.4 million reads and 210k–1.11 million writes |
+| Site and tracker deliveries | No account-wide measurement | Example 500 visits with three pages each adds 1,500 gateway and up to 1,500 private service requests plus search and refresh. Page size is 60 | 45,000 of each plus refresh |
+| Administration | Inactive before this change | A 30-minute visible session adds around 16 overview calls and any explicit list/page actions. Synopsis results may reuse an isolate-local aggregate for 30 seconds | Usage dependent |
+| CPU, memory and payload | Baseline successful source wall time median 528 ms, p95 622 ms and max 1,443 ms. Wall time excludes inference about CPU | 2 MB JSON and 64 KB robots bounds remain. A local fixture is not a Workers CPU or RSS benchmark | Measure Worker CPU percentiles and error counts after isolated rollout |
+| Storage | 417,792 bytes observed | 14-day telemetry adds roughly 5–15 MB at 1k attempts/day with 0.35–1 KB/attempt. Historical growth depends on real listing and change counts | Forecast 20–50 MB/year for 10k history/observation records at 2–5 KB effective storage |
+
+Cloudflare publishes 100,000 requests/day and 10 ms CPU for free HTTP and Cron invocations, 50 subrequests per invocation, 128 MB memory, D1 daily allowances of 5 million rows read and 100,000 rows written, 500 MB per database, and Queue 10,000 operations/day. Each Queue message under 64 KB normally incurs write, read and delete operations. Actual CPU for both adapters and Cron, account-wide usage across the existing website, billing and other resources, and any paid-plan status are unavailable to the tracker. Shared free headroom cannot be guaranteed. The pricing estimate is zero incremental cost only if normal combined account activity remains inside its plan, and no paid changes are proposed. [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [Queue pricing](https://developers.cloudflare.com/queues/platform/pricing/)
+
+### Dashboard access and operation
+
+The private administrative data route is `/api/tracker-admin/{overview,sources,opportunities,history,audit,discovery}`. The shell is `/tracker-admin/` on an approved OrbiTrading hostname in the browser. Without an allowlist the shell is absent. With an allowlist, the shell can show the sign-in form, and all data entry points independently verify a Firebase signature and the administrator UID. Subscriber entitlement alone does not qualify. The gateway forwards to the existing `TRACKER` service binding with a server-only secret. The private Worker verifies that secret and permits GET only. Neither Worker sends account cookies or the Firebase JWT into the tracker database.
+
+1. In Firebase Authentication, find the owner’s existing verified account and copy its UID into a **Worker secret**, `TRACKER_ADMIN_UIDS`, as a JSON array of allowed UID strings. Set this first in the approved protected gateway environment. Keep UIDs and secrets out of code and screenshots.
+2. Generate a strong random shared secret of at least 32 characters and set the same `TRACKER_ADMIN_SERVICE_TOKEN` in the protected gateway and the private tracker. Keep the existing `TRACKER` binding. Production billing and Firebase settings require no edits.
+3. Once the protected gateway is approved and running this branch, open Safari on the iPad, enter that hostname followed by `/tracker-admin/`, and sign in with the allowlisted verified account. Bookmark that page through Safari if desired. The eventual production route would be `https://orbitrading.org/tracker-admin/` after explicit promotion.
+4. Use Overview for live counters and historical audit timestamp, Sources for platform and employer health or restrictions, Opportunities for paginated fields and state history, and Coverage audit and Source discovery for gaps and review candidates. To revoke access, remove the UID from the gateway secret and activate the new gateway configuration. Existing Firebase subscription sessions confer no access.
+
+Page and API responses are private and no-store, with same-origin request checks, CSP, bounded parameters, read-only JSON through the private service binding, and safe DOM text construction. The service worker’s precache sets exclude these routes and its default network path does not write admin responses to cache. No subscriber navigation entry was added. The page refreshes Overview while visible every two minutes, cancels obsolete requests, retains the last view on temporary errors, and clears data when the account changes, is signed out, or loses authority. Reads never enqueue recruitment work. Exact queue backlog, billed operations, account usage and true CPU are labelled unavailable, with a link to Cloudflare. Recorded duration and logical operations are clearly scoped. If the dashboard fails, check Workers deployments, Cron events, Queues metrics, and read-only D1 queries against `source_health`, `tracker_attempt`, `tracker_usage`, `scheduler` and `coverage`.
+
+### Additive rollout, controlled revalidation and rollback
+
+Keep the existing private Worker `orbitrading-tracker`, D1 `orbitrading-tracker-db` (`a97378e0-dde6-4a5a-ae40-4771e4e16f8b`, `TRACKER_DB`), Queue `orbitrading-tracker-checks` (`c65886f53907428abf13b94373ac75b6`, `TRACKER_CHECKS`) and site binding `TRACKER`. The configuration lives in [tracker Wrangler config](../wrangler.tracker.jsonc) and [site Wrangler config](../wrangler.json). No resource recreation or billing migrations are required.
+
+1. After explicit approval, confirm remote settings against this report using the connected Cloudflare integration. Record the current real Worker version, Cron settings, Queue retention/consumer settings, D1 migration state, and Time Travel bookmark. Inspect Queue backlog and wait for active leases to drain as feasible.
+2. Review the two pending files, [0007 operations](../tracker/migrations/0007_operations.sql) and [0008 evidence corrections](../tracker/migrations/0008_verified_corrections.sql). The first adds diagnostic, reservation, identity review and provenance columns, plus workload, attempts, origin, validation and discovery tables. The second adds independently evidenced candidates and preserves IDs while correcting the two LLR and Geneva cases. The six previously applied files are unchanged. The prior Worker can operate against the added fields and tables. It does not implement the new availability and policy semantics.
+3. Verify that the migration ledger lists only 0007 and 0008 as pending against the exact tracker connection. Use the integration or an authorised shell to execute the commands below. The `--remote` and deploy commands are **post-approval only**.
+
+```sh
+wrangler deployments list --config wrangler.tracker.jsonc
+wrangler d1 migrations list orbitrading-tracker-db --remote --config wrangler.tracker.jsonc
+wrangler d1 time-travel info orbitrading-tracker-db --config wrangler.tracker.jsonc
+wrangler d1 migrations apply orbitrading-tracker-db --remote --config wrangler.tracker.jsonc
+wrangler deploy --config wrangler.tracker.jsonc
+```
+
+4. Confirm both public access flags remain false. Verify the same Queue, D1, and Cron bindings and inspect health, recent attempts, age, request budget and audit success. Compare original counts, seed alias, observations and cross-source associations with pre-deployment data. The scheduler configures new entries on its next normal tick without a manual init.
+5. If explicitly approved, stage a bounded validation request. The local script generates a SQL row only. Operators can review the SQL and apply it to the isolated tracker database through the integration. Choose `source <id>`, `firm <id>`, `adapter <platform>`, `failed ''`, or `all ''`, with a maximum between 1 and 100. Start with QRT and Wintermute. Policy, administrative/automatic pauses, due time, host lease and UTC caps still apply. Multiple large requests should be scheduled after reviewing the initial workload. Each request expires after 24 hours. The dashboard exposes no write or manual-scan endpoint.
+
+```sh
+node scripts/tracker-validation.mjs source greenhouse:quberesearchandtechnologies 1 > /tmp/qrt-validation.sql
+wrangler d1 execute orbitrading-tracker-db --remote --config wrangler.tracker.jsonc --file=/tmp/qrt-validation.sql
+```
+
+6. Confirm QRT picks up its bounded checkpoint and that missing jobs from a partial board remain unchanged. Verify Wintermute's phase if it times out, the source's next retry, and that technical and permission-held sources stay disabled. Compare a complete succeeding source with a deliberate **local** fixture error to confirm no involuntary closures.
+7. Validate administration through an approved protected gateway with both secrets. Check signed-out 401, ordinary signed-in 403, allowed administrator 200, revoked UID 403, and direct Worker public access disabled. Check subscriber tracker and separate billing after explicit site approval. The public website and Android rollout have their own approval and existing workflow. For an installed Android build, verify changes appear on its existing remote HTTPS route, without a new APK for listing updates.
+8. Roll back tracker code with `wrangler rollback <recorded-worker-version> --config wrangler.tracker.jsonc` or apply the exact saved version from Cloudflare. Leave additive schema and new/history records in place. The previous Worker would resume its older source policies and opening projection. If a rollback is needed for those reasons, pause scheduling or the consumer through the integration while choosing a forward fix. Avoid D1 Time Travel restore during ordinary rollback. It discards writes after the chosen bookmark and requires a separate owner decision. Website deployment, if later approved, can roll back independently without touching the tracker database.
+
+### Local verification and changed files
+
+| Command | Outcome |
+| --- | --- |
+| `node --test --test-isolation=none tests/*.test.*` | 117 passed and zero failed, skipped or cancelled. Includes the previous delivery, tier protection, identity, application-status, offline merge and favourites suites plus populated upgrade, stage errors, aliases, host scheduling, budgets and dashboard authorisation |
+| `node scripts/build-pages.cjs` | Seven static pages and deferred assets built locally. The built deferred tracker was about 152 KiB raw and 27 KiB gzip |
+| `node tests/tracker-admin-smoke.cjs`, using local Chromium/Playwright | Five viewports passed, with light and dark palettes, tablet portrait and landscape, phone, refresh failure, no hidden-page requests, lookup, pagination, history and sign-out clearing |
+| `node tests/tracker-smoke.cjs` against the local build | Six Chromium viewport cases passed, preserving layout, dropdown status, D. E. Shaw alias, live/archived rendering, new firm-sector grouping and report submission |
+| `routes-smoke.cjs`, `paywall-smoke.cjs`, `account-menu-smoke.cjs`, `firm-animation-smoke.cjs` against the local build | All four scripts passed, including responsive navigation, paywall, account controls, mocked Android bridge and the firm animation audit (58 firms, 198 animations) |
+| Wrangler 4.170.0 `deploy --dry-run` with tracker config, default site config and site `--env sandbox` | Three bundles validated locally. Initial Wrangler defaults targeted an unwritable configuration path. A task-local Wrangler directory fixed it. |
+| Wrangler `d1 migrations apply orbitrading-tracker-db --local --config wrangler.tracker.jsonc` | Applied all eight migrations in an isolated local database. Node SQLite tests separately started with 129 representative live-shaped records and checked history, archive identity, original seed provenance and integrity before and after the upgrade |
+| `git diff --check` | No patch whitespace errors |
+
+Browser data and the Firebase login in the rendered dashboard tests were deterministic fixtures. Signed Firebase JWT and allowlist revocation behaviour were exercised at the actual Worker handlers. Remote Firebase login, publisher API endpoints, in-situ Worker CPU and RSS, and a physical iPad or Android APK were outside local verification. No GitHub build, remote migration, deployment or APK release was required for these checks.
+
+| Files | Purpose |
+| --- | --- |
+| `tracker/http.mjs`, `tracker/adapters.mjs` | Safe targets, stage-specific HTTP errors, bounded vendor redirects, large-board retrieval |
+| `tracker/ingestion.mjs`, `tracker/operations.mjs`, `tracker/discovery.mjs` | Scheduler/Queue protections, metering, history, absence, diagnostics and limited discovery |
+| `tracker/listings.mjs`, `tracker/worker.mjs`, `app-orbital-v21.js` | Programme evidence, location and date normalisation, safe publication and existing filters |
+| `tracker/admin.mjs`, `worker/billing.mjs`, `worker/tracker-admin-page.mjs` | Private, independently authorised operational views and responsive dashboard |
+| `tracker/registry.mjs`, `tracker/expanded-boards.json`, `tracker/firms.json`, `tracker/sources.json` | Registry coverage and source holds |
+| `tracker/migrations/0007_operations.sql`, `tracker/migrations/0008_verified_corrections.sql` | Additive migration and reviewed posting reconciliation |
+| `tracker/deployed-baseline-2026-12-02.json`, `tracker/firm-coverage-research-2026-12-02.json`, `tracker/verified-corrections-2026-12-02.json` | Public recruitment evidence, discrepancy and blocker inventories |
+| `scripts/tracker-validation.mjs` | Safe SQL request generator without network capabilities |
+| `tests/tracker.test.mjs`, `tests/tracker-admin-smoke.cjs`, `tests/tracker-smoke.cjs` | Deterministic source, data, security, scheduling and visual regressions |
+| `docs/recruitment-tracker.md` | Current report and rollout, with the earlier expansion retained below |
+
+The private tracker is deployable for controlled validation after migrations and review. Release readiness still depends on live QRT and Wintermute validation, authorisation for held feeds, real Cloudflare CPU and shared-allowance measurements, and end-to-end Firebase verification in an approved protected gateway. The production site and Android release remain pending approval. No file was removed.
+
+---
+
+# Historical coverage report for commit 0126a0d
+
+The following records the previous research, registry and rollout proposals before the live initial scan. Use the December correction above for current counts, findings, permissions and rollout.
+
 
 ## Review status
 

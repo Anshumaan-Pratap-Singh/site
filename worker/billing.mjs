@@ -1,4 +1,5 @@
 import {leaderboard} from "./leaderboard.mjs";
+import {adminPage} from "./tracker-admin-page.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 /* OrbiTrading subscription gateway. No Stripe secrets or premium files are exposed by this module. */
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -397,6 +398,36 @@ async function refreshBillingSession(req,env,user){
       verificationPending:true,sessionExpiresAt:prior.expiresAt});
   }
 }
+const adminViews = new Set(["overview","sources","opportunities","history","audit","discovery"]);
+function adminUids(env) {
+  if (typeof env.TRACKER_ADMIN_UIDS !== "string" || env.TRACKER_ADMIN_UIDS.length > 4096) return [];
+  try {
+    const ids=JSON.parse(env.TRACKER_ADMIN_UIDS);
+    if(Array.isArray(ids) && ids.length<=30 && ids.every(uid=>typeof uid==="string" && uid.length>0 && uid.length<=128))return ids;
+  }catch{}
+  return [];
+}
+async function trackerAdmin(req,env,view) {
+  if (!adminViews.has(view)) deny(404,"Not found");
+  if (req.method!=="GET") deny(405,"Read only");
+  const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
+  if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
+  const user=await identity(req);
+  if(!adminUids(env).includes(user.uid))deny(403,"Tracker administrator access required");
+  if(!env.TRACKER || typeof env.TRACKER_ADMIN_SERVICE_TOKEN!=="string" || env.TRACKER_ADMIN_SERVICE_TOKEN.length<32)
+    deny(503,"Tracker administration unavailable");
+  const target=new URL("https://tracker.internal/admin/"+view);
+  const params=new URL(req.url).searchParams;
+  for(const key of ["q","filter","platform","firm","error","sort","after","id"]){
+    const value=params.get(key);if(value && value.length<=300)target.searchParams.set(key,value);
+    else if(value)deny(400,"Invalid dashboard filter");
+  }
+  const res=await env.TRACKER.fetch(new Request(target,{headers:{authorization:"Bearer "+env.TRACKER_ADMIN_SERVICE_TOKEN}}));
+  return new Response(res.body,{status:res.status,headers:{
+    "content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff","vary":"Authorization",
+  }});
+}
+
 async function trackerApi(req,env,p){
   const report=p==="/api/tracker/report";
   if(!report&&p!=="/api/tracker/listings")deny(404,"Not found");
@@ -488,6 +519,12 @@ export default {async fetch(req,env){
     if((env.STRIPE_MODE==="test"||env.STRIPE_MODE==="live") && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
+    }
+    if(p.startsWith("/api/tracker-admin/"))return await trackerAdmin(req,env,p.slice("/api/tracker-admin/".length));
+    if(["/tracker-admin/","/tracker-admin/style.css","/tracker-admin/view.js"].includes(p)){
+      if(!adminUids(env).length)deny(404,"Not found");
+      if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
+      return adminPage(p,req.method);
     }
     if(p.startsWith("/api/tracker/"))return await trackerApi(req,env,p);
     if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}

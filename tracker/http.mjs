@@ -2,10 +2,11 @@ export const agent = "OrbiTradingTracker";
 const headers = { "user-agent": agent, accept: "application/json, text/html;q=0.8, text/plain;q=0.5" };
 
 export class SourceError extends Error {
-  constructor(code, retry = 0) {
+  constructor(code, retry = 0, detail = {}) {
     super(code);
     this.code = code;
     this.retry = retry;
+    Object.assign(this, detail);
   }
 }
 
@@ -14,30 +15,53 @@ export function retryAfter(value, now = Date.now()) {
   return Number.isFinite(ms) ? Math.max(0, Math.min(86_400_000, ms)) : 0;
 }
 
+export function safeTarget(raw) {
+  const url = new URL(raw);
+  if (url.protocol !== "https:" || url.username || url.password || url.port ||
+      !/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(url.hostname) ||
+      /(?:^|\.)(?:internal|localhost|local|test|invalid)$/.test(url.hostname)) {
+    throw new SourceError("unsafe_target");
+  }
+  return url;
+}
+
 export async function request(url, options = {}, fetcher = fetch) {
+  const { phase = "board", timeout = 9000, metrics, headers: supplied, method = "GET" } = options;
+  if (metrics) metrics.phase = phase;
   try {
-    return await fetcher(url, {
-      ...options, headers: { ...headers, ...options.headers },
-      redirect: "manual", signal: AbortSignal.timeout(9000),
-    });
+    const response = await fetcher(safeTarget(url), {
+      method, headers: { ...headers, ...supplied },
+      redirect: "manual", signal: AbortSignal.timeout(timeout),
+    }, phase);
+    if (metrics) metrics.status = response.status;
+    return response;
   } catch (e) {
-    throw new SourceError(e.name === "TimeoutError" || e.name === "AbortError" ? "timeout" : "network");
+    if (e instanceof SourceError) { e.phase ||= phase; throw e; }
+    const network = e?.cause?.code || e?.code || "";
+    const cause = /^(?:ENOTFOUND|EAI_AGAIN)$/.test(network) ? "dns" :
+      /^(?:ERR_TLS_|CERT_|UNABLE_TO_VERIFY|DEPTH_ZERO|SELF_SIGNED)/.test(network) ? "tls" : null;
+    throw new SourceError(e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : cause || "network", 0, { phase, network: cause });
   }
 }
 
-export function requireOK(response) {
+export function requireOK(response, phase = "board") {
   if (response.ok) return;
   const status = response.status;
-  throw new SourceError(status === 429 ? "rate_limit" : status === 401 || status === 403 ? "restricted" :
+  throw new SourceError(status === 429 ? "rate_limit" : status === 401 ? "authentication_required" :
+    status === 403 ? "restricted" : status === 404 || status === 410 ? "endpoint_missing" :
     status >= 500 ? "upstream" : status >= 300 && status < 400 ? "redirect" : "http_" + status,
-  retryAfter(response.headers.get("retry-after")));
+  retryAfter(response.headers.get("retry-after")), { phase, status });
 }
 
-export async function body(response, limit) {
+const measurement = new WeakMap();
+export function observeResponse(response, metrics) {
+  measurement.set(response, metrics);
+}
+export async function body(response, limit, metrics = measurement.get(response)) {
   const size = Number(response.headers.get("content-length"));
   if (size > limit) {
     await response.body?.cancel();
-    throw new SourceError("response_too_large");
+    throw new SourceError("response_too_large", 0, { bytes: size, limit });
   }
   if (!response.body) return "";
   const reader = response.body.getReader(), decoder = new TextDecoder();
@@ -45,14 +69,14 @@ export async function body(response, limit) {
   try {
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) return text + decoder.decode();
+      if (done) { if (metrics) metrics.bytes = (metrics.bytes || 0) + count; return text + decoder.decode(); }
       count += value.byteLength;
-      if (count > limit) throw new SourceError("response_too_large");
+      if (count > limit) throw new SourceError("response_too_large", 0, { bytes: count, limit });
       text += decoder.decode(value, { stream: true });
     }
   } catch (e) {
     try { await reader.cancel(); } catch {}
-    throw e instanceof SourceError ? e : new SourceError("response_interrupted");
+    throw e instanceof SourceError ? e : new SourceError(e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "response_interrupted", 0, { bytes: count, limit });
   } finally { reader.releaseLock(); }
 }
 

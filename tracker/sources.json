@@ -221,7 +221,10 @@
     "exhaustive": true,
     "relevance": 3,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Initial live scan redirected; the exact canonical API destination remains unconfirmed."
   },
   {
     "id": "workable:arena-investors-lp",
@@ -235,7 +238,10 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Initial live scan redirected; the exact canonical API destination remains unconfirmed."
   },
   {
     "id": "greenhouse:flowtraders",
@@ -333,7 +339,8 @@
     "exhaustive": true,
     "relevance": 3,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "metadataFirst": true
   },
   {
     "id": "greenhouse:akunacapitalllc",
@@ -556,8 +563,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "greenhouse-eu:imc",
@@ -571,7 +581,10 @@
     "exhaustive": true,
     "relevance": 3,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
     "id": "smartrecruiters:SocieteGenerale4",
@@ -583,8 +596,11 @@
     "policy": "https://developers.smartrecruiters.com/docs/posting-api",
     "priority": 100,
     "exhaustive": false,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "enabled": false,
+    "blocked": "permission",
+    "permission": "publisher-approval-pending",
+    "liveState": "robots_disallowed",
+    "restriction": "Live robots policy disallowed the Posting API route. Employer-authorised replacement required."
   },
   {
     "id": "careers:deshaw-campus",
@@ -629,7 +645,10 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Initial live scan redirected; the exact canonical API destination remains unconfirmed."
   },
   {
     "id": "greenhouse-eu:davinciderivatives",
@@ -643,7 +662,10 @@
     "exhaustive": true,
     "relevance": 3,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
     "id": "greenhouse-eu:mangroup",
@@ -657,7 +679,10 @@
     "exhaustive": true,
     "relevance": 3,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
     "id": "greenhouse-eu:isam",
@@ -671,7 +696,10 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
     "id": "greenhouse-eu:eqtstudentcareers",
@@ -685,7 +713,10 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
     "id": "greenhouse:veritiongroupllcinternships",
@@ -726,8 +757,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "workable:pension-services-corporation-limited",
@@ -741,7 +775,10 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Initial live scan redirected; the exact canonical API destination remains unconfirmed."
   },
   {
     "id": "greenhouse:dvtrading",
@@ -796,8 +833,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "ashby:blocktech",
@@ -810,8 +850,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "ashby:voleon",
@@ -824,8 +867,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "ashby:talos-trading",
@@ -838,8 +884,11 @@
     "priority": 100,
     "exhaustive": true,
     "relevance": 1,
-    "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
   },
   {
     "id": "greenhouse:eclipsetrading",
@@ -1218,5 +1267,266 @@
     "relevance": 1,
     "permission": "vendor-public-read",
     "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:generalatlantic",
+    "firm": "general-atlantic",
+    "adapter": "greenhouse",
+    "interval": 120,
+    "evidence": "https://job-boards.greenhouse.io/generalatlantic",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/generalatlantic/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:gacampus",
+    "firm": "general-atlantic",
+    "adapter": "greenhouse",
+    "interval": 120,
+    "evidence": "https://job-boards.greenhouse.io/gacampus",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/gacampus/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:icapitalnetwork",
+    "firm": "icapital",
+    "adapter": "greenhouse",
+    "interval": 120,
+    "evidence": "https://job-boards.greenhouse.io/icapitalnetwork",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/icapitalnetwork/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:memx",
+    "firm": "memx",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/memx",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/memx/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "lever:harrisonst",
+    "firm": "harrison-street",
+    "adapter": "lever",
+    "interval": 240,
+    "evidence": "https://jobs.lever.co/harrisonst",
+    "policy": "https://github.com/lever/postings-api",
+    "url": "https://api.lever.co/v0/postings/harrisonst",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:alphafmcrolesearlycareers",
+    "firm": "alpha-fmc",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/alphafmcrolesearlycareers",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/alphafmcrolesearlycareers/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:alphafmcroles",
+    "firm": "alpha-fmc",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/alphafmcroles",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/alphafmcroles/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:princo-investment-analyst",
+    "firm": "princo",
+    "adapter": "greenhouse",
+    "interval": 120,
+    "evidence": "https://job-boards.greenhouse.io/princo-investment-analyst",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/princo-investment-analyst/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:rothesaygraduates",
+    "firm": "rothesay",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/rothesaygraduates",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/rothesaygraduates/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:rothesaylife",
+    "firm": "rothesay",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/rothesaylife",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/rothesaylife/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:lifetrading",
+    "firm": "life-trading",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/lifetrading",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/lifetrading/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:tanius",
+    "firm": "tanius-technology",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/tanius",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/tanius/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse-eu:deepfinresearch",
+    "firm": "deepfin-research",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.eu.greenhouse.io/deepfinresearch",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.eu.greenhouse.io/v1/boards/deepfinresearch/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
+  },
+  {
+    "id": "greenhouse:rockbund",
+    "firm": "rock-bund-capital",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/rockbund",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/rockbund/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:straitsx",
+    "firm": "straitsx",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/straitsx",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/straitsx/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
+  },
+  {
+    "id": "greenhouse:engineersgate",
+    "firm": "engineers-gate",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/engineersgate",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/engineersgate/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:eqtcorporation",
+    "firm": "eqt-corporation",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/eqtcorporation",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/eqtcorporation/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:eqtpartners",
+    "firm": "eqt",
+    "adapter": "greenhouse",
+    "interval": 120,
+    "evidence": "https://job-boards.greenhouse.io/eqtpartners",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/eqtpartners/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   }
 ]
