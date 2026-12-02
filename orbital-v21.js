@@ -69,10 +69,10 @@ function alignDashboardCore(){
  const contentWidth=app.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight);
  const key=[innerWidth,innerHeight,contentWidth,vr.top,vr.height,ar.left,cs.paddingLeft,cs.paddingRight,track?.getBoundingClientRect().width].join("|");
  if(key!==hubGeometryKey){
-  const probe=document.createElement("div");probe.className="view orb-lessons-home orb-trading-home orb-trading-view";probe.setAttribute("aria-hidden","true");probe.inert=true;
+  const probe=document.createElement("div");probe.className="view orb-lessons-home orb-practice-home orb-trading-home orb-trading-view";probe.dataset.orbLibrary="trading";probe.setAttribute("aria-hidden","true");probe.inert=true;
   probe.innerHTML='<div class="orb-lessons-tools"></div><div class="orb-lesson-orbit"><div class="orb-lesson-hub"></div><div class="orb-lesson-topics"></div></div>';
   const width=Math.min(contentWidth,innerWidth>=1000?1140:contentWidth),left=ar.left+parseFloat(cs.paddingLeft)+(contentWidth-width)/2;
-  probe.style.cssText="position:fixed!important;visibility:hidden!important;pointer-events:none!important;left:"+left+"px!important;top:"+vr.top+"px!important;width:"+width+"px!important;height:"+vr.height+"px!important;max-height:none!important;min-height:0!important;flex:none!important;margin:0!important;transform:none!important;scale:1!important;";
+  probe.style.cssText="position:fixed!important;box-sizing:border-box!important;visibility:hidden!important;pointer-events:none!important;left:"+left+"px!important;top:"+vr.top+"px!important;width:"+width+"px!important;height:"+vr.height+"px!important;max-height:none!important;min-height:0!important;flex:none!important;margin:0!important;transform:none!important;scale:1!important;";
   if(innerWidth>=1000&&track){const tr=track.getBoundingClientRect(),label=innerWidth<=1220?75:Math.max(74,Math.min(innerWidth*.08,112)),right=Math.max(0,...[...track.querySelectorAll(".tab")].map(b=>b.getBoundingClientRect().right+label+24));probe.style.setProperty("--orb-library-inset",Math.max(0,Math.ceil(Math.max(right,tr.left+tr.width*.72)-left+16))+"px")}
   // Attach outside React's view but within the same styled app; remove before paint.
   app.append(probe);const h=probe.querySelector(".orb-lesson-hub").getBoundingClientRect();probe.remove();
@@ -284,7 +284,7 @@ function observeLibraryOrbit(){
    if(map)queueLibraryOrbit();
  }
 }
-window.addEventListener('resize',queueLibraryOrbit);
+window.addEventListener('resize',queueLibraryOrbit);document.fonts?.ready.then(queueLibraryOrbit);
  document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('.orb-lesson-topics'))queueLibraryOrbit()},{capture:true,passive:true});
 
 /* Keep the seven tabs on the horizontal orbital rail. */
@@ -376,7 +376,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=w<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v7|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v8|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -396,7 +396,7 @@ function measure(){
   const compact=core*2/D>.54;
   for(const focal of compact?[5.5,7,9,12]:[5.5])for(const tilt of [.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.35,.30,.25]){
    const frames=make(tilt,focal);
-   for(const sizeScale of [.87,.84,.81,.78,.75,.72,.69,.66,.63,.60,.57,.54,.51,.48,.45,.42,.39,.36,.33]){
+   for(const sizeScale of [.94,.91,.88,.85,.82,.79,.76,.73,.70,.67,.64,.61,.58,.55,.52,.49,.46,.43,.40,.37,.34,.31]){
     for(const amplitude of compact?[.07,.05,.035,.025,.015,.008]:[.035,.025,.015,.008]){
      const amp=D*amplitude,score=sizeScale*3+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
      if(best&&score<=best.score)continue;
@@ -462,7 +462,7 @@ function sync(){
  grid=next;onscreen=true;focused=false;
  track=document.createElement("div");track.className="dash-orbit-track";track.setAttribute("aria-hidden","true");
  grid.append(track);grid.setAttribute("data-dashboard-3d","");
- observer.observe(grid);const core=grid.querySelector(':scope > .stat');if(core)observer.observe(core);intersection.observe(grid);measure();
+ observer.observe(grid);grid.querySelectorAll(':scope > .stat').forEach(node=>observer.observe(node));intersection.observe(grid);measure();
 }
 new MutationObserver(records=>{if(grid&&!grid.isConnected||records.some(r=>[...r.addedNodes,...r.removedNodes].some(n=>n.nodeType===1&&(n.matches(".app,.view,.hero,.grid4,.stat")||n.querySelector(".hero .grid4")))))sync()}).observe(root,{childList:true,subtree:true});
 media.addEventListener?.("change",()=>{detach();sync()});

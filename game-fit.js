@@ -178,17 +178,13 @@
    for(const b of nav.children){b.hidden=!has[b.dataset.pane];b.setAttribute('aria-pressed',String(pane===b.dataset.pane));}
    const target=pane==='lessons'?v.querySelector(':scope > .tip-lessons'):g;
    if(!target)return;
-   // Restore natural geometry for measuring. Compact spacing and columns come
-   // first; scaling is bounded for accessibility and never affects dialogs.
-   v.style.removeProperty('--setup-fit');
-   const rect=target.getBoundingClientRect(),vr=v.getBoundingClientRect();
+   // A fixed viewport-derived scale, not the selected mode or history.
+   // Long custom settings retain accessible scrolling.
+   const vr=v.getBoundingClientRect();
    const visualBottom=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:innerHeight;
-   const available=Math.min(vr.bottom,visualBottom)-rect.top-v.scrollTop-10;
-   const intrinsic=Math.max(rect.height,target.scrollHeight);
-   if(!mobile&&available>0&&intrinsic>available+2){
-      const factor=Math.max(.78,Math.floor(available/intrinsic*1000)/1000);
-      v.style.setProperty('--setup-fit',String(factor));
-   }
+   const available=Math.min(vr.bottom,visualBottom)-vr.top-title.getBoundingClientRect().height-nav.getBoundingClientRect().height-24;
+   const factor=mobile?1:Math.max(.78,Math.min(1,Math.floor(available/760*1000)/1000));
+   if(v.style.getPropertyValue('--setup-fit')!==String(factor))v.style.setProperty('--setup-fit',String(factor));
    const final=target.getBoundingClientRect();
    v.toggleAttribute('data-setup-overflow',final.bottom>Math.min(vr.bottom,visualBottom)+2);
  }

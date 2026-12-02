@@ -33,6 +33,8 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  await touchPage.keyboard.press("1");
  await touchPage.locator(".mt-stage .mt-pad").waitFor({state:"detached"});
  await touchPage.locator(".mt-stage .mt-help").waitFor({state:"visible"});
+ // Verify the native field is not replaced when the question advances.
+ await touchAnswer.evaluate(el=>el.dataset.testStableAnswer="yes");
  // Hard mode: incorrect nonempty entry must settle and advance on Enter.
  await touchPage.keyboard.press("Delete");
  const hard=touchPage.getByRole("textbox",{name:"Mental maths answer"});
@@ -41,6 +43,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  assert.equal(await hard.inputValue(),"333","Hard mode digits must be visible");
  await touchPage.keyboard.press("Enter");
  assert.equal(await hard.inputValue(),"","Hard mode Enter must submit and clear");
+ assert.equal(await hard.getAttribute("data-test-stable-answer"),"yes","Question replaced the native input");
  await touchPage.waitForFunction(()=>document.querySelector(".mt-stage .mt-q.wrong,.mt-stage .mt-q.ok")!==null||document.querySelector(".mt-stage .oa-stat")?.textContent?.includes("-1"),{},{timeout:1500});
  await touchPage.keyboard.type("333");
  assert.equal(await hard.inputValue(),"333","Hard mode must accept input on next question");
@@ -102,8 +105,9 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
    await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
    if(difficulty!=="Easy"){const control=p.locator(".tip-setup .tip-seg button").filter({hasText:new RegExp("^"+difficulty+"$")}).first();if(await control.count()&&await control.isEnabled())await control.click();}
-   const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,top5:!v.textContent.includes("top 10 sessions")}});
-   assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));if(!touch)assert.ok(settings.bottom<=settings.view+3,type+"/"+id+" settings overflow");else assert.ok(await p.locator(".tip-setup .tip-go").evaluate(e=>e.getBoundingClientRect().height>=40),type+"/"+id+" phone Start target");
+   if(id==="mmt"){const mode=p.locator(".tip-wide select.tip-sel").first();const original=await mode.inputValue();const options=await mode.locator("option").evaluateAll(es=>es.map(e=>e.value));const scales=[];for(const value of options){await mode.selectOption(value);await p.waitForTimeout(100);scales.push(await p.locator(".tip-setup").evaluate(el=>el.style.getPropertyValue("--setup-fit")));}assert.ok(scales.every(s=>s===scales[0]),"Mental Math mode changes workspace scale: "+scales);await mode.selectOption(original);await p.waitForTimeout(100);}
+   const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,scrollable:/auto|scroll/.test(getComputedStyle(v).overflowY)&&v.scrollHeight>v.clientHeight,top5:!v.textContent.includes("top 10 sessions")}});
+   assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));if(!touch)assert.ok(settings.bottom<=settings.view+3||settings.scrollable,type+"/"+id+" settings clipped without a scrollport");else assert.ok(await p.locator(".tip-setup .tip-go").evaluate(e=>e.getBoundingClientRect().height>=40),type+"/"+id+" phone Start target");
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".playing-view .tip-cd")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});

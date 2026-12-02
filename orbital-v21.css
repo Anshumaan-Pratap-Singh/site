@@ -3214,3 +3214,23 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 @media(max-width:699px){
  #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:-6px;}
 }
+
+/* Measured Trading Questions diameter takes precedence over historical rules. */
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){
+ width:var(--orbi-reference-core,var(--orb-main))!important;
+ height:var(--orbi-reference-core,var(--orb-main))!important;
+}
+/* Larger satellite targets; the 3D projection solver bounds overlap and clipping. */
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){
+ width:calc(var(--orb-side) * 1.08)!important;height:calc(var(--orb-side) * 1.08)!important;
+}
+/* Raise the whole side-panel stack by the shared lift, without moving individual rows. */
+@media(min-width:1000px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{--orbi-hub-lift:clamp(14px,2.3dvh,24px);}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:calc(-1 * var(--orbi-hub-lift));}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;top:calc(-1 * var(--orbi-hub-lift));align-self:center!important;max-height:calc(100% - 2 * var(--orbi-hub-lift))!important;}
+}
+@media(min-width:700px) and (max-width:999px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{align-items:center!important;}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub,#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;align-self:center!important;top:-8px;}
+}
