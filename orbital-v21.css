@@ -3250,3 +3250,25 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  }
 }
 
+
+/* Shared hub finish and stronger light-mode contrast. */
+:root[data-theme=light]{--bg:#f5f8ff;--surface:#fff;--surface-2:#e8effb;--line:#bdcce3;--text:#172943;--text-2:#344967;--muted:#526782;--accent:#245fc4;--accent-soft:#dce9ff;--empty:#d7e2f3;--orb-purple:#3978df;--orb-green:#23845b;--orb-gold:#a86b15;--orb-pink:#bd426c}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){
+ border-radius:50%!important;
+ background:radial-gradient(ellipse at 50% 15%,color-mix(in srgb,var(--orb-purple) 12%,var(--bg)),var(--bg) 75%)!important;
+ box-shadow:0 0 32px color-mix(in srgb,var(--orb-purple) 10%,transparent)!important;
+ border-color:color-mix(in srgb,var(--orb-purple) 34%,var(--line))!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){
+ width:calc(var(--orb-side) * 1.18)!important;height:calc(var(--orb-side) * 1.18)!important;
+}
+@media(min-width:1000px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{--orbi-hub-lift:clamp(24px,4dvh,42px)}
+}
+@media(min-width:700px) and (max-width:999px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{--orbi-hub-lift:16px}
+}
+@media(max-width:699px){
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:-12px}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;top:-6px}
+}
