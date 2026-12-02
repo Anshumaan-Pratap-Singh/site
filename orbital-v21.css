@@ -3296,3 +3296,16 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.top>.au-acc,#root .app>.top>.theme-dd{align-self:center!important;display:flex;align-items:center;justify-content:center;margin-block:0!important}
 #root .app>.top>.au-acc>.au-av,#root .app>.top>.theme-dd>.theme-btn{box-sizing:border-box!important;width:40px!important;height:40px!important;min-height:40px!important;display:grid;place-items:center;padding:0!important;margin:0!important;line-height:1!important}
 @media(max-width:699px){#root .app>.top>.au-acc>.au-av,#root .app>.top>.theme-dd>.theme-btn{width:36px!important;height:36px!important;min-height:36px!important}}
+
+/* Lesson detail artwork must fit the banner's actual content box.
+   A zero-minimum grid track prevents intrinsic SVG height from expanding it. */
+#root .app .orb-lesson-detail .orb-lesson-detail-art{
+ box-sizing:border-box;grid-template:minmax(0,1fr)/minmax(0,1fr);
+ height:clamp(150px,24dvh,240px);padding:10px 12px;
+}
+#root .app .orb-lesson-detail .orb-lesson-detail-art .orbi-lazy-art{
+ min-height:0;min-width:0;max-height:100%;max-width:100%;overflow:hidden;
+}
+#root .app .orb-lesson-detail .orb-lesson-detail-art .tart-svg{
+ display:block;width:100%!important;height:100%!important;max-width:640px;max-height:100%;min-height:0;min-width:0;object-fit:contain;
+}
