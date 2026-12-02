@@ -37,14 +37,11 @@ const firms=["optiver","imc","flow","akuna","janestreet","sig","citsec","drw","m
    return result;
  },{firms,guarded});
  console.log("Timeline audit",JSON.stringify(audit));assert.equal(audit.firms.length,58);assert.deepEqual(audit.failures,[]);
- // Add the exact production lifecycle block; verify that artwork below the viewport pauses and resumes.
- const source=fs.readFileSync("_site/orbital-v21.js","utf8"),marker="/* Keep every firm's full-quality design";
- await page.addScriptTag({content:source.slice(source.indexOf(marker))});
- await page.waitForFunction(()=>document.querySelector(".lgx-jefferies").hasAttribute("data-orbi-art-paused"));
- await page.waitForFunction(()=>!document.querySelector(".lgx-optiver").hasAttribute("data-orbi-art-paused"));
- const counts=await page.evaluate(()=>{const arts=[...document.querySelectorAll(".lgx")];return {total:arts.length,running:arts.filter(x=>!x.hasAttribute("data-orbi-art-paused")).length,paused:arts.filter(x=>x.hasAttribute("data-orbi-art-paused")).length,tracksBefore:arts.reduce((n,x)=>n+x.getAnimations({subtree:true}).length,0),tracksAfter:arts.filter(x=>!x.hasAttribute("data-orbi-art-paused")).reduce((n,x)=>n+x.getAnimations({subtree:true}).length,0)}});
+ // Artwork is no longer suspended when outside the viewport.
+ const source=fs.readFileSync("_site/orbital-v21.js","utf8");
+ assert(!source.includes("data-orbi-art-paused"));
  await page.locator(".lgx-jefferies").scrollIntoViewIfNeeded();
- await page.waitForFunction(()=>!document.querySelector(".lgx-jefferies").hasAttribute("data-orbi-art-paused")&&document.querySelector(".lgx-optiver").hasAttribute("data-orbi-art-paused"));
- console.log(JSON.stringify({browser:process.env.ORBI_BROWSER||"chromium",...audit,counts}));
+ assert.equal(await page.locator("[data-orbi-art-paused]").count(),0);
+ console.log(JSON.stringify({browser:process.env.ORBI_BROWSER||"chromium",...audit}));
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

@@ -3331,7 +3331,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg .orb-ring-outline{r:31.14375px;stroke-width:.20625px!important;stroke:color-mix(in srgb,var(--orb-purple) 34%,var(--line))!important}
 /* Size the satellite and its entire content as one unit. The solver projects
    that unit, so perspective does not change its internal proportions. */
-#root .app>.view:has(>.hero) .hero .grid4{--orbi-satellite-d:calc(var(--orb-side) * 2.36)}
+#root .app>.view:has(>.hero) .hero .grid4{--orbi-satellite-d:calc(var(--orb-side) * 4.72)}
 #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]{width:100%!important}
 #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2){
  width:var(--orbi-satellite-d)!important;height:var(--orbi-satellite-d)!important;
@@ -3392,3 +3392,53 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app .hero .grid4>.stat,#root .app .orb-lesson-hub,
  :is(#root .app,#demo-root) :is(.tcard,.rd-card,.tm-games .grid4>.card){transition:none!important}
 }
+
+
+/* Dashboard category key is now a real right-column grid item, not hero content. */
+#root .app>.view:has(>.hero)>.orb-dashboard-categories {
+ position:static!important;inset:auto!important;grid-area:weak!important;
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));align-content:center;
+ align-self:stretch!important;justify-self:stretch!important;box-sizing:border-box;
+ width:100%!important;max-width:100%!important;height:auto!important;min-width:0;min-height:0;
+ margin:0!important;padding:clamp(9px,1.4vw,18px)!important;
+ gap:clamp(4px,.85dvh,9px) clamp(6px,1vw,14px);overflow:auto;
+}
+#root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i {
+ display:flex!important;align-items:center;justify-content:flex-start!important;
+ min-width:0;min-height:0;gap:5px!important;padding:4px 0!important;
+ font-size:clamp(11px,1vw,15px)!important;line-height:1.2!important;white-space:normal!important;
+}
+#root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i i{width:10px;height:10px;flex:0 0 10px}
+#root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i span{min-width:0;white-space:normal!important;overflow-wrap:anywhere}
+#root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i b{flex:none;margin-left:2px!important;font-size:inherit!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(min-width:1000px){
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]{height:min(100cqh,720px)!important}
+}
+@media(max-width:999px){
+ #root .app>.view:has(>.hero)>.orb-dashboard-categories{grid-area:auto!important;order:20}
+}
+@media(max-width:420px){
+ #root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i{font-size:11px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){width:min(calc(var(--orb-side)*2.36),30%)!important;height:min(calc(var(--orb-side)*2.36),30%)!important}
+}
+
+/* Solid surfaces for signed-in library side panels and headings. */
+#root .app>.view:not(:has(>.hero)) .orb-lesson-topic{
+ background:color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 6%,var(--surface))!important;
+}
+#root .app>.view:not(:has(>.hero)) :is(.orb-qbanner,.orb-topic-header){
+ background:color-mix(in srgb,var(--question-color,var(--lesson-color,var(--orb-purple))) 6%,var(--surface))!important;
+}
+#root .app>.view:not(:has(>.hero)) :is(.orb-lesson-hub-text h1,.orb-topic-header h2,.orb-qbanner h2,.orb-topic-name){
+ background:none!important;color:var(--text)!important;-webkit-text-fill-color:currentColor!important;
+}
+
+/* Restore continuous card artwork; do not contain or skip its rendering. */
+#root .app :is(.orb-lesson-row,.rd-card,.tcard){content-visibility:visible!important;contain-intrinsic-size:none!important}
+#root .app .view :is(.tart,.orb-lesson-detail-art) {padding:0!important}
+#root .app .view :is(.tart,.orb-lesson-detail-art) .tart-svg{
+ width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
+}
+#root .app .view .orb-lesson-detail-art .tart-svg{flex:1 1 auto!important}

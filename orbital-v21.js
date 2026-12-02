@@ -100,7 +100,7 @@ function prepareDashboard(){
  if(innerWidth<1000){hero.setAttribute('data-orb-ready','');return}
  clearLegacyDashboardFit(view);
  const signature=()=>{
-   const nodes=[hero,view.querySelector('.hero .grid4>.stat'),view.querySelector('.rd-daily'),view.querySelector('.tip-weakcard:not(.rd-mist)')].filter(Boolean);
+   const nodes=[hero,view.querySelector('.hero .grid4>.stat'),view.querySelector('.rd-daily'),view.querySelector('.orb-dashboard-categories')].filter(Boolean);
    return [view.style.getPropertyValue('--orb-dashboard-fit'),...nodes.flatMap(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(n=>Math.round(n*4)/4)})].join('|');
  };
  let last=signature(),stable=0,frames=0;
@@ -383,7 +383,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v11|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v12|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -403,7 +403,7 @@ function measure(){
   const compact=core*2/D>.54;
   for(const focal of compact?[5.5,7,9,12]:[5.5])for(const tilt of [.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.35,.30,.25]){
    const frames=make(tilt,focal);
-   for(const sizeScale of Array.from({length:86},(_,i)=>(94-i)/100)){
+   for(const sizeScale of Array.from({length:94},(_,i)=>(94-i)/100)){
     for(const amplitude of compact?[.07,.05,.035,.025,.015,.008]:[.035,.025,.015,.008]){
      const amp=D*amplitude,score=sizeScale*14+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
      if(best&&score<=best.score)continue;
@@ -479,16 +479,3 @@ root.addEventListener("focusout",e=>{focused=!!grid?.contains(e.relatedTarget);r
 sync();
 })();
 
-/* Keep every firm's full-quality design, but suspend decorative clocks that
-   cannot be seen. Registration is incremental and cleaned up on removal. */
-(function(){
- const root=document.getElementById('root');if(!root||!('IntersectionObserver' in window))return;
- const registered=new Set(),visible=new Set(),selector='.lgx';
- const apply=el=>el.toggleAttribute('data-orbi-art-paused',document.hidden||!visible.has(el));
- const io=new IntersectionObserver(entries=>{for(const e of entries){if(!registered.has(e.target))continue;if(e.isIntersecting)visible.add(e.target);else visible.delete(e.target);apply(e.target)}},{rootMargin:'0px',threshold:0});
- function visit(node,fn){if(node.nodeType!==1)return;if(node.matches(selector))fn(node);node.querySelectorAll(selector).forEach(fn)}
- function add(el){if(registered.has(el)||!el.isConnected)return;registered.add(el);apply(el);io.observe(el)}
- function remove(el){if(el.isConnected||!registered.delete(el))return;visible.delete(el);io.unobserve(el)}
- const mo=new MutationObserver(records=>{for(const r of records){for(const n of r.removedNodes)visit(n,remove);for(const n of r.addedNodes)visit(n,add)}});
- mo.observe(root,{childList:true,subtree:true});visit(root,add);document.addEventListener('visibilitychange',()=>registered.forEach(apply));
-})();
