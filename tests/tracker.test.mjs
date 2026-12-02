@@ -463,6 +463,21 @@ test("website tracker routes gate every service call and strip user credentials"
   assert.equal((await gateway.fetch(new Request(sandbox + "/api/tracker/report", {
     method: "POST", headers: { cookie, origin: sandbox },
   }), sandboxEnv)).status, 404);
+  const freeSandbox={...sandboxEnv,PAYWALL_MODE:"disabled",BILLING_DB:undefined};
+  const freeGet=(url,headers={})=>gateway.fetch(new Request(sandbox+"/api/tracker/"+url,{headers}),freeSandbox);
+  const beforeFree=requests;
+  const freeListings=await freeGet("listings?view=recent",{"sec-fetch-site":"same-origin"});
+  assert.equal(freeListings.status,200);
+  assert.equal(freeListings.headers.get("cache-control"),"private, no-store");
+  assert.equal(freeListings.headers.get("x-tracker-reporting"),null);
+  assert.equal((await freeGet("listings",{"sec-fetch-site":"cross-site"})).status,403);
+  assert.equal((await freeGet("admin")).status,404);
+  assert.equal((await gateway.fetch(new Request(sandbox+"/api/tracker/report",{method:"POST",headers:{origin:sandbox}}),freeSandbox)).status,404);
+  assert.equal((await gateway.fetch(new Request(path+"listings"),{...env,PAYWALL_MODE:"disabled"})).status,503);
+  assert.equal((await gateway.fetch(new Request(sandbox+"/api/tracker/listings"),{...freeSandbox,STRIPE_MODE:"live"})).status,503);
+  assert.equal((await gateway.fetch(new Request(sandbox+"/api/tracker/listings"),{...freeSandbox,ORBI_ENVIRONMENT:"production"})).status,503);
+  assert.equal((await gateway.fetch(new Request(sandbox+"/api/tracker/listings"),{...freeSandbox,TRACKER:undefined})).status,503);
+  assert.equal(requests,beforeFree+1);
   delete env.TRACKER;
   assert.equal((await get("listings", { cookie })).status, 503);
 });

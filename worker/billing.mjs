@@ -438,9 +438,12 @@ async function trackerApi(req,env,p){
   }
   const siteRequest=req.headers.get("sec-fetch-site");
   if(siteRequest&&siteRequest!=="same-origin")deny(403,"Cross-origin request blocked");
-  if(!paywallEnabled(env)||!env.BILLING_DB)deny(503,"Tracker unavailable");
-  const access=await verifiedSession(req,env);
-  if(!access)deny(403,"Subscription required");
+  // The free-access sandbox deliberately issues no billing session cookie.
+  // Only listing reads are available there; production always requires entitlement.
+  const sandboxFreeRead=!report&&env.ORBI_ENVIRONMENT==="sandbox"&&env.STRIPE_MODE==="test"&&paywallDisabled(env);
+  if(!sandboxFreeRead&&(!paywallEnabled(env)||!env.BILLING_DB))deny(503,"Tracker unavailable");
+  const access=sandboxFreeRead?null:await verifiedSession(req,env);
+  if(!sandboxFreeRead&&!access)deny(403,"Subscription required");
   if(!env.TRACKER)deny(503,"Live tracker unavailable");
   const headers=new Headers();
   if(report){
