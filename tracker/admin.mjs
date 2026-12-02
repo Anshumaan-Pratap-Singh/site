@@ -83,7 +83,7 @@ const sourceStates = {
 const recent = new WeakMap();
 export async function admin(request, env) {
   const db = env.TRACKER_DB;
-  const secret = env.TRACKER_ADMIN_SERVICE_TOKEN;
+  const secret = env.ADMIN_SERVICE_TOKEN;
   const token = request.headers.get("authorization") || "";
   if (typeof secret !== "string" || secret.length < 32 || !token.startsWith("Bearer ") || token.length !== secret.length+7)
     return json({ error: "Admin service authorization required" }, 403);

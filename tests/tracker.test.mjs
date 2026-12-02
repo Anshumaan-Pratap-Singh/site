@@ -620,9 +620,9 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
   };
   const secret="local-testing-service-credential-long-enough";
   let calls=0;
-  const bindings={ADMIN_UIDS:'["admin"]',TRACKER_ADMIN_SERVICE_TOKEN:secret,TRACKER:{
+  const bindings={ADMIN_UIDS:'["admin"]',ADMIN_SERVICE_TOKEN:secret,TRACKER:{
     fetch(req){calls++;assert.equal(req.headers.get("authorization"),"Bearer "+secret);
-      assert.equal(req.headers.has("cookie"),false);return worker.fetch(req,{TRACKER_DB:sql,TRACKER_ADMIN_SERVICE_TOKEN:secret});}
+      assert.equal(req.headers.has("cookie"),false);return worker.fetch(req,{TRACKER_DB:sql,ADMIN_SERVICE_TOKEN:secret});}
   }};
   const get=(path,token,env=bindings,extra={})=>isolated.fetch(new Request("https://preview.example.com"+path,
     {headers:{...(token?{authorization:"Bearer "+token}:{}),cookie:"secret-ignored",...extra}}),env);
@@ -650,7 +650,7 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
       assert.equal((await get("/api/tracker-admin/"+route,mint("admin"))).status,200,route);
     assert.equal((await get("/tracker-admin/",null)).status,200);
     assert.equal((await get("/tracker-admin/",null,{})).status,404);
-    assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/overview"),{TRACKER_DB:sql,TRACKER_ADMIN_SERVICE_TOKEN:secret})).status,403);
+    assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/overview"),{TRACKER_DB:sql,ADMIN_SERVICE_TOKEN:secret})).status,403);
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_usage WHERE kind='external'").get().n,0);
   }finally{globalThis.fetch=original;}
 });

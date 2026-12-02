@@ -414,7 +414,7 @@ async function trackerAdmin(req,env,view) {
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
   const user=await identity(req);
   if(!adminUids(env).includes(user.uid))deny(403,"Tracker administrator access required");
-  if(!env.TRACKER || typeof env.TRACKER_ADMIN_SERVICE_TOKEN!=="string" || env.TRACKER_ADMIN_SERVICE_TOKEN.length<32)
+  if(!env.TRACKER || typeof env.ADMIN_SERVICE_TOKEN!=="string" || env.ADMIN_SERVICE_TOKEN.length<32)
     deny(503,"Tracker administration unavailable");
   const target=new URL("https://tracker.internal/admin/"+view);
   const params=new URL(req.url).searchParams;
@@ -422,7 +422,7 @@ async function trackerAdmin(req,env,view) {
     const value=params.get(key);if(value && value.length<=300)target.searchParams.set(key,value);
     else if(value)deny(400,"Invalid dashboard filter");
   }
-  const res=await env.TRACKER.fetch(new Request(target,{headers:{authorization:"Bearer "+env.TRACKER_ADMIN_SERVICE_TOKEN}}));
+  const res=await env.TRACKER.fetch(new Request(target,{headers:{authorization:"Bearer "+env.ADMIN_SERVICE_TOKEN}}));
   return new Response(res.body,{status:res.status,headers:{
     "content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff","vary":"Authorization",
   }});
