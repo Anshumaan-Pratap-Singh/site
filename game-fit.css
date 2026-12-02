@@ -800,3 +800,21 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
   padding-bottom:calc(max(var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
  }
 }
+
+/* Full arithmetic review: compact content-driven spacing with no replay placeholder. */
+.playing-view>.oa-result.oa-full-review{width:100%;max-width:none;box-sizing:border-box;align-self:stretch;gap:10px;padding:12px}
+.oa-full-review>.oa-result-top{gap:10px}
+.oa-full-review>.oa-metrics{grid-template-columns:repeat(auto-fit,minmax(130px,1fr));align-items:stretch;gap:6px}
+.oa-full-review .oa-metric{justify-content:center;gap:3px;min-width:0}
+.oa-full-review .oa-notes{margin:0;line-height:1.45}
+.oa-full-review .oa-review{gap:5px;margin:0;min-width:0}
+.oa-full-review .oa-rev summary{gap:8px;min-width:0}
+.oa-full-review .oa-rev-index{color:var(--muted);font-variant-numeric:tabular-nums;font-size:.85em;margin-inline-end:4px}
+.oa-full-review .oa-rev-q{overflow-wrap:anywhere}
+@media(max-width:699px){
+ .playing-view>.oa-result.oa-full-review{gap:8px;padding:4px!important}
+ .oa-full-review>.oa-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .oa-full-review .oa-rev summary{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:4px 7px;align-items:center;padding:8px}
+ .oa-full-review .oa-rev-a{text-align:right;overflow-wrap:anywhere;max-width:28vw}
+ .oa-full-review .oa-rev-t{grid-column:2;justify-self:start}
+}
