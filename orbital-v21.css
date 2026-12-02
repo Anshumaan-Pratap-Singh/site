@@ -3442,3 +3442,13 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;
 }
 #root .app .view .orb-lesson-detail-art .tart-svg{flex:1 1 auto!important}
+
+/* Desktop hover and focus preview: same stationary icon and animated label. */
+@media(min-width:1000px){
+ #root .app>.top .tabs .tab:not(.on):is(:hover,:focus-visible)::after{
+  opacity:1!important;visibility:visible!important;
+  transform:translateY(-50%) translateX(0) scaleX(1)!important;transition-delay:0s!important;
+ }
+}
+/* Give lesson detail illustrations additional vertical room while keeping their aspect ratio. */
+#root .app .view .orb-lesson-detail-art{height:clamp(180px,30dvh,320px)!important}
