@@ -1380,8 +1380,8 @@ var TIP_KIT = (function() {
     return /* @__PURE__ */ TH("div", { className: cx("oa-banner", ok === true ? "ok" : ok === false ? "bad" : "info"), role: "status" }, /* @__PURE__ */ TH("span", { className: "oa-banner-i" }, ok === true ? "✓" : ok === false ? "✕" : "i"), /* @__PURE__ */ TH("div", { className: "oa-banner-t" }, title ? /* @__PURE__ */ TH("b", null, title) : null, children ? /* @__PURE__ */ TH("div", null, children) : null), onNext ? /* @__PURE__ */ TH("button", { className: "start sm", onClick: onNext, autoFocus: true }, nextLabel || "Next") : null);
   }
   const T = ({ children }) => typeof children === "string" && children.includes("$") ? TH(Rt, { text: children, as: "span" }) : TIP.FT(children);
-  function Result({ headline, sub, ring, ringLabel, metrics, onRestart, notes, review, children }) {
-    return /* @__PURE__ */ TH("div", { className: "oa-result" }, /* @__PURE__ */ TH("div", { className: "oa-result-top" }, ring != null ? /* @__PURE__ */ TH(Ring, { frac: ring, label: ringLabel || Math.round(ring * 100) + "%", size: 96 }) : null, /* @__PURE__ */ TH("div", { className: "oa-result-h" }, /* @__PURE__ */ TH("div", { className: "oa-sub" }, "Session complete"), /* @__PURE__ */ TH("h3", null, headline), sub ? /* @__PURE__ */ TH("p", null, sub) : null), /* @__PURE__ */ TH("span", { className: "sp" }), onRestart ? /* @__PURE__ */ TH("button", { className: "start", onClick: onRestart }, "Play again") : null), /* @__PURE__ */ TH("div", { className: "oa-metrics" }, (metrics || []).map((m, i) => /* @__PURE__ */ TH("div", { key: i, className: cx("oa-metric", m.tone), style: { animationDelay: i * 0.04 + "s" } }, /* @__PURE__ */ TH("span", null, m.label), /* @__PURE__ */ TH("b", null, m.value), m.sub ? /* @__PURE__ */ TH("em", null, m.sub) : null))), notes ? /* @__PURE__ */ TH("div", { className: "oa-notes" }, notes) : null, children, review && review.length ? /* @__PURE__ */ TH("div", { className: "oa-review" }, /* @__PURE__ */ TH("div", { className: "oa-sub" }, "Review"), review.map((h, i) => /* @__PURE__ */ TH("details", { key: i, className: cx("oa-rev", h.ok ? "ok" : h.ok === false ? "bad" : "") }, /* @__PURE__ */ TH("summary", null, /* @__PURE__ */ TH("span", { className: "oa-rev-m" }, h.ok ? "✓" : h.ok === false ? "✕" : "·"), /* @__PURE__ */ TH("span", { className: "oa-rev-q" }, /* @__PURE__ */ TH(T, null, h.text)), /* @__PURE__ */ TH("span", { className: "oa-rev-a" }, /* @__PURE__ */ TH(T, null, h.shown != null ? h.shown : "")), h.ms != null ? /* @__PURE__ */ TH("span", { className: "oa-rev-t" }, (h.ms / 1e3).toFixed(1), "s") : null, h.tag ? TH(TIP_READY.TagPick, { id: h.tag }) : null), /* @__PURE__ */ TH("div", { className: "oa-rev-x" }, h.answer != null ? /* @__PURE__ */ TH("div", null, "Answer: ", /* @__PURE__ */ TH("b", null, /* @__PURE__ */ TH(T, null, String(h.answer)))) : null, h.explain ? /* @__PURE__ */ TH("div", null, /* @__PURE__ */ TH(T, null, h.explain)) : null)))) : null);
+  function Result({ headline, sub, ring, ringLabel, metrics, onRestart, notes, review, children, questionReview = false, noReplay = false }) {
+    return /* @__PURE__ */ TH("div", { className: "oa-result" }, /* @__PURE__ */ TH("div", { className: "oa-result-top" }, ring != null ? /* @__PURE__ */ TH(Ring, { frac: ring, label: ringLabel || Math.round(ring * 100) + "%", size: 96 }) : null, /* @__PURE__ */ TH("div", { className: "oa-result-h" }, /* @__PURE__ */ TH("div", { className: "oa-sub" }, "Session complete"), /* @__PURE__ */ TH("h3", null, headline), sub ? /* @__PURE__ */ TH("p", null, sub) : null), /* @__PURE__ */ TH("span", { className: "sp" }), onRestart ? /* @__PURE__ */ TH("button", { className: "start", onClick: onRestart }, "Play again") : null), /* @__PURE__ */ TH("div", { className: "oa-metrics" }, (metrics || []).map((m, i) => /* @__PURE__ */ TH("div", { key: i, className: cx("oa-metric", m.tone), style: { animationDelay: i * 0.04 + "s" } }, /* @__PURE__ */ TH("span", null, m.label), /* @__PURE__ */ TH("b", null, m.value), m.sub ? /* @__PURE__ */ TH("em", null, m.sub) : null))), notes ? /* @__PURE__ */ TH("div", { className: "oa-notes" }, notes) : null, children, review && review.length ? /* @__PURE__ */ TH("div", { className: "oa-review" }, /* @__PURE__ */ TH("div", { className: "oa-sub" }, questionReview ? "Question review · " + review.length + (review.length === 1 ? " question" : " questions") : "Review"), review.map((h, i) => /* @__PURE__ */ TH("details", { key: i, className: cx("oa-rev", h.ok ? "ok" : h.ok === false ? "bad" : "") }, /* @__PURE__ */ TH("summary", null, /* @__PURE__ */ TH("span", { className: "oa-rev-m" }, h.ok ? "✓" : h.ok === false ? "✕" : "·"), /* @__PURE__ */ TH("span", { className: "oa-rev-q" }, /* @__PURE__ */ TH(T, null, h.text)), /* @__PURE__ */ TH("span", { className: "oa-rev-a" }, /* @__PURE__ */ TH(T, null, h.shown != null ? h.shown : "")), h.ms != null ? /* @__PURE__ */ TH("span", { className: "oa-rev-t" }, (h.ms / 1e3).toFixed(1), "s") : null, h.tag ? TH(TIP_READY.TagPick, { id: h.tag }) : null), /* @__PURE__ */ TH("div", { className: "oa-rev-x" }, h.answer != null ? /* @__PURE__ */ TH("div", null, "Answer: ", /* @__PURE__ */ TH("b", null, /* @__PURE__ */ TH(T, null, String(h.answer)))) : null, h.explain ? /* @__PURE__ */ TH("div", null, /* @__PURE__ */ TH(T, null, h.explain)) : null)))) : null);
   }
   const PIPS = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 4: [[-1, -1], [1, -1], [-1, 1], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]], 6: [[-1, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [1, 1]] };
   function Die({ n, size, hidden, tone, roll }) {
@@ -2501,23 +2501,24 @@ var TIP_DRILL = (function() {
     }, [done]);
     const errIds = TIP_READY.useErrLog(done && !replay && !!res, hist, spec.__id);
     if (done && res) {
-      const outOf = total || res.total;
       return /* @__PURE__ */ TH(
         K.Result,
         {
           headline: `${res.score} point${res.score === 1 ? "" : "s"}`,
           sub: `${res.correct} right, ${res.wrong} wrong${pen ? ` (−${pen} each)` : ""}, ${res.total - res.correct - res.wrong} skipped or timed out` + (total && res.total < total ? ` · reached ${res.total} of ${total}` : ""),
-          ring: res.total ? res.correct / Math.max(outOf, 1) : 0,
+          ring: res.acc,
+          questionReview: true,
+          noReplay: true,
           ringLabel: Math.round(res.acc * 100) + "%",
           onRestart,
           notes: spec.notes || null,
           metrics: [
-            { label: "Accuracy", value: Math.round(res.acc * 100) + "%", sub: `${res.correct}/${res.total} answered right` },
+            { label: "Accuracy", value: Math.round(res.acc * 100) + "%" },
             { label: "Avg time", value: fmtMs(res.avgMs), sub: "per correct answer" },
             { label: "Best streak", value: String(res.bestStreak) },
             ...spec.summary ? spec.summary(hist, s).map((m) => ({ label: m.label, value: m.value, sub: m.sub })) : []
           ],
-          review: hist.map((h, i) => ({ tag: errIds[i], ok: h.ok, text: h.text, shown: h.ok ? h.answer : h.timedOut ? "timed out" : h.skipped ? "skipped" : String(h.given), answer: h.answer, explain: h.explain, ms: h.ms }))
+          review: hist.map((h, i) => ({ tag: errIds[i], ok: h.timedOut || h.skipped ? null : h.ok, text: h.text, shown: h.timedOut ? "timed out" : h.skipped ? "skipped" : h.given != null ? String(h.given) : String(h.answer), answer: h.answer, explain: h.explain, ms: h.ms }))
         }
       );
     }
@@ -2551,7 +2552,7 @@ var TIP_DRILL = (function() {
       const ms = plays.filter((p) => p.avgMs != null), avg = ms.length ? ms.reduce((a, p) => a + p.avgMs * (p.correct || 1), 0) / ms.reduce((a, p) => a + (p.correct || 1), 0) : null;
       const streak = Math.max(0, ...plays.map((p) => p.bestStreak || 0));
       const last = plays.slice(-5), lastAcc = last.reduce((a, p) => a + (p.total || 0), 0) ? last.reduce((a, p) => a + (p.correct || 0), 0) / last.reduce((a, p) => a + (p.total || 0), 0) : null;
-      return /* @__PURE__ */ TH("div", { className: "tip-stats tip-stats4" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Accuracy"), /* @__PURE__ */ TH("b", null, q ? Math.round(c / q * 100) + "%" : "—"), /* @__PURE__ */ TH("em", null, c, " of ", q, " questions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Last 5 sessions"), /* @__PURE__ */ TH("b", null, lastAcc == null ? "—" : Math.round(lastAcc * 100) + "%"), /* @__PURE__ */ TH("em", null, "accuracy")), def.noSpeed ? /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Questions"), /* @__PURE__ */ TH("b", null, q), /* @__PURE__ */ TH("em", null, "answered in total")) : /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Avg time"), /* @__PURE__ */ TH("b", null, fmtMs(avg)), /* @__PURE__ */ TH("em", null, "per correct answer")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best streak"), /* @__PURE__ */ TH("b", null, streak), /* @__PURE__ */ TH("em", null, "in a row")));
+      return /* @__PURE__ */ TH("div", { className: "tip-stats tip-stats4" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Accuracy"), /* @__PURE__ */ TH("b", null, q ? Math.round(c / q * 100) + "%" : "—"), /* @__PURE__ */ TH("em", null, "across all sessions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Last 5 sessions"), /* @__PURE__ */ TH("b", null, lastAcc == null ? "—" : Math.round(lastAcc * 100) + "%"), /* @__PURE__ */ TH("em", null, "accuracy")), def.noSpeed ? /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Questions"), /* @__PURE__ */ TH("b", null, q), /* @__PURE__ */ TH("em", null, "answered in total")) : /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Avg time"), /* @__PURE__ */ TH("b", null, fmtMs(avg)), /* @__PURE__ */ TH("em", null, "per correct answer")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best streak"), /* @__PURE__ */ TH("b", null, streak), /* @__PURE__ */ TH("em", null, "in a row")));
     };
     const note = (p) => p.diff;
     const charts0 = (plays) => [
@@ -4137,6 +4138,7 @@ var TIP_SHAPES = (function() {
         ring: res.score / 100,
         onRestart,
         metrics: [{ label: "Between-search errors", value: res.between, sub: "opened a box that had already given a token", tone: res.between ? "dn" : "" }, { label: "Within-search errors", value: res.within, sub: "reopened a box in the same search" }],
+        noReplay: true,
         review: res.rounds.map((r) => ({ ok: !r.within && !r.between, text: `${r.n} boxes`, shown: `${r.between} between, ${r.within} within` })),
         notes: "Search in a fixed order (for example clockwise round the screen) and keep a mental list of the boxes that have already paid out. 100 − 4 per between-search error − 2 per within-search error."
       }
@@ -4935,6 +4937,7 @@ var TIP_SHAPES = (function() {
         ring: res.total ? res.correct / res.total : 0,
         onRestart,
         metrics: [{ label: "Best span", value: res.span || "—" }, { label: "Score", value: res.score, sub: "sum of lengths recalled" }],
+        noReplay: true,
         review: hist,
         notes: "Chunk the path into shapes (an L, a diagonal) and rehearse it as you watch. Ignore red flashes completely."
       }
@@ -5044,6 +5047,7 @@ var TIP_SHAPES = (function() {
         ring: res.total ? res.correct / res.total : 0,
         onRestart,
         metrics: [{ label: "Score", value: res.score, sub: "10 − extra clicks, +2 per rule named" }],
+        noReplay: true,
         review: hist,
         notes: "Spend your first clicks as experiments that tell rules apart (try each generator once from the same value), then plan the shortest path to the target."
       }
@@ -5903,8 +5907,8 @@ var TIP_MMT = (function() {
     Jt(!!done, done && done.res, onFinish);
     if (done) {
       const r = done.res, log = done.log, sprint = s.mode === "untimed";
-      const slow = log.map((x, i) => ({ ...x, i })).filter((x) => !x.sk && !x.wr).sort((a, b) => b.ms - a.ms).slice(0, 5);
-      const rev = [...log.map((x, i) => ({ ...x, i })).filter((x) => x.wr || x.sk), ...slow];
+      // Review every recorded question in session order, including correct answers.
+      const rev = log.map((x, i) => ({ ...x, i }));
       return /* @__PURE__ */ TH(
         K.Result,
         {
@@ -5912,14 +5916,16 @@ var TIP_MMT = (function() {
           sub: `${MODE[s.mode]} · ${label(s)} · ${r.correct} right, ${r.wrong} wrong, ${r.skipped} skipped`,
           ring: r.acc,
           ringLabel: Math.round(r.acc * 100) + "%",
+          questionReview: true,
+          noReplay: true,
           onRestart,
           metrics: [
             { label: "Questions a minute", value: r.qpm.toFixed(1), tone: "up" },
             { label: "Avg time", value: r.avgMs == null ? "—" : (r.avgMs / 1e3).toFixed(1) + "s", sub: "per correct answer" },
             { label: "First try", value: Math.round(r.ft * 100) + "%", sub: "right with no backspace" },
-            { label: "Accuracy", value: Math.round(r.acc * 100) + "%", sub: `${r.correct}/${r.total}` }
+            { label: "Accuracy", value: Math.round(r.acc * 100) + "%" }
           ],
-          notes: hard ? "Hard mode marks like the 80-in-8: +1 right, −1 wrong, 0 skipped. Skip anything that would take more than about 10 seconds." : "Below: every wrong or skipped question, then your five slowest. Slow ones are the patterns worth a lesson.",
+          notes: hard ? "Hard mode marks like the 80-in-8: +1 right, −1 wrong, 0 skipped. Skip anything that would take more than about 10 seconds." : "Review every recorded question below, in the order you answered or skipped it.",
           review: rev.map((x) => ({ tag: errIds[x.i], ok: x.wr ? false : x.sk ? null : true, text: x.t, shown: x.sk ? "skipped" : x.wr ? x.g : x.a, answer: x.a, explain: x.sub, ms: x.ms }))
         }
       );
@@ -5988,7 +5994,7 @@ var TIP_MMT = (function() {
       if (!plays.length) return null;
       const tot = plays.reduce((a, p) => a + (p.total || 0), 0), c = plays.reduce((a, p) => a + (p.correct || 0), 0);
       const accs = plays.filter((p) => p.total).map((p) => Math.round(100 * p.correct / p.total)), best = accs.length ? Math.max(...accs) : null;
-      return /* @__PURE__ */ TH("div", { className: "tip-stats tip-stats4" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Accuracy"), /* @__PURE__ */ TH("b", null, tot ? Math.round(100 * c / tot) + "%" : "—"), /* @__PURE__ */ TH("em", null, c, " of ", tot, " questions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best accuracy"), /* @__PURE__ */ TH("b", null, best == null ? "—" : best + "%"), /* @__PURE__ */ TH("em", null, "in one session")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Questions answered"), /* @__PURE__ */ TH("b", null, tot), /* @__PURE__ */ TH("em", null, "all sessions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Imported"), /* @__PURE__ */ TH("b", null, plays.filter((p) => p.imported).length), /* @__PURE__ */ TH("em", null, "from the old trainer")));
+      return /* @__PURE__ */ TH("div", { className: "tip-stats tip-stats4" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Accuracy"), /* @__PURE__ */ TH("b", null, tot ? Math.round(100 * c / tot) + "%" : "—"), /* @__PURE__ */ TH("em", null, "across all sessions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best accuracy"), /* @__PURE__ */ TH("b", null, best == null ? "—" : best + "%"), /* @__PURE__ */ TH("em", null, "in one session")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Questions answered"), /* @__PURE__ */ TH("b", null, tot), /* @__PURE__ */ TH("em", null, "all sessions")), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Imported"), /* @__PURE__ */ TH("b", null, plays.filter((p) => p.imported).length), /* @__PURE__ */ TH("em", null, "from the old trainer")));
     },
     charts: (plays) => [
       { title: "Accuracy", sub: "% answered right", label: "Accuracy", data: plays.filter((p) => p.total).map((p) => ({ ts: p.ts, v: 100 * p.correct / p.total, note: p.setting })), fmt: (v) => Math.round(v) + "%" }
@@ -6124,6 +6130,7 @@ var TIP_MMT = (function() {
         ring: res.total ? res.correct / res.total : 0,
         onRestart,
         metrics: [{ label: "Score", value: res.score, sub: "6 − guesses beyond the solver's" }],
+        noReplay: true,
         review: hist,
         notes: "Change one feature at a time only when you have to. A guess that changes two features at once and scores the same tells you less than you think."
       }
@@ -8138,6 +8145,7 @@ var TIP_MMT = (function() {
         ring: res.total ? res.correct / res.total : 0,
         onRestart,
         metrics: [{ label: "Score", value: res.score, sub: "3 per puzzle − 1 per extra move" }, { label: "Perfect solutions", value: `${res.correct} of ${res.total}` }, { label: "Avg planning time", value: res.plan.toFixed(1) + "s" }],
+        noReplay: true,
         review: hist,
         notes: "Work from the bottom of the target up: which block must end at the bottom of each column, and what has to move out of its way first?"
       }

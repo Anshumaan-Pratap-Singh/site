@@ -140,11 +140,11 @@ body.orbi-public[data-orbi-shared-shell]{position:fixed;inset:0;width:100%;heigh
 /* Public demo uses the same motion as the authenticated activity rail. */
 .orbi-public .landing-orbit{
  opacity:1;visibility:visible;
- transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
+ transition:transform 350ms cubic-bezier(.3,.7,.3,1),opacity 350ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
 }
 body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landing-orbit{
  transform:translate3d(-110%,0,0)!important;opacity:0;visibility:hidden;
- transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 250ms!important;
+ transition:transform 350ms cubic-bezier(.3,.7,.3,1),opacity 350ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 350ms!important;
  pointer-events:none!important;
 }
 .orbi-public .landing-orbit[inert] *{pointer-events:none!important}
@@ -167,7 +167,7 @@ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landi
 /* Give the public activity the same expanded desktop and tablet workspace. */
 body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) [data-public-demo-footer]{display:none!important}
 @media(min-width:1000px){
- .orbi-public #demo-root{transition:width 250ms cubic-bezier(.3,.7,.3,1),margin-left 250ms cubic-bezier(.3,.7,.3,1)}
+ .orbi-public #demo-root{transition:width 350ms cubic-bezier(.3,.7,.3,1),margin-left 350ms cubic-bezier(.3,.7,.3,1)}
  body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) #demo-root{
   width:calc(100% - 24px)!important;max-width:none!important;margin-left:12px!important;margin-right:auto!important
  }

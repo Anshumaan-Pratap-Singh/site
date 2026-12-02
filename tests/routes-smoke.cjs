@@ -62,6 +62,7 @@ const assert=require("node:assert/strict");
    assert.ok(trading&&core&&["x","y","width","height"].every(k=>Math.abs(trading[k]-core[k])<=3),"Dashboard/Trading hub mismatch "+width+" "+JSON.stringify({trading,core}));
    // The same mounted rail slides out for activities and back for libraries.
    const rail=p.locator(".top .tabs");
+   assert.ok(await rail.evaluate(el=>getComputedStyle(el).transitionDuration.split(",").some(v=>parseFloat(v)>=.35&&v.trim().endsWith("s"))),"Navigator must use the slower activity transition");
    await rail.evaluate(el=>{window.__focusRail=el;window.__railTransitions=0;el.addEventListener("transitionrun",e=>{if(e.target===el&&e.propertyName==="opacity")window.__railTransitions++})});
    const hidden=async()=>{await rail.waitFor({state:"hidden"});assert.equal(await rail.evaluate(el=>el.inert&&el===window.__focusRail&&Number(getComputedStyle(el).opacity)===0),true,"Focused rail must remain mounted and inert");};
    const shown=async()=>{await rail.waitFor({state:"visible"});await p.waitForFunction(()=>{const n=document.querySelector(".top .tabs");return n===window.__focusRail&&!n.inert&&Number(getComputedStyle(n).opacity)===1});};
