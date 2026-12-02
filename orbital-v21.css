@@ -713,7 +713,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
     color:var(--text);font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;
     opacity:0;transition:opacity .18s,transform .18s;z-index:-1;
   }
-  #root .app>.top .tabs .tab.on::after,#root .app>.top .tabs .tab:hover::after,#root .app>.top .tabs .tab:focus-visible::after{opacity:1;transform:translateY(-50%)}
+  #root .app>.top .tabs .tab.on::after{opacity:1;transform:translateY(-50%)}
   #root .app>.top .tabs .tab:not(.on):hover svg{border-color:var(--orb-purple);transform:none}
   #root .app>.top .tabs .tab:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   /* Preserve the original React controls and auth handlers, only reposition them. */
@@ -1668,7 +1668,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   background:var(--orb-purple);border-color:var(--orb-purple);transform:scale(1.14);
  }
  :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on::before{background:#d9e8ff;border:2px solid #5282ca}
- #root .app>.top .tabs .tab:not(.on):hover::before{transform:none;border-color:var(--orb-purple)}
+ #root .app>.top .tabs .tab:not(.on):hover::before{border-color:var(--orb-purple)}
  #root .app>.top .tabs .tab svg[data-orb-art="aero-32-v8"],
  #root .app>.top .tabs .tab.on svg[data-orb-art="aero-32-v8"],
  :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on svg[data-orb-art="aero-32-v8"]{
@@ -3360,7 +3360,35 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 }
 
 /* Hover feedback is paint-only; preserve the orbital geometry. */
-#root .app .orb-lesson-topic:is(:hover,:focus-visible){transform:none!important;translate:none!important;scale:1!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 65%,transparent),0 0 12px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 18%,transparent)}
+#root .app .orb-lesson-topic:is(:hover,:focus-visible){box-shadow:0 0 0 1px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 55%,transparent),0 0 8px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 12%,transparent)}
 #root .app .orb-lesson-topic{transition:box-shadow .22s ease,border-color .22s ease,background-color .22s ease!important}
 #root .app>.top .tabs .tab:not(.on):is(:hover,:focus-visible)::before{box-shadow:0 0 0 1px var(--orb-purple),0 0 10px color-mix(in srgb,var(--orb-purple) 25%,transparent)}
-#root .app>.top .tabs .tab:not(.on):is(:hover,:focus-visible) svg{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--orb-purple) 45%,transparent))}
+
+
+/* Paint-only hover: never replace the transform of a centred rail node,
+   a moving satellite, or an independently animated card illustration. */
+#root .app>.top .tabs>.tab:not(.on)::before{
+ transition:background-color .25s ease,border-color .25s ease,box-shadow .25s ease,transform .25s cubic-bezier(.2,.75,.25,1);
+}
+#root .app>.top .tabs>.tab:not(.on):is(:hover,:focus-visible)::before{
+ box-shadow:0 0 0 1px color-mix(in srgb,var(--orb-purple) 70%,transparent),0 0 8px color-mix(in srgb,var(--orb-purple) 20%,transparent);
+}
+#root .app .hero .grid4>.stat,#root .app .orb-lesson-hub{
+ outline:1px solid transparent;outline-offset:2px;
+ transition:outline-color .22s ease;
+}
+#root .app .hero .grid4>.stat:is(:hover,:focus-visible),#root .app .orb-lesson-hub:is(:hover,:focus-visible){
+ outline-color:color-mix(in srgb,var(--orb-purple) 65%,transparent);
+}
+:is(#root .app,#demo-root) :is(.tcard:not(.soon),.rd-card,.tm-games .grid4>.card){
+ outline:1px solid transparent;outline-offset:1px;
+ transition:outline-color .22s ease,border-color .22s ease,box-shadow .22s ease;
+}
+:is(#root .app,#demo-root) :is(.tcard:not(.soon),.rd-card,.tm-games .grid4>.card):is(:hover,:focus-visible){
+ outline-color:color-mix(in srgb,var(--lesson-color,var(--firm-glow,var(--accent))) 55%,transparent);
+}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.top .tabs>.tab:not(.on)::before,
+ #root .app .hero .grid4>.stat,#root .app .orb-lesson-hub,
+ :is(#root .app,#demo-root) :is(.tcard,.rd-card,.tm-games .grid4>.card){transition:none!important}
+}

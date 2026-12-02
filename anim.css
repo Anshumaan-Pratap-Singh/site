@@ -48,8 +48,8 @@
 .grid4 > .card:nth-child(6) { animation-delay: .2s; }
 .grid4 > .card:nth-child(7) { animation-delay: .24s; }
 .grid4 > .card:nth-child(8) { animation-delay: .28s; }
-.tm-games .grid4 > .card:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
-.tm-games .grid4 > .card:hover .gicon { transform: scale(1.08) rotate(-4deg); }
+.tm-games .grid4 > .card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 0 8px color-mix(in srgb,var(--accent) 12%,transparent); }
+
 .gicon { transition: transform .25s var(--tm-spring); }
 
 /* Buttons: small press feel */

@@ -100,7 +100,7 @@
 .tip-shout.bad .tip-sh-tag { color: var(--err); }
 .tip-shout.late { opacity: .5; }
 .tip-shout.tap { cursor: pointer; border-color: var(--line); background: var(--surface); }
-.tip-shout.tap:hover { border-color: var(--accent); transform: translateX(2px); }
+.tip-shout.tap:hover { border-color: var(--accent); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent); }
 .tip-shout.tap:active { transform: scale(.99); }
 .tip-shout.picked:not(.mkt) { border-color: var(--err); animation: tm-shake .45s ease-in-out; }
 .tip-shout.wait { display: flex; justify-content: center; padding: 10px; background: transparent; border: 1px dashed var(--line); animation: none; }
@@ -141,7 +141,7 @@
 .tgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 14px; }
 .tcard { padding: 0 !important; overflow: hidden; display: flex; flex-direction: column; cursor: pointer; animation: tm-rise .45s var(--tm-out) both; transition: transform .25s var(--tm-out), border-color .2s, box-shadow .25s; }
 .tgrid > .tcard:nth-child(2) { animation-delay: .05s; } .tgrid > .tcard:nth-child(3) { animation-delay: .1s; } .tgrid > .tcard:nth-child(4) { animation-delay: .15s; } .tgrid > .tcard:nth-child(5) { animation-delay: .2s; } .tgrid > .tcard:nth-child(6) { animation-delay: .25s; } .tgrid > .tcard:nth-child(7) { animation-delay: .3s; } .tgrid > .tcard:nth-child(n+8) { animation-delay: .35s; }
-.tcard:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); box-shadow: 0 10px 24px -14px #0004; }
+.tcard:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 0 8px color-mix(in srgb,var(--accent) 12%,transparent); }
 .tcard:active { transform: translateY(-1px) scale(.995); }
 .tcard.soon { cursor: default; }
 .tcard.soon:hover { transform: none; border-color: var(--line); box-shadow: var(--shadow); }
