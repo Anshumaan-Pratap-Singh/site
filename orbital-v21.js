@@ -156,7 +156,14 @@ function animateNavigation(tabs,force=false){
  state.animation=animation;
  animation.onfinish=()=>{if(state.animation===animation)state.animation=null;};
 }
-let observedTabs=null;const navResizeObserver=new ResizeObserver(()=>{if(observedTabs?.isConnected)animateNavigation(observedTabs,true)});
+let observedTabs=null;const navResizeObserver=new ResizeObserver(()=>{if(observedTabs?.isConnected){equalizeRail(observedTabs);animateNavigation(observedTabs,true)}});
+function equalizeRail(tabs){
+ const nodes=[...tabs.querySelectorAll(':scope > .tab')],w=tabs.clientWidth,h=tabs.clientHeight;if(nodes.length!==7||!w||!h)return;
+ const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
+ const point=t=>{if(mobile){const x=7.5+85*t;return [x,(86.51-160*(x/100)*(1-x/100))/112]}const y=16.1765+67.647*t;return [58.484-(392-328*Math.sqrt(Math.max(0,1-((y*6.8-340)/340)**2)))/4,y]};
+ const samples=[{p:point(0),d:0}];for(let i=1;i<=400;i++){const p=point(i/400),last=samples[i-1];samples.push({p,d:last.d+Math.hypot((p[0]-last.p[0])*w/100,(p[1]-last.p[1])*(mobile?railH:h/100))})}
+ nodes.forEach((n,i)=>{const d=samples[400].d*i/6;let k=samples.findIndex(a=>a.d>=d);if(k<0)k=400;const a=samples[Math.max(0,k-1)],b=samples[k],f=b.d===a.d?0:(d-a.d)/(b.d-a.d),x=a.p[0]+f*(b.p[0]-a.p[0]),y=a.p[1]+f*(b.p[1]-a.p[1]);n.style.setProperty(mobile?'--orb-x':'--nav-x',x+'%');n.style.setProperty(mobile?'--orb-y':'--nav-y',mobile?String(y):y+'%')});
+}
 function hookOrbitalMotion(force=false){
  const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
  if(!navMotionStates.has(tabs)){
@@ -167,11 +174,11 @@ function hookOrbitalMotion(force=false){
 
  }
  if(tabs!==observedTabs){navResizeObserver.disconnect();observedTabs=tabs;navResizeObserver.observe(tabs)}
- animateNavigation(tabs,force);
+ equalizeRail(tabs);animateNavigation(tabs,force);
 }
 window.addEventListener('resize',()=>hookOrbitalMotion(true));
 
-const activityWorkspace=":has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))";
+const activityWorkspace=":has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))";
 let lastLibraryInset=null;
 function focusedWorkspace(app){return !!app?.matches(activityWorkspace)}
 function libraryInset(){
