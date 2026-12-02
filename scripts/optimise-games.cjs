@@ -59,7 +59,7 @@ module.exports=function optimiseGames(s){
   k=change(k,'    const results = hist.map((h) => h.ok ? true : h.skipped || h.timedOut ? null : false);\n    const isChoice = q.input === "choice";\n    const okVal = isChoice ? (q.choices.find((c) => q.check(c.value)) || {}).value : void 0;','    const isChoice = q.input === "choice";\n    const okVal = useMemo(()=>isChoice?(q.choices.find(c=>q.check(c.value))||{}).value:void 0,[q]);');
   // Move the hook above the conditional result return.
   const memo='    const okVal = useMemo(()=>isChoice?(q.choices.find(c=>q.check(c.value))||{}).value:void 0,[q]);';
-  k=change(k,'    if (done && res) {\n      const outOf', '    const isChoice = q.input === "choice";\n'+memo+'\n    if (done && res) {\n      const outOf');
+  k=change(k,'    if (done && res) {\n      return /* @__PURE__ */ TH(', '    const isChoice = q.input === "choice";\n'+memo+'\n    if (done && res) {\n      return /* @__PURE__ */ TH(');
   k=change(k,'    const isChoice = q.input === "choice";\n'+memo+'\n    return','    return');
   k=change(k,'setTimeout(() => advance(nh), ok ? spec.okMs || 260 : spec.badMs || 650);','delay(() => advance(nh), ok ? spec.okMs || 260 : spec.badMs || 650);');
   k=change(k,'setTimeout(() => advance(nh), 420);','delay(() => advance(nh), 420);');
