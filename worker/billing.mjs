@@ -400,9 +400,9 @@ async function refreshBillingSession(req,env,user){
 }
 const adminViews = new Set(["overview","sources","opportunities","history","audit","discovery"]);
 function adminUids(env) {
-  if (typeof env.TRACKER_ADMIN_UIDS !== "string" || env.TRACKER_ADMIN_UIDS.length > 4096) return [];
+  if (typeof env.ADMIN_UIDS !== "string" || env.ADMIN_UIDS.length > 4096) return [];
   try {
-    const ids=JSON.parse(env.TRACKER_ADMIN_UIDS);
+    const ids=JSON.parse(env.ADMIN_UIDS);
     if(Array.isArray(ids) && ids.length<=30 && ids.every(uid=>typeof uid==="string" && uid.length>0 && uid.length<=128))return ids;
   }catch{}
   return [];

@@ -620,7 +620,7 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
   };
   const secret="local-testing-service-credential-long-enough";
   let calls=0;
-  const bindings={TRACKER_ADMIN_UIDS:'["admin"]',TRACKER_ADMIN_SERVICE_TOKEN:secret,TRACKER:{
+  const bindings={ADMIN_UIDS:'["admin"]',TRACKER_ADMIN_SERVICE_TOKEN:secret,TRACKER:{
     fetch(req){calls++;assert.equal(req.headers.get("authorization"),"Bearer "+secret);
       assert.equal(req.headers.has("cookie"),false);return worker.fetch(req,{TRACKER_DB:sql,TRACKER_ADMIN_SERVICE_TOKEN:secret});}
   }};
@@ -631,7 +631,9 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
     const path="/api/tracker-admin/overview";
     for(const [token,status] of [[null,401],["broken",401],[mint("admin",time-1),401],[mint("subscriber"),403]])
       assert.equal((await get(path,token)).status,status);
-    assert.equal((await get(path,mint("admin"),{...bindings,TRACKER_ADMIN_UIDS:'["someone-else"]'})).status,403);
+    assert.equal((await get(path,mint("admin"),{...bindings,ADMIN_UIDS:'["someone-else"]'})).status,403);
+    assert.equal((await get(path,mint("admin"),{...bindings,ADMIN_UIDS:undefined,TRACKER_ADMIN_UIDS:'["admin"]'})).status,403);
+    assert.equal((await get(path,mint("admin"),{...bindings,ADMIN_UIDS:"not-json"})).status,403);
     assert.equal((await get(path,mint("admin"),bindings,{"sec-fetch-site":"cross-site"})).status,403);
     assert.equal(calls,0);
     const overview=await get(path,mint("admin"));
