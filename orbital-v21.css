@@ -3272,3 +3272,27 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:-12px}
  #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;top:-6px}
 }
+
+/* Match the library ring's 320-unit geometry: outline radius 151,
+   track radius 137, stroke 14. Dashboard SVG uses a 66-unit viewBox. */
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){
+ border:0!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)::after{
+ content:"";position:absolute;inset:2.8125%;border:1px solid color-mix(in srgb,var(--orb-purple) 34%,var(--line));border-radius:50%;pointer-events:none;background:none!important;box-shadow:none!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring{
+ inset:0!important;width:100%!important;height:100%!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle{
+ r:28.25625px;stroke-width:2.8875px!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle:not(.tip-arc){
+ stroke:color-mix(in srgb,var(--orb-purple) 22%,var(--empty))!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){
+ width:calc(var(--orb-side) * 2.36)!important;height:calc(var(--orb-side) * 2.36)!important;
+}
+#root .app>.top>.au-acc,#root .app>.top>.theme-dd{align-self:center!important;display:flex;align-items:center;justify-content:center;margin-block:0!important}
+#root .app>.top>.au-acc>.au-av,#root .app>.top>.theme-dd>.theme-btn{box-sizing:border-box!important;width:40px!important;height:40px!important;min-height:40px!important;display:grid;place-items:center;padding:0!important;margin:0!important;line-height:1!important}
+@media(max-width:699px){#root .app>.top>.au-acc>.au-av,#root .app>.top>.theme-dd>.theme-btn{width:36px!important;height:36px!important;min-height:36px!important}}
