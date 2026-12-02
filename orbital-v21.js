@@ -381,9 +381,9 @@ function measure(){
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
- const narrow=w<300;
+ const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v10|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v11|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -405,16 +405,16 @@ function measure(){
    const frames=make(tilt,focal);
    for(const sizeScale of Array.from({length:86},(_,i)=>(94-i)/100)){
     for(const amplitude of compact?[.07,.05,.035,.025,.015,.008]:[.035,.025,.015,.008]){
-     const amp=D*amplitude,score=sizeScale*3+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
+     const amp=D*amplitude,score=sizeScale*14+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
      if(best&&score<=best.score)continue;
-     let lo=0,hi=D*.49;
+     let lo=0,hi=Math.hypot(cx,cy);
      for(const frame of frames){const extra=amp*frame.expand;
       for(const p of frame.pts){const s=side*sizeScale*p.p;
        // Only the satellite changing depth needs full clearance.
        // All others retain their ordinary partial overlaps.
        const clear=Math.abs(p.z)<.065;
        lo=Math.max(lo,(core+(clear?1:narrow?.45:.20)*s+2.5)/p.q-extra);
-       hi=Math.min(hi,(Math.min(cx,cy)-gap-s*1.04)/Math.max(1e-5,p.edge)-extra);
+       hi=Math.min(hi,(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x))-extra,(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y))-extra);
       }
      }
      if(hi-lo<D*.002)continue;

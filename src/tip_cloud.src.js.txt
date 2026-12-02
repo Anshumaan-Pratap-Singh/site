@@ -8,7 +8,7 @@ import { initializeApp } from "firebase/app";
 import {
   initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendEmailVerification, sendPasswordResetEmail,
-  GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, signOut, reload
+  GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, signOut, reload
 } from "firebase/auth";
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } from "firebase/firestore/lite";
 
@@ -295,6 +295,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     google,
     googleCredential: token => signInWithCredential(auth, GoogleAuthProvider.credential(token)),
     googleRedirect: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
+    microsoftRedirect: () => { const p = new OAuthProvider("microsoft.com"); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     signOut: out,
     resync
   };

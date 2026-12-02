@@ -168,6 +168,12 @@ public class MainActivity extends Activity {
                                 catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
                             });
                             break;
+                        case "openMicrosoftBrowser":
+                            runOnUiThread(() -> {
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/dashboard/?start_microsoft=1"))); }
+                                catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
+                            });
+                            break;
                         case "openBillingBrowser":
                             runOnUiThread(() -> {
                                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/dashboard/"))); }
@@ -180,7 +186,7 @@ public class MainActivity extends Activity {
         String script = "(function(){if(window.top!==window||!window.OrbiNative)return;"
             + "const post=(method,args={})=>window.OrbiNative.postMessage(JSON.stringify({method,...args}));"
             + "window.WBAndroid=Object.freeze({googleSignIn:()=>post('googleSignIn'),saveFile:(name,data)=>post('saveFile',{name,data}),"
-            + "setBars:value=>post('setBars',{value}),setEdge:value=>post('setEdge',{value}),openBillingBrowser:()=>post('openBillingBrowser'),openWalletCheckout:url=>post('openWalletCheckout',{url})});})();";
+            + "setBars:value=>post('setBars',{value}),setEdge:value=>post('setEdge',{value}),openMicrosoftBrowser:()=>post('openMicrosoftBrowser'),openBillingBrowser:()=>post('openBillingBrowser'),openWalletCheckout:url=>post('openWalletCheckout',{url})});})();";
         WebViewCompat.addDocumentStartJavaScript(web, script, Collections.singleton(REMOTE_ORIGIN));
         return true;
     }

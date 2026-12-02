@@ -286,6 +286,8 @@
     google,
     googleCredential: token => signInWithCredential(auth, GoogleAuthProvider.credential(token)),
     googleRedirect: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
+    // The vendored Firebase SDK already contains the federated OAuth provider base (Me).
+    microsoftRedirect: () => { const p = new Me("microsoft.com"); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     signOut: out,
     resync
   };

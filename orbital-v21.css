@@ -3329,7 +3329,35 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .view :is(.tart,.orb-lesson-detail-art) .tart-svg {display:block!important;position:static!important;inset:auto!important;transform:none!important;margin:auto!important;width:100%!important;height:100%!important;max-width:100%;max-height:100%;object-fit:contain}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)::after{content:none!important}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg .orb-ring-outline{r:31.14375px;stroke-width:.20625px!important;stroke:color-mix(in srgb,var(--orb-purple) 34%,var(--line))!important}
-#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){width:calc(var(--orb-side) * 2.36)!important;height:calc(var(--orb-side) * 2.36)!important}
+/* Size the satellite and its entire content as one unit. The solver projects
+   that unit, so perspective does not change its internal proportions. */
+#root .app>.view:has(>.hero) .hero .grid4{--orbi-satellite-d:calc(var(--orb-side) * 2.36)}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]{width:100%!important}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2){
+ width:var(--orbi-satellite-d)!important;height:var(--orbi-satellite-d)!important;
+ gap:calc(.018 * var(--orbi-satellite-d))!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2)>div:not(.tip-ring):not(.gicon){
+ width:76%!important;max-width:76%!important;gap:calc(.012 * var(--orbi-satellite-d))!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2) .stat-lbl{
+ font-size:calc(.085 * var(--orbi-satellite-d))!important;line-height:1.12!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2) .stat-big{
+ font-size:calc(.145 * var(--orbi-satellite-d))!important;line-height:1.08!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2) .small{
+ font-size:calc(.061 * var(--orbi-satellite-d))!important;line-height:1.12!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat:nth-child(n+2)>.gicon{
+ width:calc(.155 * var(--orbi-satellite-d))!important;height:calc(.155 * var(--orbi-satellite-d))!important;
+}
+@media(min-width:1000px){
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]{height:min(calc(100cqh - 52px),640px)!important}
+}
+@media(prefers-reduced-motion:reduce){
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){width:calc(var(--orb-side)*1.18)!important;height:calc(var(--orb-side)*1.18)!important}
+}
 
 /* Hover feedback is paint-only; preserve the orbital geometry. */
 #root .app .orb-lesson-topic:is(:hover,:focus-visible){transform:none!important;translate:none!important;scale:1!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 65%,transparent),0 0 12px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 18%,transparent)}

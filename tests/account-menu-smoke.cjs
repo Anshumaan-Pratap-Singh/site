@@ -31,7 +31,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.
  for(const native of [false,true]){
    const authPage=await context.newPage();
-   const authFixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:false,user:null,ready:async()=>{},needsVerify:()=>false,onChange:()=>{},googleRedirect:async()=>{window.authFlow="redirect";},google:async()=>{window.authFlow="native";}};'+(native?'window.WBAndroid={googleSignIn:()=>{}};':'')+'</script><script src="auth.js"></script></body>');
+   const authFixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:false,user:null,ready:async()=>{},needsVerify:()=>false,onChange:()=>{},googleRedirect:async()=>{window.authFlow="redirect";},microsoftRedirect:async()=>{window.authFlow="microsoft";},google:async()=>{window.authFlow="native";}};'+(native?'window.WBAndroid={googleSignIn:()=>{},openMicrosoftBrowser:()=>{window.authFlow="microsoft-browser";}};':'')+'</script><script src="auth.js"></script></body>');
    await authPage.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:authFixture}));
    await authPage.goto(origin+"/");
    const google=authPage.getByRole("button",{name:"Continue with Google",exact:true}),microsoft=authPage.getByRole("button",{name:/Continue with Microsoft/});
@@ -39,6 +39,9 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    for(const choice of ["Dark","System","Light"]){await theme.click();await authPage.getByRole("menuitemradio",{name:choice,exact:true}).click();await theme.click();const selected=authPage.getByRole("menuitemradio",{name:choice,exact:true});assert.equal(await selected.getAttribute("aria-checked"),"true");assert.equal(await selected.locator(".theme-check").isVisible(),true);assert.equal(await authPage.locator(".orbi-theme-control .theme-check:visible").count(),1);assert.equal(await selected.locator(".theme-check").getAttribute("hidden"),null);await theme.click();}
    assert.equal(await authPage.evaluate(()=>document.documentElement.dataset.theme),"light");
    assert.equal(await authPage.locator(".au-google-mount, iframe[src*='accounts.google.com']").count(),0);
+   assert.equal(await microsoft.isEnabled(),true);assert.equal(await microsoft.textContent(),"Continue with Microsoft");
+   await microsoft.click();await authPage.waitForFunction(expected=>window.authFlow===expected,native?"microsoft-browser":"microsoft");
+   await authPage.reload();await google.waitFor();
    await google.click();await authPage.waitForFunction(expected=>window.authFlow===expected,native?"native":"redirect");
    await authPage.close();
  }
