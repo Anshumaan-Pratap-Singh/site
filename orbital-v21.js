@@ -383,7 +383,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=w<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v8|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v9|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -403,7 +403,7 @@ function measure(){
   const compact=core*2/D>.54;
   for(const focal of compact?[5.5,7,9,12]:[5.5])for(const tilt of [.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.35,.30,.25]){
    const frames=make(tilt,focal);
-   for(const sizeScale of [.94,.91,.88,.85,.82,.79,.76,.73,.70,.67,.64,.61,.58,.55,.52,.49,.46,.43,.40,.37,.34,.31]){
+   for(const sizeScale of Array.from({length:76},(_,i)=>(94-i)/100)){
     for(const amplitude of compact?[.07,.05,.035,.025,.015,.008]:[.035,.025,.015,.008]){
      const amp=D*amplitude,score=sizeScale*3+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
      if(best&&score<=best.score)continue;
@@ -442,7 +442,7 @@ function measure(){
    }
   }
   // Exceptionally constrained sizes prefer a clear orbit to unsafe overlap.
-  const plan=best||fallback||{frames:make(.25,5.5),base:D*.34,amp:0,sizeScale:.45,focal:5.5};
+  const plan=best||fallback||{frames:make(.65,5.5),base:D*.39,amp:0,sizeScale:Math.min(.25,D*.055/side),focal:5.5};
   plan.frames.forEach(frame=>{
    const r=plan.base+plan.amp*frame.expand;
    ringFrames.push({transform:M.ring(frame.o,r,r,plan.focal)+" scale("+ (r/radius).toFixed(7)+")"});
