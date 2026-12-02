@@ -383,7 +383,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=w<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v9|"+sig,()=>{
+ const {ringFrames,series}=M.cached("dashboard-clear-crossings-v10|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -403,7 +403,7 @@ function measure(){
   const compact=core*2/D>.54;
   for(const focal of compact?[5.5,7,9,12]:[5.5])for(const tilt of [.85,.80,.75,.70,.65,.60,.55,.50,.45,.40,.35,.30,.25]){
    const frames=make(tilt,focal);
-   for(const sizeScale of Array.from({length:76},(_,i)=>(94-i)/100)){
+   for(const sizeScale of Array.from({length:86},(_,i)=>(94-i)/100)){
     for(const amplitude of compact?[.07,.05,.035,.025,.015,.008]:[.035,.025,.015,.008]){
      const amp=D*amplitude,score=sizeScale*3+tilt+Math.min(amplitude,.035)*5-(focal-5.5)*.015;
      if(best&&score<=best.score)continue;

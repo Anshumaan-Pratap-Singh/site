@@ -110,7 +110,8 @@
     pageBusy = true;
     nodes.forEach(function (el) {
       // Orbital dashboard owns its entrance once the viewport fit is ready.
-      if (el.matches('.view:has(>.hero)')) return;
+      if (el.matches('.view:has(>.hero),.fbar,.tf-row,.orb-lessons-tools') || el.closest('.fbar,.tf-row,.orb-lessons-tools')) return;
+      if(el.querySelector('.fbar,.tf-row,.orb-lessons-tools')) return;
       if (el.__fade) el.__fade.cancel();
       el.__fade = el.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: IN, easing: EASE });
     });
