@@ -104,7 +104,7 @@
   }
   // Disable hidden navigation immediately for keyboard and assistive input.
   // The CSS rail remains mounted so an interrupted transition can reverse.
-  const activity=':has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))';
+  const activity=':has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))';
   const focusNodes='.app,.view,.scrim,.tabs,.tip-mock-dots,.tip-mres,.wb-exam-head,#demo-root,.landing-orbit';
   function syncRail(){
     const app=doc.querySelector('#root .app'),rail=app?.querySelector(':scope > .top .tabs');
