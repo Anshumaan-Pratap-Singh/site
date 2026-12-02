@@ -3230,7 +3230,23 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub{top:calc(-1 * var(--orbi-hub-lift));}
  #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;top:calc(-1 * var(--orbi-hub-lift));align-self:center!important;max-height:calc(100% - 2 * var(--orbi-hub-lift))!important;}
 }
+/* Tablet: a shared definite row height keeps the hub independent of the
+   number of topic cards. Longer lists scroll within their centred column. */
 @media(min-width:700px) and (max-width:999px){
- #root .app>.view.orb-lessons-home>.orb-lesson-orbit{align-items:center!important;}
- #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub,#root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{position:relative;align-self:center!important;top:-8px;}
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit{
+  --orbi-hub-lift:8px;flex:0 0 auto!important;
+  height:clamp(330px,calc(100dvh - 250px),740px)!important;
+  min-height:0!important;grid-template-rows:minmax(0,1fr)!important;
+  align-content:stretch!important;align-items:center!important;
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-hub,
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{
+  position:relative;align-self:center!important;top:calc(-1 * var(--orbi-hub-lift));
+ }
+ #root .app>.view.orb-lessons-home>.orb-lesson-orbit>.orb-lesson-topics{
+  height:auto!important;max-height:calc(100% - 16px)!important;min-height:0!important;
+  grid-template-rows:none!important;grid-auto-rows:max-content;align-content:start;
+  overflow-y:auto!important;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;
+ }
 }
+

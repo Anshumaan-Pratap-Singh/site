@@ -40,19 +40,24 @@ const assert=require("node:assert/strict");
        const v=document.querySelector(".app>.view"),h=v.querySelector(".orb-lesson-hub"),n=document.querySelector(".top .tabs");
        v.scrollTop=0;
        const a=h.getBoundingClientRect(),b=v.getBoundingClientRect(),d=n.getBoundingClientRect();
-       return {hub:[a.x,a.y,a.width,a.height],gap:d.top-b.bottom};
+       const panel=v.querySelector(".orb-lesson-topics"),pr=panel.getBoundingClientRect();
+       return {hub:[a.x,a.y,a.width,a.height],gap:d.top-b.bottom,symmetry:Math.abs(a.top+a.height/2-pr.top-pr.height/2)};
      });
      if(!reference)reference=rect.hub;
      assert.ok(rect.hub.every((x,i)=>Math.abs(x-reference[i])<=3),label+" hub drift at "+width+": "+JSON.stringify({reference,actual:rect.hub}));
+     if(width>=700)assert.ok(rect.symmetry<=3,label+" panel centreline mismatch "+width+" "+JSON.stringify(rect));
      if(width<1000){
        assert.ok(rect.gap>=8,label+" dock overlaps scrollport "+JSON.stringify(rect));
        const bottom=await p.evaluate(()=>{
          const v=document.querySelector(".app>.view"),n=document.querySelector(".top .tabs");
+         const panel=v.querySelector(".orb-lesson-topics");
+         if(panel&&panel.scrollHeight>panel.clientHeight)panel.scrollTop=panel.scrollHeight;
          v.scrollTop=v.scrollHeight;
          const last=v.querySelector(".orb-lesson-topics > .orb-lesson-topic:last-child")||v.querySelector(".orb-lesson-topic:last-child");
-         return {remaining:v.scrollHeight-v.clientHeight-v.scrollTop,gap:last?n.getBoundingClientRect().top-last.getBoundingClientRect().bottom:null};
+         const lr=last?.getBoundingClientRect(),pr=panel?.getBoundingClientRect();
+         return {remaining:v.scrollHeight-v.clientHeight-v.scrollTop,gap:lr?n.getBoundingClientRect().top-lr.bottom:null,panelRemaining:panel?Math.max(0,panel.scrollHeight-panel.clientHeight-panel.scrollTop):0,panelClipping:lr&&pr?Math.max(0,lr.bottom-pr.bottom):0};
        });
-       assert.ok(bottom.remaining<=2 && bottom.gap!==null && bottom.gap>=5,label+" bottom card hidden "+JSON.stringify(bottom));
+       assert.ok(bottom.remaining<=2 && bottom.panelRemaining<=2 && bottom.panelClipping<=2 && bottom.gap!==null && bottom.gap>=5,label+" bottom card hidden "+JSON.stringify(bottom));
      }
    }
    await nav("Trading Questions").click();await p.locator(".orb-lesson-hub").waitFor();await p.waitForTimeout(700);
