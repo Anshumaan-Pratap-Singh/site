@@ -479,10 +479,33 @@ const { chromium } = require('playwright');
           const before=await satellite.boundingBox();await page.waitForTimeout(700);const after=await satellite.boundingBox();
           if(!before||!after||Math.hypot(before.x-after.x,before.y-after.y)<2)throw Error('Dashboard satellites do not orbit');
         }
-        await page.evaluate(()=>{const v=document.querySelector('.app>.view');v.scrollTop=v.scrollHeight;});
-        const bottom=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),n=document.querySelector('.top .tabs');const last=document.querySelector('.orb-lesson-topic:last-child');return {remaining:v.scrollHeight-v.clientHeight-v.scrollTop,clearance:last?n.getBoundingClientRect().top-last.getBoundingClientRect().bottom:20};});
-        if(bottom.remaining>2||bottom.clearance<5)throw Error('Last card obscured '+JSON.stringify(bottom));
-        await page.evaluate(()=>{document.querySelector('.app>.view').scrollTop=0;});
+        // Tablet library lists scroll independently to preserve the common
+        // hub centreline. Exercise both scrollports and verify the real card.
+        await page.evaluate(()=>{
+          const v=document.querySelector('.app>.view'),panel=v.querySelector('.orb-lesson-topics');
+          if(panel)panel.scrollTop=panel.scrollHeight;
+          v.scrollTop=v.scrollHeight;
+        });
+        const bottom=await page.evaluate(()=>{
+          const v=document.querySelector('.app>.view'),n=document.querySelector('.top .tabs');
+          const panel=v.querySelector('.orb-lesson-topics'),last=panel?.querySelector('.orb-lesson-topic:last-child');
+          const lr=last?.getBoundingClientRect(),pr=panel?.getBoundingClientRect(),vr=v.getBoundingClientRect();
+          const hit=lr?document.elementFromPoint(lr.left+lr.width/2,lr.top+lr.height/2):null;
+          return {
+            remaining:Math.max(0,v.scrollHeight-v.clientHeight-v.scrollTop),
+            clearance:lr?n.getBoundingClientRect().top-lr.bottom:20,
+            panelRemaining:panel?Math.max(0,panel.scrollHeight-panel.clientHeight-panel.scrollTop):0,
+            panelClipping:lr&&pr?Math.max(0,lr.bottom-pr.bottom,pr.top-lr.top):0,
+            viewportClipping:lr?Math.max(0,lr.bottom-vr.bottom,vr.top-lr.top):0,
+            reachable:!last||!!hit&&last.contains(hit)
+          };
+        });
+        if(bottom.remaining>2||bottom.clearance<5||bottom.panelRemaining>2||bottom.panelClipping>2||bottom.viewportClipping>2||!bottom.reachable)throw Error('Last card obscured '+width+' '+tab+' '+JSON.stringify(bottom));
+        await page.evaluate(()=>{
+          const v=document.querySelector('.app>.view'),panel=v.querySelector('.orb-lesson-topics');
+          if(panel)panel.scrollTop=0;
+          v.scrollTop=0;
+        });
         await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'.png'});
         const topic=page.locator('.orb-lesson-topic').first();
         if(await topic.count()){
