@@ -241,6 +241,11 @@ const { chromium } = require('playwright');
         await page.waitForTimeout(300);
         await checkTopicHeader();
         await page.screenshot({path:'smoke-'+width+'-'+key+'-topic.png'});
+           // Subpages intentionally retract the dock; return using the actual back control.
+           await page.waitForFunction(()=>{const n=document.querySelector('.top .tabs');return n&&(n.inert||getComputedStyle(n).visibility==='hidden'||getComputedStyle(n).pointerEvents==='none');});
+           await page.locator('.app>.view .orb-lesson-back').first().click();
+           await page.locator('.app>.view.orb-lessons-home .orb-lesson-topics').waitFor();
+           await page.waitForFunction(()=>{const n=document.querySelector('.top .tabs');return n&&!n.inert&&getComputedStyle(n).visibility==='visible'&&getComputedStyle(n).pointerEvents!=='none';});
         await page.locator('[data-practice-id="'+id+'"] .start').click();
         await page.locator('.view.game-view').waitFor();
         await page.locator('.view .tm-titlebar button').first().click();
