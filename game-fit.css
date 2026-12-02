@@ -108,7 +108,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 .tip-setup .tip-stats{gap:6px;}
 .tip-setup .tip-empty,.tip-setup .tip-empty.small{min-height:40px;padding:5px;}
 .tip-setup .tip-cbox{padding:8px!important;gap:4px!important;}
-.tip-setup .tip-cbox svg{max-height:clamp(95px,17dvh,150px);}
+.tip-setup .tip-cwrap svg{display:block;width:100%;height:100%;max-height:none;}
 .tip-setup .tip-go{margin-top:3px;padding:10px 18px;min-height:42px;font-size:15px;}
 .tip-setup .tip-enter{margin-top:0;font-size:11px;}
 .tip-setup .note{margin:0;font-size:12px;line-height:1.4;}
@@ -125,7 +125,7 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 #root .app>.view.tip-setup[data-setup-narrow]>.tip-grid{grid-template-columns:minmax(0,1fr);max-width:600px;align-self:center;width:100%;}
 .tip-setup[data-setup-narrow][data-setup-pane=settings] .tip-side,.tip-setup[data-setup-narrow]:not([data-setup-pane=settings]) .tip-grid>.tip-panel{display:none;}
 @media(min-width:1300px){.tip-setup .tip-grid>.tip-panel>.tip-tiles{grid-template-columns:repeat(3,minmax(0,1fr));}}
-@media(max-height:720px){.tip-setup .tip-panel{gap:5px!important}.tip-setup .tip-tile{padding-block:6px;min-height:42px}.tip-setup .tip-go{min-height:40px}.tip-setup .tip-cbox svg{max-height:110px}}
+@media(max-height:720px){.tip-setup .tip-panel{gap:5px!important}.tip-setup .tip-tile{padding-block:6px;min-height:42px}.tip-setup .tip-go{min-height:40px}.tip-setup .tip-cwrap svg{max-height:none}}
 @media(max-width:999px){.tip-setup .orbi-setup-tabs{width:100%;justify-content:center}.orbi-setup-tabs button{flex:1;padding-inline:8px;white-space:nowrap}}
 
 /* Align the Trading Questions and Coding Bank browse controls to the right.
@@ -818,3 +818,8 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .oa-full-review .oa-rev-a{text-align:right;overflow-wrap:anywhere;max-width:28vw}
  .oa-full-review .oa-rev-t{grid-column:2;justify-self:start}
 }
+
+/* Keep wide setting selects compact without affecting choice chips or numeric controls. */
+.tip-setup .tip-wide .tip-tile.edit:has(>select.tip-sel){padding-block:2px;}
+.tip-setup .tip-wide .tip-tile.edit>select.tip-sel{box-sizing:border-box;min-height:36px;padding-block:5px;line-height:24px;}
+@media(pointer:coarse){.tip-setup .tip-wide .tip-tile.edit>select.tip-sel{min-height:40px;}}
