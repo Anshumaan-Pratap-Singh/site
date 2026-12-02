@@ -612,7 +612,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .view:has(>.hero) .tip-act:not(.rd-daily) .btn{font-size:0!important;border:0!important;background:transparent!important;color:var(--text)!important;min-width:40px;width:40px!important;height:44px;padding:0!important;opacity:1}
 #root .app .view:has(>.hero) .tip-act:not(.rd-daily) .btn::after{content:"→";font-size:27px;line-height:1;font-weight:400}
 #root .app .view:has(>.hero) .tip-act:not(.rd-daily) .btn:disabled{opacity:.35}
-#root .app .view:has(>.hero) .tip-act:not(.rd-daily) .btn:not(:disabled):hover{transform:translateX(3px)}
+#root .app .view:has(>.hero) .tip-act:not(.rd-daily) .btn:not(:disabled):hover{transform:none}
 #root .app .view:has(>.hero) .tip-weak:not(:has(.tip-weak-r))>.tip-lbl::after{content:"";display:block;height:8px;margin:9px 0 6px;background:color-mix(in srgb,var(--orb-purple) 15%,var(--empty));border-radius:999px}
 @media(min-width:1000px){
 #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash){top:max(28.7cqw,var(--orb-action-top,0px));}
@@ -714,7 +714,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
     opacity:0;transition:opacity .18s,transform .18s;z-index:-1;
   }
   #root .app>.top .tabs .tab.on::after,#root .app>.top .tabs .tab:hover::after,#root .app>.top .tabs .tab:focus-visible::after{opacity:1;transform:translateY(-50%)}
-  #root .app>.top .tabs .tab:not(.on):hover svg{border-color:var(--orb-purple);transform:scale(1.06)}
+  #root .app>.top .tabs .tab:not(.on):hover svg{border-color:var(--orb-purple);transform:none}
   #root .app>.top .tabs .tab:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
   /* Preserve the original React controls and auth handlers, only reposition them. */
   #root .app>.top>.orb-settings-control{position:fixed!important;top:14px!important;left:auto!important;right:var(--orb-control-right)!important;bottom:auto!important;margin:0!important;z-index:45}
@@ -1109,7 +1109,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.top .tabs .tab.on{z-index:2}
  #root .app>.top .tabs .tab::after{transition:background-color .28s ease,color .28s ease,padding-left .28s ease}
  #root .app>.top .tabs .tab svg{transition:background .3s ease,color .3s ease,box-shadow .3s ease,transform .3s cubic-bezier(.2,.75,.25,1),border-color .3s ease}
- #root .app>.top .tabs .tab:not(.on):hover svg{transform:scale(1.07)}
+ #root .app>.top .tabs .tab:not(.on):hover svg{transform:none}
 }
 @media(prefers-reduced-motion:reduce){
  #root .app>.top .tabs>.orb-nav-halo{display:none!important}
@@ -1151,7 +1151,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 .orb-lesson-hub-count{font-size:clamp(10px,1vw,14px);color:var(--muted)}
 .orb-lesson-topics{display:grid;grid-template-rows:repeat(9,minmax(42px,1fr));gap:clamp(6px,1.05dvh,14px);height:100%;max-height:720px;min-height:0}
 .orb-lesson-topic{display:flex;align-items:center;text-align:left;gap:clamp(10px,1.6vw,22px);width:100%;min-width:0;border:1px solid color-mix(in srgb,var(--orb-purple) 26%,var(--line));border-radius:999px;padding:10px clamp(14px,1.8vw,28px);background:linear-gradient(110deg,color-mix(in srgb,var(--lesson-color) 6%,var(--surface)),var(--surface));color:var(--text);font:inherit;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .2s}
-.orb-lesson-topic:hover,.orb-lesson-topic:focus-visible{border-color:var(--lesson-color);box-shadow:0 0 18px color-mix(in srgb,var(--lesson-color) 19%,transparent);transform:translateX(3px)}
+.orb-lesson-topic:hover,.orb-lesson-topic:focus-visible{border-color:var(--lesson-color);box-shadow:0 0 18px color-mix(in srgb,var(--lesson-color) 19%,transparent);transform:none}
 .orb-topic-dot{display:inline-block;width:clamp(11px,1.45vw,22px);height:clamp(11px,1.45vw,22px);border-radius:50%;flex:none;background:var(--lesson-color);box-shadow:0 0 9px color-mix(in srgb,var(--lesson-color) 30%,transparent)}
 .orb-topic-name{font-size:clamp(13px,1.45vw,22px);font-weight:650;line-height:1.18;flex:1;min-width:0}
 .orb-topic-count{white-space:nowrap;font-size:clamp(12px,1.12vw,17px);color:var(--text-2);font-variant-numeric:tabular-nums}
@@ -1668,7 +1668,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
   background:var(--orb-purple);border-color:var(--orb-purple);transform:scale(1.14);
  }
  :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on::before{background:#d9e8ff;border:2px solid #5282ca}
- #root .app>.top .tabs .tab:not(.on):hover::before{transform:scale(1.07);border-color:var(--orb-purple)}
+ #root .app>.top .tabs .tab:not(.on):hover::before{transform:none;border-color:var(--orb-purple)}
  #root .app>.top .tabs .tab svg[data-orb-art="aero-32-v8"],
  #root .app>.top .tabs .tab.on svg[data-orb-art="aero-32-v8"],
  :root:not([data-theme=dark]) #root .app>.top .tabs .tab.on svg[data-orb-art="aero-32-v8"]{
@@ -3330,3 +3330,9 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)::after{content:none!important}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg .orb-ring-outline{r:31.14375px;stroke-width:.20625px!important;stroke:color-mix(in srgb,var(--orb-purple) 34%,var(--line))!important}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(n+2){width:calc(var(--orb-side) * 2.36)!important;height:calc(var(--orb-side) * 2.36)!important}
+
+/* Hover feedback is paint-only; preserve the orbital geometry. */
+#root .app .orb-lesson-topic:is(:hover,:focus-visible){transform:none!important;translate:none!important;scale:1!important;box-shadow:0 0 0 1px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 65%,transparent),0 0 12px color-mix(in srgb,var(--lesson-color,var(--orb-purple)) 18%,transparent)}
+#root .app .orb-lesson-topic{transition:box-shadow .22s ease,border-color .22s ease,background-color .22s ease!important}
+#root .app>.top .tabs .tab:not(.on):is(:hover,:focus-visible)::before{box-shadow:0 0 0 1px var(--orb-purple),0 0 10px color-mix(in srgb,var(--orb-purple) 25%,transparent)}
+#root .app>.top .tabs .tab:not(.on):is(:hover,:focus-visible) svg{filter:drop-shadow(0 0 4px color-mix(in srgb,var(--orb-purple) 45%,transparent))}
