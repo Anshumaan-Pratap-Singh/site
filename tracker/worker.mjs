@@ -1,4 +1,3 @@
-import { admin } from "./admin.mjs";
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 
@@ -146,7 +145,6 @@ export default {
   async fetch(request, env) {
     try {
       const path = new URL(request.url).pathname;
-      if (path.startsWith("/admin/")) return await admin(request, env);
       if (path === "/listings" && request.method === "GET") return await listings(request, env.TRACKER_DB);
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);

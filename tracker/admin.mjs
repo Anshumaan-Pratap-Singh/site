@@ -83,13 +83,9 @@ const sourceStates = {
 const recent = new WeakMap();
 export async function admin(request, env) {
   const db = env.TRACKER_DB;
-  const secret = env.ADMIN_SERVICE_TOKEN;
-  const token = request.headers.get("authorization") || "";
-  if (typeof secret !== "string" || secret.length < 32 || !token.startsWith("Bearer ") || token.length !== secret.length+7)
-    return json({ error: "Admin service authorization required" }, 403);
-  let difference = 0;
-  for (let i=0;i<secret.length;i++) difference |= secret.charCodeAt(i) ^ token.charCodeAt(i+7);
-  if (difference) return json({ error: "Admin service authorization required" }, 403);
+  // Only called by the separately bound TrackerAdminEntrypoint; never the default fetch handler.
+  if (new URL(request.url).origin !== "https://tracker.internal")
+    return json({ error: "Invalid internal request" }, 403);
   if (request.method !== "GET") return json({ error: "Read only" }, 405);
   const { pathname, searchParams: p } = new URL(request.url);
   const route = pathname.slice(7);

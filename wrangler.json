@@ -25,7 +25,10 @@
       "database_id": "67fb9cdb-4c5e-498e-a7f8-4f4523cdff24"
     }
   ],
-  "services": [{ "binding": "TRACKER", "service": "orbitrading-tracker" }],
+  "services": [
+    { "binding": "TRACKER", "service": "orbitrading-tracker" },
+    { "binding": "TRACKER_ADMIN", "service": "orbitrading-tracker", "entrypoint": "TrackerAdminEntrypoint" }
+  ],
   "keep_vars": true,
   "env": {
     "sandbox": {
@@ -34,7 +37,10 @@
       "version_metadata": { "binding": "ORBI_VERSION" },
       "workers_dev": true,
       "routes": [],
-      "services": [{ "binding": "TRACKER", "service": "orbitrading-tracker" }],
+      "services": [
+        { "binding": "TRACKER", "service": "orbitrading-tracker" },
+        { "binding": "TRACKER_ADMIN", "service": "orbitrading-tracker", "entrypoint": "TrackerAdminEntrypoint" }
+      ],
       "assets": {
         "directory": "./_site",
         "html_handling": "force-trailing-slash",
