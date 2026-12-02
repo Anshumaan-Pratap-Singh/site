@@ -34,9 +34,10 @@ function greenhouse(data, source) {
   const token = source.id.split(":")[1];
   return unique(data.jobs.filter(row => row.internal_job_id !== null).map(row => {
     if (!Number.isSafeInteger(row.id) || typeof row.title !== "string" || typeof row.content !== "string") throw new SourceError("format");
-    // Use the official post URL even when the tenant sets an arbitrary custom URL.
-    const url = `${new URL(source.evidence).origin}/${token}/jobs/${row.id}`;
-    return { id: String(row.id), title: row.title, description: row.content, locations: row.location?.name,
+    const hosted = `${new URL(source.evidence).origin}/${token}/jobs/${row.id}`;
+    const custom = source.applyOrigin && httpsUrl(row.absolute_url, source.applyOrigin, [source.applyOrigin]);
+    const url = custom && new URL(custom).pathname.startsWith(source.applyPath) && new URL(custom).pathname.split("/").filter(Boolean).length >= 5 ? custom : hosted;
+    return { id: String(row.id), title: row.title, state: "open", description: row.content, locations: row.location?.name,
       deadline: row.application_deadline, url };
   }));
 }
@@ -47,7 +48,7 @@ function lever(data, source) {
     if (!/^[\da-f-]{36}$/i.test(row.id || "") || typeof row.text !== "string" || typeof row.descriptionPlain !== "string") throw new SourceError("format");
     const origin = new URL(source.evidence).origin;
     const token = source.id.split(":")[1];
-    return { id: row.id, title: row.text, description: [row.descriptionPlain,
+    return { id: row.id, title: row.text, state: "open", description: [row.descriptionPlain,
       ...(Array.isArray(row.lists) ? row.lists.map(list => list?.content) : []), row.additionalPlain].filter(Boolean).join(" "),
       locations: row.categories?.allLocations || row.categories?.location,
       url: `${origin}/${token}/${row.id}/apply` };
@@ -63,7 +64,7 @@ function ashby(data, source) {
     const id = path?.split("/")[2];
     if (!path?.toLowerCase().startsWith(expected) || !/^[\da-f-]{36}$/i.test(id || "") ||
         !path.endsWith("/application") || typeof row.title !== "string" || typeof row.descriptionPlain !== "string") throw new SourceError("format");
-    return { id, title: row.title, description: row.descriptionPlain,
+    return { id, title: row.title, state: "open", description: row.descriptionPlain,
       locations: [row.location, ...(row.secondaryLocations || []).map(loc => loc.location)], url };
   }));
 }
@@ -75,7 +76,7 @@ function workable(data, source) {
       typeof row.description !== "string") throw new SourceError("format");
     const url = `${source.evidence}/j/${row.shortcode}`;
     const location = row.location;
-    return { id: row.shortcode, title: row.title,
+    return { id: row.shortcode, title: row.title, state: "open",
       description: [row.description, row.requirements].filter(Boolean).join(" "),
       locations: [location?.city, location?.country].filter(Boolean).join(", "), url };
   }));
@@ -100,7 +101,7 @@ async function smartRecruiters(source, cursor, fetcher, verify) {
     const tenant = source.id.split(":")[1].toLowerCase();
     if (typeof ad.name !== "string" || !ad.jobAd?.sections || !apply ||
         !new URL(apply).pathname.toLowerCase().startsWith("/" + tenant + "/")) throw new SourceError("format");
-    jobs.push({ id: row.id, title: ad.name,
+    jobs.push({ id: row.id, title: ad.name, state: "open",
       description: Object.values(ad.jobAd.sections).map(section => section?.text).filter(Boolean).join(" "),
       locations: [ad.location?.city, ad.location?.region, ad.location?.country].filter(Boolean).join(", "), url: apply });
   }

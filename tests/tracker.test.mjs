@@ -6,7 +6,7 @@ import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, normalise, plain } from "../tracker/listings.mjs";
-import { backoff, schedule, checkSource, checkLink, audit, canCheckLink } from "../tracker/ingestion.mjs";
+import { backoff, configure, dispatchBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink } from "../tracker/ingestion.mjs";
 import { firmId, firmById, sources, sourceById } from "../tracker/registry.mjs";
 import { robotsAllows, retryAfter, request } from "../tracker/http.mjs";
 
@@ -30,6 +30,7 @@ const board = (...jobs) => Response.json({ jobs, meta: { total: jobs.length } },
 function local(seed = false) {
   const db = new DatabaseSync(":memory:");
   db.exec(readFileSync(new URL("../tracker/migrations/0001_tracker.sql", import.meta.url), "utf8"));
+  db.exec(readFileSync(new URL("../tracker/migrations/0005_source_policy.sql", import.meta.url), "utf8"));
   if (seed) for (const migration of ["0002_verified_london_insight.sql", "0003_verified_imc.sql", "0004_verified_graham.sql"]) {
     db.exec(readFileSync(new URL("../tracker/migrations/" + migration, import.meta.url), "utf8"));
   }
@@ -76,6 +77,15 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(firmId("  The D. E. Shaw Group "), "deshaw");
   assert.equal(firmId("Societe Generale"), "socgen");
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
+  const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
+  assert.deepEqual(inventory, sources);
+  assert.equal(firmById.size, 206);
+  assert.equal(firmId("Gunvor Group"), "gunvor");
+  assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
+  for (const firm of firmById.values()) {
+    assert.deepEqual(firm.configuredSourceIds, sources.filter(s => s.firm === firm.id).map(s => s.id), firm.id);
+    assert.equal(firm.lastSuccessfulPoll, null);
+  }
 });
 
 test("classifies alternative insight names and contextual summer roles, excludes other employment", () => {
@@ -203,12 +213,94 @@ test("cron deduplicates invocations, staggers sources, and interfaces without en
   const first = queued.length;
   assert.equal(await schedule(env, at + 1), 0);
   assert.equal(first, queued.length);
-  assert.equal(db.prepare("SELECT enabled FROM source_health WHERE id=?").get(campus.id).enabled, 0);
+  assert.equal(db.prepare("SELECT registry_state FROM source_health WHERE id=?").get(campus.id).registry_state, "permission");
   await schedule(env, at + hour);
   assert.ok(queued.some(item => item.kind === "source"));
   assert.ok(queued.slice(first).length <= 21);
   await audit(sql, at);
   assert.ok(db.prepare("SELECT COUNT(*) AS n FROM coverage WHERE code='no_source'").get().n > 100);
+});
+
+test("source policy transitions block queued work, preserve admin pauses and retain historical rows", async () => {
+  const { db, sql } = local();
+  const state = () => db.prepare("SELECT * FROM source_health WHERE id=?").get(greenhouse.id);
+  const disabled = { ...greenhouse, enabled: false, blocked: "permission" };
+  await configure(sql, at, [greenhouse]);
+  assert.equal(state().registry_state, "enabled");
+  db.prepare("UPDATE source_health SET next_at=? WHERE id=?").run(at, greenhouse.id);
+  await checkSource(sql, greenhouse, () => at, mock(() => board(raw(1))));
+  db.prepare("UPDATE source_health SET enabled=0,lease='prior',lease_until=? WHERE id=?").run(at + hour, greenhouse.id);
+  await configure(sql, at + hour, [disabled]);
+  assert.equal(state().enabled, 0);
+  assert.equal(state().registry_state, "permission");
+  assert.equal(state().lease, null);
+  await configure(sql, at + 2 * hour, [{ ...disabled, blocked: "technical" }]);
+  assert.equal(state().registry_state, "technical");
+  await configure(sql, at + 3 * hour, [greenhouse]);
+  assert.equal(state().registry_state, "enabled");
+  assert.equal(state().enabled, 0);
+  const forbidden = () => { throw Error("disabled source fetched"); };
+  assert.equal(await checkSource(sql, greenhouse, () => at + 4 * hour, forbidden), false);
+  assert.equal(await checkLink(sql, greenhouse, "1", () => at + day, forbidden), false);
+  db.prepare("UPDATE source_health SET enabled=1 WHERE id=?").run(greenhouse.id);
+  await configure(sql, at + 4 * hour, []);
+  assert.equal(state().registry_state, "removed");
+  assert.equal(await checkSource(sql, greenhouse, () => at + 5 * hour, forbidden), false);
+  assert.equal(db.prepare("SELECT state FROM observation").get().state, "open");
+  await configure(sql, at + 6 * hour, [{ ...greenhouse, interval: 45 }]);
+  assert.equal(state().registry_state, "enabled");
+  assert.equal(state().interval_minutes, 45);
+});
+
+test("expanded scheduling remains bounded and automatic backoff probes recover", async () => {
+  const { db, sql } = local();
+  await configure(sql, at);
+  db.exec("UPDATE source_health SET next_at=0");
+  const env = { TRACKER_DB: sql, TRACKER_CHECKS: { async sendBatch(messages) {
+    assert.ok(messages.length <= dispatchBudget);
+    const bySource = messages.filter(m => m.body.kind === "source").map(m => sourceById.get(m.body.id));
+    assert.equal(new Set(bySource.map(source => source.firm)).size, bySource.length);
+    assert.ok(bySource.every(source => source.enabled !== false));
+  } } };
+  assert.ok(await schedule(env, at) > 15);
+  db.prepare("UPDATE source_health SET failures=4,next_at=0 WHERE id=?").run(greenhouse.id);
+  await checkSource(sql, greenhouse, () => at, mock(() => new Response(null,{status:503})));
+  const read = () => db.prepare("SELECT failures,paused_until FROM source_health WHERE id=?").get(greenhouse.id);
+  assert.ok(read().paused_until > at + day);
+  assert.equal(await checkSource(sql, greenhouse, () => at + day, mock(() => board(raw(1)))), false);
+  assert.equal(await checkSource(sql, greenhouse, () => at + 3 * day, mock(() => board(raw(1)))), true);
+  assert.equal(read().paused_until, 0);
+  assert.equal(nextInterval(lever,{ interval_minutes: 60, accepted: 0 },at),180);
+  assert.equal(nextInterval(lever,{ interval_minutes: 60, accepted: 1 },at,false,1,true),60);
+});
+
+test("unknown availability is not an open state and deadlines preserve explicit timezone evidence", () => {
+  const offer = normalise({ id:"unannounced", title:"Explore Trading Insight Day", description:"A workshop for students.", url:"https://example.com" },at);
+  assert.equal(offer.state,"unknown");
+  const date = deadlines("Applications close at 2:15 pm GMT on 4 January 2027.",null);
+  assert.equal(date.deadlineAt,Date.parse("2027-01-04T14:15:00Z"));
+  assert.equal(date.deadlinePrecision,"instant");
+  assert.equal(deadlines("Applications close 11:59 PM BST on 4 January 2027.",null).deadlinePrecision,"date");
+});
+
+test("recent delivery is stable under archived growth, and saved IDs and search retrieve older rows", async () => {
+  const { db,sql } = local(true);
+  const prior = Date.now() - 600 * day;
+  const seed = db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)");
+  const observation = db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES('fixture',?,?,100,'https://example.com',?,'closed',?)");
+  for (let n=0;n<75;n++) {
+    const id="old-"+n;
+    seed.run(id,"imc",prior);
+    observation.run(id,id,JSON.stringify({prog:"Historical Quant Intern "+n,kind:"Summer",loc:["London"]}),prior);
+  }
+  const get = async params => (await worker.fetch(new Request("https://tracker.internal/listings?"+params),{TRACKER_DB:sql})).json();
+  assert.ok((await get("view=recent")).rows.every(row=>!row.id.startsWith("old-")));
+  assert.equal((await get("view=saved&ids=old-3")).rows[0].id,"old-3");
+  assert.ok((await get("view=archive&q=historical")).rows.every(row=>row.id.startsWith("old-")));
+  const page=await get("view=archive");
+  const following=await get("view=archive&after="+encodeURIComponent(page.after));
+  assert.equal(page.rows.length,60);
+  assert.equal(new Set([...page.rows,...following.rows].map(row=>row.id)).size,80);
 });
 
 test("rate-limit, schema failures and interrupted work preserve listings; absence must persist before closure", async () => {
@@ -292,7 +384,7 @@ test("link results cannot close a listing and use only an approved path and orig
     assert.equal(canCheckLink(greenhouse, url), false);
   }
   assert.equal(await checkLink(sql, greenhouse, "1", () => at + 7 * hour, mock(() => new Response(null, { status: 404 }))), true);
-  assert.equal(await checkLink(sql, greenhouse, "1", () => at + 14 * hour, mock(() => new Response(null, { status: 410 }))), true);
+  assert.equal(await checkLink(sql, greenhouse, "1", () => at + 32 * hour, mock(() => new Response(null, { status: 410 }))), true);
   assert.equal(db.prepare("SELECT link_status FROM observation").get().link_status, "broken");
   assert.equal(db.prepare("SELECT state FROM observation").get().state, "open");
 });

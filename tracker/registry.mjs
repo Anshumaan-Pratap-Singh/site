@@ -1,9 +1,15 @@
 import firms from "./firms.json" with { type: "json" };
+import expanded from "./expanded-boards.json" with { type: "json" };
 
 const boards = {
   greenhouse: {
     public: "https://job-boards.greenhouse.io/",
     api: "https://boards-api.greenhouse.io/v1/boards/",
+    docs: "https://docs.greenhouse.io/job-board.html",
+  },
+  "greenhouse-eu": {
+    public: "https://job-boards.eu.greenhouse.io/",
+    api: "https://boards-api.eu.greenhouse.io/v1/boards/",
     docs: "https://docs.greenhouse.io/job-board.html",
   },
   workable: {
@@ -23,16 +29,17 @@ const boards = {
   },
 };
 
-// With 42 active routes the free-tier schedule has 1,536 source slots/day.
+// The scheduler favours programmes with current or historical recruiting evidence.
 const priorityFirms = new Set(["imc", "drw", "maven", "point72", "akuna", "ctc", "qrt",
   "flow", "belvedere", "capula", "jump", "tower", "xtx"]);
-const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has(firm) ? 30 : 60) => {
+const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has(firm) ? 30 : 120) => {
   const vendor = boards[adapter];
   return {
-    id: `${adapter}:${token}`, firm, adapter, interval,
+    id: `${adapter}:${token}`, firm, adapter: adapter === "greenhouse-eu" ? "greenhouse" : adapter, interval,
     evidence: vendor.public + token, policy: vendor.docs,
-    url: vendor.api + token + (adapter === "greenhouse" ? "/jobs?content=true" : adapter === "workable" ? "?details=true" : ""),
-    priority: 100, exhaustive: true,
+    url: vendor.api + token + (adapter.startsWith("greenhouse") ? "/jobs?content=true" : adapter === "workable" ? "?details=true" : ""),
+    priority: 100, exhaustive: true, relevance: priorityFirms.has(firm) ? 3 : 1,
+    permission: "vendor-public-read", liveState: "unverified",
   };
 };
 
@@ -78,25 +85,26 @@ export const sources = [
   board("belvedere", "belvederetrading", "lever"),
   board("wintermute", "wintermute-trading", "lever"),
   board("keyrock", "keyrock", "ashby"),
-  {
-    ...board("imc", "imc", "greenhouse", 60), id: "greenhouse-eu:imc",
-    url: "https://boards-api.eu.greenhouse.io/v1/boards/imc/jobs?content=true",
-    evidence: "https://job-boards.eu.greenhouse.io/imc",
-  },
+  board("imc", "imc", "greenhouse-eu", 60),
   {
     id: "smartrecruiters:SocieteGenerale4", firm: "socgen", adapter: "smartrecruiters", interval: 60,
     url: "https://api.smartrecruiters.com/v1/companies/SocieteGenerale4/postings",
     evidence: "https://careers.smartrecruiters.com/SocieteGenerale4/internships",
     policy: "https://developers.smartrecruiters.com/docs/posting-api",
-    priority: 100, exhaustive: false,
+    priority: 100, exhaustive: false, permission: "vendor-public-read", liveState: "unverified",
   },
   {
     id: "careers:deshaw-campus", firm: "deshaw", adapter: "deshaw-campus", interval: 60,
     url: "https://campus.deshaw.com/",
     evidence: "https://campus.deshaw.com/",
     policy: "https://www.deshaw.com/assets/important-disclosure/Terms_and_Conditions_of_Use.pdf",
-    priority: 110, exhaustive: false, enabled: false,
+    priority: 110, exhaustive: false, enabled: false, blocked: "permission",
+    permission: "commercial-reuse-permission-required", liveState: "unverified",
   },
+  ...expanded.map(({ firm, token, adapter, interval, relevance }) => ({
+    ...board(firm, token, adapter, relevance ? interval : Math.max(120, interval)), relevance: relevance || 1,
+    ...(firm === "optiver" ? { applyOrigin: "https://www.optiver.com", applyPath: "/join-us/jobs/" } : {}),
+  })),
 ];
 
 export const firmById = new Map(firms.map(firm => [firm.id, firm]));
@@ -107,8 +115,14 @@ export function normaliseName(value) {
     .replace(/[^a-z0-9]+/g, "");
 }
 
-const aliases = new Map(firms.flatMap(firm => [firm.name, ...firm.aliases || []]
-  .map(name => [normaliseName(name), firm.id])));
+const aliases = new Map();
+for (const firm of firms) {
+  for (const name of [firm.name, ...firm.aliases || [], ...firm.previousNames || []]) {
+    const label = normaliseName(name);
+    if (aliases.has(label) && aliases.get(label) !== firm.id) throw Error(`Duplicate firm alias: ${name}`);
+    aliases.set(label, firm.id);
+  }
+}
 
 export function firmId(name) {
   return aliases.get(normaliseName(name)) || null;

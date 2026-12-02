@@ -420,8 +420,11 @@ async function trackerApi(req,env,p){
   }
   const target=new URL(report?"https://tracker.internal/report":"https://tracker.internal/listings");
   if(!report){
-    const after=new URL(req.url).searchParams.get("after");
-    if(after)target.searchParams.set("after",after);
+    const params=new URL(req.url).searchParams;
+    for(const key of ["after","view","q","ids"]){
+      const value=params.get(key);
+      if(value)target.searchParams.set(key,value);
+    }
   }
   const response=await env.TRACKER.fetch(new Request(target,{method:req.method,headers,body:report?req.body:null,duplex:"half"}));
   const out=new Headers({"cache-control":"private, no-store","content-type":"application/json","x-content-type-options":"nosniff"});

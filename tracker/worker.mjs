@@ -10,42 +10,90 @@ function json(value, status = 200, headers = {}) {
 }
 
 async function listings(request, db) {
-  const cursor = new URL(request.url).searchParams.get("after") || "";
-  if (!/^[\w:-]{0,150}$/.test(cursor)) return json({ error: "Invalid cursor" }, 400);
-  const now = Date.now();
-  const version = await bind(db, "SELECT MAX(succeeded) AS revision FROM source_health").first();
-  const etag = `W/"tracker-1-${version?.revision || 0}-${Math.floor(now / 300000)}-${cursor}"`;
+  const params = new URL(request.url).searchParams;
+  const cursor = params.get("after") || "";
+  const view = params.get("view") || "legacy";
+  if (!["legacy", "recent", "archive", "saved"].includes(view)) return json({ error: "Invalid view" }, 400);
+  const sorted = view !== "legacy", now = Date.now();
+  const start = cursor.match(/^(\d{13})\.([\w.:-]{1,150})$/);
+  if (cursor && (sorted ? !start : !/^[\w.:-]{1,150}$/.test(cursor))) return json({ error: "Invalid cursor" }, 400);
+  const query = params.get("q") || "", ids = (params.get("ids") || "").split(",").filter(Boolean);
+  if (query.length > 120 || ids.length > 40 || ids.some(id => !/^[\w.:-]{1,150}$/.test(id))) return json({ error: "Invalid listing filter" }, 400);
+  if (view === "saved" && !ids.length) return json({ rows: [], after: null });
+  const words = query.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.slice(0, 8) || [];
+  const matchingFirms = words.length ? [...firmById.values()].filter(firm => {
+    const label = [firm.name, ...firm.aliases || []].join(" ").toLowerCase();
+    return words.every(word => label.includes(word));
+  }).map(firm => firm.id) : [];
+  const version = await bind(db, "SELECT MAX(attempted) AS revision FROM source_health").first();
+  const fingerprint = [view, cursor, query, ...ids].join("|");
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint)));
+  const tag = [...digest.slice(0, 10)].map(b => b.toString(16).padStart(2,"0")).join("");
+  const etag = `W/"tracker-2-${version?.revision || 0}-${Math.floor(now / 300000)}-${tag}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
+  const filter = [], args = [];
+  if (view === "recent") {
+    filter.push(`(created_at>=? OR id IN (
+      SELECT active.opportunity FROM observation active JOIN source_health fresh ON fresh.id=active.source
+      WHERE active.state IN ('open','soon') AND active.missing_since IS NULL AND fresh.succeeded>=?
+        AND fresh.registry_state='enabled' AND fresh.enabled=1 AND fresh.error IS NULL))`);
+    args.push(now - 400 * day, now - 7 * day);
+  }
+  if (view === "saved") {
+    filter.push("id IN (SELECT value FROM json_each(?))");
+    args.push(JSON.stringify(ids));
+  }
+  if (words.length && view === "archive") {
+    filter.push(`(firm IN (SELECT value FROM json_each(?)) OR EXISTS
+      (SELECT 1 FROM observation find WHERE find.opportunity=opportunity.id AND NOT EXISTS (
+        SELECT 1 FROM json_each(?) word WHERE instr(lower(find.payload),word.value)=0)))`);
+    args.push(JSON.stringify(matchingFirms), JSON.stringify(words));
+  }
+  if (sorted && start) {
+    filter.push("(created_at<=? AND (created_at<? OR id>?))");
+    args.push(Number(start[1]), Number(start[1]), start[2]);
+  }
+  if (!sorted) {
+    filter.push("id>?");
+    args.push(cursor);
+  }
+  const order = sorted ? "created_at DESC,id" : "id";
   const page = await bind(db, `WITH page AS (
-      SELECT id,firm,created_at FROM opportunity WHERE id>? ORDER BY id LIMIT 61
+      SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
+      ORDER BY ${order} LIMIT 61
     )
     SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,
-      h.succeeded,h.error,
+      h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,
       (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND state='open'
         AND reason<>'first_observation') AS opened_at
     FROM page p JOIN observation ob ON ob.rowid=(
       SELECT candidate.rowid FROM observation candidate
+      LEFT JOIN source_health health ON health.id=candidate.source
       WHERE candidate.opportunity=p.id
       ORDER BY (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
-        AND COALESCE(candidate.payload->>'deadlineAt',?)>?) DESC,
+        AND COALESCE(candidate.payload->>'deadlineAt',?)>?
+        AND (health.id IS NULL OR health.registry_state='enabled' AND health.enabled=1 AND health.error IS NULL)) DESC,
         candidate.priority DESC,candidate.seen_at DESC,candidate.source ASC LIMIT 1
     )
     LEFT JOIN source_health h ON h.id=ob.source
-    ORDER BY p.id`, cursor, now + day, now).all();
+    ORDER BY ${sorted ? "p.created_at DESC,p.id" : "p.id"}`, ...args, now + day, now).all();
 
-  const after = page.results.length > 60 ? page.results[59].id : null;
+  const tail = page.results.length > 60 ? page.results[59] : null;
+  const after = tail ? sorted ? tail.created_at + "." + tail.id : tail.id : null;
   const rows = page.results.slice(0, 60).map(row => {
     const p = JSON.parse(row.payload);
     const firm = firmById.get(row.firm);
     const source = sourceById.get(row.source);
     const verifiedAt = row.missing_since || row.state === "closed" || !source?.exhaustive ? row.seen_at : row.succeeded || row.seen_at;
     const state = p.deadlineAt && now >= p.deadlineAt ? "closed" :
-      row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ? "unknown" : row.state;
+      row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ||
+      row.state === "open" && !row.succeeded && now - row.seen_at > 3 * day ? "unknown" : row.state;
     const verification = row.missing_since && state !== "closed" ? "unverified" :
-      source && row.error ? "unavailable" : !source || now - verifiedAt > day ? "unverified" : "verified";
+      source && (row.error || row.paused_until > now) ? "unavailable" :
+        (!source && !p.sourceUrl) || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
     return {
       ...p, id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
-      discoveredAt: row.created_at, openedAt: row.opened_at, source: source?.evidence,
+      discoveredAt: row.created_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
     };
   });
   return json({ rows, after }, 200, { etag });
@@ -109,7 +157,7 @@ export default {
         await processCheck(env.TRACKER_DB, message.body);
         message.ack();
       } catch {
-        console.error(JSON.stringify({ event: "tracker_check_interrupted", type: message.body?.kind }));
+        console.error(JSON.stringify({ event: "tracker_check_interrupted", type: ["source","link","audit"].includes(message.body?.kind) ? message.body.kind : "unknown" }));
         message.retry();
       }
     }

@@ -22,7 +22,7 @@ export function dateOnly(value) {
 }
 
 const exclude = /\b(off[\s-]?cycle|industrial placement|placement year|year in industry|work placement|apprenticeships?|graduate (?:scheme|program(?:me)?)|permanent|winter (?:quarter|intern(?:ship)?)|fall intern(?:ship)?|co[\s-]?op)\b/i;
-const insight = /\b(spring (?:weeks?|insights?)|insights? (?:weeks?|days?|program(?:me)?s?|experiences?|events?)|discovery (?:days?|weeks?|program(?:me)?s?)|exploration (?:day|program(?:me)?)|futurefocus|launchpad|insight|explore (?:trading|finance|quant)|day in the life)\b/i;
+const insight = /\b(spring (?:weeks?|insights?)|insights? (?:weeks?|days?|program(?:me)?s?|experiences?|events?)|discovery (?:days?|weeks?|program(?:me)?s?)|discover (?:citadel|trading|markets)|in focus|exploration (?:day|program(?:me)?)|futurefocus|launchpad|insight|explore (?:trading|finance|quant)|day in the life)\b/i;
 const internship = /\b(interns?(?:hips?)?|summer (?:analysts?|associates?|students?|program(?:me)?s?))\b/i;
 
 export const reviewCandidate = (title, description) => !exclude.test(title) &&
@@ -55,13 +55,27 @@ function writtenDate(value, fallbackYear) {
 
 const datePattern = "(20\\d{2}-\\d{2}-\\d{2}|\\d{1,2}(?:st|nd|rd|th)?\\s+[A-Za-z]+(?:,?\\s+20\\d{2})?|[A-Za-z]+\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+20\\d{2})?)";
 export function deadlines(description, explicit, { deadlineYear } = {}) {
-  const match = description.match(new RegExp(`\\b(?:application deadline(?: is)?|deadline to apply(?: is)?|applications (?:close(?: on)?|are open until)|apply (?:by|before))\\s*[:–-]?\\s*(?:[\u200e\u200f]*\\d{1,2}:\\d{2}\\s*(?:am|pm)?\\s*(?:BST|GMT|UTC|CET|ET)?\\s*on\\s+)?${datePattern}`, "i"));
+  const match = description.match(new RegExp(`\\b(?:application deadline(?: is)?|deadline to apply(?: is)?|applications (?:close(?: on)?|are open until)|apply (?:by|before))\\s*[:–-]?\\s*(?:(?:at\\s+)?[\u200e\u200f]*\\d{1,2}:\\d{2}\\s*(?:am|pm)?\\s*(?:BST|GMT|UTC|CET|ET)?\\s*on\\s+)?${datePattern}`, "i"));
   const closes = writtenDate(typeof explicit === "string" ? explicit : null) || writtenDate(match?.[1], deadlineYear);
   const openMatch = description.match(new RegExp(`\\bapplications (?:open|opened)(?: on)?\\s*[:–-]?\\s*${datePattern}`, "i"));
   const opens = writtenDate(openMatch?.[1]);
   const instant = typeof explicit === "string" && /T\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/.test(explicit) ? Date.parse(explicit) : NaN;
+  let deadlineAt = Number.isFinite(instant) ? instant : null;
+  let deadlineZone = deadlineAt === null ? null : explicit.match(/Z$|[+-]\d{2}:\d{2}$/)?.[0];
+  // An explicit UTC/GMT time is unambiguous. Ambiguous local and contradictory zone labels remain date-only.
+  const time = match?.[0].match(/(\d{1,2}):(\d{2})\s*(am|pm)?\s*(UTC|GMT)\s+on/i);
+  if (deadlineAt === null && closes && time) {
+    const [, hours, minutes, period, zone] = time;
+    const h = Number(hours), m = Number(minutes);
+    if (m < 60 && (period ? h >= 1 && h <= 12 : h < 24)) {
+      const utcHour = period ? h % 12 + (period.toLowerCase() === "pm" ? 12 : 0) : h;
+      deadlineAt = Date.parse(closes) + (utcHour * 60 + m) * 60_000;
+      deadlineZone = zone.toUpperCase();
+    }
+  }
   return {
-    opens, closes, deadlineAt: closes ? (Number.isFinite(instant) ? instant : Date.parse(closes) + day + 12 * 3_600_000) : null,
+    opens, closes, deadlineAt: closes ? deadlineAt ?? Date.parse(closes) + day + 12 * 3_600_000 : null,
+    deadlineZone, deadlinePrecision: closes ? deadlineAt === null ? "date" : "instant" : null,
     deadlineKind: closes ? "fixed" : /\b(?:on a rolling basis|rolling (?:basis|deadline|applications))\b/i.test(description) ? "rolling" : "unknown",
   };
 }
@@ -92,7 +106,8 @@ export function normalise(raw, now) {
   const closed = raw.state === "closed" || /\bapplications (?:are (?:now |currently )?closed|have closed|are no longer open)\b/i.test(description.slice(0, 5000));
   const future = dates.opens && Date.parse(dates.opens) > now;
   const expired = dates.deadlineAt && now >= dates.deadlineAt;
-  const state = closed || expired ? "closed" : future ? "soon" : raw.state || "open";
+  const announcedOpen = /\b(?:applications (?:are (?:now )?open|open now)|now accepting applications)\b/i.test(description.slice(0, 5000));
+  const state = closed || expired ? "closed" : future ? "soon" : raw.state || (announcedOpen ? "open" : "unknown");
   const cycle = prog.match(/\b20\d{2}\b/)?.[0] || description.match(/\b(?:summer|spring) (20\d{2})\b/i)?.[1] || null;
   const fingerprint = cycle && loc.length ? [kind, cycle, identityTitle(prog), ...loc.map(identityTitle).sort()].join("|") : null;
   return { external: raw.id, prog, kind, url: raw.url, loc, cycle, fingerprint,
