@@ -168,19 +168,29 @@ function hookOrbitalMotion(force=false){
 }
 window.addEventListener('resize',()=>hookOrbitalMotion(true));
 
+const activityWorkspace=":has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))";
+let lastLibraryInset=null;
+function focusedWorkspace(app){return !!app?.matches(activityWorkspace)}
 function libraryInset(){
  const view=document.querySelector('#root .app>.view:not(:has(>.hero))');
- if(!view||innerWidth<1000)return;
+ if(!view||innerWidth<1000||focusedWorkspace(view.parentElement))return;
+ const viewport=innerWidth+"x"+innerHeight;
+ if(lastLibraryInset?.viewport===viewport&&view.parentElement.getAnimations?.().some(a=>a.transitionProperty==="padding-left")){
+  view.style.setProperty('--orb-library-inset',lastLibraryInset.value);return;
+ }
  const buttons=[...document.querySelectorAll('#root .app>.top .tabs .tab')];
  // Reserve the same maximum label envelope, regardless of which tab is selected.
  const labelWidth=innerWidth<=1220?75:Math.max(74,Math.min(innerWidth*.08,112));
- const right=Math.max(0,...buttons.map(b=>b.getBoundingClientRect().right+labelWidth+24));
- const track=document.querySelector('#root .app>.top .tabs').getBoundingClientRect();
- const trackEnd=track.left+track.width*.72;
+ const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
+ const matrix=getComputedStyle(tabs).transform,shift=matrix==="none"?0:new DOMMatrixReadOnly(matrix).m41;
+ const right=Math.max(0,...buttons.map(b=>b.getBoundingClientRect().right-shift+labelWidth+24));
+ const track=tabs.getBoundingClientRect();
+ const trackEnd=track.left-shift+track.width*.72;
  const inset=Math.max(0,Math.ceil(Math.max(right,trackEnd)-view.getBoundingClientRect().left+16));
- const value=inset+'px';if(view.style.getPropertyValue('--orb-library-inset')!==value)view.style.setProperty('--orb-library-inset',value);
+ const value=inset+'px';lastLibraryInset={viewport,value};if(view.style.getPropertyValue('--orb-library-inset')!==value)view.style.setProperty('--orb-library-inset',value);
 }
 window.addEventListener('resize',libraryInset);
+document.addEventListener('transitionend',e=>{if(e.propertyName==="padding-left"&&e.target.matches?.('#root .app'))libraryInset()});
 function headerControls(){
  const top=document.querySelector('#root .app>.top');if(!top)return;
  const candidates=[...top.children].filter(el=>!el.matches('.brand,.tabs')&&(el.matches('button,.theme-dd')||el.querySelector('button')));
@@ -279,10 +289,11 @@ const mobileNames=['Home','Trading','Coding','Lessons','Trainers','Games','Firms
 let dockApp=null,dockTabs=null;
 function reserveDock(){
  if(!dockApp||!dockTabs)return;
- if(innerWidth>=1000){dockApp.style.removeProperty('--orb-nav-reservation');return}
+ if(innerWidth>=1000||focusedWorkspace(dockApp)){dockApp.style.removeProperty('--orb-nav-reservation');return}
  const shell=dockApp.getBoundingClientRect(),rail=dockTabs.getBoundingClientRect();
  if(!rail.height||!shell.height)return;
- const reserve=Math.ceil(Math.max(rail.height,shell.bottom-rail.top)+14)+'px';
+ const matrix=getComputedStyle(dockTabs).transform,shift=matrix==="none"?0:new DOMMatrixReadOnly(matrix).m42;
+ const reserve=Math.ceil(Math.max(rail.height,shell.bottom-rail.top+shift)+14)+'px';
  if(dockApp.style.getPropertyValue('--orb-nav-reservation')!==reserve)dockApp.style.setProperty('--orb-nav-reservation',reserve);
 }
 const dockObserver=new ResizeObserver(reserveDock);
@@ -300,9 +311,9 @@ function mobileDock(){
 }
 let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();question();dashboard();scrollShell();prepareDashboard();libraryInset();observeFilterShelf();observeLibraryOrbit()}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(refresh)}}
-const relevant='.app,.view,.top,.tabs,.tab,.orb-lesson-hub-text,.orb-lesson-orbit,.orb-lesson-topic,.fbar,.sec-h,.scrim,.modal,.hero,.rd-mist,.orb-empty-mist';
+const relevant='.app,.view,.orb-exam-session,.top,.tabs,.tab,.orb-lesson-hub-text,.orb-lesson-orbit,.orb-lesson-topic,.fbar,.sec-h,.scrim,.modal,.hero,.rd-mist,.orb-empty-mist';
 function relevantNode(n){return n.nodeType===1&&(n.matches(relevant)||!!n.querySelector(relevant))}
-new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&(r.target.matches('.top,.tabs')||[...r.addedNodes,...r.removedNodes].some(relevantNode))))schedule()}).observe(document.getElementById('root'),{childList:true,subtree:true});
+new MutationObserver(records=>{if(records.some(r=>r.target.nodeType===1&&(r.target.matches('.top,.tabs,.app>.view')||[...r.addedNodes,...r.removedNodes].some(relevantNode))))schedule()}).observe(document.getElementById('root'),{childList:true,subtree:true});
 window.addEventListener('hashchange',schedule);schedule();
 })();
 

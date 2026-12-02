@@ -733,14 +733,14 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  opacity:1;visibility:visible;
  transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 0s!important;
 }
-#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{
+#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{
  transform:translate3d(-110%,0,0)!important;opacity:0;visibility:hidden;
  transition:transform 250ms cubic-bezier(.3,.7,.3,1),opacity 250ms cubic-bezier(.3,.7,.3,1),visibility 0s linear 250ms!important;
  pointer-events:none!important;
 }
 #root .app>.top .tabs[inert] *{pointer-events:none!important}
 @media(max-width:999px){
- #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,110%,0)!important}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,110%,0)!important}
  #root .app:has(>.view:is(.setup-view,.orb-lesson-detail,.orb-lesson-formulas)){
   padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
  }
@@ -749,5 +749,40 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  }
 }
 @media(prefers-reduced-motion:reduce){
- #root .app>.top .tabs,#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transition:none!important}
+ #root .app>.top .tabs,#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transition:none!important}
 }
+
+
+/* Reclaim the rail's actual layout reservation, not only its painted pixels.
+   Focused routes retain their back controls and use the existing scrollport. */
+#root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas){
+ width:100%!important;max-width:none!important;min-width:0!important;align-self:stretch!important;
+}
+#root .app>.scrim.orb-exam-session{
+ position:fixed!important;inset:0!important;display:flex!important;align-items:stretch!important;justify-content:stretch!important;
+ padding:calc(max(env(safe-area-inset-top,0px),var(--sat,0px),var(--orbi-native-top,0px)) + 12px) clamp(10px,2vw,24px) calc(max(env(safe-area-inset-bottom,0px),var(--sab,0px),var(--orbi-native-bottom,0px)) + 12px)!important;
+ background:var(--bg)!important;overflow:hidden!important;box-sizing:border-box;
+}
+#root .app>.scrim.orb-exam-session>.modal{
+ width:100%!important;max-width:none!important;height:100%!important;max-height:none!important;
+ min-width:0;min-height:0!important;margin:0!important;display:flex!important;flex-direction:column!important;
+ box-sizing:border-box;overflow:hidden!important;border:0!important;box-shadow:none!important;background:var(--bg)!important;
+}
+#root .app>.scrim.orb-exam-session>.modal>.modal-h{flex:none}
+#root .app>.scrim.orb-exam-session>.modal>.modal-b{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+@media(min-width:1000px){
+ #root .app{transition:padding-left 250ms cubic-bezier(.3,.7,.3,1)}
+ #root .app>.stats-top{transition:margin-left 250ms cubic-bezier(.3,.7,.3,1)}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head)){padding-left:20px!important}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.stats-top{margin-left:calc(var(--orbit-nav) + 2px)!important}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas){padding-inline:0!important}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(-125%,0,0)!important}
+}
+@media(max-width:999px){
+ #root .app{transition:padding-bottom 250ms cubic-bezier(.3,.7,.3,1)}
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head)){
+  padding-bottom:calc(max(var(--orb-mobile-bottom,0px),var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px)) + 8px)!important;
+ }
+ #root .app:has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))>.top .tabs{transform:translate3d(0,calc(100% + 28px),0)!important}
+}
+@media(prefers-reduced-motion:reduce){#root .app,#root .app>.stats-top{transition:none!important}}

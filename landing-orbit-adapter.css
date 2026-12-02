@@ -163,3 +163,19 @@ body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landi
  .orbi-public .landing-orbit,
  body.orbi-public[data-public-view="demo"]:has(#demo-root .view.game-view) .landing-orbit{transition:none!important}
 }
+
+/* Give the public activity the same expanded desktop and tablet workspace. */
+body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) [data-public-demo-footer]{display:none!important}
+@media(min-width:1000px){
+ .orbi-public #demo-root{transition:width 250ms cubic-bezier(.3,.7,.3,1),margin-left 250ms cubic-bezier(.3,.7,.3,1)}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) #demo-root{
+  width:calc(100% - 24px)!important;max-width:none!important;margin-left:12px!important;margin-right:auto!important
+ }
+}
+@media(max-width:999px){
+ .orbi-public .orbi-public-scroll{transition:bottom 250ms cubic-bezier(.3,.7,.3,1)}
+ body.orbi-public[data-public-view="demo"]:has(#demo-root>.game-view) .orbi-public-scroll{
+  bottom:max(var(--orb-mobile-bottom,0px),var(--sab,0px),env(safe-area-inset-bottom,0px),var(--orbi-native-bottom,0px))!important;
+ }
+}
+@media(prefers-reduced-motion:reduce){.orbi-public #demo-root,.orbi-public .orbi-public-scroll{transition:none!important}}
