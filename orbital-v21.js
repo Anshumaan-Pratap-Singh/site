@@ -383,7 +383,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series}=M.cached("dashboard-clear-crossings-v12|"+sig,()=>{
+ const {ringFrames,series,baselineDiameters}=M.cached("dashboard-double-visible-v1|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -443,15 +443,52 @@ function measure(){
   }
   // Exceptionally constrained sizes prefer a clear orbit to unsafe overlap.
   const plan=best||fallback||{frames:make(.65,5.5),base:D*.39,amp:0,sizeScale:Math.min(.25,D*.055/side),focal:5.5};
-  plan.frames.forEach(frame=>{
-   const r=plan.base+plan.amp*frame.expand;
-   ringFrames.push({transform:M.ring(frame.o,r,r,plan.focal)+" scale("+ (r/radius).toFixed(7)+")"});
-   frame.pts.forEach((p,i)=>series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+(plan.sizeScale*p.p).toFixed(5)+")"}));
+  // The legacy fit is the reference for the *rendered* size, not the
+  // oversized CSS box. Double its entire projected surface at every depth.
+  // Do not send the doubled size through the legacy shrinking solver again.
+  const targetScale=2*plan.sizeScale;
+  const frames=plan.frames,n=frames.length-1;
+  const baselineDiameters=frames[0].pts.map(p=>2*side*plan.sizeScale*p.p);
+  // Refit the common orbit for the larger circles, keeping the centre,
+  // perspective and phase. Smooth a conservative radial envelope so that
+  // each enlarged satellite stays inside the viewport throughout the loop.
+  const limits=frames.slice(0,n).map(frame=>Math.min(...frame.pts.flatMap(p=>{
+   const s=side*targetScale*p.p;
+   return [(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y))];
+  })));
+  const at=(a,i)=>a[(i%n+n)%n];
+  const smoothEnough=rs=>frames[0].pts.every((_,i)=>{
+   const pts=frames.slice(0,n).map((f,j)=>[rs[j]*f.pts[i].x,rs[j]*f.pts[i].y]);
+   for(let k=0;k<n;k++){
+    const a=at(pts,k-1),b=pts[k],c=at(pts,k+1);
+    const u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],s=Math.hypot(...u),t=Math.hypot(...v);
+    if(!s||!t||Math.atan2(b[0]*c[1]-b[1]*c[0],b[0]*c[0]+b[1]*c[1])<=0||
+       Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))>.19||Math.max(s/t,t/s)>1.17)return false;
+   }
+   return true;
   });
-  return {ringFrames,series};
+  let radial=Array(n).fill(Math.max(1,Math.min(...limits)));
+  let bestRadius=-Infinity;
+  for(const window of [3,5,8,12,18,26,40,64]){
+   const floor=limits.map((_,i)=>Math.min(...Array.from({length:2*window+1},(_,k)=>at(limits,i+k-window))));
+   const candidate=floor.map((_,i)=>{
+    let sum=0,weight=0;
+    for(let k=-window;k<=window;k++){const w=window+1-Math.abs(k);sum+=at(floor,i+k)*w;weight+=w}
+    return Math.max(1,sum/weight);
+   });
+   const mean=candidate.reduce((a,b)=>a+b,0)/n;
+   if(mean>bestRadius&&smoothEnough(candidate)){radial=candidate;bestRadius=mean}
+  }
+  frames.forEach((frame,j)=>{
+   const r=radial[j%n];
+   ringFrames.push({transform:M.ring(frame.o,r,r,plan.focal)+" scale("+ (r/radius).toFixed(7)+")"});
+   frame.pts.forEach((p,i)=>series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+(targetScale*p.p).toFixed(5)+")"}));
+  });
+  return {ringFrames,series,baselineDiameters};
  });
  animations.push(M.animate(track,ringFrames));
  nodes.slice(1).forEach((node,i)=>{
+  node.dataset.orbiSatelliteBaseline=String(baselineDiameters[i]);
   animations.push(M.animate(node,series[i].map(({transform})=>({transform}))));
   animations.push(M.depth(node,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:5)+series.filter(row=>row[j].z<v.z).length)}))));
  });
@@ -465,7 +502,7 @@ function detach(){
 function sync(){
  const next=root.querySelector(selector);
  if(next===grid&&(!grid||track?.isConnected)){if(grid&&(nodes.length!==4||nodes.some(n=>!grid.contains(n))))measure();return}
- detach();if(!next||media.matches)return;
+ detach();if(!next)return;
  grid=next;onscreen=true;focused=false;
  track=document.createElement("div");track.className="dash-orbit-track";track.setAttribute("aria-hidden","true");
  grid.append(track);grid.setAttribute("data-dashboard-3d","");
