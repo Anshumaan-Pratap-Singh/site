@@ -14324,7 +14324,6 @@ function LessonBody({ L, grp, done, bits, mark }) {
       return TH("div",{className:"view tip-lessonview orb-lesson-detail",style:{"--lesson-color":colorOf(L.group)}},
         TH("div",{className:"orb-lesson-breadcrumb"},back(grp?.title||"Lessons",()=>go("lessons","group"+L.group)),TH("span",{className:"small muted"}, "Lessons / "+(grp?.title||""))),
         TH("article",{className:"card tip-lesson tip-lesson-page",key:L.id},
-          TH("div",{className:"orb-lesson-detail-art tart"},TH(TIP_ART.Art,{id:lessonArt(L)})),
           TH(LessonBody,{L,grp,done:doneAll(L),bits:les[L.id]||0,mark}),
           rel.length ? TH("div",{className:"tip-rel"},
             TH("div",{className:"row"},TH("div",{className:"tip-lbl",style:{margin:0}},"Practise this in the bank · "+rel.length+" question"+(rel.length===1?"":"s")),TH("span",{className:"sp"}),TH("button",{className:"btn sm primary",onClick:()=>start({mode:"practice",title:L.title,ids:practiceIds(ids,progress)})},"Practise 10")),

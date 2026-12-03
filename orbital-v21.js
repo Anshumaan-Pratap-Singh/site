@@ -377,13 +377,14 @@ function measure(){
  if(current.length!==4)return;
  const w=grid.clientWidth,h=grid.clientHeight,core=current[0].offsetWidth/2,side=Math.max(...current.slice(1).map(n=>Math.max(n.offsetWidth,n.offsetHeight)))/2;
  if(!w||!h||!core||!side)return;
+ if(!grid.hasAttribute("data-dashboard-3d"))grid.setAttribute("data-dashboard-3d","");
  const sig=[w,h,core,side].join("|");
  if(sig===signature&&nodes.every((n,i)=>n===current[i]))return;
  cancel();signature=sig;nodes=current;
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series,baselineDiameters}=M.cached("dashboard-satellite-70pct-v2|"+sig,()=>{
+ const {ringFrames,series,baselineDiameters,fit}=M.cached("dashboard-clear-depth-v3|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -443,52 +444,126 @@ function measure(){
   }
   // Exceptionally constrained sizes prefer a clear orbit to unsafe overlap.
   const plan=best||fallback||{frames:make(.65,5.5),base:D*.39,amp:0,sizeScale:Math.min(.25,D*.055/side),focal:5.5};
-  // Retain the previous rendered diameter as the reference: the last
-  // release used 2x the legacy fit. Reduce that by 30% at every depth.
-  // Uniform projection scales the circle and every descendant together.
-  const targetScale=2*.70*plan.sizeScale;
-  const frames=plan.frames,n=frames.length-1;
-  const baselineDiameters=frames[0].pts.map(p=>2*side*plan.sizeScale*p.p);
-  // Refit the common orbit for the smaller circles, keeping the centre,
-  // perspective and phase. Reclaim the freed radial space to improve
-  // clearance around the core without changing the orbit's smooth motion.
-  const limits=frames.slice(0,n).map(frame=>Math.min(...frame.pts.flatMap(p=>{
-   const s=side*targetScale*p.p;
-   return [(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y))];
-  })));
-  const at=(a,i)=>a[(i%n+n)%n];
-  const smoothEnough=rs=>frames[0].pts.every((_,i)=>{
-   const pts=frames.slice(0,n).map((f,j)=>[rs[j]*f.pts[i].x,rs[j]*f.pts[i].y]);
-   for(let k=0;k<n;k++){
-    const a=at(pts,k-1),b=pts[k],c=at(pts,k+1);
-    const u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],s=Math.hypot(...u),t=Math.hypot(...v);
-    if(!s||!t||Math.atan2(b[0]*c[1]-b[1]*c[0],b[0]*c[0]+b[1]*c[1])<=0||
-       Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))>.19||Math.max(s/t,t/s)>1.17)return false;
+  // Keep the previous satellite size unless the available geometry makes
+  // full clearance impossible. In that case prefer a small uniform fit
+  // adjustment to a visible depth-order jump or clipped satellite.
+  const nominalScale=2*.70*plan.sizeScale;
+  const clearance=Math.max(3,D*.009);
+  function fitOrbit(frames,focal,scale){
+   const n=frames.length-1,cycle=frames.slice(0,n),at=(a,i)=>a[(i%n+n)%n];
+   const switching=cycle.map((f,j)=>f.pts.map((p,i)=>{
+    for(let k=-2;k<=2;k++){
+     const a=at(cycle,j+k-1).pts[i],b=at(cycle,j+k).pts[i];
+     if((a.z<0)!==(b.z<0))return true;
+    }
+    return Math.abs(p.z)<.085;
+   }));
+   const lower=[],upper=[];
+   for(let j=0;j<n;j++){
+    let lo=0,hi=Math.hypot(cx,cy);
+    for(let i=0;i<3;i++){
+     const p=frames[j].pts[i],s=side*scale*p.p;
+     lo=Math.max(lo,(core+(switching[j][i]?s+clearance:.24*s+1))/p.q);
+     hi=Math.min(hi,(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y)));
+    }
+    if(lo>hi)return null;
+    lower.push(lo);upper.push(hi);
    }
-   return true;
-  });
-  let radial=Array(n).fill(Math.max(1,Math.min(...limits)));
-  let bestRadius=-Infinity;
-  for(const window of [3,5,8,12,18,26,40,64]){
-   const floor=limits.map((_,i)=>Math.min(...Array.from({length:2*window+1},(_,k)=>at(limits,i+k-window))));
-   const candidate=floor.map((_,i)=>{
-    let sum=0,weight=0;
-    for(let k=-window;k<=window;k++){const w=window+1-Math.abs(k);sum+=at(floor,i+k)*w;weight+=w}
-    return Math.max(1,sum/weight);
-   });
-   const mean=candidate.reduce((a,b)=>a+b,0)/n;
-   if(mean>bestRadius&&smoothEnough(candidate)){radial=candidate;bestRadius=mean}
+   function assess(rs){
+    let overlap=0,mean=0;
+    for(let j=0;j<n;j++){
+     if(rs[j]<lower[j]-1e-6||rs[j]>upper[j]+1e-6)return null;
+     let covered=0;
+     for(let i=0;i<3;i++){
+      const p=frames[j].pts[i],s=side*scale*p.p,d=rs[j]*p.q,A=area(core,s,d);
+      if(p.z>=0)covered+=A;else if(A/(Math.PI*s*s)>.38)return null;
+      if(!switching[j][i]&&d<core+s-2)overlap++;
+      const a=at(frames,j-1).pts[i],r=at(rs,j-1);
+      if((p.z<0)!==(a.z<0)){
+       // Both bounding keyframes and every intervening interpolated
+       // position must be disjoint before the discrete z-index flips.
+       for(const t of [0,.25,.5,.75,1]){
+        const x=r*a.x*(1-t)+rs[j]*p.x*t,y=r*a.y*(1-t)+rs[j]*p.y*t,sz=side*scale*(a.p*(1-t)+p.p*t);
+        if(Math.hypot(x,y)-core-sz<2)return null;
+       }
+      }
+     }
+     if(covered/(Math.PI*core*core)>.22)return null;
+     mean+=rs[j]/n;
+    }
+    for(let i=0;i<3;i++){
+     const pts=frames.slice(0,n).map((f,j)=>[rs[j]*f.pts[i].x,rs[j]*f.pts[i].y]);
+     for(let j=0;j<n;j++){
+      const a=at(pts,j-1),b=pts[j],c=at(pts,j+1),u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],s=Math.hypot(...u),t=Math.hypot(...v);
+      if(!s||!t||Math.atan2(b[0]*c[1]-b[1]*c[0],b[0]*c[0]+b[1]*c[1])<=0||Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))>.19||Math.max(s/t,t/s)>1.17)return null;
+     }
+    }
+    return {frames,focal,scale,radial:rs,score:overlap*2-mean/D};
+   }
+   let best=null;
+   const consider=rs=>{const c=assess(rs);if(c&&(!best||c.score>best.score))best=c};
+   // Expand the shared ring smoothly around each depth crossing, then
+   // contract it again; choose a feasible base radius without a jump.
+   for(const a of [.025,.04,.055,.07,.09,.115,.14,.18,0]){
+    const amp=D*a,extra=frames.slice(0,n).map(f=>amp*f.expand);
+    const lo=Math.max(...lower.map((v,j)=>v-extra[j])),hi=Math.min(...upper.map((v,j)=>v-extra[j]));
+    if(lo<=hi)for(const mix of [0,.25,.6,1])consider(extra.map(v=>lo+(hi-lo)*mix+v));
+   }
+   // For asymmetric viewports, fit a smooth conservative upper envelope
+   // and blend it toward the required clearance envelope.
+   for(const window of [3,5,8,12,18,26,40,64]){
+    const near=(values,i,fn)=>fn(...Array.from({length:2*window+1},(_,k)=>at(values,i+k-window)));
+    const ceiling=upper.map((_,i)=>near(upper,i,Math.min)),floor=lower.map((_,i)=>near(lower,i,Math.max));
+    const average=(a,i)=>{let sum=0,weight=0;for(let k=-window;k<=window;k++){const w=window+1-Math.abs(k);sum+=at(a,i+k)*w;weight+=w}return sum/weight};
+    const high=ceiling.map((_,i)=>average(ceiling,i)),low=floor.map((_,i)=>average(floor,i));
+    for(const mix of [0,.25,.5,.75,1])consider(low.map((v,j)=>v*(1-mix)+high[j]*mix));
+   }
+   return best;
   }
+  const diagonal=(tilt,focal,axis,wiggle)=>M.frames(t=>{
+   const phase=axis+wiggle*Math.sin(t*M.TAU*2+.3);
+   const pitch=Math.asin(Math.sin(tilt)*Math.sin(phase)),yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt)),roll=.06*Math.sin(t*M.TAU*2+.6);
+   const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+   const pts=Array.from({length:3},(_,i)=>M.project(-Math.PI/2+t*M.TAU*3+i*M.TAU/3,o,focal)).map(p=>{const x=p.x*p.p,y=p.y*p.p;return {...p,x,y,q:Math.hypot(x,y),edge:Math.max(Math.abs(x),Math.abs(y))}});
+   return {o,pts,expand:1-pts.reduce((v,p)=>v*(1-Math.exp(-((p.z/.23)**2))),1)};
+  });
+  let fitted=fitOrbit(plan.frames,plan.focal,nominalScale);
+  // Prefer the existing perspective. Try alternative tilts before any
+  // reduction in size, including on short landscape and narrow phones.
+  const variants=[[plan.frames,plan.focal]];
+  for(const focal of [5.5,7,9,12])for(const tilt of [.75,.65,.55,.45,.35,.25])variants.push([make(tilt,focal),focal]);
+  for(const focal of [5.5,7,9,12])for(const tilt of [.85,.70,.55,.40])for(const axis of [Math.PI/4,Math.PI*.75])variants.push([diagonal(tilt,focal,axis,.13),focal]);
+  if(!fitted)for(const factor of [1,.98,.95,.90,.85,.80,.75,.70,.65,.60,.50,.35,.20]){
+   for(const [frames,focal] of variants){const candidate=fitOrbit(frames,focal,nominalScale*factor);if(candidate){fitted=candidate;break}}
+   if(fitted)break;
+  }
+  // An exceptionally tiny transient layout may not fit even a small
+  // satellite. Do not animate an unsafe depth switch; wait for resize.
+  if(!fitted)return {ringFrames,series,baselineDiameters:[],fit:0};
+  const {frames,focal,scale:targetScale,radial}=fitted,n=frames.length-1;
+  const baselineDiameters=frames[0].pts.map(p=>2*side*plan.sizeScale*p.p);
   frames.forEach((frame,j)=>{
    const r=radial[j%n];
-   ringFrames.push({transform:M.ring(frame.o,r,r,plan.focal)+" scale("+ (r/radius).toFixed(7)+")"});
+   ringFrames.push({transform:M.ring(frame.o,r,r,focal)+" scale("+ (r/radius).toFixed(7)+")"});
    frame.pts.forEach((p,i)=>series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+(targetScale*p.p).toFixed(5)+")"}));
   });
-  return {ringFrames,series,baselineDiameters};
+  return {ringFrames,series,baselineDiameters,fit:targetScale/nominalScale};
  });
+ if(!fit){
+  // The geometry is temporarily too small. Keep a static ring and avoid
+  // any z-index changes until a ResizeObserver delivers usable bounds.
+  const r=Math.max(1,D*.32),s=Math.max(.001,Math.min(.15,(D/2-r-gap)/side));
+  nodes.slice(1).forEach((node,i)=>{
+   const theta=-Math.PI/2+i*M.TAU/3;
+   const transform="translate(-50%,-50%) translate3d("+(r*Math.cos(theta))+"px,"+(r*Math.sin(theta))+"px,0) scale("+s+")";
+   animations.push(M.animate(node,[{transform},{transform}]));
+  });
+  running();return;
+ }
  animations.push(M.animate(track,ringFrames));
  nodes.slice(1).forEach((node,i)=>{
   node.dataset.orbiSatelliteBaseline=String(baselineDiameters[i]);
+  node.dataset.orbiSatelliteFit=String(fit);
   animations.push(M.animate(node,series[i].map(({transform})=>({transform}))));
   animations.push(M.depth(node,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:5)+series.filter(row=>row[j].z<v.z).length)}))));
  });

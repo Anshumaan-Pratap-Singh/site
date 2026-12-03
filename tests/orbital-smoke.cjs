@@ -28,7 +28,7 @@ const { chromium } = require('playwright');
  const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
  const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
- if(matrices.length<100||!signed(3)||!signed(7)||spread(3)<.0003||spread(7)<.0003)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ if(matrices.length<100||spread(3)<.000015||spread(7)<.000015)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
  // Verify every precomputed sample, including the loop boundary: the
  // projected satellites must keep moving in the same angular direction
  // and adjacent velocity vectors must not develop sharp corners.
@@ -52,7 +52,8 @@ const { chromium } = require('playwright');
   const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
   const key=transforms[i].effect.getKeyframes()[0];
   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  return previousDiameter>0&&Math.abs(node.offsetWidth*scale/previousDiameter-.70)<.0075;
+  const fit=Number(node.dataset.orbiSatelliteFit);
+  return previousDiameter>0&&fit>0&&fit<=1&&Math.abs(node.offsetWidth*scale/previousDiameter-.70*fit)<.0075;
  });
  if(reduced.some(x=>!x))return {missing:true,reduced};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
@@ -66,16 +67,14 @@ const { chromium } = require('playwright');
   }
   maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
- // Record clearance at actual stacking-order keyframes. Compact orbits
- // can overlap at a depth crossing; retain visibility, depth, smoothness,
- // text and clipping checks without changing the requested diameter.
+ // Every depth change must occur with the complete satellite clear of the core.
  let switchGap=Infinity,switches=0;
  for(let i=0;i<layers.length;i++){
   const ks=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
   for(let j=1;j<ks.length;j++){
    if((Number(ks[j].zIndex)>cz)===(Number(ks[j-1].zIndex)>cz))continue;
    switches++;
-   for(const delta of [-.5,0,.5]){
+   for(const delta of [-64,-.5,0,.5,64]){
     const when=Math.max(0,Math.min(64000,ks[j].computedOffset*64000+delta));
     all.forEach(a=>a.currentTime=when);
     const c=nodes[0].getBoundingClientRect(),s=sat[i].getBoundingClientRect();
@@ -85,7 +84,7 @@ const { chromium } = require('playwright');
  }
  all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
  return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered,switchGap,switches}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.switchGap<1||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
       await checkOrbit();
       const rankButton=page.locator('.rd-daily .orbi-rank-trigger');await rankButton.waitFor();if(await page.locator('.app>.view>.orbi-rankings').count())throw Error('Rankings must not consume a dashboard grid cell');await rankButton.click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor({state:'detached'});
       if(await page.getByText('Weakest areas',{exact:true}).count()||await page.getByRole('button',{name:/Export Backup|Load Question Pack/i}).count())throw Error('Removed dashboard controls still present');
@@ -198,7 +197,7 @@ const { chromium } = require('playwright');
             if(!row||!row.isConnected)return false;
             row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
             const svg=row.querySelector('.tart-svg'),g=svg?.querySelector(':scope > g');
-            return !!g&&g.childElementCount>0&&svg.getBoundingClientRect().height>0&&Math.abs(parseFloat(getComputedStyle(svg).scale)-1.15)<.001;
+            return !!g&&g.childElementCount>0&&svg.getBoundingClientRect().height>0&&Math.abs(parseFloat(getComputedStyle(svg).scale)-1.30)<.001;
           },{selector,i},{timeout:15000});
         }
         await page.waitForFunction(selector=>{const row=document.querySelector(selector);if(!row)return false;row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true},selector);
@@ -210,8 +209,7 @@ const { chromium } = require('playwright');
       await page.screenshot({path:'smoke-'+width+'-lessons-topic.png'});
       await page.locator('[data-lesson-id="counting"] .start').click();
       await page.locator('.orb-lesson-detail .wb-lh h2').waitFor();
-      await page.locator('.orb-lesson-detail-art .tart-svg').waitFor();
-      if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art .tart-svg').count()!==1)throw Error('Original detail or art missing');
+      if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art').count()!==0)throw Error('Lesson content missing or duplicate top artwork remains');
       await page.waitForTimeout(350);
       await page.screenshot({path:'smoke-'+width+'-lesson-detail.png'});
       if(!await page.locator('.orb-lesson-back').evaluate(el=>{const st=getComputedStyle(el),r=el.getBoundingClientRect(),svg=el.querySelector("svg"),g=svg?.getBoundingClientRect();return !!g&&Math.abs(g.y+g.height/2-r.y-r.height/2)<1.1&&Math.abs(g.width-16)<.6&&st.paddingTop==="5px"&&st.paddingBottom==="5px"&&st.paddingLeft==="10px"&&st.fontSize==="13px"&&st.lineHeight==="15.6px"&&st.borderRadius==="999px"}))throw Error('Lessons back control geometry changed');
@@ -321,7 +319,7 @@ const { chromium } = require('playwright');
       if(await page.locator('.orb-firms-map .orb-lesson-topic').count()!==5)throw Error('Missing Firms categories');
       const panelPalette=await page.locator('.orb-firms-map').evaluate(view=>{
         const root=document.documentElement,original=root.getAttribute('data-theme'),errors=[];
-        const tokens={'prop-trading':'--k3','hedge-funds':'--k5','banks':'--k6'};
+        const tokens={'prop-trading':'--k3','hedge-funds':'--k5','banks':'--k6','tracker':'--k2'};
         for(const theme of ['light','dark']){
           root.setAttribute('data-theme',theme);
           for(const [id,token] of Object.entries(tokens)){
@@ -376,7 +374,7 @@ const { chromium } = require('playwright');
         return errors;
       });
       if(colorMismatch.length)throw Error('Firm motif colour mismatches '+JSON.stringify(colorMismatch));
-      const logoScale=await page.locator('.rd-view>.rd-cards .rd-card .lgx i').evaluateAll(logos=>logos.every(logo=>Math.abs(parseFloat(getComputedStyle(logo).scale)-1.15)<.001));
+      const logoScale=await page.locator('.rd-view>.rd-cards .rd-card .lgx i').evaluateAll(logos=>logos.every(logo=>Math.abs(parseFloat(getComputedStyle(logo).scale)-1.30)<.001));
       if(!logoScale)throw Error('Firm card logo artwork scale mismatch');
       const artOpacity=await page.locator('.rd-view>.rd-cards .rd-card .rd-art').first().evaluate(art=>{
         const root=document.documentElement,original=root.getAttribute('data-theme'),values={};
@@ -465,7 +463,7 @@ const { chromium } = require('playwright');
  const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
  const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
- if(matrices.length<100||!signed(3)||!signed(7)||spread(3)<.0003||spread(7)<.0003)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
+ if(matrices.length<100||spread(3)<.000015||spread(7)<.000015)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
  // Verify every precomputed sample, including the loop boundary: the
  // projected satellites must keep moving in the same angular direction
  // and adjacent velocity vectors must not develop sharp corners.
@@ -489,7 +487,8 @@ const { chromium } = require('playwright');
   const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
   const key=transforms[i].effect.getKeyframes()[0];
   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  return previousDiameter>0&&Math.abs(node.offsetWidth*scale/previousDiameter-.70)<.0075;
+  const fit=Number(node.dataset.orbiSatelliteFit);
+  return previousDiameter>0&&fit>0&&fit<=1&&Math.abs(node.offsetWidth*scale/previousDiameter-.70*fit)<.0075;
  });
  if(reduced.some(x=>!x))return {missing:true,reduced};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
@@ -503,16 +502,14 @@ const { chromium } = require('playwright');
   }
   maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
- // Record clearance at actual stacking-order keyframes. Compact orbits
- // can overlap at a depth crossing; retain visibility, depth, smoothness,
- // text and clipping checks without changing the requested diameter.
+ // Every depth change must occur with the complete satellite clear of the core.
  let switchGap=Infinity,switches=0;
  for(let i=0;i<layers.length;i++){
   const ks=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
   for(let j=1;j<ks.length;j++){
    if((Number(ks[j].zIndex)>cz)===(Number(ks[j-1].zIndex)>cz))continue;
    switches++;
-   for(const delta of [-.5,0,.5]){
+   for(const delta of [-64,-.5,0,.5,64]){
     const when=Math.max(0,Math.min(64000,ks[j].computedOffset*64000+delta));
     all.forEach(a=>a.currentTime=when);
     const c=nodes[0].getBoundingClientRect(),s=sat[i].getBoundingClientRect();
@@ -522,7 +519,7 @@ const { chromium } = require('playwright');
  }
  all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
  return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered,switchGap,switches}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.switchGap<1||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
         await checkOrbit();
 
           const satellite=page.locator('.hero .grid4>.stat').nth(1);

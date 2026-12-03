@@ -3458,12 +3458,15 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orb-firms-map .orb-lesson-topic[data-practice-group="prop-trading"]{--lesson-color:var(--k3)!important}
 #root .app .orb-firms-map .orb-lesson-topic[data-practice-group="hedge-funds"]{--lesson-color:var(--k5)!important}
 #root .app .orb-firms-map .orb-lesson-topic[data-practice-group="banks"]{--lesson-color:var(--k6)!important}
+#root .app .orb-firms-map .orb-lesson-topic[data-practice-group="tracker"]{--lesson-color:var(--k2)!important}
 
 /* Enlarge card illustrations independently of card layout and animation
    transforms. Keep the existing centred viewport and clipping boundary. */
 :is(#root .app,#demo-root) .tcard .tart .tart-svg{
- scale:1.15;transform-origin:50% 50%;
+ scale:1.30;transform-origin:50% 50%;
 }
 #root .app .rd-card .lgx i{
- scale:1.15;
+ scale:1.30;
 }
+/* Lesson content begins with its title, not a duplicate card animation. */
+#root .app .orb-lesson-detail .wb-lh{padding-top:8px!important}
