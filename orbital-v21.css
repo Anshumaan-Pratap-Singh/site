@@ -3470,3 +3470,30 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 }
 /* Lesson content begins with its title, not a duplicate card animation. */
 #root .app .orb-lesson-detail .wb-lh{padding-top:8px!important}
+/* Formula reference is a normal scrolling Lessons page, not an accordion. */
+#root .app>.view.orb-lesson-formulas{
+ flex:1 1 0!important;min-height:0!important;overflow-y:auto!important;
+ overflow-x:hidden!important;justify-content:flex-start!important;
+}
+#root .app>.view.orb-lesson-formulas>*{flex:0 0 auto!important;min-width:0}
+#root .app .orb-lesson-formulas>.orb-lesson-breadcrumb{
+ gap:8px;color:var(--muted);font-size:13px;
+}
+#root .app .orb-lesson-formulas>.orb-lesson-breadcrumb>span:last-child{
+ font-size:13px;font-weight:650;color:var(--accent);
+}
+#root .app .orb-lesson-formulas .orb-formula-heading h2{
+ margin:0;font-size:clamp(24px,2.6vw,36px);line-height:1.15;letter-spacing:-.035em;
+}
+#root .app .orb-lesson-formulas .orb-formula-heading p{margin:6px 0 0}
+#root .app .orb-lesson-formulas>.tip-sheet{
+ width:100%;max-width:100%;min-height:0!important;height:auto!important;
+ max-height:none!important;overflow:visible!important;box-sizing:border-box;
+}
+#root .app .orb-lesson-formulas .tip-sheet-grid{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));
+ align-items:start;padding:12px;box-sizing:border-box;
+}
+#root .app .orb-lesson-formulas .tip-sheet-sec{
+ content-visibility:visible;contain-intrinsic-size:none;
+}

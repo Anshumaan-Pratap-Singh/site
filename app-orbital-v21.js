@@ -14138,32 +14138,10 @@ var TIP_LEARN = (function() {
     }, placeholder: "Answer", autoCapitalize: "off", autoCorrect: "off", spellCheck: false }), /* @__PURE__ */ TH("button", { className: "ghost", onClick: () => submit(), disabled: !val.trim() }, "Check")), res ? res.bad ? /* @__PURE__ */ TH("div", { className: "box small errbox" }, "Couldn't read that. Try a number or fraction.") : /* @__PURE__ */ TH("div", { className: "box small " + (res.ok ? "okbox" : "errbox") }, /* @__PURE__ */ TH("b", null, res.ok ? "Right. " : "Not quite. "), res.ok ? M(q.why, "span") : /* @__PURE__ */ TH("span", null, "Try again, or look back at the worked example.")) : null);
   }
   function Sheet() {
-    const [open, setOpen] = useState(() => {
-      try {
-        return localStorage.getItem("tip-sheet-open") === "1";
-      } catch (e) {
-        return false;
-      }
-    });
-    const [seen, setSeen] = useState(open);
-    useEffect(() => {
-      if (seen) return;
-      const idle = window.requestIdleCallback || ((f) => setTimeout(f, 600));
-      const id = idle(() => setSeen(true), { timeout: 3000 });
-      return () => { try { (window.cancelIdleCallback || clearTimeout)(id); } catch (e) { } };
-    }, []);
-    const tog = () => {
-      setOpen(!open);
-      if (!open) setSeen(true);
-      try {
-        localStorage.setItem("tip-sheet-open", open ? "0" : "1");
-      } catch (e) {
-      }
-    };
-    return /* @__PURE__ */ TH("section", { className: "card tip-sheet" }, /* @__PURE__ */ TH("button", { className: "tip-sheet-h", onClick: tog, "aria-expanded": open }, /* @__PURE__ */ TH("span", { className: "gicon" }, TH(se, { name: "sigma" })), /* @__PURE__ */ TH("div", { className: "grow" }, /* @__PURE__ */ TH("b", null, "Formula sheet"), /* @__PURE__ */ TH("div", { className: "small muted" }, "Probability, distributions, processes, options and number facts on one page")), /* @__PURE__ */ TH("span", { className: "tip-chev" + (open ? " on" : "") }, TH(se, { name: "right" }))), TH("div", { className: "tip-sheet-wrap" + (open ? " on" : ""), "aria-hidden": !open }, seen ? TH(SheetGrid, null) : null));
+    return TH("section",{className:"card tip-sheet","aria-label":"Formula reference"},TH(SheetGrid,null));
   }
-  /* formula sheet (27 Nov): the KaTeX is rendered to HTML once (warmed while the page is idle), the grid stays
-     mounted after the first open, and open/close is a CSS height transition, so toggling it is cheap */
+  /* Cache KaTeX markup once and warm it during idle time. The dedicated
+     formula sheet always mounts its full reference grid. */
   const sheetLines = () => D.SHEET.map((s) => ({ title: s.title, lines: s.lines.flatMap((l) => l.split(/\\qquad/)).map((l) => l.trim()).filter(Boolean) }));
   const sheetCache = new Map();
   const sheetHtml = (l) => {
@@ -14330,7 +14308,10 @@ function LessonBody({ L, grp, done, bits, mark }) {
             TH("div",{className:"tip-rel-list"},rel.slice(0,12).map(q=>{const a=progress.att&&progress.att[q.id];return TH("button",{key:q.id,className:"tip-rel-q",onClick:()=>start({mode:"practice",title:L.title,ids:[q.id]})},TH("span",{className:"tip-gdot"+(a?" tip-g-"+a.g:"")}),TH("span",{className:"grow"},q.title),TH(In,{d:q.difficulty}));}))) : null,
           TH("div",{className:"row orb-lesson-footer"},idx>0?TH("button",{className:"ghost sm",onClick:()=>go("lessons",peers[idx-1].id)},"← Previous lesson"):null,TH("span",{className:"sp"}),idx<peers.length-1?TH("button",{className:"start sm",onClick:()=>go("lessons",peers[idx+1].id)},"Next lesson →"):null)));
     }
-    if (sub === "formulas") return TH("div",{className:"view orb-lesson-formulas"},back("Lessons",()=>go("lessons")),TH("h2",null,"Formula sheet"),TH(Sheet,null));
+    if (sub === "formulas") return TH("div",{className:"view orb-lesson-formulas"},
+      TH("div",{className:"orb-lesson-breadcrumb"},back("Lessons",()=>go("lessons")),TH("span",{className:"small muted"},"Formula sheet")),
+      TH("div",{className:"orb-formula-heading"},TH("h2",null,"Formula sheet"),TH("p",{className:"small muted"},"Probability, distributions, processes, options and number facts")),
+      TH(Sheet,null));
     if (!group && !all) {
       return TH("div",{className:"view orb-lessons-home"},
         TH("div",{className:"orb-lessons-tools"},TH("button",{className:"ghost sm",onClick:()=>{resetF();go("lessons","library");}},"Search all lessons"),TH("button",{className:"ghost sm",onClick:()=>go("lessons","formulas")},"Formula sheet")),

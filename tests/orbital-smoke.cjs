@@ -217,6 +217,24 @@ const { chromium } = require('playwright');
       await page.locator('[data-lesson-id="counting"]').waitFor();
       await page.locator('.orb-lesson-back').click();
       await page.locator('[data-lesson-group="prob"]').waitFor();
+      // Formula reference: same back button as Lessons, permanently expanded,
+      // and the shared page scrollport reaches the last formula.
+      await page.evaluate(()=>localStorage.setItem('tip-sheet-open','0'));
+      await page.getByRole('button',{name:'Formula sheet',exact:true}).click();
+      await page.locator('.orb-lesson-formulas .tip-sheet-sec').last().waitFor({state:'attached'});
+      const sheet=await page.locator('.orb-lesson-formulas').evaluate(view=>{
+        const b=view.querySelector('.orb-lesson-breadcrumb>.orb-lesson-back'),s=getComputedStyle(b),r=b.getBoundingClientRect(),g=b.querySelector('svg').getBoundingClientRect();
+        const last=view.querySelector('.tip-sheet-sec:last-child');
+        view.scrollTop=0;
+        const before=last.getBoundingClientRect().bottom;
+        view.scrollTop=view.scrollHeight;
+        const v=view.getBoundingClientRect(),after=last.getBoundingClientRect().bottom;
+        const result={back:s.paddingTop==='5px'&&s.paddingLeft==='10px'&&s.fontSize==='13px'&&s.borderRadius==='999px'&&Math.abs(g.y+g.height/2-r.y-r.height/2)<1.1&&r.width<180,sections:view.querySelectorAll('.tip-sheet-sec').length,collapsible:!!view.querySelector('.tip-sheet-h,.tip-sheet-wrap,[aria-expanded]'),scroll:view.scrollTop,overflow:getComputedStyle(view).overflowY,reachable:after<=v.bottom+2,displacement:before-after};
+        view.scrollTop=0;return result;
+      });
+      if(!sheet.back||sheet.sections<2||sheet.collapsible||sheet.overflow!=='auto'||sheet.scroll<=0||!sheet.reachable||sheet.displacement<1)throw Error('Formula sheet layout '+JSON.stringify(sheet));
+      await page.locator('.orb-lesson-formulas .orb-lesson-back').click();
+      await page.locator('[data-lesson-group="prob"]').waitFor();
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','light'));
       await page.screenshot({path:'smoke-'+width+'-lessons-overview-light.png'});
 
