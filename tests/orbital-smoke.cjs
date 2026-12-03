@@ -46,15 +46,15 @@ const { chromium } = require('playwright');
   return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
  });
  if(smooth.some(x=>!x.valid))return {missing:true,smooth};
- // The requested 2x refers to the previous rendered diameter, not the
- // unprojected CSS box. Assert it on the real animated transform.
- const doubled=sat.map((node,i)=>{
-  const baseline=Number(node.dataset.orbiSatelliteBaseline);
+ // The previous release rendered 2x the legacy fit. Verify the new
+ // diameter is 70% of that actual rendered size at the reference frame.
+ const reduced=sat.map((node,i)=>{
+  const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
   const key=transforms[i].effect.getKeyframes()[0];
   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  return baseline>0&&Math.abs(node.offsetWidth*scale/baseline-2)<.015;
+  return previousDiameter>0&&Math.abs(node.offsetWidth*scale/previousDiameter-.70)<.0075;
  });
- if(doubled.some(x=>!x))return {missing:true,doubled};
+ if(reduced.some(x=>!x))return {missing:true,reduced};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
@@ -66,9 +66,9 @@ const { chromium } = require('playwright');
   }
   maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
- // Record clearance at actual stacking-order keyframes. With a doubled
- // diameter a compact orbit can overlap at a depth crossing; keep depth,
- // smoothness, visibility, text and clipping checks rather than shrinking it.
+ // Record clearance at actual stacking-order keyframes. Compact orbits
+ // can overlap at a depth crossing; retain visibility, depth, smoothness,
+ // text and clipping checks without changing the requested diameter.
  let switchGap=Infinity,switches=0;
  for(let i=0;i<layers.length;i++){
   const ks=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
@@ -463,15 +463,15 @@ const { chromium } = require('playwright');
   return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
  });
  if(smooth.some(x=>!x.valid))return {missing:true,smooth};
- // The requested 2x refers to the previous rendered diameter, not the
- // unprojected CSS box. Assert it on the real animated transform.
- const doubled=sat.map((node,i)=>{
-  const baseline=Number(node.dataset.orbiSatelliteBaseline);
+ // The previous release rendered 2x the legacy fit. Verify the new
+ // diameter is 70% of that actual rendered size at the reference frame.
+ const reduced=sat.map((node,i)=>{
+  const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
   const key=transforms[i].effect.getKeyframes()[0];
   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  return baseline>0&&Math.abs(node.offsetWidth*scale/baseline-2)<.015;
+  return previousDiameter>0&&Math.abs(node.offsetWidth*scale/previousDiameter-.70)<.0075;
  });
- if(doubled.some(x=>!x))return {missing:true,doubled};
+ if(reduced.some(x=>!x))return {missing:true,reduced};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
@@ -483,9 +483,9 @@ const { chromium } = require('playwright');
   }
   maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
  }
- // Record clearance at actual stacking-order keyframes. With a doubled
- // diameter a compact orbit can overlap at a depth crossing; keep depth,
- // smoothness, visibility, text and clipping checks rather than shrinking it.
+ // Record clearance at actual stacking-order keyframes. Compact orbits
+ // can overlap at a depth crossing; retain visibility, depth, smoothness,
+ // text and clipping checks without changing the requested diameter.
  let switchGap=Infinity,switches=0;
  for(let i=0;i<layers.length;i++){
   const ks=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);

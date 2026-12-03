@@ -383,7 +383,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series,baselineDiameters}=M.cached("dashboard-double-visible-v1|"+sig,()=>{
+ const {ringFrames,series,baselineDiameters}=M.cached("dashboard-satellite-70pct-v2|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -443,15 +443,15 @@ function measure(){
   }
   // Exceptionally constrained sizes prefer a clear orbit to unsafe overlap.
   const plan=best||fallback||{frames:make(.65,5.5),base:D*.39,amp:0,sizeScale:Math.min(.25,D*.055/side),focal:5.5};
-  // The legacy fit is the reference for the *rendered* size, not the
-  // oversized CSS box. Double its entire projected surface at every depth.
-  // Do not send the doubled size through the legacy shrinking solver again.
-  const targetScale=2*plan.sizeScale;
+  // Retain the previous rendered diameter as the reference: the last
+  // release used 2x the legacy fit. Reduce that by 30% at every depth.
+  // Uniform projection scales the circle and every descendant together.
+  const targetScale=2*.70*plan.sizeScale;
   const frames=plan.frames,n=frames.length-1;
   const baselineDiameters=frames[0].pts.map(p=>2*side*plan.sizeScale*p.p);
-  // Refit the common orbit for the larger circles, keeping the centre,
-  // perspective and phase. Smooth a conservative radial envelope so that
-  // each enlarged satellite stays inside the viewport throughout the loop.
+  // Refit the common orbit for the smaller circles, keeping the centre,
+  // perspective and phase. Reclaim the freed radial space to improve
+  // clearance around the core without changing the orbit's smooth motion.
   const limits=frames.slice(0,n).map(frame=>Math.min(...frame.pts.flatMap(p=>{
    const s=side*targetScale*p.p;
    return [(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y))];
