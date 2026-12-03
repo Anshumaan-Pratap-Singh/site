@@ -198,7 +198,7 @@ const { chromium } = require('playwright');
             if(!row||!row.isConnected)return false;
             row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
             const svg=row.querySelector('.tart-svg'),g=svg?.querySelector(':scope > g');
-            return !!g&&g.childElementCount>0&&svg.getBoundingClientRect().height>0;
+            return !!g&&g.childElementCount>0&&svg.getBoundingClientRect().height>0&&Math.abs(parseFloat(getComputedStyle(svg).scale)-1.15)<.001;
           },{selector,i},{timeout:15000});
         }
         await page.waitForFunction(selector=>{const row=document.querySelector(selector);if(!row)return false;row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true},selector);
@@ -319,6 +319,24 @@ const { chromium } = require('playwright');
       await page.locator('.top .tabs .tab').filter({hasText:'Firms'}).click();
       await page.locator('.orb-firms-map .orb-lesson-topics').waitFor();
       if(await page.locator('.orb-firms-map .orb-lesson-topic').count()!==5)throw Error('Missing Firms categories');
+      const panelPalette=await page.locator('.orb-firms-map').evaluate(view=>{
+        const root=document.documentElement,original=root.getAttribute('data-theme'),errors=[];
+        const tokens={'prop-trading':'--k3','hedge-funds':'--k5','banks':'--k6'};
+        for(const theme of ['light','dark']){
+          root.setAttribute('data-theme',theme);
+          for(const [id,token] of Object.entries(tokens)){
+            const panel=view.querySelector('[data-practice-group="'+id+'"]'),probe=document.createElement('span');
+            panel.append(probe);
+            probe.style.color='var(--lesson-color)';const actual=getComputedStyle(probe).color;
+            probe.style.color='var('+token+')';const expected=getComputedStyle(probe).color;
+            probe.remove();
+            if(actual!==expected)errors.push({theme,id,actual,expected});
+          }
+        }
+        if(original===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',original);
+        return errors;
+      });
+      if(panelPalette.length)throw Error('Firm category palette mismatch '+JSON.stringify(panelPalette));
       if(await page.locator('.orb-firms-map .orb-lesson-hub').count()!==1||await page.locator('.orb-firms-map .orb-lesson-connectors path').count()!==5||await page.locator('.firm-orbit-tabs').count())throw Error('Firms must use the shared library hub and five connectors');
       await page.getByRole('button',{name:/Market makers/}).click();
       await page.locator('.firm-category-library .rd-card').first().waitFor();
@@ -358,6 +376,8 @@ const { chromium } = require('playwright');
         return errors;
       });
       if(colorMismatch.length)throw Error('Firm motif colour mismatches '+JSON.stringify(colorMismatch));
+      const logoScale=await page.locator('.rd-view>.rd-cards .rd-card .lgx i').evaluateAll(logos=>logos.every(logo=>Math.abs(parseFloat(getComputedStyle(logo).scale)-1.15)<.001));
+      if(!logoScale)throw Error('Firm card logo artwork scale mismatch');
       const artOpacity=await page.locator('.rd-view>.rd-cards .rd-card .rd-art').first().evaluate(art=>{
         const root=document.documentElement,original=root.getAttribute('data-theme'),values={};
         for(const theme of ['light','dark']){

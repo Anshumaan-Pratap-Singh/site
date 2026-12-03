@@ -3452,3 +3452,18 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 }
 /* Give lesson detail illustrations additional vertical room while keeping their aspect ratio. */
 #root .app .view .orb-lesson-detail-art{height:clamp(180px,30dvh,320px)!important}
+
+/* Firms category panels inherit the exact theme-aware card artwork palette.
+   The inline library colours are historical; resolve the card tokens instead. */
+#root .app .orb-firms-map .orb-lesson-topic[data-practice-group="prop-trading"]{--lesson-color:var(--k3)!important}
+#root .app .orb-firms-map .orb-lesson-topic[data-practice-group="hedge-funds"]{--lesson-color:var(--k5)!important}
+#root .app .orb-firms-map .orb-lesson-topic[data-practice-group="banks"]{--lesson-color:var(--k6)!important}
+
+/* Enlarge card illustrations independently of card layout and animation
+   transforms. Keep the existing centred viewport and clipping boundary. */
+:is(#root .app,#demo-root) .tcard .tart .tart-svg{
+ scale:1.15;transform-origin:50% 50%;
+}
+#root .app .rd-card .lgx i{
+ scale:1.15;
+}
