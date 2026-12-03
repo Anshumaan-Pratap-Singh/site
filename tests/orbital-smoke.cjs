@@ -46,16 +46,21 @@ const { chromium } = require('playwright');
   return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
  });
  if(smooth.some(x=>!x.valid))return {missing:true,smooth};
- // The previous release rendered 2x the legacy fit. Verify the new
- // diameter is 70% of that actual rendered size at the reference frame.
- const reduced=sat.map((node,i)=>{
-  const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
-  const key=transforms[i].effect.getKeyframes()[0];
-  const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  const fit=Number(node.dataset.orbiSatelliteFit);
-  return previousDiameter>0&&fit>0&&fit<=1&&Math.abs(node.offsetWidth*scale/previousDiameter-.70*fit)<.0075;
+ // Compare the rendered satellite at a real depth transition with the
+ // previous orbit's neutral-depth diameter (not the oversized CSS box).
+ // The full target is 1.5x; a constrained viewport may require a smaller
+ // increase to preserve full crossing clearance and avoid edge clipping.
+ const growth=sat.map((node,i)=>{
+  const baseline=Number(node.dataset.orbiSatelliteBaseline),target=Number(node.dataset.orbiSatelliteGrowth),ks=transforms[i].effect.getKeyframes(),zs=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
+  const switches=zs.filter((k,j)=>j>0&&(Number(k.zIndex)>cz)!==(Number(zs[j-1].zIndex)>cz));
+  const ratios=switches.map(k=>{
+   const key=ks[Math.round(k.computedOffset*(ks.length-1))];
+   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
+   return node.offsetWidth*scale/baseline;
+  });
+  return {target,ratios,valid:baseline>0&&target>=1.05-.0001&&target<=1.5001&&ratios.length>0&&ratios.every(r=>Math.abs(r-target)<.035)};
  });
- if(reduced.some(x=>!x))return {missing:true,reduced};
+ if(growth.some(x=>!x.valid))return {missing:true,growth};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
@@ -499,16 +504,21 @@ const { chromium } = require('playwright');
   return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
  });
  if(smooth.some(x=>!x.valid))return {missing:true,smooth};
- // The previous release rendered 2x the legacy fit. Verify the new
- // diameter is 70% of that actual rendered size at the reference frame.
- const reduced=sat.map((node,i)=>{
-  const previousDiameter=2*Number(node.dataset.orbiSatelliteBaseline);
-  const key=transforms[i].effect.getKeyframes()[0];
-  const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-  const fit=Number(node.dataset.orbiSatelliteFit);
-  return previousDiameter>0&&fit>0&&fit<=1&&Math.abs(node.offsetWidth*scale/previousDiameter-.70*fit)<.0075;
+ // Compare the rendered satellite at a real depth transition with the
+ // previous orbit's neutral-depth diameter (not the oversized CSS box).
+ // The full target is 1.5x; a constrained viewport may require a smaller
+ // increase to preserve full crossing clearance and avoid edge clipping.
+ const growth=sat.map((node,i)=>{
+  const baseline=Number(node.dataset.orbiSatelliteBaseline),target=Number(node.dataset.orbiSatelliteGrowth),ks=transforms[i].effect.getKeyframes(),zs=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
+  const switches=zs.filter((k,j)=>j>0&&(Number(k.zIndex)>cz)!==(Number(zs[j-1].zIndex)>cz));
+  const ratios=switches.map(k=>{
+   const key=ks[Math.round(k.computedOffset*(ks.length-1))];
+   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
+   return node.offsetWidth*scale/baseline;
+  });
+  return {target,ratios,valid:baseline>0&&target>=1.05-.0001&&target<=1.5001&&ratios.length>0&&ratios.every(r=>Math.abs(r-target)<.035)};
  });
- if(reduced.some(x=>!x))return {missing:true,reduced};
+ if(growth.some(x=>!x.valid))return {missing:true,growth};
  const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
  all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
  const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};

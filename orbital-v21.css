@@ -3497,3 +3497,9 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orb-lesson-formulas .tip-sheet-sec{
  content-visibility:visible;contain-intrinsic-size:none;
 }
+/* The enlarged 3D orbit uses a smooth projected path so its crossing
+   points can use the diagonal space without cutting through the core. */
+#root .app .dash-orbit-track>svg{
+ color:color-mix(in srgb,var(--orb-purple) 55%,var(--line));
+ pointer-events:none;
+}
