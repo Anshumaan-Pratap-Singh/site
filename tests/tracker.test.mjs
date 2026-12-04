@@ -89,7 +89,7 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
   assert.deepEqual(inventory, sources);
-  assert.equal(firmById.size, 222);
+  assert.equal(firmById.size, 513);
   assert.equal(firmId("Gunvor Group"), "gunvor");
   assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
   for (const firm of firmById.values()) {

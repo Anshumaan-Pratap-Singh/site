@@ -1935,6 +1935,228 @@
     "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
+    "id": "greenhouse:ashfieldadvisory",
+    "firm": "inizio-ignite",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/ashfieldadvisory",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/ashfieldadvisory/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:liontree",
+    "firm": "liontree",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/liontree",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/liontree/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "workable:control-risks-6",
+    "firm": "control-risks",
+    "adapter": "workable",
+    "interval": 240,
+    "evidence": "https://apply.workable.com/control-risks-6",
+    "policy": "https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page",
+    "url": "https://apply.workable.com/api/v1/widget/accounts/control-risks-6?details=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse-eu:orchardglobal_careers",
+    "firm": "orchard-global",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.eu.greenhouse.io/orchardglobal_careers",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.eu.greenhouse.io/v1/boards/orchardglobal_careers/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
+  },
+  {
+    "id": "ashby:teza-technologies",
+    "firm": "teza-technologies",
+    "adapter": "ashby",
+    "interval": 240,
+    "evidence": "https://jobs.ashbyhq.com/teza-technologies",
+    "policy": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+    "url": "https://api.ashbyhq.com/posting-api/job-board/teza-technologies",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
+  },
+  {
+    "id": "workable:rystad-energy",
+    "firm": "rystad-energy",
+    "adapter": "workable",
+    "interval": 240,
+    "evidence": "https://apply.workable.com/rystad-energy",
+    "policy": "https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page",
+    "url": "https://apply.workable.com/api/v1/widget/accounts/rystad-energy?details=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "lever:raine",
+    "firm": "raine-group",
+    "adapter": "lever",
+    "interval": 240,
+    "evidence": "https://jobs.lever.co/raine",
+    "policy": "https://github.com/lever/postings-api",
+    "url": "https://api.lever.co/v0/postings/raine",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:ctccampusboard",
+    "firm": "ctc",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/ctccampusboard",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/ctccampusboard/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "workable:weatherbys-bank",
+    "firm": "weatherbys-private-bank",
+    "adapter": "workable",
+    "interval": 240,
+    "evidence": "https://apply.workable.com/weatherbys-bank",
+    "policy": "https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page",
+    "url": "https://apply.workable.com/api/v1/widget/accounts/weatherbys-bank?details=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:mwinternshipprogram",
+    "firm": "marshallwace",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/mwinternshipprogram",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/mwinternshipprogram/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:hasbro",
+    "firm": "hasbro",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/hasbro",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/hasbro/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "greenhouse:btig27",
+    "firm": "btig",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.greenhouse.io/btig27",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.greenhouse.io/v1/boards/btig27/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "workable:bmlltech",
+    "firm": "bmll",
+    "adapter": "workable",
+    "interval": 240,
+    "evidence": "https://apply.workable.com/bmlltech",
+    "policy": "https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page",
+    "url": "https://apply.workable.com/api/v1/widget/accounts/bmlltech?details=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified"
+  },
+  {
+    "id": "ashby:lendable",
+    "firm": "lendable",
+    "adapter": "ashby",
+    "interval": 240,
+    "evidence": "https://jobs.ashbyhq.com/lendable",
+    "policy": "https://developers.ashbyhq.com/docs/public-job-posting-api",
+    "url": "https://api.ashbyhq.com/posting-api/job-board/lendable",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "publisher-approval-pending",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "permission",
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
+  },
+  {
+    "id": "greenhouse-eu:eqtpartners",
+    "firm": "eqt",
+    "adapter": "greenhouse",
+    "interval": 240,
+    "evidence": "https://job-boards.eu.greenhouse.io/eqtpartners",
+    "policy": "https://docs.greenhouse.io/job-board.html",
+    "url": "https://boards-api.eu.greenhouse.io/v1/boards/eqtpartners/jobs?content=true",
+    "priority": 100,
+    "exhaustive": true,
+    "relevance": 1,
+    "permission": "vendor-public-read",
+    "liveState": "unverified",
+    "enabled": false,
+    "blocked": "technical",
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
+  },
+  {
     "id": "recruitee:afsgroup",
     "firm": "afs-group",
     "adapter": "recruitee",
@@ -1955,6 +2177,31 @@
     "adapter": "workday",
     "url": "https://aig.wd1.myworkdayjobs.com/wday/cxs/aig/aig/jobs",
     "evidence": "https://aig.wd1.myworkdayjobs.com/aig",
+    "policy": "https://aig.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:aig.early_careers",
+    "firm": "aig",
+    "adapter": "workday",
+    "url": "https://aig.wd1.myworkdayjobs.com/wday/cxs/aig/early_careers/jobs",
+    "evidence": "https://aig.wd1.myworkdayjobs.com/early_careers",
     "policy": "https://aig.wd1.myworkdayjobs.com/robots.txt",
     "interval": 360,
     "priority": 100,
@@ -2050,6 +2297,31 @@
     "origin": "registry"
   },
   {
+    "id": "workday:barclays.External_Career_Site_Barclays",
+    "firm": "barclays",
+    "adapter": "workday",
+    "url": "https://barclays.wd3.myworkdayjobs.com/wday/cxs/barclays/External_Career_Site_Barclays/jobs",
+    "evidence": "https://barclays.wd3.myworkdayjobs.com/External_Career_Site_Barclays",
+    "policy": "https://barclays.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:bbva.BBVA",
     "firm": "bbva",
     "adapter": "workday",
@@ -2106,6 +2378,31 @@
     "adapter": "workday",
     "url": "https://blackstone.wd1.myworkdayjobs.com/wday/cxs/blackstone/BX_External_Site/jobs",
     "evidence": "https://blackstone.wd1.myworkdayjobs.com/BX_External_Site",
+    "policy": "https://blackstone.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:blackstone.Blackstone_Campus_Careers",
+    "firm": "blackstone",
+    "adapter": "workday",
+    "url": "https://blackstone.wd1.myworkdayjobs.com/wday/cxs/blackstone/Blackstone_Campus_Careers/jobs",
+    "evidence": "https://blackstone.wd1.myworkdayjobs.com/Blackstone_Campus_Careers",
     "policy": "https://blackstone.wd1.myworkdayjobs.com/robots.txt",
     "interval": 360,
     "priority": 100,
@@ -2202,6 +2499,31 @@
     "origin": "registry"
   },
   {
+    "id": "workday:cambridgeassociates.Cambridge_Associates",
+    "firm": "cambridge-associates",
+    "adapter": "workday",
+    "url": "https://cambridgeassociates.wd5.myworkdayjobs.com/wday/cxs/cambridgeassociates/Cambridge_Associates/jobs",
+    "evidence": "https://cambridgeassociates.wd5.myworkdayjobs.com/Cambridge_Associates",
+    "policy": "https://cambridgeassociates.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:capgroup.capitalgroupcareers",
     "firm": "capital-group",
     "adapter": "workday",
@@ -2252,6 +2574,56 @@
     "origin": "registry"
   },
   {
+    "id": "workday:cibc.search",
+    "firm": "cibc-capital-markets",
+    "adapter": "workday",
+    "url": "https://cibc.wd3.myworkdayjobs.com/wday/cxs/cibc/search/jobs",
+    "evidence": "https://cibc.wd3.myworkdayjobs.com/search",
+    "policy": "https://cibc.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:citi.2",
+    "firm": "citi",
+    "adapter": "workday",
+    "url": "https://citi.wd5.myworkdayjobs.com/wday/cxs/citi/2/jobs",
+    "evidence": "https://citi.wd5.myworkdayjobs.com/2",
+    "policy": "https://citi.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:equinor.EQNR",
     "firm": "equinor",
     "adapter": "workday",
@@ -2267,6 +2639,31 @@
         ""
       ],
       "pageCap": 5,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:franklintempleton.Invitation-Only",
+    "firm": "franklin-templeton",
+    "adapter": "workday",
+    "url": "https://franklintempleton.wd5.myworkdayjobs.com/wday/cxs/franklintempleton/Invitation-Only/jobs",
+    "evidence": "https://franklintempleton.wd5.myworkdayjobs.com/Invitation-Only",
+    "policy": "https://franklintempleton.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
       "detailBudget": 5
     },
     "permission": "candidate-facing-public-endpoint",
@@ -2350,6 +2747,31 @@
     "origin": "registry"
   },
   {
+    "id": "workday:guggenheim.Guggenheim_Careers_Campus",
+    "firm": "guggenheim-partners",
+    "adapter": "workday",
+    "url": "https://guggenheim.wd1.myworkdayjobs.com/wday/cxs/guggenheim/Guggenheim_Careers_Campus/jobs",
+    "evidence": "https://guggenheim.wd1.myworkdayjobs.com/Guggenheim_Careers_Campus",
+    "policy": "https://guggenheim.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:gunvor.Gunvor_Careers",
     "firm": "gunvor",
     "adapter": "workday",
@@ -2372,11 +2794,108 @@
     "origin": "registry"
   },
   {
+    "id": "workday:pnc.HarrisWilliams",
+    "firm": "harris-williams",
+    "adapter": "workday",
+    "url": "https://pnc.wd5.myworkdayjobs.com/wday/cxs/pnc/HarrisWilliams/jobs",
+    "evidence": "https://pnc.wd5.myworkdayjobs.com/HarrisWilliams",
+    "policy": "https://pnc.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:hl.Campus",
+    "firm": "houlihan-lokey",
+    "adapter": "workday",
+    "url": "https://hl.wd1.myworkdayjobs.com/wday/cxs/hl/Campus/jobs",
+    "evidence": "https://hl.wd1.myworkdayjobs.com/Campus",
+    "policy": "https://hl.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:hyperiongrp.Hyperion_External",
+    "firm": "howden",
+    "adapter": "workday",
+    "url": "https://hyperiongrp.wd3.myworkdayjobs.com/wday/cxs/hyperiongrp/Hyperion_External/jobs",
+    "evidence": "https://hyperiongrp.wd3.myworkdayjobs.com/Hyperion_External",
+    "policy": "https://hyperiongrp.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:jainglobal.linkedincareersite",
     "firm": "jain-global",
     "adapter": "workday",
     "url": "https://jainglobal.wd5.myworkdayjobs.com/wday/cxs/jainglobal/linkedincareersite/jobs",
     "evidence": "https://jainglobal.wd5.myworkdayjobs.com/linkedincareersite",
+    "policy": "https://jainglobal.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 2,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        ""
+      ],
+      "pageCap": 5,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:jainglobal.ExternalSite",
+    "firm": "jain-global",
+    "adapter": "workday",
+    "url": "https://jainglobal.wd5.myworkdayjobs.com/wday/cxs/jainglobal/ExternalSite/jobs",
+    "evidence": "https://jainglobal.wd5.myworkdayjobs.com/ExternalSite",
     "policy": "https://jainglobal.wd5.myworkdayjobs.com/robots.txt",
     "interval": 360,
     "priority": 100,
@@ -2658,6 +3177,31 @@
     "origin": "registry"
   },
   {
+    "id": "workday:mufgub.MUFG-EarlyCareers",
+    "firm": "mufg",
+    "adapter": "workday",
+    "url": "https://mufgub.wd3.myworkdayjobs.com/wday/cxs/mufgub/MUFG-EarlyCareers/jobs",
+    "evidence": "https://mufgub.wd3.myworkdayjobs.com/MUFG-EarlyCareers",
+    "policy": "https://mufgub.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:peak6group.PEAK6",
     "firm": "peak6",
     "adapter": "workday",
@@ -2673,6 +3217,81 @@
         ""
       ],
       "pageCap": 5,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:pimco.pimco-careers",
+    "firm": "pimco",
+    "adapter": "workday",
+    "url": "https://pimco.wd1.myworkdayjobs.com/wday/cxs/pimco/pimco-careers/jobs",
+    "evidence": "https://pimco.wd1.myworkdayjobs.com/pimco-careers",
+    "policy": "https://pimco.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:pipersandler.Piper_Sandler_Careers",
+    "firm": "piper-sandler",
+    "adapter": "workday",
+    "url": "https://pipersandler.wd501.myworkdayjobs.com/wday/cxs/pipersandler/Piper_Sandler_Careers/jobs",
+    "evidence": "https://pipersandler.wd501.myworkdayjobs.com/Piper_Sandler_Careers",
+    "policy": "https://pipersandler.wd501.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:pjtpartners.Students",
+    "firm": "pjt-partners",
+    "adapter": "workday",
+    "url": "https://pjtpartners.wd1.myworkdayjobs.com/wday/cxs/pjtpartners/Students/jobs",
+    "evidence": "https://pjtpartners.wd1.myworkdayjobs.com/Students",
+    "policy": "https://pjtpartners.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
       "detailBudget": 5
     },
     "permission": "candidate-facing-public-endpoint",
@@ -2756,6 +3375,32 @@
     "origin": "registry"
   },
   {
+    "id": "oracle:ekbq.CX_2",
+    "firm": "schroders",
+    "adapter": "oracle",
+    "url": "https://ekbq.fa.em2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+    "evidence": "https://ekbq.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2/jobs",
+    "policy": "https://ekbq.fa.em2.oraclecloud.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5,
+      "site": "CX_2"
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:td.TD_Bank_Careers",
     "firm": "td-securities",
     "adapter": "workday",
@@ -2824,6 +3469,668 @@
     "url": "https://wf.wd1.myworkdayjobs.com/wday/cxs/wf/WellsFargoJobs/jobs",
     "evidence": "https://wf.wd1.myworkdayjobs.com/WellsFargoJobs",
     "policy": "https://wf.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:jll.jllcareers",
+    "firm": "jll",
+    "adapter": "workday",
+    "url": "https://jll.wd1.myworkdayjobs.com/wday/cxs/jll/jllcareers/jobs",
+    "evidence": "https://jll.wd1.myworkdayjobs.com/jllcareers",
+    "policy": "https://jll.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:rbs.RBS",
+    "firm": "natwest-markets",
+    "adapter": "workday",
+    "url": "https://rbs.wd3.myworkdayjobs.com/wday/cxs/rbs/RBS/jobs",
+    "evidence": "https://rbs.wd3.myworkdayjobs.com/RBS",
+    "policy": "https://rbs.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:bdouk.BDO_Early_in_Career",
+    "firm": "bdo-global",
+    "adapter": "workday",
+    "url": "https://bdouk.wd3.myworkdayjobs.com/wday/cxs/bdouk/BDO_Early_in_Career/jobs",
+    "evidence": "https://bdouk.wd3.myworkdayjobs.com/BDO_Early_in_Career",
+    "policy": "https://bdouk.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:thinkbrg.BRG_External_Career_Site",
+    "firm": "brg",
+    "adapter": "workday",
+    "url": "https://thinkbrg.wd5.myworkdayjobs.com/wday/cxs/thinkbrg/BRG_External_Career_Site/jobs",
+    "evidence": "https://thinkbrg.wd5.myworkdayjobs.com/BRG_External_Career_Site",
+    "policy": "https://thinkbrg.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:pru.Careers",
+    "firm": "pgim",
+    "adapter": "workday",
+    "url": "https://pru.wd5.myworkdayjobs.com/wday/cxs/pru/Careers/jobs",
+    "evidence": "https://pru.wd5.myworkdayjobs.com/Careers",
+    "policy": "https://pru.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:lseg.Graduate_Careers",
+    "firm": "london-stock-exchange-group",
+    "adapter": "workday",
+    "url": "https://lseg.wd3.myworkdayjobs.com/wday/cxs/lseg/Graduate_Careers/jobs",
+    "evidence": "https://lseg.wd3.myworkdayjobs.com/Graduate_Careers",
+    "policy": "https://lseg.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:edftrading.EDFTrading",
+    "firm": "edf-trading",
+    "adapter": "workday",
+    "url": "https://edftrading.wd1.myworkdayjobs.com/wday/cxs/edftrading/EDFTrading/jobs",
+    "evidence": "https://edftrading.wd1.myworkdayjobs.com/EDFTrading",
+    "policy": "https://edftrading.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 2,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        ""
+      ],
+      "pageCap": 5,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "oracle:dnn.Nationwide",
+    "firm": "nationwide",
+    "adapter": "oracle",
+    "url": "https://dnn.fa.em2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+    "evidence": "https://dnn.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Nationwide/jobs",
+    "policy": "https://dnn.fa.em2.oraclecloud.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5,
+      "site": "Nationwide"
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:baird.Careers",
+    "firm": "baird",
+    "adapter": "workday",
+    "url": "https://wd1.myworkdaysite.com/wday/cxs/baird/Careers/jobs",
+    "evidence": "https://wd1.myworkdaysite.com/recruiting/baird/Careers",
+    "policy": "https://wd1.myworkdaysite.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:visa.Visa_Early_Careers",
+    "firm": "visa",
+    "adapter": "workday",
+    "url": "https://visa.wd5.myworkdayjobs.com/wday/cxs/visa/Visa_Early_Careers/jobs",
+    "evidence": "https://visa.wd5.myworkdayjobs.com/Visa_Early_Careers",
+    "policy": "https://visa.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:sixthstreet.sixthstreetcareers",
+    "firm": "sixth-street",
+    "adapter": "workday",
+    "url": "https://sixthstreet.wd1.myworkdayjobs.com/wday/cxs/sixthstreet/sixthstreetcareers/jobs",
+    "evidence": "https://sixthstreet.wd1.myworkdayjobs.com/sixthstreetcareers",
+    "policy": "https://sixthstreet.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "pinpoint:aab",
+    "firm": "aab-group",
+    "adapter": "pinpoint",
+    "url": "https://aab.pinpointhq.com/postings.json",
+    "evidence": "https://aab.pinpointhq.com/",
+    "policy": "https://aab.pinpointhq.com/robots.txt",
+    "interval": 240,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": true,
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:patrizia.PATRIZIA",
+    "firm": "patrizia",
+    "adapter": "workday",
+    "url": "https://patrizia.wd502.myworkdayjobs.com/wday/cxs/patrizia/PATRIZIA/jobs",
+    "evidence": "https://patrizia.wd502.myworkdayjobs.com/PATRIZIA",
+    "policy": "https://patrizia.wd502.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:pg.1000",
+    "firm": "p-g",
+    "adapter": "workday",
+    "url": "https://pg.wd5.myworkdayjobs.com/wday/cxs/pg/1000/jobs",
+    "evidence": "https://pg.wd5.myworkdayjobs.com/1000",
+    "policy": "https://pg.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:fmr.FidelityCareers",
+    "firm": "fidelity",
+    "adapter": "workday",
+    "url": "https://wd1.myworkdaysite.com/wday/cxs/fmr/FidelityCareers/jobs",
+    "evidence": "https://wd1.myworkdaysite.com/recruiting/fmr/FidelityCareers",
+    "policy": "https://wd1.myworkdaysite.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:osv-cci.CCICareers",
+    "firm": "castleton-commodities-international",
+    "adapter": "workday",
+    "url": "https://osv-cci.wd1.myworkdayjobs.com/wday/cxs/osv-cci/CCICareers/jobs",
+    "evidence": "https://osv-cci.wd1.myworkdayjobs.com/CCICareers",
+    "policy": "https://osv-cci.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:vhr-orbis.Orbis_Careers",
+    "firm": "orbis",
+    "adapter": "workday",
+    "url": "https://vhr-orbis.wd3.myworkdayjobs.com/wday/cxs/vhr-orbis/Orbis_Careers/jobs",
+    "evidence": "https://vhr-orbis.wd3.myworkdayjobs.com/Orbis_Careers",
+    "policy": "https://vhr-orbis.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:shell.ShellCareers",
+    "firm": "shell",
+    "adapter": "workday",
+    "url": "https://shell.wd3.myworkdayjobs.com/wday/cxs/shell/ShellCareers/jobs",
+    "evidence": "https://shell.wd3.myworkdayjobs.com/ShellCareers",
+    "policy": "https://shell.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 2,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        ""
+      ],
+      "pageCap": 5,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:capitalone.Capital_One",
+    "firm": "capital-one",
+    "adapter": "workday",
+    "url": "https://capitalone.wd12.myworkdayjobs.com/wday/cxs/capitalone/Capital_One/jobs",
+    "evidence": "https://capitalone.wd12.myworkdayjobs.com/Capital_One",
+    "policy": "https://capitalone.wd12.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:alantra.Alantra",
+    "firm": "alantra",
+    "adapter": "workday",
+    "url": "https://alantra.wd3.myworkdayjobs.com/wday/cxs/alantra/Alantra/jobs",
+    "evidence": "https://alantra.wd3.myworkdayjobs.com/Alantra",
+    "policy": "https://alantra.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "oracle:eedu.CX_1003",
+    "firm": "willis-towers-watson",
+    "adapter": "oracle",
+    "url": "https://eedu.fa.em3.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+    "evidence": "https://eedu.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1003/jobs",
+    "policy": "https://eedu.fa.em3.oraclecloud.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5,
+      "site": "CX_1003"
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:barings.Barings",
+    "firm": "barings",
+    "adapter": "workday",
+    "url": "https://barings.wd1.myworkdayjobs.com/wday/cxs/barings/Barings/jobs",
+    "evidence": "https://barings.wd1.myworkdayjobs.com/Barings",
+    "policy": "https://barings.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:fca.FCA_earlycareers",
+    "firm": "financial-conduct-authority",
+    "adapter": "workday",
+    "url": "https://fca.wd3.myworkdayjobs.com/wday/cxs/fca/FCA_earlycareers/jobs",
+    "evidence": "https://fca.wd3.myworkdayjobs.com/FCA_earlycareers",
+    "policy": "https://fca.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "oracle:hcxs.CX_1",
+    "firm": "kroll",
+    "adapter": "oracle",
+    "url": "https://hcxs.fa.us2.oraclecloud.com/hcmRestApi/resources/latest/recruitingCEJobRequisitions",
+    "evidence": "https://hcxs.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
+    "policy": "https://hcxs.fa.us2.oraclecloud.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5,
+      "site": "CX_1"
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:mfs.MFS-Careers",
+    "firm": "mfs",
+    "adapter": "workday",
+    "url": "https://mfs.wd1.myworkdayjobs.com/wday/cxs/mfs/MFS-Careers/jobs",
+    "evidence": "https://mfs.wd1.myworkdayjobs.com/MFS-Careers",
+    "policy": "https://mfs.wd1.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:transamerica.AUK_JobSite",
+    "firm": "aegon",
+    "adapter": "workday",
+    "url": "https://transamerica.wd5.myworkdayjobs.com/wday/cxs/transamerica/AUK_JobSite/jobs",
+    "evidence": "https://transamerica.wd5.myworkdayjobs.com/AUK_JobSite",
+    "policy": "https://transamerica.wd5.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:omers.OMERS_External",
+    "firm": "oxford-properties-group",
+    "adapter": "workday",
+    "url": "https://omers.wd3.myworkdayjobs.com/wday/cxs/omers/OMERS_External/jobs",
+    "evidence": "https://omers.wd3.myworkdayjobs.com/OMERS_External",
+    "policy": "https://omers.wd3.myworkdayjobs.com/robots.txt",
     "interval": 360,
     "priority": 100,
     "relevance": 1,
