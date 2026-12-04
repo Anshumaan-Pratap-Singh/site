@@ -170,7 +170,8 @@ export function normalise(raw, now) {
   // weeks and insights by title; competitions are recognised only when the original
   // rules decline. Everything else (graduate, placement, off-cycle, experienced) is not stored.
   const legacy = raw.programmeScoped ? "Spring" : category(prog, description);
-  const kind = legacy === "Spring" ? springOrInsight(prog) : legacy || (isCompetition(prog) ? "Competition" : null);
+  const kind = legacy === "Spring" ? springOrInsight(prog, description, raw.programmeDate, raw.programmeEnd) :
+    legacy || (isCompetition(prog) ? "Competition" : null);
   if (!kind || !prog || !raw.url) return null;
   const dates = deadlines(description, raw.deadline, raw);
   const { loc, locationRaw, locationDetails } = locations(raw.locations);
