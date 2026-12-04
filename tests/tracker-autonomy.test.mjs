@@ -190,6 +190,13 @@ test("Oracle, Eightfold and single-response boards validate structure and keep o
   const r = await snapshot(recruitee, {}, async () => Response.json({ offers: [{ id: 5, title: "Junior Trader", description: "", status: "published",
     careers_url: "https://evil.com/phish", slug: "junior-trader", location: "Amsterdam" }] }), allow);
   assert.equal(r.jobs[0].url, "https://webbtraders.recruitee.com/o/junior-trader", "off-origin URLs are replaced by the tenant URL");
+  // A posting listed once per location is merged, not rejected.
+  const workable = sourceById.get("workable:capula-investment-management-ltd");
+  const w = await snapshot(workable, {}, async () => Response.json({ jobs: [
+    { shortcode: "ABC12345", title: "Summer Internship 2027", city: "London", country: "United Kingdom" },
+    { shortcode: "ABC12345", title: "Summer Internship 2027", city: "New York", country: "United States" }] }), allow);
+  assert.equal(w.count, 1);
+  assert.deepEqual(w.jobs[0].locations, ["London, United Kingdom", "New York, United States"]);
   const breezy = sourceById.get("breezy:marex");
   assert.equal((await snapshot(breezy, {}, async () => Response.json([{ id: "abc123", name: "Graduate Trader", url: "https://marex.breezy.hr/p/abc123" }]), allow)).count, 1);
   const xml = `<?xml version="1.0"?><workzag-jobs><position><id>42</id><office>Berlin</office><name>Quant Developer</name>
@@ -260,6 +267,13 @@ test("unverified routes are quarantined after repeated failures and their firm i
   assert.equal(db.prepare("SELECT kind FROM tracker_event WHERE subject=?").get(workdaySource.id).kind, "route_quarantined");
   // A 403 on an unverified route quarantines it immediately and is never retried automatically.
   const { db: db2, sql: sql2 } = local();
+  // A posting listed once per location is merged, not rejected.
+  const workable = sourceById.get("workable:capula-investment-management-ltd");
+  const w = await snapshot(workable, {}, async () => Response.json({ jobs: [
+    { shortcode: "ABC12345", title: "Summer Internship 2027", city: "London", country: "United Kingdom" },
+    { shortcode: "ABC12345", title: "Summer Internship 2027", city: "New York", country: "United States" }] }), allow);
+  assert.equal(w.count, 1);
+  assert.deepEqual(w.jobs[0].locations, ["London, United Kingdom", "New York, United States"]);
   const breezy = sourceById.get("breezy:marex");
   addSource(db2, breezy);
   await checkSource(sql2, breezy, () => at, async url => new URL(url).pathname === "/robots.txt" ? new Response(null, { status: 404 }) : new Response(null, { status: 403 }));
