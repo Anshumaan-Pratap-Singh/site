@@ -86,7 +86,7 @@
      if(data.managed){
        // Outside the UK: Stripe's embedded checkout (Managed Payments; Stripe is the seller). Colours come from the
        // session's branding settings, set by the Worker to match the current theme.
-       const make=stripe.createEmbeddedCheckoutPage||stripe.initEmbeddedCheckout;
+       const make=data.uiMode==="embedded"?(stripe.initEmbeddedCheckout||stripe.createEmbeddedCheckoutPage):(stripe.createEmbeddedCheckoutPage||stripe.initEmbeddedCheckout);
        if(typeof make!=="function")throw Error("Payment form unavailable.");
        const error=card.querySelector("[data-billing-message]");error.hidden=true;
        const mount=el("div","","pw-embedded-checkout"),back=el("button","Back to plan","pw-button pw-secondary");back.type="button";

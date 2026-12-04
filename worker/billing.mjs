@@ -89,7 +89,7 @@ async function stripe(env,path,fields,idem,method,version){
     const code=data.error?.code||"unknown";
     const reason=r.status===401?"invalid_key":r.status===403?"permission_denied":code==="resource_missing"?"resource_missing":code==="invalid_request_error"||data.error?.type==="invalid_request_error"?"invalid_request":r.status===429?"rate_limited":"stripe_unavailable";
     console.warn("Stripe API request failed",r.status,code,path.split("?")[0].split("/")[0]);
-    const error=new HttpError(503,env.STRIPE_MODE==="test"?(reason==="resource_missing"?"Billing setup: test price or customer not found in the connected Stripe sandbox.":reason==="invalid_key"?"Billing setup: Stripe rejected the sandbox secret key.":reason==="permission_denied"?"Billing setup: Stripe key lacks required permissions.":"Billing temporarily unavailable ("+reason+")."):"Billing temporarily unavailable");
+    const error=new HttpError(503,env.STRIPE_MODE==="test"?(reason==="resource_missing"?"Billing setup: test price or customer not found in the connected Stripe sandbox.":reason==="invalid_key"?"Billing setup: Stripe rejected the sandbox secret key.":reason==="permission_denied"?"Billing setup: Stripe key lacks required permissions.":"Billing temporarily unavailable ("+reason+(data.error?.message?": "+String(data.error.message).slice(0,300):"")+")."):"Billing temporarily unavailable");
     error.billingReason=reason;throw error;
   }
   return data;
@@ -255,16 +255,22 @@ async function checkout(req,env,user){
     const open=await stripe(env,"checkout/sessions?"+new URLSearchParams({customer:id,status:"open",limit:"100"}));
     if(open.has_more)deny(409,"Too many open checkout sessions. Please contact support.");
     const owned=open.data.filter(s=>s.mode==="subscription"&&s.metadata?.firebase_uid===user.uid);
-    const existing=owned.find(s=>s.allow_promotion_codes===true&&s.ui_mode===uiMode&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_trial===String(trialDays)&&(managed?s.metadata?.orbi_managed==="true":s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1"))&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
+    const existing=owned.find(s=>s.allow_promotion_codes===true&&(s.ui_mode===uiMode||(managed&&s.ui_mode==="embedded"))&&s.metadata?.orbi_price===env.STRIPE_PRICE_ID&&s.metadata?.orbi_policy===POLICY_VERSION&&s.metadata?.orbi_adult_uk==="true"&&s.metadata?.orbi_terms==="true"&&s.metadata?.orbi_immediate_access==="true"&&s.metadata?.orbi_consent_at&&s.metadata?.orbi_trial===String(trialDays)&&(managed?s.metadata?.orbi_managed==="true":s.metadata?.orbi_wallets===(env.STRIPE_PAYPAL_ENABLED==="true"?"card-paypal-v1":"card-wallets-v1"))&&(hosted?safeCheckoutUrl(s.url):s.client_secret));
     // Never leave two payable sessions for the same subscription after migration.
     for(const other of owned){if(other.id!==existing?.id)await stripe(env,"checkout/sessions/"+encodeURIComponent(other.id)+"/expire",{});}
     if((await sync(env,user.uid,id,price)).existing)deny(409,"A subscription already exists.");
-    if(existing)return json(hosted?{checkoutUrl:safeCheckoutUrl(existing.url),trialDays}:{clientSecret:existing.client_secret,publishableKey:key,trialDays,managed});
+    if(existing)return json(hosted?{checkoutUrl:safeCheckoutUrl(existing.url),trialDays}:{clientSecret:existing.client_secret,publishableKey:key,trialDays,managed,uiMode:existing.ui_mode});
     const fields=managed?managedCheckoutFields(env,user,id,checkoutURL(req),trialDays,body.theme):hosted?hostedCheckoutFields(env,user,id,checkoutURL(req),trialDays):elementCheckoutFields(env,user,id,checkoutURL(req),trialDays);
-    const s=await stripe(env,"checkout/sessions",{...fields,...consentMetadata(now())},
-      "orbi-elements-consent-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+POLICY_VERSION+":"+crypto.randomUUID()),undefined,managed?MANAGED_API_VERSION:undefined);
+    const idem="orbi-elements-consent-"+await hash(id+":"+env.STRIPE_PRICE_ID+":"+POLICY_VERSION+":"+crypto.randomUUID());
+    let s;
+    try{s=await stripe(env,"checkout/sessions",{...fields,...consentMetadata(now())},idem,undefined,managed?MANAGED_API_VERSION:undefined);}
+    catch(e){
+      // Older API versions call the embedded page "embedded"; retry once with that name.
+      if(!managed||e.billingReason!=="invalid_request")throw e;
+      s=await stripe(env,"checkout/sessions",{...fields,ui_mode:"embedded",...consentMetadata(now())},idem+"-e",undefined,MANAGED_API_VERSION);
+    }
     if(s.status!=="open"||(hosted?!safeCheckoutUrl(s.url):!s.client_secret))deny(503,"Payment form unavailable. Refresh access and try again.");
-    return json(hosted?{checkoutUrl:safeCheckoutUrl(s.url),trialDays}:{clientSecret:s.client_secret,publishableKey:key,trialDays,managed});
+    return json(hosted?{checkoutUrl:safeCheckoutUrl(s.url),trialDays}:{clientSecret:s.client_secret,publishableKey:key,trialDays,managed,uiMode:s.ui_mode});
   }finally{await releaseCheckoutLease(env,user.uid,lease);}
 }
 // All billing mutations resolve the customer and subscription server-side from the verified UID.
