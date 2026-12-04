@@ -69,22 +69,23 @@ const competition = {
       await search.fill("D. E. Shaw");
       const firm = tracker.getByRole("button", { name: /D\. E\. Shaw ·/ });
       const panel = tracker.locator(".trk-accp");
-      await firm.click();
-      const old = panel.locator(".trk2-row").filter({ has: page.getByRole("link", { name: "Insight Programme (London)", exact: true }) });
-      await old.getByRole("combobox", { name: "Application status" }).selectOption("applied");
+      // No built-in rows: with the feed down and nothing cached, the tracker is empty.
       await page.getByText("Live feed unavailable. Showing last available listings.").waitFor();
+      assert.equal(await firm.count(), 0);
 
       mode = "live";
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await firm.click();
       const listing = panel.locator(".trk2-row").filter({ has: page.getByRole("link", { name: annual.prog, exact: true }) });
       await listing.waitFor();
-      assert.equal(await listing.getByRole("combobox").inputValue(), "applied");
-      assert.equal(await old.count(), 0);
-      await listing.getByRole("combobox").selectOption("phone");
+      await listing.getByRole("combobox", { name: "Application status" }).selectOption("phone");
+      // The last good listing is kept on the device and shown while the feed is down.
+      mode = "unavailable";
       await page.reload();
       await search.fill("D. E. Shaw");
       await firm.click();
       await listing.waitFor();
+      await page.getByText("Live feed unavailable. Showing last available listings.").waitFor();
       assert.equal(await listing.getByRole("combobox").inputValue(), "phone");
       assert.equal(await listing.getByRole("link", { name: annual.prog }).getAttribute("href"), annual.url);
 

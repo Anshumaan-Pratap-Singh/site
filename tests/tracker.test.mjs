@@ -78,8 +78,9 @@ const mock = response => async url => new URL(url).pathname === "/robots.txt" ? 
 
 test("firm registry covers every tracker and profile name, including firm aliases", () => {
   const app = readFileSync(new URL("../app-orbital-v21.js", import.meta.url), "utf8");
-  const start = app.indexOf("var TIP_TRACKER ="), end = app.indexOf("var TIP_FIRMINFO =");
-  const legacy = [...app.slice(start, end).matchAll(/"firm": "([^"]+)"/g)].map(m => m[1]);
+  // The former built-in tracker rows now live in D1 (migration 0012); their legacy keys keep the original firm names.
+  const imported = readFileSync(new URL("../tracker/migrations/0012_legacy_tracker_import.sql", import.meta.url), "utf8");
+  const legacy = [...imported.matchAll(/"trk:([^"|]+)\|/g)].map(m => m[1]);
   const profiles = [...app.slice(app.indexOf("  const FIRMS = [")).matchAll(/\bF\("[^"]+", "([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(legacy).size, 151);
   for (const name of new Set([...legacy, ...profiles])) assert.ok(firmById.has(firmId(name)), name);

@@ -11,6 +11,8 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       const context = await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
       await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
       await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      // Tracker rows come only from the live feed; serve two fixtures so the accordion has content.
+      await context.route('**/api/tracker/listings*',r=>r.fulfill({json:{rows:[{id:'fixture:a',firm:'D. E. Shaw',cat:'Hedge Fund',prog:'Fixture internship',kind:'Summer',loc:['London'],url:'https://campus.deshaw.com/',state:'open',verification:'verified',verifiedAt:Date.now()},{id:'fixture:b',firm:'Barclays',cat:'Bulge Bracket',prog:'Fixture spring week',kind:'Spring',loc:['London'],url:'https://search.jobs.barclays/',state:'unknown'}],after:null}}));
       const page=currentPage=await context.newPage();
       page.on('pageerror',e=>console.log('page error:',e.message));
       await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
