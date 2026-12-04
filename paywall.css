@@ -40,7 +40,7 @@
 
 /* Inline Stripe checkout uses the same orbital card and scroll-safe layout. */
 .pw-payment-form{display:grid;gap:13px;margin-top:7px;min-width:0}
-.pw-payment-element{min-height:140px;min-width:0;width:100%}
+.pw-payment-element{min-height:0;min-width:0;width:100%}
 .pw-renewal,.pw-secure-note{margin:0;color:var(--pw-muted);font-size:12px;line-height:1.5}
 .pw-secure-note{text-align:center;font-size:11px;opacity:.9}
 .pw-payment-form .pw-button{min-height:48px}
