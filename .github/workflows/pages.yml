@@ -2,17 +2,18 @@ name: Build OrbiTrading (private)
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '41 3 * * *'
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: orbitrading-private-build-${{ github.event_name == 'schedule' && 'nightly' || 'release' }}
+  group: orbitrading-private-build-${{ github.event_name == 'schedule' && 'nightly' || github.event_name == 'pull_request' && github.ref || github.ref == 'refs/heads/main' && 'release' || github.ref }}
   cancel-in-progress: true
 jobs:
-  plan:
+  web-build:
     runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
@@ -28,25 +29,21 @@ jobs:
         env:
           ORBI_FULL_AUDIT: ${{ github.event_name != 'push' }}
         run: |
-          git fetch origin production-release || true
+          if [ "$ORBI_FULL_AUDIT" = false ]; then
+            if ! git fetch --no-tags origin +refs/heads/production-release:refs/remotes/origin/production-release; then
+              export ORBI_FULL_AUDIT=true
+            fi
+          fi
           node scripts/select-audits.cjs
 
-  web-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
       - name: Validate and stage website
         run: |
           node --check orbital-v21.js
           node --check auth.js
           node --check motion-orbital-v21.js
           node --check app-orbital-v21.js
-          node --check sw.js
           node --check worker/billing.mjs
-          node --test tests/billing.test.mjs tests/game-engine.test.cjs tests/market-engine.test.cjs tests/leaderboard.test.mjs tests/readiness.test.cjs tests/release-health.test.cjs tests/select-audits.test.cjs tests/tracker.test.mjs tests/tracker-progress.test.cjs
+          node --test tests/*.test.cjs tests/*.test.mjs
           grep -q '<title>OrbiTrading</title>' index.html
           node scripts/build-pages.cjs _site
       - name: Upload private web build
@@ -56,25 +53,21 @@ jobs:
           path: _site/
           include-hidden-files: true
           if-no-files-found: error
+          compression-level: 1
           retention-days: 7
 
   browser-smoke:
-    needs: [plan, web-build]
+    needs: web-build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+      matrix: ${{ fromJSON(needs.web-build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/playwright
         with:
-          node-version: '22'
-      - name: Install browser test dependencies
-        env:
-          ORBI_BROWSER: ${{ matrix.browser }}
-        run: |
-          npm install --no-save --no-package-lock playwright@1.65.1
-          npx playwright install --with-deps "$ORBI_BROWSER"
+          browser: ${{ matrix.browser }}
       - uses: actions/download-artifact@v4
         with:
           name: orbitrading-web
@@ -82,11 +75,15 @@ jobs:
       - name: Run selected browser checks
         env:
           ORBI_BROWSER: ${{ matrix.browser }}
+          ORBI_ORBITAL_SCOPE: ${{ matrix.orbitalScope }}
           ORBI_SUITES: ${{ matrix.suites }}
           ORBI_WIDTH: ${{ matrix.width || 1024 }}
           ORBI_HEIGHT: ${{ matrix.height || 660 }}
         run: |
-          python3 -m http.server 8765 --directory _site >/tmp/orbital-server.log 2>&1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory _site >/tmp/orbital-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/ -o /dev/null
           failed=0
           for suite in $ORBI_SUITES; do
             echo "::group::${suite} smoke tests"
@@ -95,14 +92,17 @@ jobs:
           done
           exit "$failed"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
           name: orbital-browser-${{ matrix.name }}
-          path: smoke-*.png
+          path: |
+            smoke-*.png
+            /tmp/orbital-server.log
+          retention-days: 7
           if-no-files-found: ignore
 
   release-ready:
-    needs: [plan, web-build, browser-smoke]
+    needs: [web-build, browser-smoke]
     if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:

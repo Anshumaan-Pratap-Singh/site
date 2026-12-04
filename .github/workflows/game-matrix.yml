@@ -19,6 +19,7 @@ jobs:
           name: orbitrading-practice-matrix
           path: _site/
           include-hidden-files: true
+          compression-level: 1
           retention-days: 2
   matrix:
     needs: web-build
@@ -40,15 +41,24 @@ jobs:
       ORBI_DIFFICULTY: ${{ matrix.difficulty }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/playwright
         with:
-          node-version: '22'
-      - run: npm install --no-save --no-package-lock playwright@1.65.1
-      - run: npx playwright install --with-deps "$ORBI_BROWSER"
+          browser: ${{ matrix.device.browser }}
       - uses: actions/download-artifact@v4
         with:
           name: orbitrading-practice-matrix
           path: _site
       - run: |
-          python3 -m http.server 8765 --directory _site >/tmp/orbi-server.log 2>&1 &
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory _site >/tmp/orbi-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/ -o /dev/null
           node tests/game-trainer-smoke.cjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: practice-failure-${{ matrix.device.browser }}-${{ matrix.device.width }}-${{ matrix.difficulty }}
+          path: |
+            smoke-*.png
+            /tmp/orbi-server.log
+          retention-days: 7

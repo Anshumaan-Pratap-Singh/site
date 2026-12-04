@@ -1,3 +1,10 @@
 _site/
 node_modules/
 .wrangler/
+
+# Local validation and release outputs
+/smoke-*.png
+/orbitrading-*.apk
+/orbitrading-*.apk.sha256
+/apk-metadata.txt
+/apk-signature.txt

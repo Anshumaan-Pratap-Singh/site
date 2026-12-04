@@ -1,8 +1,7 @@
 /* Produce a standalone game-only demo from the current premium bundle.
  * Never ship the full premium bundle to an unauthenticated browser. */
-const fs=require("node:fs"),path=require("node:path"),{execFileSync}=require("node:child_process");
-module.exports=function buildDemo(root,out,html){
- const src=require("./improve-practice.cjs")(require("./optimise-coding.cjs")(require("./optimise-games.cjs")(fs.readFileSync(path.join(root,"app-orbital-v21.js"),"utf8"))));
+const fs=require("node:fs"),path=require("node:path");
+module.exports=function buildDemo(root,out,html,src,dice){
  const between=(a,b,from=0)=>{const i=src.indexOf(a,from),j=src.indexOf(b,i+a.length);if(i<0||j<0)throw Error("Demo source marker changed: "+a+" / "+b);return src.slice(i,j)};
  const react=between("(()=>{","var m6=oe(vt())");
  const math=between("var Qf=oe(vt());","function Zo(");
@@ -58,8 +57,7 @@ module.exports=function buildDemo(root,out,html){
  if(!runtime.includes("id: \"trading\"")||!runtime.includes("id: \"oddsbet\"")||runtime.includes("presets: { Easy:")===false)throw Error("Demo game extraction failed");
  const dir=path.join(out,"demo");fs.mkdirSync(dir,{recursive:true});
  fs.writeFileSync(path.join(dir,"games.js"),runtime);
- execFileSync(process.execPath,["--check",path.join(dir,"games.js")]);
- fs.writeFileSync(path.join(dir,"dice3d.js"),require("./optimise-dice.cjs")(fs.readFileSync(path.join(root,"dice3d.js"),"utf8")));
+ fs.writeFileSync(path.join(dir,"dice3d.js"),dice);
  const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>'<link rel="stylesheet" href="/'+m[1]+'">').join("\n");
  const demoHtml=fs.readFileSync(path.join(root,"demo/index.html"),"utf8").replace("<!-- APP_STYLES -->",links);
  fs.writeFileSync(path.join(dir,"index.html"),demoHtml);

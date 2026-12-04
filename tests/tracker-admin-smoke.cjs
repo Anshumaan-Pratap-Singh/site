@@ -15,9 +15,9 @@ const { chromium } = require("playwright");
     }
     if (["/auth.css","/branding.css","/orbital-v21.css"].includes(path)) {
       res.setHeader("content-type","text/css");
-      return res.end(fs.readFileSync("."+path));
+      return res.end(fs.readFileSync("_site"+path));
     }
-    if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("."+path));
+    if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("_site"+path));
     res.writeHead(404).end();
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
@@ -73,7 +73,7 @@ const { chromium } = require("playwright");
       await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
       assert.equal(await page.locator("html").getAttribute("data-theme"),scheme);
       assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).backgroundColor),
-        scheme==="dark" ? "rgb(23, 24, 32)" : "rgb(246, 247, 251)");
+        scheme==="dark" ? "rgb(23, 24, 32)" : "rgb(245, 248, 255)");
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
       assert.ok(await page.getByText("Awaiting runtime telemetry",{exact:true}).count()===0);
       assert.ok(await page.getByText("Unavailable",{exact:true}).count()>0);

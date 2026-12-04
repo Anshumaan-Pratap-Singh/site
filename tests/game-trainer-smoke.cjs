@@ -1,3 +1,4 @@
+const { screenshot, waitForWorkspace } = require("./browser-diagnostics.cjs");
 const assert=require("node:assert/strict"),fs=require("node:fs");
 const browserType=require("playwright")[process.env.ORBI_BROWSER||"chromium"];
 const origin="http://127.0.0.1:8765";
@@ -72,7 +73,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  await touchPage.locator(".tip-setup .tip-go").click();
  await touchPage.locator(".tc-book .mm-px").first().waitFor({timeout:12000});
  await touchPage.evaluate(()=>{const root=document.documentElement;root.setAttribute("data-orbi-native-practice","");root.style.setProperty("--sat","30px");root.style.setProperty("--sab","24px")});
- await touchPage.waitForTimeout(400);
+ await waitForWorkspace(touchPage);
  const ticket=await touchPage.evaluate(()=>{
   const el=s=>document.querySelector(s),r=s=>el(s).getBoundingClientRect();
   return {top:r(".playing-view>.hud").top,bottom:r(".tc-main~.g2-foot>.start").bottom,
@@ -86,7 +87,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  assert.ok(ticket.viewBottom<=ticket.viewport-24&&ticket.bottom<=ticket.stageBottom+1,"Native trading scrollport must contain its primary control: "+JSON.stringify(ticket));
  assert.ok(ticket.card>=64&&ticket.button>=48,"Tall trading screen should enlarge cards and trade controls");
  assert.ok(ticket.scroll>3||ticket.unused<=24,"Trading order book leaves unused viewport");
- await touchPage.screenshot({path:"smoke-native-tall-trading.png"});
+ await screenshot(touchPage,"smoke-native-tall-trading.png");
  await touchContext.close();
  console.log("Touch-only keypad mounts; physical typing removes it without restarting");
  const p=await context.newPage();let errors=[];
@@ -105,13 +106,19 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
    await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
    if(difficulty!=="Easy"){const control=p.locator(".tip-setup .tip-seg button").filter({hasText:new RegExp("^"+difficulty+"$")}).first();if(await control.count()&&await control.isEnabled())await control.click();}
-   if(id==="mmt"){const mode=p.locator(".tip-wide select.tip-sel").first();const original=await mode.inputValue();const options=await mode.locator("option").evaluateAll(es=>es.map(e=>e.value));const scales=[];for(const value of options){await mode.selectOption(value);await p.waitForTimeout(100);scales.push(await p.locator(".tip-setup").evaluate(el=>el.style.getPropertyValue("--setup-fit")));}assert.ok(scales.every(s=>s===scales[0]),"Mental Math mode changes workspace scale: "+scales);await mode.selectOption(original);await p.waitForTimeout(100);}
+   if(id==="mmt"){const mode=p.locator(".tip-wide select.tip-sel").first();const original=await mode.inputValue();const options=await mode.locator("option").evaluateAll(es=>es.map(e=>e.value));const scales=[];for(const value of options){await mode.selectOption(value);await waitForWorkspace(p);scales.push(await p.locator(".tip-setup").evaluate(el=>el.style.getPropertyValue("--setup-fit")));}assert.ok(scales.every(s=>s===scales[0]),"Mental Math mode changes workspace scale: "+scales);await mode.selectOption(original);await waitForWorkspace(p);}
    const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,scrollable:/auto|scroll/.test(getComputedStyle(v).overflowY)&&v.scrollHeight>v.clientHeight,top5:!v.textContent.includes("top 10 sessions")}});
    assert.ok(settings.top5,type+"/"+id+" top five");console.log("Settings viewport",type,id,JSON.stringify(settings));if(!touch)assert.ok(settings.bottom<=settings.view+3||settings.scrollable,type+"/"+id+" settings clipped without a scrollport");else assert.ok(await p.locator(".tip-setup .tip-go").evaluate(e=>e.getBoundingClientRect().height>=40),type+"/"+id+" phone Start target");
    await p.locator(".tip-setup .tip-go").click();
    await p.locator(".playing-view").waitFor({timeout:12000});
    await p.waitForFunction(()=>!document.querySelector(".playing-view .tip-cd")&&document.querySelector(".playing-view")&&!document.querySelector(".err-screen"),{},{timeout:12000});
-   await p.waitForTimeout(touch?700:250);
+   const activityRail=p.locator("#root .app>.top .tabs");
+   await activityRail.waitFor({state:"hidden"});
+   await p.waitForFunction(()=>{
+    const rail=document.querySelector("#root .app>.top .tabs");
+    return rail?.inert&&Number(getComputedStyle(rail).opacity)===0;
+   });
+   await waitForWorkspace(p);
    assert.equal(await p.locator(".err-screen").count(),0,type+"/"+id);
    assert.deepEqual(errors,[],type+"/"+id);
    const layout=await p.evaluate(()=>{
@@ -150,11 +157,9 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      }
      if(id==="mmt"&&!touch)assert.equal(layout.keypad,false,"Desktop Mental Math must not mount a keypad");
    }
-   const activityRail=p.locator("#root .app>.top .tabs");
-   await activityRail.waitFor({state:"hidden"});
    assert.equal(await activityRail.evaluate(el=>el.inert&&Number(getComputedStyle(el).opacity)===0),true,type+"/"+id+" rail must be hidden and inert");
    if(touch){
-     await p.screenshot({path:`smoke-phone-${width}-${height}-${id}.png`});
+     await screenshot(p,`smoke-phone-${width}-${height}-${id}.png`);
    }
    if(touch&&id==="trading"){
      const trade=p.locator(".tc-row button.mm-px:visible").first();
@@ -194,7 +199,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    await p.locator(".playing-view .hud-l button").first().click();
    await p.locator(".tip-setup").waitFor();
    results.push(type+"/"+id);console.log("Started and exited",type,id);
-  }catch(e){failures.push(type+"/"+id+": "+e.message);console.error("AUDIT FAILURE",type,id,e.message);await p.screenshot({path:`smoke-phone-${width}-${height}-${id}-failure.png`}).catch(()=>{});await p.goto(origin+"/"+type+"/",{waitUntil:"domcontentloaded"});await p.waitForFunction(()=>window.__orbiTestRegistry&&window.OrbiRoute);}
+  }catch(e){failures.push(type+"/"+id+": "+e.message);console.error("AUDIT FAILURE",type,id,e.message);await screenshot(p,`smoke-phone-${width}-${height}-${id}-failure.png`).catch(()=>{});await p.goto(origin+"/"+type+"/",{waitUntil:"domcontentloaded"});await p.waitForFunction(()=>window.__orbiTestRegistry&&window.OrbiRoute);}
  }
  assert.deepEqual(failures,[],"Full catalogue audit failures");
  console.log("Verified start and exit across "+results.length+" game/trainer definitions");

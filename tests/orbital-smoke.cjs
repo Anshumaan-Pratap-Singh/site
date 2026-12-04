@@ -1,25 +1,8 @@
 // Browser smoke test uses a local, device-only copy. It never touches a real account.
-const { chromium } = require('playwright');
-(async () => {
-  const browser = await chromium.launch({headless:true});
-  try {
-    for (const [width,height] of [[1366,850],[1194,748],[1024,768]]) {
-      const context = await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
-      await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
-      await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
-      const page=await context.newPage();
-      page.on('pageerror',e=>console.log('page error:',e.message));
-      await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
-      await page.locator('.hero .tip-ring').waitFor({timeout:30000});
-      await page.waitForFunction(()=>document.querySelector('.hero .tip-ring svg')?.hasAttribute('viewBox'));
-      await page.locator('.hero[data-orb-ready]').waitFor();
-      await page.waitForTimeout(700);
-      await page.screenshot({path:'smoke-'+width+'-dashboard.png'});
-      const check=await page.evaluate(()=>({width:innerWidth,height:innerHeight,body:document.documentElement.scrollHeight,app:document.querySelector('.app').getBoundingClientRect().height,build:getComputedStyle(document.querySelector('.brand .logo'),'::after').content,ring:document.querySelector('.hero .tip-ring svg').getAttribute('viewBox')}));
-      console.log(JSON.stringify(check));
-      if(check.body>height+2||check.app>height+2||check.build!=='none'&&check.build!=='normal'||!check.ring)throw Error('Orbital viewport or build check failed');
-      const satellite=await page.evaluate(()=>[...document.querySelectorAll('.hero .grid4>.stat')].slice(1).map(el=>{const a=el.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return {label:el.querySelector('.stat-lbl').textContent,overflow:Math.max(0,b.bottom-a.bottom)}}));console.log('satellite bounds',JSON.stringify(satellite));if(satellite.some(x=>x.overflow>2))throw Error('Satellite text overflow');
-      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{
+const browserType = require('playwright')[process.env.ORBI_BROWSER || 'chromium'];
+const { screenshot, onFailure, waitForWorkspace } = require('./browser-diagnostics.cjs');
+const dashboardOnly = process.env.ORBI_ORBITAL_SCOPE === 'dashboard';
+async function checkOrbit(page){const geometry=await page.evaluate(()=>{
  const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],sat=nodes.slice(1);
  const transforms=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));
  const layers=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>k.zIndex!==undefined)));
@@ -89,8 +72,28 @@ const { chromium } = require('playwright');
  }
  all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
  return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered,switchGap,switches}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.switchGap<1||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
-      await checkOrbit();
+ });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.switchGap<1||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));}
+(async () => {
+  const browser = await browserType.launch({headless:true});
+  let currentPage;
+  try {
+    for (const [width,height] of [[1366,850],[1194,748],[1024,768]]) {
+      const context = await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
+      await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
+      const page=currentPage=await context.newPage();
+      page.on('pageerror',e=>console.log('page error:',e.message));
+      await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      await page.locator('.hero .tip-ring').waitFor({timeout:30000});
+      await page.waitForFunction(()=>document.querySelector('.hero .tip-ring svg')?.hasAttribute('viewBox'));
+      await page.locator('.hero[data-orb-ready]').waitFor();
+      await page.waitForFunction(()=>document.querySelector('.dash-orbit-track')?.getAnimations().length);
+      await screenshot(page,'smoke-'+width+'-dashboard.png');
+      const check=await page.evaluate(()=>({width:innerWidth,height:innerHeight,body:document.documentElement.scrollHeight,app:document.querySelector('.app').getBoundingClientRect().height,build:getComputedStyle(document.querySelector('.brand .logo'),'::after').content,ring:document.querySelector('.hero .tip-ring svg').getAttribute('viewBox')}));
+      console.log(JSON.stringify(check));
+      if(check.body>height+2||check.app>height+2||check.build!=='none'&&check.build!=='normal'||!check.ring)throw Error('Orbital viewport or build check failed');
+      const satellite=await page.evaluate(()=>[...document.querySelectorAll('.hero .grid4>.stat')].slice(1).map(el=>{const a=el.getBoundingClientRect(),b=el.lastElementChild.getBoundingClientRect();return {label:el.querySelector('.stat-lbl').textContent,overflow:Math.max(0,b.bottom-a.bottom)}}));console.log('satellite bounds',JSON.stringify(satellite));if(satellite.some(x=>x.overflow>2))throw Error('Satellite text overflow');
+      await checkOrbit(page);
       const rankButton=page.locator('.rd-daily .orbi-rank-trigger');await rankButton.waitFor();if(await page.locator('.app>.view>.orbi-rankings').count())throw Error('Rankings must not consume a dashboard grid cell');await rankButton.click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor();await page.getByRole('button',{name:'Close',exact:true}).click();await page.getByRole('dialog',{name:'Global rankings'}).waitFor({state:'detached'});
       if(await page.getByText('Weakest areas',{exact:true}).count()||await page.getByRole('button',{name:/Export Backup|Load Question Pack/i}).count())throw Error('Removed dashboard controls still present');
       await page.locator('.view > .orb-dashboard-categories .tip-key-i').first().waitFor();
@@ -118,12 +121,12 @@ const { chromium } = require('playwright');
         await page.waitForTimeout(250);
         const detail=await page.evaluate(()=>{const ss=[...document.querySelectorAll('.hero .grid4>.stat')].slice(1),d=document.querySelector('.rd-daily'),b=d.querySelector('.btn').getBoundingClientRect(),w=document.querySelector('.view:has(>.hero)>.orb-dashboard-categories').getBoundingClientRect();return {rimBars:ss.map(s=>getComputedStyle(s,'::before').display),fermiGauge:getComputedStyle(ss[1].querySelector(':scope > svg')).display,guideMask:getComputedStyle(document.querySelector('.hero .grid4'),'::before').maskImage,buttonClearance:w.top-b.bottom,buttonVisible:b.bottom<=d.getBoundingClientRect().bottom+1,headingGap:d.querySelector('.tip-act-h b').getBoundingClientRect().top-document.querySelector('.hero .grid4>.stat').getBoundingClientRect().bottom,weakWidth:w.width,weakLeft:w.left,weakRight:w.right,heroRight:document.querySelector('.hero').getBoundingClientRect().right,actionWidth:document.querySelector('.view:has(>.hero)>.tip-dash2:not(.rd-dash)').getBoundingClientRect().width,actionLeft:document.querySelector('.view:has(>.hero)>.tip-dash2:not(.rd-dash)').getBoundingClientRect().left,weakBottom:w.bottom,viewBottom:document.querySelector('.app').getBoundingClientRect().bottom,dashboardScroll:document.querySelector('.app>.view').scrollTop,overflow:getComputedStyle(document.querySelector('.app>.view')).overflowY}});
         console.log(theme+' dashboard detail',JSON.stringify(detail));if(detail.rimBars.some(x=>x!=='none')||detail.fermiGauge==='none'||detail.buttonClearance<8||!detail.buttonVisible||Math.abs(detail.weakWidth-detail.actionWidth)>3||Math.abs(detail.weakLeft-detail.actionLeft)>3||detail.weakLeft<detail.heroRight-2||detail.weakBottom>detail.viewBottom+2||detail.dashboardScroll!==0)throw Error(theme+' dashboard decoration or challenge clearance failed');
-        await page.screenshot({path:'smoke-'+width+'-dashboard-'+theme+'.png'});
+        await screenshot(page,'smoke-'+width+'-dashboard-'+theme+'.png');
       }
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
       const dashboardHub=await page.locator(".hero .grid4>.stat").first().evaluate(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height}));
       const libraryHubs={};
-      for(const tab of ['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms']){
+      for(const tab of dashboardOnly?['Trading Questions']:['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms']){
         await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
         await page.waitForTimeout(100);
         if(tab==='Trading Questions'){
@@ -141,12 +144,12 @@ const { chromium } = require('playwright');
         if(await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+2))throw Error(tab+' has outer scrolling');
         const shelf=await page.evaluate(async()=>{const v=document.querySelector('#root .app>.view'),f=v?.querySelector(':scope > .fbar');if(!v||!f)return null;v.scrollTop=0;await new Promise(requestAnimationFrame);const y=f.getBoundingClientRect().top;v.scrollTop=160;await new Promise(requestAnimationFrame);const delta=f.getBoundingClientRect().top-y;const scrolled=v.scrollTop;v.scrollTop=0;return {delta,scrolled,position:getComputedStyle(f).position}});console.log(tab+' filter shelf',JSON.stringify(shelf));if(shelf&&(shelf.position==='sticky'||(shelf.scrolled>5&&Math.abs(shelf.delta+shelf.scrolled)>2)))throw Error(tab+' search/filter shelf fails to scroll with results');
         const header=await page.evaluate(()=>{const view=document.querySelector('#root .app>.view'),bar=document.querySelector('#root .app>.stats-top'),controls=[...document.querySelectorAll('.top>.orb-settings-control')];if(!view)return null;view.scrollTop=160;const v=view.getBoundingClientRect(),b=bar.getBoundingClientRect();const bottom=Math.max(b.bottom,...controls.map(el=>el.getBoundingClientRect().bottom));const hit=document.elementFromPoint(v.left+v.width/2,b.bottom-3);return {viewTop:v.top,headerBottom:bottom,scrollTop:view.scrollTop,contentInBar:!!hit?.closest('.view')}});console.log(tab+' header clearance',JSON.stringify(header));if(header&&(header.viewTop<header.headerBottom+4||header.contentInBar))throw Error(tab+' overlaps fixed header');
-        if(tab==='Coding Bank'||tab==='Trading Questions'||tab==='Lessons'||tab==='Trainers')await page.screenshot({path:'smoke-'+width+'-'+tab.replaceAll(' ','-')+'-scrolled.png'});
+        if(tab==='Coding Bank'||tab==='Trading Questions'||tab==='Lessons'||tab==='Trainers')await screenshot(page,'smoke-'+width+'-'+tab.replaceAll(' ','-')+'-scrolled.png');
         await page.evaluate(()=>{const view=document.querySelector('#root .app>.view');if(view)view.scrollTop=0});
       }
       // Sample from before the navigation click, including the very first
       // visible animation frame. No large-to-small flash is permitted.
-      for(const from of ['Firms','Trading Questions']){
+      for(const from of dashboardOnly?['Trading Questions']:['Firms','Trading Questions']){
         await page.locator('.top .tabs .tab').filter({hasText:from}).click();
         await page.locator('.app>.view:not(:has(>.hero))').waitFor();
         await page.waitForTimeout(300);
@@ -176,11 +179,12 @@ const { chromium } = require('playwright');
         console.log('Dashboard return from '+from,JSON.stringify({first,last,drift,frames:frames.length}));
         if(drift>2)throw Error('Dashboard changes geometry after first visible frame');
       }
+      if(dashboardOnly){await context.close();continue;}
       await page.locator('.top .tabs .tab').filter({hasText:'Lessons'}).click();
       await page.locator('.orb-lesson-topic').first().waitFor();
       if(await page.locator('.orb-lesson-topic').count()!==9)throw Error('Lesson groups missing');
       await page.waitForTimeout(350);
-      await page.screenshot({path:'smoke-'+width+'-lessons-overview.png'});
+      await screenshot(page,'smoke-'+width+'-lessons-overview.png');
 
       const checkHeaderPalette=async()=>{const result=await page.locator('.orb-qbanner,.orb-lesson-library>.orb-topic-header').first().evaluate(el=>{const root=document.documentElement,original=root.getAttribute('data-theme'),results=[];try{for(const theme of ['light','dark']){root.setAttribute('data-theme',theme);const style=getComputedStyle(el);results.push({theme,image:style.backgroundImage,bg:style.backgroundColor,tint:style.getPropertyValue('--orb-topic-tint').trim(),border:style.borderTopColor});}}finally{if(original===null)root.removeAttribute('data-theme');else root.setAttribute('data-theme',original);}return results;});if(result.some(r=>r.image!=='none'||!r.bg||r.bg==='rgba(0, 0, 0, 0)'||r.bg==='transparent'||!r.tint)||result[0].bg===result[1].bg||result[0].border===result[1].border)throw Error('Solid topic title palette missing '+JSON.stringify(result));};
       const checkTopicHeader=async()=>{
@@ -211,12 +215,12 @@ const { chromium } = require('playwright');
       await checkCardArt('.orb-lesson-library .orb-lesson-row',3);
       await page.waitForTimeout(350);
       await checkTopicHeader();
-      await page.screenshot({path:'smoke-'+width+'-lessons-topic.png'});
+      await screenshot(page,'smoke-'+width+'-lessons-topic.png');
       await page.locator('[data-lesson-id="counting"] .start').click();
       await page.locator('.orb-lesson-detail .wb-lh h2').waitFor();
       if(!(await page.locator('.orb-lesson-detail .wb-lh h2').innerText()).includes('Counting and combinations')||await page.locator('.orb-lesson-detail-art').count()!==0)throw Error('Lesson content missing or duplicate top artwork remains');
       await page.waitForTimeout(350);
-      await page.screenshot({path:'smoke-'+width+'-lesson-detail.png'});
+      await screenshot(page,'smoke-'+width+'-lesson-detail.png');
       if(!await page.locator('.orb-lesson-back').evaluate(el=>{const st=getComputedStyle(el),r=el.getBoundingClientRect(),svg=el.querySelector("svg"),g=svg?.getBoundingClientRect();return !!g&&Math.abs(g.y+g.height/2-r.y-r.height/2)<1.1&&Math.abs(g.width-16)<.6&&st.paddingTop==="5px"&&st.paddingBottom==="5px"&&st.paddingLeft==="10px"&&st.fontSize==="13px"&&st.lineHeight==="15.6px"&&st.borderRadius==="999px"}))throw Error('Lessons back control geometry changed');
       await page.locator('.orb-lesson-back').click();
       await page.locator('[data-lesson-id="counting"]').waitFor();
@@ -241,7 +245,7 @@ const { chromium } = require('playwright');
       await page.locator('.orb-lesson-formulas .orb-lesson-back').click();
       await page.locator('[data-lesson-group="prob"]').waitFor();
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','light'));
-      await page.screenshot({path:'smoke-'+width+'-lessons-overview-light.png'});
+      await screenshot(page,'smoke-'+width+'-lessons-overview-light.png');
 
       // Refined shared orbital artwork: all navigator and hub glyphs are custom.
       const iconCheck=await page.evaluate(()=>({nav:[...document.querySelectorAll('.top .tabs .tab svg')].filter(s=>s.getAttribute('data-orb-art')==='aero-32-v8'&&s.getAttribute('viewBox')==='0 0 32 32'&&s.querySelectorAll('path').length>=2&&!!s.querySelector('path[fill="currentColor"]')).length,hub:!!document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon'),dots:[...document.querySelectorAll('.orb-lesson-topic>.orb-topic-dot')].every(d=>getComputedStyle(d).display==='none'),guide:getComputedStyle(document.querySelector('.top .tabs'),'::after').backgroundImage}));
@@ -264,7 +268,7 @@ const { chromium } = require('playwright');
         await page.locator('.top .tabs .tab').filter({hasText:label}).click();
         await page.locator('.orb-practice-home[data-orb-library="'+key+'"]').waitFor();
         await checkLinks(count);
-        await page.screenshot({path:'smoke-'+width+'-'+key+'-overview.png'});
+        await screenshot(page,'smoke-'+width+'-'+key+'-overview.png');
         const category=page.locator('.orb-practice-home[data-orb-library="'+key+'"] [data-practice-group="'+group+'"]');
         await category.waitFor();
         console.log('Opening practice category',key,group,await page.evaluate(()=>window.OrbiRoute.hash));
@@ -273,14 +277,14 @@ const { chromium } = require('playwright');
           await page.waitForFunction(({key,group})=>window.OrbiRoute.hash==='#'+key+'-group'+group&&!!document.querySelector('.orb-practice-library[data-orb-library="'+key+'"]'),{key,group},{timeout:8000});
         }catch(e){
           console.error('Category navigation diagnostic',JSON.stringify(await page.evaluate(()=>({hash:window.OrbiRoute.hash,url:location.href,active:document.querySelector('.top .tabs .tab.on')?.textContent,view:document.querySelector('.app>.view')?.className,body:document.querySelector('.app>.view')?.textContent.slice(0,600),errors:document.querySelector('.err-screen')?.textContent,groups:[...document.querySelectorAll('[data-practice-group]')].map(x=>x.dataset.practiceGroup)}))));
-          await page.screenshot({path:'smoke-'+width+'-'+key+'-category-failure.png'});
+          await screenshot(page,'smoke-'+width+'-'+key+'-category-failure.png');
           throw e;
         }
         await checkCardArt('.orb-practice-library[data-orb-library="'+key+'"] .orb-lesson-row',key==='trainers'?4:3);
         await page.locator('[data-practice-id="'+id+'"]').waitFor();
         await page.waitForTimeout(300);
         await checkTopicHeader();
-        await page.screenshot({path:'smoke-'+width+'-'+key+'-topic.png'});
+        await screenshot(page,'smoke-'+width+'-'+key+'-topic.png');
         await page.locator('[data-practice-id="'+id+'"] .start').click();
         await page.locator('.view.game-view').waitFor();
         await page.locator('.view .tm-titlebar button').first().click();
@@ -292,7 +296,7 @@ const { chromium } = require('playwright');
       await page.locator('.top .tabs .tab').filter({hasText:'Trading Questions'}).click();
       await page.locator('.orb-trading-home').waitFor();
       await checkLinks(await page.locator('[data-trading-topic]').count());
-      await page.screenshot({path:'smoke-'+width+'-trading-overview.png'});
+      await screenshot(page,'smoke-'+width+'-trading-overview.png');
       await page.locator('[data-trading-topic="Probability"]').click();
       await page.locator('.orb-trading-library .orb-question-row').first().waitFor();
       await page.waitForTimeout(350);
@@ -300,13 +304,13 @@ const { chromium } = require('playwright');
       const bounds=await page.evaluate(()=>{const v=document.querySelector('.orb-trading-library'),s=v.querySelector('.orb-qscroll'),f=v.querySelector('.orb-qfilters'),r=s.getBoundingClientRect();return {outer:document.documentElement.scrollHeight,view:v.scrollHeight-v.clientHeight,scroll:s.scrollHeight-s.clientHeight,bottom:r.bottom,filterBottom:f.getBoundingClientRect().bottom,top:r.top}});
       if(bounds.outer>height+2||bounds.view>2||bounds.scroll<=0||bounds.bottom>height+1||bounds.filterBottom>bounds.top+1)throw Error('Question library viewport fit failed '+JSON.stringify(bounds));
       const firstTitle=await page.locator('.orb-question-row .qt').first().innerText();
-      await page.screenshot({path:'smoke-'+width+'-trading-probability.png'});
+      await screenshot(page,'smoke-'+width+'-trading-probability.png');
       await page.locator('.orb-question-row').first().click();
       await page.locator('.orb-qdetail-card .prob').waitFor();
       if(!(await page.locator('.orb-qdetail-header h3').innerText()).includes(firstTitle))throw Error('Wrong question opened');
       const detailBounds=await page.locator('.orb-qdetail-card').boundingBox();
       if(!detailBounds||detailBounds.y+detailBounds.height>height+1)throw Error('Question detail viewport fit failed');
-      await page.screenshot({path:'smoke-'+width+'-trading-question.png'});
+      await screenshot(page,'smoke-'+width+'-trading-question.png');
       await page.locator('.orb-question-back').click();
       await page.locator('.orb-question-row').first().waitFor();
       await page.locator('.orb-lesson-back').click();
@@ -316,7 +320,7 @@ const { chromium } = require('playwright');
       await page.locator('.top .tabs .tab').filter({hasText:'Coding Bank'}).click();
       await page.locator('.orb-coding-home').waitFor();
       await checkLinks(await page.locator('[data-coding-topic]').count());
-      await page.screenshot({path:'smoke-'+width+'-coding-overview.png'});
+      await screenshot(page,'smoke-'+width+'-coding-overview.png');
       await page.locator('[data-coding-topic]').first().click();
       await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
       await page.waitForTimeout(250);
@@ -327,10 +331,10 @@ const { chromium } = require('playwright');
       await page.getByText('No problems match these filters.').waitFor();
       await page.getByRole('textbox',{name:'Search problems'}).fill('');
       await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
-      await page.screenshot({path:'smoke-'+width+'-coding-topic.png'});
+      await screenshot(page,'smoke-'+width+'-coding-topic.png');
       await page.locator('.orb-coding-library .orb-question-row').first().click();
       await page.locator('.orb-coding-detail .editor textarea').waitFor();
-      await page.screenshot({path:'smoke-'+width+'-coding-question.png'});
+      await screenshot(page,'smoke-'+width+'-coding-question.png');
       await page.getByRole('button',{name:'Back to problems'}).click();
       await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
       await page.locator('.orb-coding-library .orb-lesson-back').click();
@@ -409,7 +413,7 @@ const { chromium } = require('playwright');
         return values;
       });
       if(Math.abs(artOpacity.light-.43)>.001||Math.abs(artOpacity.dark-.49)>.001)throw Error('Firm artwork opacity mismatch '+JSON.stringify(artOpacity));
-      await page.screenshot({path:'smoke-'+width+'-firms-redesign.png'});
+      await screenshot(page,'smoke-'+width+'-firms-redesign.png');
       await page.locator('.rd-view>.rd-cards .rd-card .start').first().click();
       await page.locator('.rd-view .tm-titlebar .tm-gname').waitFor();
       await page.locator('.rd-view .tm-titlebar button').first().click();
@@ -437,7 +441,7 @@ const { chromium } = require('playwright');
         }
       }
       await page.evaluate(t=>{if(t===null)document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t)},originalTrackerTheme);
-      await page.screenshot({path:'smoke-'+width+'-tracker-accordion.png'});
+      await screenshot(page,'smoke-'+width+'-tracker-accordion.png');
       await page.locator('.firm-tracker-library .orb-lesson-back').click();
       await page.locator('.orb-firms-map .orb-lesson-topics').waitFor();
       await context.close();
@@ -447,13 +451,15 @@ const { chromium } = require('playwright');
       const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,serviceWorkers:'block',colorScheme:'dark'});
       await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
       await context.route('**/auth.js',r=>r.fulfill({contentType:'application/javascript',body:''}));
-      const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      const page=currentPage=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
       await page.locator('.hero[data-orb-ready]').waitFor({timeout:30000});
-      const labels=['Dashboard','Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms'];
+      const labels=dashboardOnly?['Dashboard']:['Dashboard','Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms'];
       for(const [i,tab] of labels.entries()){
         const btn=page.locator('.top .tabs .tab').filter({hasText:tab});
         await btn.waitFor({state:'visible'});
-        await btn.click();await page.waitForTimeout(350);
+        await btn.click();
+        await page.locator('.top .tabs .tab.on[aria-label='+JSON.stringify(tab)+']').waitFor();
+        await waitForWorkspace(page);
         const phone=await page.evaluate(()=>{const dock=document.querySelector('.top .tabs'),v=document.querySelector('.app>.view'),r=dock.getBoundingClientRect(),vr=v.getBoundingClientRect(),buttons=[...dock.querySelectorAll('.tab')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none');return {dock:getComputedStyle(dock).position,buttonCount:buttons.length,visible:visible.length,icons:visible.every(b=>getComputedStyle(b,'::before').backgroundImage.includes('data:image/svg+xml')),allInView:visible.every(b=>{const q=b.getBoundingClientRect();return q.left>=-1&&q.right<=innerWidth+1&&q.top>=0&&q.bottom<=innerHeight+1}),contentFits:vr.bottom<=r.top+1&&vr.width<=innerWidth&&vr.height>30,bodyFits:document.documentElement.scrollWidth<=innerWidth+1,active:buttons.find(b=>b.classList.contains('on'))?.getAttribute('aria-label'),moreOpen:dock.classList.contains('orb-more-open'),arc: getComputedStyle(dock,'::after').backgroundImage.includes('data:image/svg+xml'),curve:buttons[0].getBoundingClientRect().top-buttons[3].getBoundingClientRect().top,rail:(()=>{
           const style=getComputedStyle(dock,'::after'), image=style.backgroundImage;
           const match=image.match(/data:image\/svg\+xml,([^"]+)/);
@@ -477,82 +483,15 @@ const { chromium } = require('playwright');
         const edges=await page.evaluate(()=>{const v=document.querySelector('.app>.view'),nav=document.querySelector('.top .tabs'),vr=v.getBoundingClientRect(),nr=nav.getBoundingClientRect(),h=document.querySelector('.orb-lesson-hub');const hb=h?.getBoundingClientRect();return {gap:nr.top-vr.bottom,hubTop:hb?hb.top-vr.top:null,hubSquare:hb?Math.abs(hb.width-hb.height):0,header:vr.top,viewport:innerHeight};});
         if(edges.gap<8||edges.hubTop!==null&&edges.hubTop<0||edges.hubSquare>2)throw Error('Native safe area / hub geometry '+JSON.stringify(edges));
         if(tab==='Dashboard'){
-      const checkOrbit=async()=>{const geometry=await page.evaluate(()=>{
- const grid=document.querySelector('.hero .grid4'),nodes=[...grid.querySelectorAll(':scope > .stat')],sat=nodes.slice(1);
- const transforms=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>typeof k.transform==='string'&&k.transform.includes('translate3d'))));
- const layers=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>k.zIndex!==undefined)));
- const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));
- if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
- const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
- const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
- const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
- if(matrices.length<100||spread(3)<.000015||spread(7)<.000015)return {missing:true,flat:true,tilt:spread(5),yaw:spread(3),pitch:spread(7)};
- // Verify every precomputed sample, including the loop boundary: the
- // projected satellites must keep moving in the same angular direction
- // and adjacent velocity vectors must not develop sharp corners.
- const smooth=transforms.map(a=>{
-  const pts=a.effect.getKeyframes().map(k=>/translate3d\(([-.\d]+)px,\s*([-.\d]+)px,\s*0(?:px)?\)/.exec(k.transform)).filter(Boolean).map(m=>[+m[1],+m[2]]);
-  if(pts.length<100)return {valid:false};
-  const end=pts.pop(),first=pts[0],loop=Math.hypot(end[0]-first[0],end[1]-first[1]);
-  let minAngle=Infinity,maxTurn=0,maxRatio=0;
-  for(let i=0;i<pts.length;i++){
-   const p=pts[(i+pts.length-1)%pts.length],q=pts[i],r=pts[(i+1)%pts.length],u=[q[0]-p[0],q[1]-p[1]],v=[r[0]-q[0],r[1]-q[1]],s=Math.hypot(...u),t=Math.hypot(...v);
-   minAngle=Math.min(minAngle,Math.atan2(q[0]*r[1]-q[1]*r[0],q[0]*r[0]+q[1]*r[1]));
-   maxTurn=Math.max(maxTurn,Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1])));
-   maxRatio=Math.max(maxRatio,s/Math.max(.001,t),t/Math.max(.001,s));
-  }
-  return {valid:loop<.05&&minAngle>0&&maxTurn<.22&&maxRatio<1.22,loop,minAngle,maxTurn,maxRatio};
- });
- if(smooth.some(x=>!x.valid))return {missing:true,smooth};
- // Compare the rendered satellite at a real depth transition with the
- // previous orbit's neutral-depth diameter (not the oversized CSS box).
- // The full target is 1.5x; a constrained viewport may require a smaller
- // increase to preserve full crossing clearance and avoid edge clipping.
- const growth=sat.map((node,i)=>{
-  const baseline=Number(node.dataset.orbiSatelliteBaseline),target=Number(node.dataset.orbiSatelliteGrowth),ks=transforms[i].effect.getKeyframes(),zs=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
-  const switches=zs.filter((k,j)=>j>0&&(Number(k.zIndex)>cz)!==(Number(zs[j-1].zIndex)>cz));
-  const ratios=switches.map(k=>{
-   const key=ks[Math.round(k.computedOffset*(ks.length-1))];
-   const scale=Number(/scale\(([-.\d]+)\)/.exec(key.transform)?.[1]);
-   return node.offsetWidth*scale/baseline;
-  });
-  return {target,ratios,valid:baseline>0&&target>=1.05-.0001&&target<=1.5001&&ratios.length>0&&ratios.every(r=>Math.abs(r-target)<.035)};
- });
- if(growth.some(x=>!x.valid))return {missing:true,growth};
- const all=[ring,...transforms,...layers],times=all.map(a=>a.currentTime),states=all.map(a=>a.playState);
- all.forEach(a=>a.pause());let minEdge=Infinity,maxTextOverflow=0,minRearVisible=1,maxCoreCovered=0;
- const area=(R,S,d)=>{if(d>=R+S)return 0;if(d<=Math.abs(R-S))return Math.PI*Math.min(R,S)**2;const acos=x=>Math.acos(Math.max(-1,Math.min(1,x)));return R*R*acos((d*d+R*R-S*S)/(2*d*R))+S*S*acos((d*d+S*S-R*R)/(2*d*S))-.5*Math.sqrt(Math.max(0,(-d+R+S)*(d+R-S)*(d-R+S)*(d+R+S)))};
- const depth=sat.map(()=>({front:0,back:0,frontOverlap:0,backOverlap:0,nearMin:Infinity,farMax:0}));
- for(let i=0;i<96;i++){all.forEach(a=>a.currentTime=i*64000/96);const g=grid.getBoundingClientRect(),rects=nodes.map(n=>n.getBoundingClientRect()),core=rects[0],cz=Number(getComputedStyle(nodes[0]).zIndex);let covered=0;
-  for(let j=0;j<rects.length;j++){const a=rects[j];minEdge=Math.min(minEdge,a.left-g.left,g.right-a.right,a.top-g.top,g.bottom-a.bottom);
-   if(j){const d=depth[j-1],front=Number(getComputedStyle(nodes[j]).zIndex)>cz,dist=Math.hypot(a.x+a.width/2-core.x-core.width/2,a.y+a.height/2-core.y-core.height/2),overlap=dist<(a.width+core.width)/2-2,A=area(core.width/2,a.width/2,dist);if(front){d.front++;d.nearMin=Math.min(d.nearMin,a.width);if(overlap)d.frontOverlap++;covered+=A;}else{d.back++;d.farMax=Math.max(d.farMax,a.width);if(overlap)d.backOverlap++;minRearVisible=Math.min(minRearVisible,1-A/(Math.PI*(a.width/2)**2));}}
-   for(const el of nodes[j].querySelectorAll('.stat-lbl,.stat-big,.small')){const b=el.getBoundingClientRect();maxTextOverflow=Math.max(maxTextOverflow,a.left-b.left,b.right-a.right,a.top-b.top,b.bottom-a.bottom);}
-  }
-  maxCoreCovered=Math.max(maxCoreCovered,covered/(Math.PI*(core.width/2)**2));
- }
- // Every depth change must occur with the complete satellite clear of the core.
- let switchGap=Infinity,switches=0;
- for(let i=0;i<layers.length;i++){
-  const ks=layers[i].effect.getKeyframes(),cz=Number(getComputedStyle(nodes[0]).zIndex);
-  for(let j=1;j<ks.length;j++){
-   if((Number(ks[j].zIndex)>cz)===(Number(ks[j-1].zIndex)>cz))continue;
-   switches++;
-   for(const delta of [-64,-.5,0,.5,64]){
-    const when=Math.max(0,Math.min(64000,ks[j].computedOffset*64000+delta));
-    all.forEach(a=>a.currentTime=when);
-    const c=nodes[0].getBoundingClientRect(),s=sat[i].getBoundingClientRect();
-    switchGap=Math.min(switchGap,Math.hypot(s.x+s.width/2-c.x-c.width/2,s.y+s.height/2-c.y-c.height/2)-(s.width+c.width)/2);
-   }
-  }
- }
- all.forEach((a,i)=>{a.currentTime=times[i];if(states[i]!=='paused')a.play()});
- return {minEdge,maxTextOverflow,depth,minRearVisible,maxCoreCovered,switchGap,switches}
- });if(geometry.missing||geometry.minEdge<0||geometry.maxTextOverflow>1||geometry.minRearVisible<.15||geometry.maxCoreCovered>.60||geometry.switches<6||geometry.switchGap<1||geometry.depth.some(d=>!d.front||!d.back||d.nearMin<d.farMax-2))throw Error('Dashboard depth or clipping '+JSON.stringify(geometry));};
-        await checkOrbit();
+        await checkOrbit(page);
 
           const satellite=page.locator('.hero .grid4>.stat').nth(1);
-          const before=await satellite.boundingBox();await page.waitForTimeout(700);const after=await satellite.boundingBox();
-          if(!before||!after||Math.hypot(before.x-after.x,before.y-after.y)<2)throw Error('Dashboard satellites do not orbit');
+          const before=await satellite.boundingBox();
+          if(!before)throw Error('Dashboard satellite is missing');
+          await page.waitForFunction(({x,y})=>{
+            const r=document.querySelector('.hero .grid4>.stat:nth-child(2)')?.getBoundingClientRect();
+            return r&&Math.hypot(x-r.x,y-r.y)>=2;
+          },before,{timeout:1800});
         }
         // Tablet library lists scroll independently to preserve the common
         // hub centreline. Exercise both scrollports and verify the real card.
@@ -586,7 +525,7 @@ const { chromium } = require('playwright');
           if(panel)panel.scrollTop=0;
           v.scrollTop=0;
         });
-        await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'.png'});
+        await screenshot(page,'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'.png');
         const topic=page.locator('.orb-lesson-topic').first();
         if(await topic.count()){
           const orbit=await page.evaluate(()=>{const svg=document.querySelector('.orb-lesson-connectors'),rows=[...document.querySelectorAll('.orb-lesson-topic')];return {visible:!!svg&&getComputedStyle(svg).display!=='none',paths:svg?.querySelectorAll('path').length,rows:rows.length};});
@@ -595,7 +534,7 @@ const { chromium } = require('playwright');
           await topic.click();
           await page.waitForFunction(()=>!document.querySelector('.orb-lesson-topic'));
           if(tab==='Firms')await page.locator('.firm-category-library .rd-card').first().waitFor();
-          await page.screenshot({path:'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'-topic.png'});
+          await screenshot(page,'smoke-'+width+'-mobile-'+tab.replaceAll(' ','-')+'-topic.png');
            // Subpages intentionally retract the dock; return using the actual back control.
            await page.waitForFunction(()=>{const n=document.querySelector('.top .tabs');return n&&(n.inert||getComputedStyle(n).visibility==='hidden'||getComputedStyle(n).pointerEvents==='none');});
            await page.locator('.app>.view .orb-lesson-back').first().click();
@@ -605,11 +544,12 @@ const { chromium } = require('playwright');
       }
       await context.close();
     }
+    if(dashboardOnly)return;
     // Isolated authentication previews: no real account or network authentication.
     for(const [width,height] of [[1366,850],[1194,748],[390,844]]){
       const context=await browser.newContext({viewport:{width,height},colorScheme:'dark',serviceWorkers:'block'});
       await context.route('**/cloud.js',r=>r.fulfill({contentType:'application/javascript',body:"window.tipCloud={user:null,on:false,ready:()=>Promise.resolve(),needsVerify:()=>false,onChange:()=>{},signIn:()=>Promise.resolve(),google:()=>Promise.resolve(),resetPassword:()=>Promise.resolve(),signUp:()=>Promise.resolve()};"}));
-      const page=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
+      const page=currentPage=await context.newPage();await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded'});
       await page.locator('.au .au-card').waitFor();
       const check=await page.evaluate(()=>{const a=document.querySelector('.au'),m=document.querySelector('.au-main'),c=document.querySelector('.au-card'),art=document.querySelector('.au-terminal-art'),root=document.querySelector('#root'),r=c.getBoundingClientRect();return {grid:getComputedStyle(a).display,art:!!art,hidden:getComputedStyle(root).display==='none',overflow:document.documentElement.scrollWidth>innerWidth+1,formFits:r.left>=0&&r.right<=innerWidth+1,controls:!!m.querySelector('input[type=email]')&&!!m.querySelector('input[type=password]')}});
       if(check.grid!=='grid'||!check.art||!check.hidden||check.overflow||!check.formFits||!check.controls)throw Error('Quant terminal authentication layout failed '+JSON.stringify(check));
@@ -617,7 +557,7 @@ const { chromium } = require('playwright');
         await page.evaluate(t=>document.documentElement.setAttribute('data-theme',t),theme);
         const appearance=await page.evaluate(()=>({palette:getComputedStyle(document.querySelector('.au')).getPropertyValue('--bg').trim(),width:document.querySelector('.au-card').getBoundingClientRect().width,dots:document.querySelectorAll('.au-terminal-mesh circle').length,chart:!!document.querySelector('.au-market-chart'),depth:!!document.querySelector('.au-order-depth'),artLabels:document.querySelectorAll('.au-terminal-art text').length,theme:document.documentElement.getAttribute('data-theme')}));
         if(appearance.palette!==(theme==='dark'?'#171820':'#f5f6fa')||appearance.width>371||appearance.dots<2100||!appearance.chart||appearance.depth||appearance.artLabels!==0||appearance.theme!==theme)throw Error('Quant reference styling mismatch '+JSON.stringify(appearance));
-        await page.screenshot({path:'smoke-'+width+'-signin-'+theme+'.png'});
+        await screenshot(page,'smoke-'+width+'-signin-'+theme+'.png');
       }
       // Check filled fields retain the same rounded, dark paint and autocomplete semantics.
       await page.evaluate(()=>document.documentElement.setAttribute('data-theme','dark'));
@@ -632,7 +572,7 @@ const { chromium } = require('playwright');
       for(const nodeId of authInputs){
         await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:['autofill']});
       }
-      await page.screenshot({path:'smoke-'+width+'-signin-filled.png'});
+      await screenshot(page,'smoke-'+width+'-signin-filled.png');
       for(const nodeId of authInputs)await cdp.send('CSS.forcePseudoState',{nodeId,forcedPseudoClasses:[]});
       await cdp.detach();
       await page.locator('.au input[type=email]').fill('');
@@ -642,5 +582,8 @@ const { chromium } = require('playwright');
       await page.getByRole('button',{name:'Back to sign in'}).click();await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
       await context.close();
     }
+  } catch(error){
+    if(currentPage)await onFailure(currentPage,"smoke-"+(process.env.ORBI_BROWSER||"chromium")+"-orbital-failure.png");
+    throw error;
   } finally {await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});

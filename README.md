@@ -2,9 +2,9 @@
 
 Static copy of the OrbiTrading app (trading interview question bank, lessons, trainers, market games, firm guides).
 
-- `index.html`, `app.js`, `*.css`: the built app
+- `index.html`, `app-orbital-v21.js`, and the stylesheets referenced by the entry point provide the current workspace.
 - `data/`: question banks
-- `src/`: sources (`*.txt`) and build/test scripts — see `docs/build-notes.md`
+- `src/dashboard-orbit.{js,css}` contains the dashboard orbit code and scoped overrides. The shared navigator stays in `orbital-v21.{js,css}`. The other sources in `src/` include historical editable inputs.
 - `pyodide/`, `clang/`: in-browser Python and C++ runtimes (pyodide 0.26.4, @yowasp/clang 22.0.0-git20695-13)
 - `docs/`: build notes
 
@@ -13,6 +13,12 @@ Note: firm logos in `logos/` are the firms' trademarks, used here for personal p
 ## Multi-page web build
 
 Run `node scripts/build-pages.cjs _site` (Node 22 recommended). Generated HTML routes: /, /dashboard/, /trading/, /coding/, /lessons/, /trainers/, /games/ and /firms/. The public Worker root serves the landing page; the application dashboard canonicalizes to /dashboard/. Old hash links migrate; nested views use ?view=...; browser history preserves the animated shared runtime. Android retains its native-compatible hash history.
+
+The build prints timings and validates the staged asset references. Use `node scripts/build-pages.cjs _site --asset-sizes` to add gzip and Brotli size measurements.
+
+Run core checks with `node --test tests/*.test.cjs tests/*.test.mjs`. Browser tooling uses `npm ci --prefix tests` and `tests/node_modules/.bin/playwright install chromium webkit`. With the staged site served on port 8765, run `ORBI_ORBITAL_SCOPE=dashboard ORBI_BROWSER=chromium node tests/orbital-smoke.cjs` for the dashboard. Set `ORBI_SCREENSHOTS=1` for passing screenshots. The web workflow compares pushes against `production-release` and runs the full audit for shared or unknown changes, pull requests, nightly runs and manual runs.
+
+Android automation reuses an existing signed production APK only when its published tag and native build inputs match. Manual Android builds and promotions that need a new APK still use the signing and emulator gates. See the [optimization audit](docs/optimization-audit.md) and [deletion audit](docs/deletion-audit.md).
 
 Production Cloudflare Worker **orbitrading** follows the protected `production-release` branch. The web workflow advances it only after the selected checks pass on the current `main` commit. The Workers Builds deploy command is `node scripts/checked-deploy.cjs`. It probes the live Worker, uploads a version, checks the production preview, and then verifies the promoted version on both serving hostnames. The sandbox Worker follows `main` separately and declares an empty route list. Keep billing mode, keys, prices, and D1 bindings isolated. GitHub publishes production Android builds for validated commits on `production-release`.
 

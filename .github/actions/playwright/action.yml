@@ -1,0 +1,37 @@
+name: Set up Playwright
+description: Install the pinned browser test dependencies and reuse the matching browser binaries.
+inputs:
+  browser:
+    description: Playwright browser to install
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: tests/package-lock.json
+    - run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
+      shell: bash
+    - id: distribution
+      run: |
+        . /etc/os-release
+        echo "version=$ID-$VERSION_ID" >> "$GITHUB_OUTPUT"
+      shell: bash
+    - id: binaries
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.distribution.outputs.version }}-${{ inputs.browser }}-${{ hashFiles('tests/package-lock.json') }}
+    - name: Install browser system libraries
+      shell: bash
+      env:
+        ORBI_BROWSER: ${{ inputs.browser }}
+      run: tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER"
+    - name: Install matching browser binaries
+      if: steps.binaries.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        ORBI_BROWSER: ${{ inputs.browser }}
+      run: tests/node_modules/.bin/playwright install "$ORBI_BROWSER"
