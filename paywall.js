@@ -40,7 +40,8 @@
    const title=el("h1","OrbiTrading ","pw-title");title.id="pw-title";title.append(el("span","Premium"));card.append(title,el("p","Unlock the question banks, lessons, trainers and market games.","pw-sub"));
    if(state?.mode==="test")card.append(el("p","Test mode — no real payments.","pw-test"));
    if(state?.price?.amount!=null){const p=state.price;const amount=new Intl.NumberFormat("en-GB",{style:"currency",currency:p.currency.toUpperCase()}).format(p.amount/100);
-     const price=el("p","","pw-price");price.append(el("strong",amount),el("span"," / "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval+(p.intervalCount>1?"s":"")));card.append(price);}
+     const price=el("p","","pw-price");price.append(el("strong",amount),el("span"," / "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval+(p.intervalCount>1?"s":"")));card.append(price);
+     if(state.trialDays>0&&!state.existing)card.append(el("p",state.trialDays+" days free, then "+amount+" each "+p.interval+". Cancel before the trial ends and you won't be charged. One free trial per person and card.","pw-status"));}
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
    const msg=el("p",error||"","pw-error");msg.dataset.billingMessage="";msg.setAttribute("role","alert");msg.hidden=!error;card.append(msg);
    if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
@@ -53,8 +54,8 @@
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
-     const consent=()=>({policyVersion:state.policyVersion||"2026-11-30-v2",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
-     const subscribe=button("Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
+     const consent=()=>({policyVersion:state.policyVersion||"2026-12-04-v3",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
+     const subscribe=button(state.trialDays>0?"Start "+state.trialDays+"-day free trial":"Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
      checks.addEventListener("change",update);
@@ -103,8 +104,10 @@
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
      const baseAmount=card.querySelector(".pw-price strong")?.textContent||"";const amount=session.total?.total?.amount||baseAmount;
-     const renewal=el("p","Your subscription renews automatically. You can cancel from your account menu.","pw-renewal");
-     const submit=el("button",amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
+     const trialDays=Number(data.trialDays)||0,trialLabel="Start "+trialDays+"-day free trial";
+     const renewalText=trialDays>0?"Free for "+trialDays+" days, then "+baseAmount+" each month until you cancel. Cancel from your account menu before the trial ends and you won't be charged. If this card has already had an OrbiTrading trial, the trial ends at once and the first payment is taken now.":"Your subscription renews automatically. You can cancel from your account menu.";
+     const renewal=el("p",renewalText,"pw-renewal");
+     const submit=el("button",trialDays>0?trialLabel:amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
      const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming&&!promoBusy)panel(state);};
      const note=el("p","Secure payments powered by Stripe. Card details are handled by Stripe.","pw-secure-note");
      const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay with card","pw-wallet-separator");express.hidden=false;separator.hidden=true;express.append(walletMount,separator);const promo=el("section","","pw-promo"),promoLabel=el("label","Promo code"),promoRow=el("div","","pw-promo-row"),promoInput=el("input"),apply=el("button","Apply","pw-button pw-secondary"),remove=el("button","Remove","pw-button pw-secondary"),promoStatus=el("p","","pw-promo-status"),summary=el("p","","pw-promo-summary");
@@ -113,11 +116,11 @@
      const canPromo=typeof actions.applyPromotionCode==="function"&&typeof actions.removePromotionCode==="function";promo.hidden=!canPromo;
      const syncControls=()=>{submit.disabled=!paymentReady||confirming||promoBusy;back.disabled=confirming||promoBusy;apply.disabled=confirming||promoBusy||!promoInput.value.trim();remove.disabled=confirming||promoBusy;promoInput.disabled=confirming||promoBusy;walletMount.inert=promoBusy||confirming;};
      const updatePrice=s=>{const due=s.total?.total?.amount||baseAmount,discount=s.discountAmounts?.find(d=>d.promotionCode),next=s.recurring?.dueNext?.total?.amount;
-       submit.textContent=due?"Subscribe · "+due:"Confirm subscription";
+       submit.textContent=trialDays>0?trialLabel:due?"Subscribe · "+due:"Confirm subscription";
        remove.hidden=!discount;apply.hidden=!!discount;if(discount)promoInput.value=discount.promotionCode;
        summary.hidden=!discount;summary.textContent=discount?"Discount: "+(discount.percentOff!=null?discount.percentOff+"%":discount.amount)+" · Due today: "+due:"";
        const duration=discount?.recurring?.type==="forever"?"Discount applies to recurring payments.":discount?.recurring?.type==="repeating"?"Discount applies for "+discount.recurring.durationInMonths+" months.":"Discount applies to the first payment.";
-       renewal.textContent=(discount?duration+" Standard price: "+baseAmount+" per "+(state.price?.interval||"month")+". "+(next?"Next payment: "+next+". ":""):"")+"Your subscription renews automatically. You can cancel from your account menu.";
+       renewal.textContent=(discount?duration+" Standard price: "+baseAmount+" per "+(state.price?.interval||"month")+". "+(next?"Next payment: "+next+". ":""):"")+renewalText;
        syncControls();
      };
      const changePromo=async clear=>{if(promoBusy||confirming||!canPromo||(!clear&&!promoInput.value.trim()))return;promoBusy=true;promoStatus.textContent="Checking code…";syncControls();
@@ -182,7 +185,7 @@
        const controls=el("div","","pw-billing-actions");plan.append(controls);
        if(data.canResume)controls.append(action("Resume subscription",async()=>{await call("resume");await reload("Subscription will renew automatically.");},"primary"));
        else controls.append(action("Cancel subscription",async()=>{
-         controls.replaceChildren(el("p","Cancel renewal? Access continues until "+date(data.periodEnd)+". No immediate refund is issued.","pw-billing-note"));
+         controls.replaceChildren(el("p",data.status==="trialing"?"Cancel your free trial? Access continues until "+date(data.periodEnd)+" and you won't be charged.":"Cancel renewal? Access continues until "+date(data.periodEnd)+". No immediate refund is issued.","pw-billing-note"));
          controls.append(action("Confirm cancellation",async()=>{await call("cancel");await reload("Renewal cancelled. Access continues until the end of your billing period.");},"danger"),action("Keep subscription",()=>{render(data);}));
        }));
      }
