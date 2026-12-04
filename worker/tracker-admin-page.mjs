@@ -63,6 +63,12 @@ function dashboard() {
   const by = id => document.getElementById(id);
   const result = by("result"), status = by("status"), nav = Array.from(document.querySelectorAll("[data-section]"));
   const form = by("filters"), auth = window.tipCloud;
+  // Show any script failure instead of leaving the page on its loading message.
+  const fail = text => { status.textContent = "Dashboard error: " + String(text || "unknown").slice(0, 160) + ". Reload to try again."; };
+  window.addEventListener("error", event => fail(event.message));
+  window.addEventListener("unhandledrejection", event => fail(event.reason?.message || event.reason));
+  const withTimeout = (promise, ms, what) => Promise.race([promise,
+    new Promise((_, reject) => setTimeout(() => reject(Object.assign(new Error(what), { status: 0, timeout: true })), ms))]);
   const format = new Intl.DateTimeFormat(undefined,{dateStyle:"medium",timeStyle:"short",timeZone:"UTC"});
   const time = value => Number.isFinite(value) && value>0 && value<8.64e15 ? format.format(value)+" UTC" : "Unavailable";
   const valueText = value => value === null || value === undefined ? "Unavailable" : String(value);
@@ -269,11 +275,22 @@ function dashboard() {
     }
   }
   async function api(route,params,signal) {
-    const token=await auth.user?.getIdToken();
+    if(!authenticated)status.textContent="Confirming your sign-in…";
+    const token=await withTimeout(Promise.resolve(auth.user?.getIdToken()),15000,"Sign-in did not respond");
     if(!token) throw Object.assign(new Error("Sign in first."),{status:401});
-    const res=await fetch("/api/tracker-admin/"+route+"?"+new URLSearchParams(params), {
-      headers:{authorization:"Bearer "+token},cache:"no-store",signal,
-    });
+    if(!authenticated)status.textContent="Loading the dashboard…";
+    const local=new AbortController(), stop=()=>local.abort();
+    signal?.addEventListener("abort",stop,{once:true});
+    const timer=setTimeout(stop,25000);
+    let res;
+    try {
+      res=await fetch("/api/tracker-admin/"+route+"?"+new URLSearchParams(params), {
+        headers:{authorization:"Bearer "+token},cache:"no-store",signal:local.signal,
+      });
+    } catch(error) {
+      if(signal?.aborted) throw error;
+      throw Object.assign(new Error("The dashboard did not respond"),{status:0,timeout:true});
+    } finally { clearTimeout(timer); signal?.removeEventListener("abort",stop); }
     if(!res.ok) throw Object.assign(new Error("Dashboard request failed."),{status:res.status});
     return res.json();
   }
@@ -297,7 +314,8 @@ function dashboard() {
         result.replaceChildren();by("dashboard").hidden=true;authenticated=false;by("signin").hidden=error.status===403;
         status.replaceChildren(document.createTextNode(error.status===403?"This account has no tracker administration access. ":"Sign in with your administrator account."));
         if(error.status===403){const button=node("button","Switch account",status);button.onclick=()=>auth.signOut();}
-      }else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable.";
+      }else if(error.timeout)status.textContent=error.message+". Reload to try again.";
+      else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable (HTTP "+(error.status||"error")+").";
     }finally{if(current===request)current=null;}
   }
   function resetPage() { after="";cursors=[];next=null;by("prev").hidden=true;by("next").hidden=true; }
@@ -327,7 +345,7 @@ function dashboard() {
     by("signin").hidden=!!user;status.textContent=user?"Checking administrator access…":"Sign in with your administrator account.";
     if(user){section="overview";nav[0].click();}
   }
-  auth.ready().then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(()=>{status.textContent="Sign-in is temporarily unavailable.";});
+  withTimeout(auth.ready(),12000,"Sign-in service did not load").then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(error=>{status.textContent=(error?.timeout?error.message:"Sign-in is temporarily unavailable")+". Reload to try again.";by("signin").hidden=false;});
   setInterval(()=>{if(section==="overview"&&authenticated)refresh();},120000);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){current?.abort();current=null;}
