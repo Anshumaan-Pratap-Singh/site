@@ -8,7 +8,7 @@ const dashboard=[
 ];
 const jobs=[
  {...quick,name:"quick-and-firms",suites:"quick firm-animation"},
- {name:"navigation",browser:"chromium",suites:"lazy-sections routes tracker tracker-admin"},
+ {name:"navigation",browser:"chromium",suites:"lazy-sections routes tracker tracker-admin text-fit"},
  orbital,
  {...dashboard[1],name:"dashboard-and-firms-webkit",suites:"orbital firm-animation"},
  {name:"account",browser:"chromium",suites:"paywall account-menu"},

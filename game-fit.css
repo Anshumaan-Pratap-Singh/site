@@ -659,6 +659,9 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
   box-sizing:border-box;max-width:64px;white-space:normal;overflow-wrap:anywhere;text-align:center;
   font-size:10px;line-height:1.1;
  }
+ /* Audit Dec 2026: absolute end labels (left:100%) had no available width, so
+    "1.00 m" wrapped one character per line; size them to content up to 64px. */
+ .playing-view>.oa-stage.g2 .fa-dec{width:max-content}
  .playing-view>.oa-stage.g2 .fa-h span{width:max-content;left:50%;transform:translateX(-50%)}
  .playing-view>.oa-stage.g2 .fa-ans span{width:max-content;bottom:-34px}
  .playing-view>.oa-stage.g2 .fa-q{overflow-wrap:anywhere;max-width:100%}
@@ -856,3 +859,29 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 .playing-view>.oa-stage.mt-stage .oa-hud-r>.oa-stat{min-inline-size:76px;box-sizing:border-box;}
 .playing-view>.oa-stage.mt-stage .oa-stat b{animation:none!important;font-variant-numeric:tabular-nums;}
 @media(max-width:699px){.playing-view>.oa-stage.mt-stage .mt-text{block-size:2.3em;min-block-size:2.3em;}}
+/* Audit Dec 2026: the brand mark is fixed to the viewport edge, but .app is
+   centred at 1600px. Keep the saved/synced status beside the logo on wide screens. */
+@media(min-width:1601px){
+ #root .app>.stats-top{position:relative;left:calc((1600px - 100vw) / 2)}
+}
+/* Audit Dec 2026: the rotated tracker chevron overhung the row edge by ~6px. */
+#root .app .trk-accb.trk-tl{padding-inline-end:12px}
+/* Audit Dec 2026: the 9-option application-status filter hid its last option
+   ("Withdrawn") behind an unannounced 29px scroll. Fit it when space allows. */
+#root .app .tf-pop{max-height:min(380px,72dvh)}
+/* Audit Dec 2026: long chips (book source, Time/Space complexity) were
+   white-space:nowrap and ran past their card on phones and tablets, which
+   also gave the view a hidden horizontal scroll. Let them wrap inside the card. */
+#root .app>.view:not(.playing-view) .chip{max-width:100%;min-width:0;white-space:normal;overflow-wrap:break-word;flex-wrap:wrap;text-align:left;box-sizing:border-box}
+/* Audit Dec 2026: below 340px (e.g. folded Galaxy Fold, 280px) the Four Decks
+   row (4 x 72px cards) cut off Deck 1 and Deck 4, and the Numerical Reasoning
+   table hid its Q4 column behind an unmarked horizontal scroll. */
+@media(max-width:339px){
+ .playing-view .fd-row{grid-template-columns:repeat(2,auto);justify-content:center;row-gap:10px}
+ .playing-view .nr-tbl{margin-inline:-6px;width:calc(100% + 12px)!important;max-width:none}
+ .playing-view .nr-tbl :is(td,th){padding:5px 3px;font-size:12px}
+ .playing-view .nr-tbl th{white-space:normal;font-size:11px;line-height:1.15}
+}
+/* Audit Dec 2026: the 4px gap meant for the banner title also hit the bold
+   answer in the body, rendering "The answer is 316.2 . 249 × 1.27". */
+.oa-banner-t>:not(b) b{margin-right:0}

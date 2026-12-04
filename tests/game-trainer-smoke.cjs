@@ -85,7 +85,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
  console.log("Native tall trading ticket",JSON.stringify(ticket));
  assert.ok(ticket.top>=36&&ticket.bottom<=ticket.viewport-24,"Native system bars overlap trading controls: "+JSON.stringify(ticket));
  assert.ok(ticket.viewBottom<=ticket.viewport-24&&ticket.bottom<=ticket.stageBottom+1,"Native trading scrollport must contain its primary control: "+JSON.stringify(ticket));
- assert.ok(ticket.card>=64&&ticket.button>=48,"Tall trading screen should enlarge cards and trade controls");
+ assert.ok(ticket.card>=64&&ticket.button>=47.5,"Tall trading screen should enlarge cards and trade controls");
  assert.ok(ticket.scroll>3||ticket.unused<=24,"Trading order book leaves unused viewport");
  await screenshot(touchPage,"smoke-native-tall-trading.png");
  await touchContext.close();

@@ -3470,3 +3470,15 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  content-visibility:visible;contain-intrinsic-size:none;
 }
 /* DASHBOARD_PATH_STYLES */
+
+/* Audit Dec 2026: keep hub copy inside the central circle on narrow portrait phones. */
+@media (max-width:440px) and (orientation:portrait){
+ #root .app .orb-lesson-hub .orb-lesson-hub-text,#root .app>.view .orb-lesson-hub .orb-lesson-hub-text{width:74%!important;gap:4px!important}
+ #root .app .orb-lesson-hub .orb-lesson-hub-text>.orb-refined-hub-icon{width:28px!important}
+ #root .app .orb-lesson-hub .orb-lesson-hub-text p,#root .app>.view .orb-lesson-hub .orb-lesson-hub-text p{font-size:clamp(11px,3.05vw,12px)!important;line-height:1.25}
+ #root .app .orb-lesson-hub .orb-lesson-hub-count{font-size:10.5px;line-height:1.2;max-width:84%}
+}
+@media (max-width:339px) and (orientation:portrait){
+ #root .app .orb-lesson-hub .orb-lesson-hub-text h1,#root .app>.view .orb-lesson-hub .orb-lesson-hub-text h1{font-size:20px!important}
+ #root .app .orb-lesson-hub .orb-lesson-hub-text p,#root .app>.view .orb-lesson-hub .orb-lesson-hub-text p{display:none!important}
+}
