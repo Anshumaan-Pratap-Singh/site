@@ -12,7 +12,7 @@ runs:
         node-version: '22'
         cache: npm
         cache-dependency-path: tests/package-lock.json
-    - run: npm ci --prefix tests --ignore-scripts --no-audit --no-fund
+    - run: timeout --kill-after=5s 45s npm ci --prefix tests --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=15000
       shell: bash
     - id: distribution
       run: |
@@ -28,10 +28,14 @@ runs:
       shell: bash
       env:
         ORBI_BROWSER: ${{ inputs.browser }}
-      run: tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER"
+      run: |
+        timeout --kill-after=5s 55s tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER" ||
+        timeout --kill-after=5s 35s tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER"
     - name: Install matching browser binaries
       if: steps.binaries.outputs.cache-hit != 'true'
       shell: bash
       env:
         ORBI_BROWSER: ${{ inputs.browser }}
-      run: tests/node_modules/.bin/playwright install "$ORBI_BROWSER"
+      run: |
+        PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=15000 timeout --kill-after=5s 60s tests/node_modules/.bin/playwright install "$ORBI_BROWSER" ||
+        PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=15000 timeout --kill-after=5s 35s tests/node_modules/.bin/playwright install "$ORBI_BROWSER"

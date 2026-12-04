@@ -51,7 +51,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series,baselineDiameters,fit,growth}=M.cached("dashboard-round-v5|"+sig,()=>{
+ const {ringFrames,series,baselineDiameters,fit,growth}=M.cached("dashboard-round-v6|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -117,28 +117,39 @@ function measure(){
   // adjustment to a visible depth-order jump or clipped satellite.
   const nominalScale=2*.70*plan.sizeScale;
   const clearance=Math.max(3,D*.009);
+  const switchingCache=new WeakMap();
   function fitOrbit(frames,focal,scale,large=false){
-   const n=frames.length-1,cycle=frames.slice(0,n),at=(a,i)=>a[(i%n+n)%n];
-   const switching=cycle.map((f,j)=>f.pts.map((p,i)=>{
+   const n=frames.length-1,at=(a,i)=>a[(i+n)%n];
+   let cached=switchingCache.get(frames);
+   if(!cached){cached={cycle:frames.slice(0,n)};switchingCache.set(frames,cached)}
+   const cycle=cached.cycle,key=large?"wide":"normal";
+   const switching=cached[key]??=cycle.map((f,j)=>f.pts.map((p,i)=>{
     for(let k=large?-1:-2;k<=(large?1:2);k++){
      const a=at(cycle,j+k-1).pts[i],b=at(cycle,j+k).pts[i];
      if((a.z<0)!==(b.z<0))return true;
     }
     return Math.abs(p.z)<(large?.035:.085);
    }));
-   const lower=[],upper=[];
+   const lower=new Float64Array(n),upper=new Float64Array(n);
+   const halfDiagonal=Math.hypot(cx,cy);
    for(let j=0;j<n;j++){
-    let lo=0,hi=Math.hypot(cx,cy);
+    let lo=0,hi=halfDiagonal;
     for(let i=0;i<3;i++){
      const p=frames[j].pts[i],s=side*scale*p.p;
      lo=Math.max(lo,(core+(switching[j][i]?s+clearance:large?-.35*s:.24*s+1))/p.q);
      hi=Math.min(hi,(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y)));
     }
     if(lo>hi)return null;
-    lower.push(lo);upper.push(hi);
+    lower[j]=lo;upper[j]=hi;
    }
    function assess(rs){
-    let overlap=0,mean=0;
+    let overlap=0,mean=0,minYaw=Infinity,maxYaw=-Infinity,minPitch=Infinity,maxPitch=-Infinity;
+    for(let j=0;j<n;j++){
+     const o=frames[j].o,yaw=o.sy/(focal*rs[j]),pitch=-o.sp*o.cy/(focal*rs[j]);
+     minYaw=Math.min(minYaw,yaw);maxYaw=Math.max(maxYaw,yaw);
+     minPitch=Math.min(minPitch,pitch);maxPitch=Math.max(maxPitch,pitch);
+    }
+    if(maxYaw-minYaw<.000017||maxPitch-minPitch<.000017)return null;
     for(let j=0;j<n;j++){
      if(rs[j]<lower[j]-1e-6||rs[j]>upper[j]+1e-6)return null;
      let covered=0;
@@ -149,6 +160,7 @@ function measure(){
       if(large)for(let k=i+1;k<3;k++){const q=frames[j].pts[k];if(rs[j]*Math.hypot(p.x-q.x,p.y-q.y)<s+side*scale*q.p+1)return null;}
       const a=at(frames,j-1).pts[i],r=at(rs,j-1);
       if((p.z<0)!==(a.z<0)){
+       if(Math.abs(p.p-1)*1.5>.030)return null;
        // Both bounding keyframes and every intervening interpolated
        // position must be disjoint before the discrete z-index flips.
        for(const t of [0,.25,.5,.75,1]){
@@ -180,11 +192,28 @@ function measure(){
    }
    // For asymmetric viewports, fit a smooth conservative upper envelope
    // and blend it toward the required clearance envelope.
+   function extrema(values,w,max){
+    const out=new Float64Array(n),queue=new Int32Array(n+2*w);let head=0,tail=0;
+    for(let k=-w;k<n+w;k++){
+     const v=at(values,k);
+     while(tail>head&&(max?at(values,queue[tail-1])<=v:at(values,queue[tail-1])>=v))tail--;
+     queue[tail++]=k;
+     while(tail>head&&queue[head]<k-2*w)head++;
+     if(k>=w)out[k-w]=at(values,queue[head]);
+    }
+    return out;
+   }
+   function triangular(values,w){
+    // Convolution of two length-(w+1) box filters, one centred to each side.
+    const first=new Float64Array(n),out=new Float64Array(n),m=w+1;
+    let sum=0;for(let k=0;k<=w;k++)sum+=at(values,k);
+    for(let i=0;i<n;i++){first[i]=sum;sum+=at(values,i+w+1)-values[i]}
+    sum=0;for(let k=-w;k<=0;k++)sum+=at(first,k);
+    for(let i=0;i<n;i++){out[i]=sum/(m*m);sum+=at(first,i+1)-at(first,i-w)}
+    return out;
+   }
    for(const window of [3,5,8,12,18,26,40,64]){
-    const near=(values,i,fn)=>fn(...Array.from({length:2*window+1},(_,k)=>at(values,i+k-window)));
-    const ceiling=upper.map((_,i)=>near(upper,i,Math.min)),floor=lower.map((_,i)=>near(lower,i,Math.max));
-    const average=(a,i)=>{let sum=0,weight=0;for(let k=-window;k<=window;k++){const w=window+1-Math.abs(k);sum+=at(a,i+k)*w;weight+=w}return sum/weight};
-    const high=ceiling.map((_,i)=>average(ceiling,i)),low=floor.map((_,i)=>average(floor,i));
+    const high=triangular(extrema(upper,window,false),window),low=triangular(extrema(lower,window,true),window);
     for(const mix of [0,.25,.5,.75,1])consider(low.map((v,j)=>v*(1-mix)+high[j]*mix));
    }
    return best;
@@ -226,7 +255,7 @@ function measure(){
    return {o,pts,expand:1-pts.reduce((v,p)=>v*(1-Math.exp(-((p.z/.23)**2))),1)};
   });
   const axis=Math.atan2(cx,cy);
-  for(const focal of [12,16,9,7,5.5])for(const tilt of [.85,1,1.10,1.2,.7,.55,.4])for(const a of [axis,Math.PI-axis])for(const wiggle of [.10,.05])candidates.push({focal,build:()=>makeRound(tilt,focal,a,wiggle,-Math.PI/2)});
+  for(const focal of [9,7,5.5,12,16])for(const tilt of [.85,1,.7,1.10,1.2,.55,.4])for(const a of [axis,Math.PI-axis])for(const wiggle of [.16,.10,.07])candidates.push({focal,build:()=>makeRound(tilt,focal,a,wiggle,-Math.PI/2)});
   let grown=null;
   search: for(const factor of [1,.97,.94,.90,.85,.80,.75,.70]){
    for(const c of candidates){

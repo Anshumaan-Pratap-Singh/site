@@ -23,7 +23,7 @@ const jobs=[
 // These two sources feed only the dashboard animation and its scoped styles.
 // The public adapter reads the separate shared orbital source. All other
 // runtime changes (including work in that shared source) require the full matrix.
-const dashboardSources=new Set(["src/dashboard-orbit.js","src/dashboard-orbit.css"]);
+const dashboardSources=new Set(["src/dashboard-orbit.js","src/dashboard-orbit.css","tests/dashboard-orbit-check.cjs","tests/dashboard-orbit.test.cjs"]);
 // These are the source inputs only the generated public shell loads.
 // The shared workspace files, engines and auth gateway intentionally have no narrow entry.
 const publicSources=new Set(["landing/index.html","demo/index.html","landing-orbit-adapter.css",
@@ -35,7 +35,7 @@ function classify(changes,force=false){
  if(force)return {include:jobs,reason:"Full audit requested or production baseline unavailable"};
  const relevant=changes.filter(({path})=>!docs.has(path));
  if(!relevant.length)return {include:[quick],reason:"Only documentation or no pending changes"};
- if(relevant.every(({status,path})=>status==="M"&&(dashboardSources.has(path)||publicSources.has(path)))){
+ if(relevant.every(({status,path})=>(status==="M"&&(dashboardSources.has(path)||publicSources.has(path)))||(status==="A"&&["tests/dashboard-orbit-check.cjs","tests/dashboard-orbit.test.cjs"].includes(path)))){
   const include=[];
   if(relevant.some(({path})=>dashboardSources.has(path)))include.push(...dashboard);
   if(relevant.some(({path})=>publicSources.has(path)))include.push(...jobs.filter(job=>job.suites==="public-site"));

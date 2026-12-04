@@ -9,6 +9,14 @@ test("only the isolated dashboard sources select two dashboard jobs",()=>{
  ]);
 });
 
+test("dashboard-only geometry regressions use the two targeted browser jobs",()=>{
+ for(const status of ["A","M"])for(const path of ["tests/dashboard-orbit-check.cjs","tests/dashboard-orbit.test.cjs"]){
+  assert.deepEqual(classify([edit("src/dashboard-orbit.js"),edit(path,status)]).include.map(j=>j.name),["dashboard-chromium","dashboard-webkit"]);
+ }
+ assert.deepEqual(classify([edit("tests/orbital-smoke.cjs")]).include,jobs);
+ assert.deepEqual(classify([edit("tests/dashboard-orbit-check.cjs","D")]).include,jobs);
+});
+
 test("public shell inputs run both public browsers and combine with pending dashboard edits",()=>{
  assert.deepEqual(classify([edit("demo-games.css")]).include.map(job=>job.name),["public-chromium","public-webkit"]);
  assert.deepEqual(classify([edit("landing-orbit-adapter.js"),edit("src/dashboard-orbit.css")]).include.map(job=>job.name),

@@ -61,11 +61,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      fail-fast: false
+      fail-fast: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
       matrix: ${{ fromJSON(needs.web-build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/playwright
+        timeout-minutes: 3
         with:
           browser: ${{ matrix.browser }}
       - uses: actions/download-artifact@v4
@@ -87,8 +88,15 @@ jobs:
           failed=0
           for suite in $ORBI_SUITES; do
             echo "::group::${suite} smoke tests"
-            node "tests/${suite}-smoke.cjs" || failed=1
-            echo "::endgroup::"
+            if ! node "tests/${suite}-smoke.cjs"; then
+              failed=1
+              echo "::endgroup::"
+              if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+                exit 1
+              fi
+            else
+              echo "::endgroup::"
+            fi
           done
           exit "$failed"
       - uses: actions/upload-artifact@v4
