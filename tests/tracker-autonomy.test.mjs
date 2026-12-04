@@ -10,7 +10,7 @@ import worker, { applicationStatus } from "../tracker/worker.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { snapshot } from "../tracker/adapters.mjs";
 import { normalise } from "../tracker/listings.mjs";
-import { isCompetition, legacyKind } from "../tracker/taxonomy.mjs";
+import { isCompetition, lastsThreeDays, legacyKind } from "../tracker/taxonomy.mjs";
 import { portalRoute, unsupportedPlatform, registrable, personio } from "../tracker/platforms.mjs";
 import { configure, checkSource, schedule, processCheck, nextInterval, metered } from "../tracker/ingestion.mjs";
 import { firmById, portalSource, sourceById, sources } from "../tracker/registry.mjs";
@@ -61,6 +61,15 @@ test("only spring weeks, insights, summer internships and competitions are store
     "Software Engineer, Challenge Platform", "Recruiting Coordinator, Trading Competition", "HR Business Partner"])
     assert.equal(n(title, "Join our team."), null, title);
   assert.equal(isCompetition("Challenger Bank Analyst"), false);
+  // Owner rule: an insight lasting three days or more is a spring week.
+  assert.equal(n("Insight Programme", "A four-day insight programme for first-year students.").kind, "Spring");
+  assert.equal(n("Insight Programme", "Runs 5–8 April 2027 for first-year students.").kind, "Spring");
+  assert.equal(n("Discovery Programme", "A two-day discovery programme for first-year students.").kind, "Insight");
+  assert.equal(n("Insight Programme", "Apply within 5 days. One day in London for first-year students.").kind, "Insight");
+  assert.equal(lastsThreeDays("", "2027-04-07", "2027-04-09"), true);
+  assert.equal(lastsThreeDays("", "2027-04-07", "2027-04-08"), false);
+  assert.equal(lastsThreeDays("Two weeks in April"), true);
+  assert.equal(lastsThreeDays("Insight Week"), true);
   assert.deepEqual([legacyKind("Insight"), legacyKind("Competition"), legacyKind("Summer")], ["Spring", null, "Summer"]);
 });
 

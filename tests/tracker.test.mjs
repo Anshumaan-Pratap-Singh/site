@@ -781,8 +781,8 @@ test("Jane Street programme polling ignores catalogue badges and preserves disti
   assert.deepEqual(result.jobs.map(job=>job.programmeDate),["2027-03-29","2027-04-08"]);
   const parsed=result.jobs.map(job=>normalise(job,at));
   assert.deepEqual(parsed.map(x=>[x.kind,x.state,x.closes,x.opens]),[
-    ["Insight","open","2027-01-09",null],
-    ["Insight","soon",null,"2027-01-02"],
+    ["Spring","open","2027-01-09",null], // multi-day programmes count as spring weeks
+    ["Spring","soon",null,"2027-01-02"],
   ]);
   assert.equal(parsed[0].programmeEnd,"2027-04-03");
   assert.ok(checked.every(url=>url===source.url));
@@ -1014,7 +1014,7 @@ test("Optiver preserves separate regional windows and validates named CET offset
   const fetchPage=html=>async()=>new Response(html,{headers:{"content-type":"text/html","etag":'"same"'}});
   const result=await snapshot(source,{},fetchPage(html),allow);
   const parsed=normalise(result.jobs[0],at);
-  assert.equal(parsed.kind,"Insight");
+  assert.equal(parsed.kind,"Spring");
   assert.equal(parsed.state,"unknown");
   assert.equal(parsed.closes,null);
   assert.equal(parsed.url,source.evidence+"/apply");
