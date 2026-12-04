@@ -116,3 +116,19 @@ test("trial card check skips subscriptions that are not trialing or have no tria
   assert.equal(await checkTrialSubscription({...env,BILLING_DB:null},{object:"subscription",id:"sub_1",status:"active",metadata:{orbi_trial:"3"}}),"skip");
   assert.equal(await checkTrialSubscription({...env,BILLING_DB:null},{object:"subscription",id:"sub_1",status:"trialing",metadata:{orbi_trial:"0"}}),"skip");
 });
+
+test("Managed Payments: country routing and checkout fields",async()=>{
+  const {checkoutRegion,managedCheckoutFields,MANAGED_COUNTRIES}=await import("../worker/billing.mjs");
+  const live={STRIPE_MODE:"live"},req=c=>({cf:{country:c}});
+  assert.equal(checkoutRegion(live,req("GB"),{}),"uk");
+  assert.equal(checkoutRegion(live,req("US"),{region:"uk"}),"managed");
+  for(const c of ["IN","DE","FR","IE","TR","SA","TH","ZA","RU"])assert.equal(checkoutRegion(live,req(c),{}),null,c);
+  assert.equal(checkoutRegion({STRIPE_MODE:"test"},req("GB"),{region:"managed"}),"managed");
+  assert.equal(checkoutRegion({STRIPE_MODE:"test"},req("US"),{}),"uk");
+  assert.equal(MANAGED_COUNTRIES.size,15);
+  const f=managedCheckoutFields(env,user,"cus_1","https://orbitrading.org/dashboard/",3,"light");
+  assert.equal(f["managed_payments[enabled]"],"true");assert.equal(f.ui_mode,"embedded_page");
+  assert.equal(f["subscription_data[trial_period_days]"],"3");assert.equal(f["metadata[orbi_trial]"],"3");
+  for(const k of Object.keys(f))assert.ok(!/payment_method_types|payment_method_options|automatic_tax|payment_method_collection|tax_id_collection/.test(k),k);
+  assert.equal(f["branding_settings[background_color]"],"#ffffff");
+});

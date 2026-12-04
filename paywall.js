@@ -47,14 +47,15 @@
    if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
    const actions=el("div","","pw-actions");
    if(state?.launchPending)card.append(el("p","Premium access is gated. New subscriptions are not yet available.","pw-status"));
-   if(state&&!state.existing&&!state.launchPending){
+   if(state&&!state.existing&&!state.launchPending&&state.region===null)card.append(el("p","OrbiTrading subscriptions aren't available in your country yet.","pw-status"));
+   if(state&&!state.existing&&!state.launchPending&&state.region!==null){
      const checks=el("div","","pw-consent");
      const checkbox=(labelText,name)=>{const label=el("label","","pw-consent-row"),input=el("input");input.type="checkbox";input.name=name;label.append(input,el("span",labelText));checks.append(label);return input;};
-     const adult=checkbox("I confirm I am 18 or older and ordinarily resident in the United Kingdom.","adultUk");
+     const adult=checkbox("I confirm I am 18 or older and ordinarily resident in the United Kingdom or another country where OrbiTrading is available.","adultUk");
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
-     const consent=()=>({policyVersion:state.policyVersion||"2026-12-04-v5",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
+     const consent=()=>({policyVersion:state.policyVersion||"2026-12-04-v6",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked,theme:document.documentElement.getAttribute("data-theme")==="light"?"light":"dark",...(state.mode==="test"&&new URLSearchParams(location.search).get("mp")==="1"?{region:"managed"}:{})});
      const subscribe=button(state.trialDays>0?"Start "+state.trialDays+"-day free trial":"Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
@@ -82,6 +83,22 @@
      const [Stripe,data]=await Promise.all([stripeScript(),call("checkout",consent)]);
      if(!data.clientSecret||!data.publishableKey)throw Error("Payment form unavailable.");
      const stripe=Stripe(data.publishableKey,{developerTools:{assistant:{enabled:false}}});
+     if(data.managed){
+       // Outside the UK: Stripe's embedded checkout (Managed Payments; Stripe is the seller). Colours come from the
+       // session's branding settings, set by the Worker to match the current theme.
+       const make=stripe.createEmbeddedCheckoutPage||stripe.initEmbeddedCheckout;
+       if(typeof make!=="function")throw Error("Payment form unavailable.");
+       const error=card.querySelector("[data-billing-message]");error.hidden=true;
+       const mount=el("div","","pw-embedded-checkout"),back=el("button","Back to plan","pw-button pw-secondary");back.type="button";
+       const trialDays=Number(data.trialDays)||0;
+       const note=el("p",trialDays>0?"Free for "+trialDays+" days, then the monthly price shown, until you cancel. Payments outside the UK are processed by Stripe's Onelink as the seller, including any local tax.":"Payments outside the UK are processed by Stripe's Onelink as the seller, including any local tax.","pw-renewal");
+       const checkout=await make.call(stripe,{fetchClientSecret:async()=>data.clientSecret});
+       paymentElement={destroy:()=>{try{checkout.destroy();}catch(e){}}};
+       back.onclick=()=>panel(state);
+       card.querySelector(".pw-consent")?.remove();card.querySelector(".pw-actions")?.replaceChildren(back);
+       card.insertBefore(note,card.querySelector(".pw-actions"));card.insertBefore(mount,card.querySelector(".pw-actions"));
+       checkout.mount(mount);return;
+     }
      // Stripe runs inside its own iframe: resolve the shared CSS tokens before passing them to Appearance API.
      const getAppearance=()=>{const style=getComputedStyle(card),token=name=>style.getPropertyValue("--orbi-dark-"+name).trim();
      const field=token("field"),border=token("field-line"),accent=token("accent"),ink=token("text"),muted=token("text-2"),placeholder=token("muted"),danger=token("danger");

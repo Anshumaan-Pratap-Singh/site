@@ -101,3 +101,6 @@ html[data-theme="light"] .pw-billing-dialog::backdrop{background:#24334966}
 .au-delete-input:focus-visible{outline:2px solid var(--orbi-dark-accent,#6aa5ff);outline-offset:1px}
 [data-theme="light"] .au-delete-label{color:inherit}
 [data-theme="light"] .au-delete-input{background:#fff;color:#171820;border-color:#c9cedb}
+
+/* Managed Payments embedded checkout (4 Dec 2026) */
+.pw-embedded-checkout{margin:14px 0;border-radius:14px;overflow:hidden;min-height:420px}
