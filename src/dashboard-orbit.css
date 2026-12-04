@@ -29,9 +29,5 @@
 }
 
 /* DASHBOARD_PATH_STYLES */
-/* The enlarged 3D orbit uses a smooth projected path so its crossing
-   points can use the diagonal space without cutting through the core. */
-#root .app .dash-orbit-track>svg{
- color:color-mix(in srgb,var(--orb-purple) 55%,var(--line));
- pointer-events:none;
-}
+/* The 3D track is a true circle in its own plane. */
+#root .app .dash-orbit-track{border-radius:50%;}

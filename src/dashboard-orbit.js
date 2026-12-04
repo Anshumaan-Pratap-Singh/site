@@ -51,7 +51,7 @@ function measure(){
  const D=Math.min(w,h),cx=w/2,cy=h/2,gap=Math.max(4,D*.014),radius=D*.375;
  const narrow=D<300;
  track.style.width=track.style.height=2*radius+"px";
- const {ringFrames,series,baselineDiameters,fit,path,growth,diagnostic}=M.cached("dashboard-grown-v4|"+sig,()=>{
+ const {ringFrames,series,baselineDiameters,fit,growth}=M.cached("dashboard-round-v5|"+sig,()=>{
   const ringFrames=[],series=[[],[],[]];
   // Plan one smooth periodic orbit for the entire viewport. Its plane
   // precesses at a constant rate; a broad Gaussian envelope expands the
@@ -117,21 +117,21 @@ function measure(){
   // adjustment to a visible depth-order jump or clipped satellite.
   const nominalScale=2*.70*plan.sizeScale;
   const clearance=Math.max(3,D*.009);
-  function fitOrbit(frames,focal,scale){
+  function fitOrbit(frames,focal,scale,large=false){
    const n=frames.length-1,cycle=frames.slice(0,n),at=(a,i)=>a[(i%n+n)%n];
    const switching=cycle.map((f,j)=>f.pts.map((p,i)=>{
-    for(let k=-2;k<=2;k++){
+    for(let k=large?-1:-2;k<=(large?1:2);k++){
      const a=at(cycle,j+k-1).pts[i],b=at(cycle,j+k).pts[i];
      if((a.z<0)!==(b.z<0))return true;
     }
-    return Math.abs(p.z)<.085;
+    return Math.abs(p.z)<(large?.035:.085);
    }));
    const lower=[],upper=[];
    for(let j=0;j<n;j++){
     let lo=0,hi=Math.hypot(cx,cy);
     for(let i=0;i<3;i++){
      const p=frames[j].pts[i],s=side*scale*p.p;
-     lo=Math.max(lo,(core+(switching[j][i]?s+clearance:.24*s+1))/p.q);
+     lo=Math.max(lo,(core+(switching[j][i]?s+clearance:large?-.35*s:.24*s+1))/p.q);
      hi=Math.min(hi,(cx-gap-s*1.04)/Math.max(1e-5,Math.abs(p.x)),(cy-gap-s*1.04)/Math.max(1e-5,Math.abs(p.y)));
     }
     if(lo>hi)return null;
@@ -144,8 +144,9 @@ function measure(){
      let covered=0;
      for(let i=0;i<3;i++){
       const p=frames[j].pts[i],s=side*scale*p.p,d=rs[j]*p.q,A=area(core,s,d);
-      if(p.z>=0)covered+=A;else if(A/(Math.PI*s*s)>.38)return null;
+      if(p.z>=0)covered+=A;else if(A/(Math.PI*s*s)>(large?.78:.38))return null;
       if(!switching[j][i]&&d<core+s-2)overlap++;
+      if(large)for(let k=i+1;k<3;k++){const q=frames[j].pts[k];if(rs[j]*Math.hypot(p.x-q.x,p.y-q.y)<s+side*scale*q.p+1)return null;}
       const a=at(frames,j-1).pts[i],r=at(rs,j-1);
       if((p.z<0)!==(a.z<0)){
        // Both bounding keyframes and every intervening interpolated
@@ -156,7 +157,7 @@ function measure(){
        }
       }
      }
-     if(covered/(Math.PI*core*core)>.22)return null;
+     if(covered/(Math.PI*core*core)>(large?.52:.22))return null;
      mean+=rs[j]/n;
     }
     for(let i=0;i<3;i++){
@@ -214,117 +215,26 @@ function measure(){
   // An exceptionally tiny transient layout may not fit even a small
   // satellite. Do not animate an unsafe depth switch; wait for resize.
   if(!fitted)return {ringFrames,series,baselineDiameters:[],fit:0};
-  // Use the actually rendered, safely fitted scale as the reference. A
-  // circular track runs out of room on its cardinal axes; a gently
-  // rounded orbit can use the diagonal space for its depth crossings.
+  // Grow the safely fitted circles on a genuine circular orbit. The
+  // common radius may breathe, but the orbit plane never becomes a squircle.
   const old=fitted,desired=old.scale*1.5;
-  const count=768,curveCount=960;
-  const circle=Array.from({length:curveCount+1},(_,k)=>{
-   const theta=k*M.TAU/curveCount;
-   return [Math.cos(theta),Math.sin(theta)];
+  const candidates=[];
+  const makeRound=(tilt,focal,axis,wiggle,offset)=>M.frames(t=>{
+   const phase=axis+wiggle*Math.sin(t*M.TAU),pitch=Math.asin(Math.sin(tilt)*Math.sin(phase)),yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt)),roll=.035*Math.sin(t*M.TAU*2+.6);
+   const o={pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
+   const pts=Array.from({length:3},(_,i)=>{const p=M.project(offset+t*M.TAU*3+i*M.TAU/3,o,focal),x=p.x*p.p,y=p.y*p.p;return {z:p.z,p:p.p,x,y,q:Math.hypot(x,y)}});
+   return {o,pts,expand:1-pts.reduce((v,p)=>v*(1-Math.exp(-((p.z/.23)**2))),1)};
   });
-  function expandedOrbit(scale){
-   const s0=side*scale;
-   const orient=(tilt,phase,roll=0)=>{
-    const pitch=Math.asin(Math.sin(tilt)*Math.sin(phase)),yaw=Math.atan2(Math.sin(tilt)*Math.cos(phase),Math.cos(tilt));
-    return {pitch,yaw,roll,cp:Math.cos(pitch),sp:Math.sin(pitch),cy:Math.cos(yaw),sy:Math.sin(yaw),cr:Math.cos(roll),sr:Math.sin(roll)};
-   };
-   const project=(u,v,o,focal)=>{
-    const x=u*o.cy+v*o.sp*o.sy,y=v*o.cp,z=v*o.sp*o.cy-u*o.sy,p=focal/(focal-z);
-    return {x:(x*o.cr-y*o.sr)*p,y:(x*o.sr+y*o.cr)*p,z,p};
-   };
-   const phase=Math.atan2(cx-gap-s0*1.04,cy-gap-s0*1.04);
-   const ax=cx-gap-s0*1.04-2,ay=cy-gap-s0*1.04-2;
-   if(ax<=0||ay<=0)return null;
-   const orientationCache=new Map();
-   for(const wiggle of [.065,.04,.025,.015,.008])for(const power of [3,4,5,6,8,10,14,18,24])for(const tilt of [.45,.62,.32,.78])for(const focal of [7,10,5.5,12]){
-    const orientationKey=wiggle+"|"+tilt;
-    let projection=orientationCache.get(orientationKey);
-    if(!projection){
-     const base=orient(tilt,phase);
-     const orientations=Array.from({length:count+1},(_,j)=>{
-      const cycle=j/count*M.TAU;
-      return orient(tilt+wiggle*.55*Math.sin(cycle*2+.4),phase+wiggle*Math.sin(cycle),wiggle*.2*Math.sin(cycle*2+.6));
-     });
-     projection={base,orientations,validFocal:new Map()};
-     orientationCache.set(orientationKey,projection);
-    }
-    const {base,orientations,validFocal}=projection;
-    if(!validFocal.has(focal)){
-     let minYaw=Infinity,maxYaw=-Infinity,minPitch=Infinity,maxPitch=-Infinity;
-     for(const o of orientations){
-      const yaw=o.sy/(focal*radius),pitch=-o.sp*o.cy/(focal*radius);
-      minYaw=Math.min(minYaw,yaw);maxYaw=Math.max(maxYaw,yaw);
-      minPitch=Math.min(minPitch,pitch);maxPitch=Math.max(maxPitch,pitch);
-     }
-     validFocal.set(focal,maxYaw-minYaw>=.000016&&maxPitch-minPitch>=.000016);
-    }
-    if(!validFocal.get(focal))continue;
-    // Inverse-project a smooth rounded envelope into the orbit plane.
-    // Its two long diagonal directions provide clearance at z=0.
-    const curve=circle.map(([c,s])=>{
-     const U=(c-s*base.sp*base.sy/base.cp)/base.cy,V=s/base.cp;
-     const zc=(V*base.sp*base.cy-U*base.sy)/(radius*focal);
-     const dx=Math.max(1e-6,(Math.sqrt(c*c+.000004)+s0*1.04*zc)/ax),dy=Math.max(1e-6,(Math.sqrt(s*s+.000004)+s0*1.04*zc)/ay);
-     const r=1/(dx**power+dy**power)**(1/power),p=1+r*zc;
-     return [r*U/(radius*p),r*V/(radius*p)];
-    });
-    // Reparameterize by screen arc length for continuous speed.
-    const lengths=[0];
-    let previous=project(...curve[0],base,focal);
-    for(let k=1;k<curve.length;k++){
-     const next=project(...curve[k],base,focal);
-     lengths.push(lengths[k-1]+Math.hypot(next.x-previous.x,next.y-previous.y));
-     previous=next;
-    }
-    const total=lengths.at(-1);
-    function point(t){
-     const q=((t%1+1)%1)*total;let lo=0,hi=curveCount;
-     while(hi-lo>1){const m=(lo+hi)>>1;if(lengths[m]<=q)lo=m;else hi=m}
-     const a=(q-lengths[lo])/(lengths[hi]-lengths[lo]);
-     return [curve[lo][0]*(1-a)+curve[hi][0]*a,curve[lo][1]*(1-a)+curve[hi][1]*a];
-    }
-    const samples=new Array(count+1);
-    function points(j){
-     return samples[j]??=Array.from({length:3},(_,i)=>project(...point(.75+j/count*3+i/3),orientations[j],focal));
-    }
-    let safe=true,minGap=Infinity,minEdge=Infinity,overlap=0;
-    for(let j=0;j<count&&safe;j++){
-     const f=points(j),prev=points((j+count-1)%count);let covered=0;
-     for(let i=0;i<3;i++){
-      const p=f[i],a=prev[i],x=p.x*radius,y=p.y*radius,d=Math.hypot(x,y),s=s0*p.p,A=area(core,s,d);
-      minEdge=Math.min(minEdge,cx-Math.abs(x)-s,cy-Math.abs(y)-s);
-      if(p.z>=0)covered+=A;else if(A/(Math.PI*s*s)>.78)safe=false;
-      if(d<core+s-2)overlap++;
-      for(let k=-2;k<=2;k++){
-       const aa=points((j+k-1+count)%count)[i],bb=points((j+k+count)%count)[i];
-       if((aa.z<0)!==(bb.z<0)){
-        for(const t of [0,.25,.5,.75,1]){
-         const qx=radius*(a.x*(1-t)+p.x*t),qy=radius*(a.y*(1-t)+p.y*t),sz=s0*(a.p*(1-t)+p.p*t);
-         minGap=Math.min(minGap,Math.hypot(qx,qy)-core-sz);
-        }
-       }
-      }
-      if(minEdge<2||minGap<2.5)safe=false;
-      for(let k=i+1;k<3;k++){const q=f[k];if(Math.hypot(x-q.x*radius,y-q.y*radius)<s+s0*q.p+1)safe=false;}
-     }
-     if(covered/(Math.PI*core*core)>.52)safe=false;
-    }
-    if(!safe)continue;
-    for(let i=0;i<3&&safe;i++)for(let j=0;j<count;j++){
-     const a=samples[(j+count-1)%count][i],b=samples[j][i],c=samples[(j+1)%count][i],u=[b.x-a.x,b.y-a.y],v=[c.x-b.x,c.y-b.y],s=Math.hypot(...u),t=Math.hypot(...v);
-     if(!s||!t||Math.atan2(b.x*c.y-b.y*c.x,b.x*c.x+b.y*c.y)<=0||Math.abs(Math.atan2(u[0]*v[1]-u[1]*v[0],u[0]*v[0]+u[1]*v[1]))>.19||Math.max(s/t,t/s)>1.17){safe=false;break}
-    }
-    if(!safe)continue;
-    points(count);
-    const frames=orientations.map((o,j)=>({o,pts:samples[j]}));
-    const path=curve.map(([u,v],k)=>(k?"L":"M")+(100+100*u).toFixed(3)+" "+(100+100*v).toFixed(3)).join(" ")+"Z";
-    return {frames,focal,scale,radial:Array(count).fill(radius),path,minGap,minEdge,overlap,power,wiggle};
+  const axis=Math.atan2(cx,cy);
+  for(const focal of [12,16,9,7,5.5])for(const tilt of [.85,1,1.10,1.2,.7,.55,.4])for(const a of [axis,Math.PI-axis])for(const wiggle of [.10,.05])candidates.push({focal,build:()=>makeRound(tilt,focal,a,wiggle,-Math.PI/2)});
+  let grown=null;
+  search: for(const factor of [1,.97,.94,.90,.85,.80,.75,.70]){
+   for(const c of candidates){
+    c.frames??=c.build();
+    grown=fitOrbit(c.frames,c.focal,desired*factor,true);
+    if(grown)break search;
    }
-   return null;
   }
-  let grown=expandedOrbit(desired);
-  if(!grown)for(const factor of [.97,.94,.90,.85,.80,.75,.70]){grown=expandedOrbit(desired*factor);if(grown)break}
   fitted=grown||old;
   const {frames,focal,scale:targetScale,radial}=fitted,n=frames.length-1;
 
@@ -334,7 +244,7 @@ function measure(){
    ringFrames.push({transform:M.ring(frame.o,r,r,focal)+" scale("+ (r/radius).toFixed(7)+")"});
    frame.pts.forEach((p,i)=>series[i].push({z:p.z,transform:"translate(-50%,-50%) translate3d("+(r*p.x).toFixed(3)+"px,"+(r*p.y).toFixed(3)+"px,0) scale("+(targetScale*p.p).toFixed(5)+")"}));
   });
-  return {ringFrames,series,baselineDiameters,fit:targetScale/nominalScale,path:fitted.path,growth:targetScale/old.scale,diagnostic:[fitted.minGap,fitted.minEdge,fitted.power,fitted.wiggle,fitted.overlap]};
+  return {ringFrames,series,baselineDiameters,fit:targetScale/nominalScale,growth:targetScale/old.scale};
  });
  if(!fit){
   // The geometry is temporarily too small. Keep a static ring and avoid
@@ -347,14 +257,13 @@ function measure(){
   });
   running();return;
  }
- track.style.border=path?"none":"";
- track.innerHTML=path?'<svg viewBox="0 0 200 200" style="display:block;width:100%;height:100%;overflow:visible" aria-hidden="true"><path d="'+path+'" fill="none" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>':"";
+ // Keep the existing 50% border-radius circular track. Both satellites
+ // and track are projected from the same circular plane and radius.
  animations.push(M.animate(track,ringFrames));
  nodes.slice(1).forEach((node,i)=>{
   node.dataset.orbiSatelliteBaseline=String(baselineDiameters[i]);
   node.dataset.orbiSatelliteFit=String(fit);
   node.dataset.orbiSatelliteGrowth=String(growth);
-  node.dataset.orbiSatelliteDiagnostic=JSON.stringify(diagnostic);
   animations.push(M.animate(node,series[i].map(({transform})=>({transform}))));
   animations.push(M.depth(node,series[i].map((v,j)=>({offset:j/(series[i].length-1),zIndex:String((v.z<0?1:5)+series.filter(row=>row[j].z<v.z).length)}))));
  });

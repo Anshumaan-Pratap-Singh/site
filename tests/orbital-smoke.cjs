@@ -8,6 +8,8 @@ async function checkOrbit(page){const geometry=await page.evaluate(()=>{
  const layers=sat.map(n=>n.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>k.zIndex!==undefined)));
  const ring=grid.querySelector('.dash-orbit-track')?.getAnimations().find(a=>a.effect?.getKeyframes().some(k=>String(k.transform).includes('matrix3d')));
  if(!ring||transforms.some(a=>!a)||layers.some(a=>!a))return {missing:true};
+ const track=grid.querySelector('.dash-orbit-track'),trackStyle=getComputedStyle(track);
+ if(track.querySelector('svg,path')||trackStyle.borderTopLeftRadius!=='50%'||Math.abs(track.offsetWidth-track.offsetHeight)>1)return {missing:true,nonCircularTrack:true};
  const matrices=ring.effect.getKeyframes().map(k=>/matrix3d\(([^)]+)\)/.exec(k.transform)?.[1].split(',').map(Number)).filter(Boolean);
  const spread=k=>Math.max(...matrices.map(m=>m[k]))-Math.min(...matrices.map(m=>m[k]));
  const signed=k=>Math.min(...matrices.map(m=>m[k]))<0&&Math.max(...matrices.map(m=>m[k]))>0;
