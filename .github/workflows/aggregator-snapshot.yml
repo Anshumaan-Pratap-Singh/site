@@ -1,0 +1,35 @@
+name: Aggregator snapshot (one-off)
+
+# Started by hand only. Renders public aggregator listing pages once and keeps the result
+# as a private artifact for importing into the recruitment tracker.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --ipc=host
+      env:
+        ORBI_PLAYWRIGHT_IMAGE_VERSION: '1.65.1'
+        PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/playwright
+        timeout-minutes: 3
+        with:
+          browser: chromium
+      - name: Snapshot aggregator pages
+        run: node scripts/aggregator-snapshot.cjs aggregator-snapshot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aggregator-snapshot
+          path: aggregator-snapshot/
+          retention-days: 7
+          if-no-files-found: error
