@@ -10,7 +10,7 @@ import worker, { applicationStatus } from "../tracker/worker.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { snapshot } from "../tracker/adapters.mjs";
 import { normalise } from "../tracker/listings.mjs";
-import { classifyBroad, track } from "../tracker/taxonomy.mjs";
+import { isCompetition, legacyKind } from "../tracker/taxonomy.mjs";
 import { portalRoute, unsupportedPlatform, registrable, personio } from "../tracker/platforms.mjs";
 import { configure, checkSource, schedule, processCheck, nextInterval, metered } from "../tracker/ingestion.mjs";
 import { firmById, portalSource, sourceById, sources } from "../tracker/registry.mjs";
@@ -46,25 +46,22 @@ const addSource = (db, source) => db.prepare("INSERT INTO source_health(id,firm,
 const allow = async () => {};
 
 // ---------------------------------------------------------------------------
-test("broad taxonomy accepts only relevant titles and keeps Spring/Summer decisions unchanged", () => {
-  assert.deepEqual(classifyBroad("Quantitative Researcher", "Join our research team."), { kind: "Experienced", category: "experienced_role", track: "quant_research" });
-  assert.equal(classifyBroad("Graduate Trader 2027", "").kind, "Graduate");
-  assert.equal(classifyBroad("Quantitative Research Off-Cycle Intern", "").kind, "Off-cycle");
-  assert.equal(classifyBroad("Technology Industrial Placement 2027", "").kind, "Placement");
-  assert.equal(classifyBroad("Software Engineering Intern", "Join us.").kind, "Internship");
-  assert.equal(classifyBroad("Investment Banking Analyst Programme", "").kind, "Graduate");
-  for (const title of ["Recruiting Coordinator, Trading", "Office Manager", "Executive Assistant to the CIO", "Legal Counsel", "Chef", "Marketing Manager", "Facilities Engineer Apprentice", "Trading Degree Apprenticeship"])
-    assert.equal(classifyBroad(title, ""), null, title);
-  assert.equal(track("Senior Data Scientist"), "data");
-  // Summer/Spring precedence and unchanged payload shape (no new fields => no churn).
-  const summer = normalise({ id: "1", title: "Quantitative Research Intern – Summer 2027", description: "This summer internship is for students.", url: "https://example.com/a" }, at);
+test("only spring weeks, insights, summer internships and competitions are stored", () => {
+  const n = (title, description = "") => normalise({ id: "1", title, description, url: "https://example.com/a" }, at);
+  assert.equal(n("Spring Week 2027", "A spring week for first-year students.").kind, "Spring");
+  assert.equal(n("Spring Insight Programme 2027", "Insight programme for first-year students.").kind, "Spring");
+  assert.equal(n("Markets Insight Day", "An insight day for first-year students.").kind, "Insight");
+  assert.equal(n("Discovery Day 2027", "A discovery day for first and second year students.").kind, "Insight");
+  const summer = n("Quantitative Research Intern – Summer 2027", "This summer internship is for students.");
   assert.equal(summer.kind, "Summer");
   assert.equal("category" in summer, false);
-  const experienced = normalise({ id: "2", title: "Quantitative Developer", description: "C++.", url: "https://example.com/b", postedAt: "2026-11-30T00:00:00Z" }, at);
-  assert.equal(experienced.kind, "Experienced");
-  assert.equal(experienced.track, "quant_dev");
-  assert.equal(experienced.postedOn, "2026-11-30");
-  assert.equal(normalise({ id: "3", title: "HR Business Partner", description: "", url: "https://example.com/c" }, at), null);
+  for (const title of ["IMC Prosperity Trading Challenge", "Citadel Datathon 2027", "Global Case Competition", "Quant Hackathon London"])
+    assert.equal(n(title, "Open to students.").kind, "Competition", title);
+  for (const title of ["Quantitative Developer", "Graduate Trader 2027", "Technology Industrial Placement 2027", "Off-Cycle Quant Intern",
+    "Software Engineer, Challenge Platform", "Recruiting Coordinator, Trading Competition", "HR Business Partner"])
+    assert.equal(n(title, "Join our team."), null, title);
+  assert.equal(isCompetition("Challenger Bank Analyst"), false);
+  assert.deepEqual([legacyKind("Insight"), legacyKind("Competition"), legacyKind("Summer")], ["Spring", null, "Summer"]);
 });
 
 test("portal parsing is restricted to fixed ATS host patterns and safe tokens", () => {
@@ -93,7 +90,7 @@ test("registry adds firms.json portals as unverified routes and excludes publish
   assert.ok(!added.some(source => ["citadel","deshaw"].includes(source.firm)));
   const lloyds = sourceById.get("workday:lbg.Undergraduate_careers");
   assert.equal(lloyds.exhaustive, false);
-  assert.deepEqual(lloyds.scope.queries, ["intern","graduate","insight","placement"]);
+  assert.deepEqual(lloyds.scope.queries, ["intern","spring","insight","competition"]);
   assert.deepEqual(sourceById.get("workday:tp.TP-ICAP").scope.queries, [""]);
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   for (const source of sources) assert.match(source.id, /^[\w.:-]{1,150}$/);
@@ -142,9 +139,9 @@ test("Workday reads every query to completion, fetches bounded details and repor
 });
 
 test("Workday marks capped paging as partial and never fetches more than the detail budget", async () => {
-  const many = Array.from({ length: 90 }, (_, i) => ({ title: `Graduate Analyst Programme ${i}`, externalPath: `/job/L/Grad_${i}`, locationsText: "London" }));
-  const { fetcher, calls } = workdayFetcher({ pages: body => body.searchText === "graduate" ? many : [] });
-  const wrapped = async (url, init) => url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText === "graduate" && JSON.parse(init.body).offset === 0
+  const many = Array.from({ length: 90 }, (_, i) => ({ title: `Summer Analyst Internship ${i}`, externalPath: `/job/L/Intern_${i}`, locationsText: "London" }));
+  const { fetcher, calls } = workdayFetcher({ pages: body => body.searchText === "intern" ? many : [] });
+  const wrapped = async (url, init) => url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText === "intern" && JSON.parse(init.body).offset === 0
     ? Response.json({ total: 90, jobPostings: many.slice(0, 20) }) : fetcher(url, init);
   const result = await snapshot(workdaySource, { checkedAt: at }, wrapped, allow);
   assert.equal(result.complete, false);
@@ -357,19 +354,23 @@ test("listings keep the legacy Spring/Summer contract unless scope=all and expos
       .run(id, id, JSON.stringify({ prog: id, kind, loc: ["London"], ...extra }), state, Date.now(), Date.now());
   };
   insert("spring", "Spring", "open");
-  insert("experienced", "Experienced", "open", { category: "experienced_role", track: "trading" });
+  insert("insight", "Insight", "open");
+  insert("competition", "Competition", "open");
   db.prepare("UPDATE source_health SET succeeded=?,snapshot_at=?,validations=2 WHERE id='greenhouse:imc'").run(Date.now(), Date.now());
   const get = async query => (await worker.fetch(new Request("https://tracker.internal/listings?" + query), { TRACKER_DB: sql })).json();
+  // Legacy clients: insights reported as Spring, competitions omitted.
   const legacy = await get("view=recent");
-  assert.deepEqual(legacy.rows.map(r => r.id), ["spring"]);
-  assert.equal("status" in legacy.rows[0], false);
+  assert.deepEqual(legacy.rows.map(r => r.id).sort(), ["insight", "spring"]);
+  assert.ok(legacy.rows.every(r => r.kind === "Spring" && !("status" in r)));
   const all = await get("view=recent&scope=all");
-  assert.deepEqual(all.rows.map(r => r.id).sort(), ["experienced", "spring"]);
+  assert.deepEqual(all.rows.map(r => r.id).sort(), ["competition", "insight", "spring"]);
   assert.equal(all.rows.find(r => r.id === "spring").status, "confirmed_open");
-  assert.equal(all.rows.find(r => r.id === "experienced").category, "experienced_role");
-  assert.deepEqual((await get("view=recent&scope=all&kind=Experienced")).rows.map(r => r.id), ["experienced"]);
+  assert.equal(all.rows.find(r => r.id === "insight").kind, "Insight");
+  assert.equal(all.rows.find(r => r.id === "competition").category, "competition");
+  assert.deepEqual((await get("view=recent&scope=all&kind=Competition")).rows.map(r => r.id), ["competition"]);
+  assert.deepEqual((await get("view=recent&kind=Spring")).rows.map(r => r.id).sort(), ["insight", "spring"]);
   assert.equal((await worker.fetch(new Request("https://tracker.internal/listings?scope=bogus"), { TRACKER_DB: sql })).status, 400);
-  assert.equal((await worker.fetch(new Request("https://tracker.internal/listings?scope=all&kind=Senior"), { TRACKER_DB: sql })).status, 400);
+  assert.equal((await worker.fetch(new Request("https://tracker.internal/listings?scope=all&kind=Experienced"), { TRACKER_DB: sql })).status, 400);
   // An unverified route can never make a listing verified.
   db.prepare("UPDATE source_health SET validations=1").run();
   assert.equal((await get("view=recent&scope=all")).rows.find(r => r.id === "spring").status, "pending_verification");

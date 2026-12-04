@@ -208,7 +208,7 @@ export function portalSource(firm, portal, origin = "registry") {
     // List-and-detail scans only prove completeness when every query is paged to the end.
     exhaustive: !listDetail,
     ...(listDetail ? { scope: {
-      queries: broad ? [""] : ["intern","graduate","insight","placement"],
+      queries: broad ? [""] : ["intern","spring","insight","competition"],
       pageCap: broad ? 5 : 3, detailBudget: 5,
       ...(route.site ? { site: route.site } : {}), ...(route.domain ? { domain: route.domain } : {}),
     } } : {}),

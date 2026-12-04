@@ -29,9 +29,7 @@ The historical "222 firms, 126 routes, 94 enabled" figures matched the code regi
 
 ## 2. Root causes found
 
-1. **The classifier stored only Spring weeks and Summer internships.** Graduate schemes, placements,
-   off-cycle internships, unspecified internships and every experienced role were discarded. Example: Jane Street's
-   board had 222 postings and 0 accepted; QRT 209 and 0.
+1. **Insights and competitions were not separated.** Insights were merged into spring weeks, and competitions were not recognised.
 2. **Only Greenhouse and Lever worked.** 27 Workday and 7 Oracle portals had already been found on employer pages
    (Lloyds, JPMorgan, Goldman Sachs, RBC, Wells Fargo, BNY, PwC, BMO, Mizuho, MUFG and others) but had no adapter.
 3. **Routes lived only in code.** Any new or replacement route needed a deployment.
@@ -42,12 +40,15 @@ The historical "222 firms, 126 routes, 94 enabled" figures matched the code regi
 
 ## 3. What changed
 
-### Taxonomy (`tracker/taxonomy.mjs`)
-- New kinds: `Internship`, `Off-cycle`, `Placement`, `Graduate`, `Experienced`, each with a `category` and `track`
-  (quant research, quant development, trading, ML, data, software, risk, investment banking, markets, investment, actuarial, audit/advisory).
-- Precision first: a title must name a relevant function. Unrelated functions (recruiting, HR, legal, facilities, marketing and so on) are rejected even when the title also says "trading".
-- Spring/Summer decisions still come from the original rules, so existing payloads and IDs do not change.
-- Broad roles are capped at 250 per snapshot, deterministically, to stay inside D1 statement limits.
+### Programme types (`tracker/taxonomy.mjs`)
+Owner decision (4 Dec 2026): track only **spring weeks, insights, summer internships and competitions**.
+- Spring/Summer acceptance is unchanged (`listings.category()`).
+- The old "Spring" bucket is split: titles naming "spring" are spring weeks; other insight, discovery, open and taster days are `Insight`.
+- `Competition`: competitions, challenges, hackathons, datathons, trading games and similar, run or sponsored by a tracked firm
+  and published on its own pages or boards. Job titles that merely mention a challenge are rejected.
+- Internships without a stated season stay in the administrator review queue.
+- Graduate, placement, off-cycle and experienced roles are not stored.
+- Installed clients without `scope=all` still receive only Spring and Summer: insights are reported as Spring, competitions omitted.
 
 ### Adapters (`tracker/platforms.mjs`)
 | Platform | Endpoint | Completeness |
@@ -106,7 +107,8 @@ Recruitee 2, Breezy 1), plus the 4 Workable routes that were previously held. Al
 - Outside peak: quiet sources at most every 12 h. Never less than daily.
 
 ### Users and administrators
-- Website tracker requests `scope=all` with early-careers kinds. Experienced roles load only when selected.
+- Website tracker requests `scope=all` and has four separate filters: Spring Weeks, Insights, Summer Internships, Competitions.
+  Built-in rows typed "Spring" without "spring" in the name are shown as insights.
   Without `scope=all`, the API still returns only Spring/Summer, so installed clients keep working.
 - Dashboard: new Firms, Discovered routes, Events and New firm review views; verification panel on the overview;
   actions (scan route, scan firm, pause, resume, rediscover, approve/reject route, review new firm).
@@ -169,7 +171,7 @@ These are estimates. Real usage must be read from Cloudflare analytics after dep
 - `tests/tracker-autonomy.test.mjs`: 17 tests, mocked network.
 - `tests/tracker.test.mjs`: 44 existing tests updated where behaviour intentionally changed.
 - Full suite `node --test tests/*.test.cjs tests/*.test.mjs`: 163 passed.
-- Browser: `tests/tracker-smoke.cjs` (6 viewports, extended for graduate kinds and lazy experienced loading) and
+- Browser: `tests/tracker-smoke.cjs` (6 viewports, extended for insight and competition listings) and
   `tests/tracker-admin-smoke.cjs` (5 viewports) passed with local Chrome.
 - None of this is live-source verification.
 

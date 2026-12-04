@@ -17,11 +17,11 @@
 import { body, SourceError } from "./http.mjs";
 import { jsonData, read, unique } from "./adapters.mjs";
 import { httpsUrl, plain } from "./listings.mjs";
-import { track } from "./taxonomy.mjs";
+import { isCompetition } from "./taxonomy.mjs";
 
 const day = 86_400_000;
-export const promisingTitle = /intern|summer|spring|insight|discover|explor|graduate|grad\b|campus|student|programme|program|placement|industrial|off[\s-]?cycle|analyst|trainee|academy|early career|new grad|entry/i;
-const relevantTitle = title => promisingTitle.test(title) || !!track(title);
+export const promisingTitle = /intern|summer|spring|insight|discover|explor|open day|taster|campus|student|programme|program|academy|early career/i;
+const relevantTitle = title => promisingTitle.test(title) || isCompetition(title);
 
 // ---------------------------------------------------------------------------
 // Route parsing: public careers URL -> adapter configuration. Used by the static
@@ -181,7 +181,7 @@ const workdayHeaders = { "content-type": "application/json", accept: "applicatio
 export async function workday(source, validators, fetcher, verify) {
   const api = new URL(source.url);
   const base = api.href.replace(/\/jobs$/, "");
-  const queries = source.scope?.queries?.length ? source.scope.queries : ["intern", "graduate", "insight", "placement"];
+  const queries = source.scope?.queries?.length ? source.scope.queries : ["intern", "spring", "insight", "competition"];
   const pageCap = source.scope?.pageCap || 3, size = 20;
   return listThenDetail(source, validators, { fetcher, verify }, {
     detailBudget: source.scope?.detailBudget || 5,
@@ -234,7 +234,7 @@ export async function workday(source, validators, fetcher, verify) {
 export async function oracle(source, validators, fetcher, verify) {
   const api = new URL(source.url), site = source.scope?.site;
   if (!site || !/^[\w.-]{1,80}$/.test(site)) throw new SourceError("format");
-  const queries = source.scope?.queries?.length ? source.scope.queries : ["intern", "graduate", "insight", "placement"];
+  const queries = source.scope?.queries?.length ? source.scope.queries : ["intern", "spring", "insight", "competition"];
   const pageCap = source.scope?.pageCap || 3, size = 25;
   const host = api.origin;
   return listThenDetail(source, validators, { fetcher, verify }, {

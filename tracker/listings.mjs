@@ -1,4 +1,4 @@
-import { classifyBroad } from "./taxonomy.mjs";
+import { isCompetition, springOrInsight } from "./taxonomy.mjs";
 
 const months = "january february march april may june july august september october november december".split(" ");
 
@@ -166,11 +166,11 @@ export function locations(value) {
 
 export function normalise(raw, now) {
   const prog = plain(raw.title, 220), description = plain(raw.description);
+  // Spring/Summer acceptance is unchanged. The old Spring bucket is split into spring
+  // weeks and insights by title; competitions are recognised only when the original
+  // rules decline. Everything else (graduate, placement, off-cycle, experienced) is not stored.
   const legacy = raw.programmeScoped ? "Spring" : category(prog, description);
-  // Only consult the broad taxonomy when the original Spring/Summer rules decline.
-  // Spring/Summer payloads keep their historical shape so stored rows do not churn.
-  const broad = legacy || raw.legacyOnly ? null : classifyBroad(prog, description);
-  const kind = legacy || broad?.kind;
+  const kind = legacy === "Spring" ? springOrInsight(prog) : legacy || (isCompetition(prog) ? "Competition" : null);
   if (!kind || !prog || !raw.url) return null;
   const dates = deadlines(description, raw.deadline, raw);
   const { loc, locationRaw, locationDetails } = locations(raw.locations);
@@ -194,6 +194,5 @@ export function normalise(raw, now) {
     ...(raw.attendanceText ? {attendanceText:plain(raw.attendanceText,70)} : {}),
     ...(raw.applicationWindows ? {applicationWindows:raw.applicationWindows} : {}),
     state, ...dates, legacyKeys: raw.legacyKeys || [],
-    ...(broad ? { category: broad.category, track: broad.track } : {}),
     ...(raw.postedAt && dateOnly(String(raw.postedAt).slice(0, 10)) ? { postedOn: String(raw.postedAt).slice(0, 10) } : {}) };
 }

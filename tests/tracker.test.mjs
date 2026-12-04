@@ -125,7 +125,7 @@ test("D. E. Shaw extracts the official link, spring category, eligibility and de
   const [raw] = deshawCampus(campusHtml);
   const listing = normalise(raw, at);
   assert.equal(listing.external, "london-insight-2027");
-  assert.equal(listing.kind, "Spring");
+  assert.equal(listing.kind, "Insight");
   assert.equal(listing.opens, null);
   assert.equal(listing.closes, "2027-01-04");
   assert.equal(listing.programmeDate, "2027-04-08");
@@ -781,8 +781,8 @@ test("Jane Street programme polling ignores catalogue badges and preserves disti
   assert.deepEqual(result.jobs.map(job=>job.programmeDate),["2027-03-29","2027-04-08"]);
   const parsed=result.jobs.map(job=>normalise(job,at));
   assert.deepEqual(parsed.map(x=>[x.kind,x.state,x.closes,x.opens]),[
-    ["Spring","open","2027-01-09",null],
-    ["Spring","soon",null,"2027-01-02"],
+    ["Insight","open","2027-01-09",null],
+    ["Insight","soon",null,"2027-01-02"],
   ]);
   assert.equal(parsed[0].programmeEnd,"2027-04-03");
   assert.ok(checked.every(url=>url===source.url));
@@ -877,7 +877,7 @@ test("joint Discover windows keep regional applications and deadline precision s
   const first=html("US","New York","Early April 2027","March 5, 2027","Undergraduates with an expected graduation date between December 2028 and June 2030");
   const second=html("India","Hong Kong","End of March 2027","February 14, 2027","Undergraduates at an IIT with an expected graduation date from Dec 2028 onwards");
   const a=normalise((await parse(us,first)).jobs[0],at), b=normalise((await parse(india,second)).jobs[0],at);
-  assert.equal(a.kind,"Spring");
+  assert.equal(a.kind,"Insight");
   assert.equal(a.url,us.evidence);
   assert.equal(a.attendanceText,"Early April 2027");
   assert.equal(a.programmeDate,null);
@@ -1014,7 +1014,7 @@ test("Optiver preserves separate regional windows and validates named CET offset
   const fetchPage=html=>async()=>new Response(html,{headers:{"content-type":"text/html","etag":'"same"'}});
   const result=await snapshot(source,{},fetchPage(html),allow);
   const parsed=normalise(result.jobs[0],at);
-  assert.equal(parsed.kind,"Spring");
+  assert.equal(parsed.kind,"Insight");
   assert.equal(parsed.state,"unknown");
   assert.equal(parsed.closes,null);
   assert.equal(parsed.url,source.evidence+"/apply");

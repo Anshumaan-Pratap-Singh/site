@@ -280,20 +280,14 @@ async function timeSensitive(db, source, now) {
   return row?.level || 0;
 }
 
-// Broad (non Spring/Summer) roles are capped per snapshot so a very large board
-// cannot exceed D1 statement limits. The cap is deterministic (stable ID order),
-// so the same rows are kept between scans and nothing flaps.
-export const broadRoleCap = 250;
 function candidateRows(jobs, source, now) {
   const candidates = [], review = [];
-  let broad = 0;
-  for (const raw of [...jobs].sort((a, b) => String(a.id).localeCompare(String(b.id)))) {
+  for (const raw of jobs) {
     const listing = normalise(raw, now);
     if (!listing) {
       if (review.length < 30 && reviewCandidate(raw.title, raw.description)) review.push({ title: plain(raw.title, 220), url: raw.url });
       continue;
     }
-    if (listing.category && ++broad > broadRoleCap) continue;
     const { external, url, fingerprint, state, ...payload } = listing;
     const aliasUrl = source.applyOrigin && url.startsWith(source.applyOrigin + source.applyPath)
       ? new URL(url).origin + new URL(url).pathname.replace(/\/$/,"").replace(/\/apply$/,"") + "/apply" : null;

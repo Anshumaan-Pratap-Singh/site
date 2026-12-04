@@ -94,7 +94,7 @@ function dashboard() {
     sources:{success:"Successful",failed:"Failed",pending:"Pending",running:"In progress",disabled:"Disabled",
       permission:"Permission restricted",deferred:"Deferred",paused:"Temporarily paused",stale:"Stale",technical:"Technical blocker"},
     opportunities:{open:"Applications open",closed:"Closed",soon:"Upcoming",unknown:"Unknown availability",
-      Spring:"Spring Weeks & Insights",Summer:"Summer Internships"},
+      Spring:"Spring Weeks",Insight:"Insights",Summer:"Summer Internships",Competition:"Competitions"},
     audit:titles,
     routes:{active:"Active",candidate:"Awaiting review",quarantined:"Quarantined",rejected:"Rejected",retired:"Retired"},
     events:{action:"Needs action",attention:"Needs attention",info:"Information"},
@@ -140,7 +140,7 @@ function dashboard() {
       ["Stored opportunities",data.stored],["Original seed opportunities",data.initialSeeds],["Added from reviewed postings",data.reviewedSeeds],["Discovered by ingestion",data.discovered],
       ["Added today",data.addedToday],["Updated today",data.updatedToday],["Open",count("availability","open")],["Closed",count("availability","closed")],
       ["Upcoming",count("availability","soon")],["Unknown availability",count("availability","unknown")],
-      ["Spring Weeks & Insights",count("kind","Spring")],["Summer Internships",count("kind","Summer")],
+      ["Spring Weeks",count("kind","Spring")],["Insights",count("kind","Insight")],["Summer Internships",count("kind","Summer")],["Competitions",count("kind","Competition")],
     ]);
     const history=panel(root,"Latest coverage audit",[
       ["Generated",time(data.audit.at)],["Audit state",data.audit.stale?"Awaiting refresh":"Current"],["Comprehensively verified firms",data.audit.comprehensiveFirms],

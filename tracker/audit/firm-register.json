@@ -92,7 +92,7 @@
      "id": "workday:aig.aig",
      "adapter": "workday",
      "evidence": "https://aig.wd1.myworkdayjobs.com/aig",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -570,7 +570,7 @@
      "id": "workday:archgroup.Careers",
      "adapter": "workday",
      "evidence": "https://archgroup.wd1.myworkdayjobs.com/Careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -814,7 +814,7 @@
      "id": "workday:bailliegifford.BaillieGiffordEarlyCareers",
      "adapter": "workday",
      "evidence": "https://bailliegifford.wd3.myworkdayjobs.com/BaillieGiffordEarlyCareers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -880,7 +880,7 @@
      "id": "workday:baincapital.External_Public",
      "adapter": "workday",
      "evidence": "https://baincapital.wd1.myworkdayjobs.com/External_Public",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -1198,7 +1198,7 @@
      "id": "workday:bbva.BBVA",
      "adapter": "workday",
      "evidence": "https://bbva.wd3.myworkdayjobs.com/BBVA",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -1323,7 +1323,7 @@
      "id": "oracle:ebqb.BDOEntryLevelCareers",
      "adapter": "oracle",
      "evidence": "https://ebqb.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BDOEntryLevelCareers/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -1606,7 +1606,7 @@
      "id": "workday:blackstone.BX_External_Site",
      "adapter": "workday",
      "evidence": "https://blackstone.wd1.myworkdayjobs.com/BX_External_Site",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -1722,7 +1722,7 @@
      "id": "workday:bmo.External",
      "adapter": "workday",
      "evidence": "https://bmo.wd3.myworkdayjobs.com/External",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -1843,7 +1843,7 @@
      "id": "oracle:eofe.BNY-Careers",
      "adapter": "oracle",
      "evidence": "https://eofe.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BNY-Careers/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -2153,7 +2153,7 @@
      "id": "workday:cambridgeassociates.Handshake",
      "adapter": "workday",
      "evidence": "https://cambridgeassociates.wd5.myworkdayjobs.com/Handshake",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -2213,7 +2213,7 @@
      "id": "workday:capgroup.capitalgroupcareers",
      "adapter": "workday",
      "evidence": "https://capgroup.wd1.myworkdayjobs.com/capitalgroupcareers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -2585,7 +2585,7 @@
      "id": "workday:cibc.campus",
      "adapter": "workday",
      "evidence": "https://cibc.wd3.myworkdayjobs.com/campus",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -4630,7 +4630,7 @@
      "id": "workday:frontiereconomics.Frontier_Economics_Careers",
      "adapter": "workday",
      "evidence": "https://frontiereconomics.wd3.myworkdayjobs.com/Frontier_Economics_Careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -4743,7 +4743,7 @@
      "id": "workday:fticonsulting.FTIConsultingCareers",
      "adapter": "workday",
      "evidence": "https://fticonsulting.wd108.myworkdayjobs.com/FTIConsultingCareers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -5227,7 +5227,7 @@
      "id": "oracle:hdpc.CampusHiring",
      "adapter": "oracle",
      "evidence": "https://hdpc.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CampusHiring/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -6759,7 +6759,7 @@
      "id": "oracle:hdid.CX_1",
      "adapter": "oracle",
      "evidence": "https://hdid.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -6829,7 +6829,7 @@
      "id": "oracle:jpmc.CX_1001",
      "adapter": "oracle",
      "evidence": "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -7227,7 +7227,7 @@
      "id": "oracle:icbpjb.LazardStudentCareers",
      "adapter": "oracle",
      "evidence": "https://icbpjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/LazardStudentCareers/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -7294,7 +7294,7 @@
      "id": "workday:lgt.lgtcurrentvacancies",
      "adapter": "workday",
      "evidence": "https://lgt.wd3.myworkdayjobs.com/lgtcurrentvacancies",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -7475,7 +7475,7 @@
      "id": "workday:lbg.Undergraduate_careers",
      "adapter": "workday",
      "evidence": "https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -7586,7 +7586,7 @@
      "id": "workday:mgpru.mandgprudential",
      "adapter": "workday",
      "evidence": "https://mgpru.wd3.myworkdayjobs.com/mandgprudential",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -8416,7 +8416,7 @@
      "id": "workday:mizuhogroup.External",
      "adapter": "workday",
      "evidence": "https://mizuhogroup.wd102.myworkdayjobs.com/External",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -8589,7 +8589,7 @@
      "id": "workday:mufgub.MUFG-Careers",
      "adapter": "workday",
      "evidence": "https://mufgub.wd3.myworkdayjobs.com/MUFG-Careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -9750,7 +9750,7 @@
      "id": "workday:pwc.Global_Campus_Careers",
      "adapter": "workday",
      "evidence": "https://pwc.wd3.myworkdayjobs.com/Global_Campus_Careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -10128,7 +10128,7 @@
      "id": "workday:rbc.RBCEARLYTALENT1",
      "adapter": "workday",
      "evidence": "https://rbc.wd3.myworkdayjobs.com/RBCEARLYTALENT1",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -10601,7 +10601,7 @@
      "id": "oracle:ekbq.Schroders-Careers",
      "adapter": "oracle",
      "evidence": "https://ekbq.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/Schroders-Careers/jobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -11479,7 +11479,7 @@
      "id": "workday:td.TD_Bank_Careers",
      "adapter": "workday",
      "evidence": "https://td.wd3.myworkdayjobs.com/TD_Bank_Careers",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],
@@ -12687,7 +12687,7 @@
      "id": "workday:wf.WellsFargoJobs",
      "adapter": "workday",
      "evidence": "https://wf.wd1.myworkdayjobs.com/WellsFargoJobs",
-     "scope": "search: intern, graduate, insight, placement",
+     "scope": "search: intern, spring, insight, competition",
      "state": "new_unverified"
     }
    ],

@@ -1,7 +1,7 @@
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 import { ensureRoutes } from "./routes.mjs";
-import { CATEGORY_LABELS, KINDS, LEGACY_KINDS, legacyCategory } from "./taxonomy.mjs";
+import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -16,13 +16,16 @@ async function listings(request, db) {
   const cursor = params.get("after") || "";
   const view = params.get("view") || "legacy";
   if (!["legacy", "recent", "archive", "saved"].includes(view)) return json({ error: "Invalid view" }, 400);
-  // scope=all opts in to every programme kind. Without it the response keeps the
-  // historical Spring/Summer contract that installed clients validate strictly.
+  // scope=all opts in to all four programme types. Without it the response keeps the
+  // historical Spring/Summer contract that installed clients validate strictly:
+  // insights are reported as Spring and competitions are omitted.
   const scope = params.get("scope") || "legacy";
   if (!["legacy", "all"].includes(scope)) return json({ error: "Invalid scope" }, 400);
   const kindFilter = (params.get("kind") || "").split(",").filter(Boolean);
   if (kindFilter.some(kind => !KINDS.includes(kind)) || kindFilter.length > KINDS.length) return json({ error: "Invalid kind" }, 400);
-  const kinds = scope === "legacy" ? (kindFilter.length ? kindFilter.filter(kind => LEGACY_KINDS.includes(kind)) : LEGACY_KINDS) : (kindFilter.length ? kindFilter : KINDS);
+  const legacyStored = { Spring: ["Spring", "Insight"], Summer: ["Summer"] };
+  const kinds = scope === "legacy" ? (kindFilter.length ? kindFilter : ["Spring", "Summer"]).flatMap(kind => legacyStored[kind] || [])
+    : (kindFilter.length ? kindFilter : KINDS);
   const sorted = view !== "legacy", now = Date.now();
   const start = cursor.match(/^(\d{13})\.([\w.:-]{1,150})$/);
   if (cursor && (sorted ? !start : !/^[\w.:-]{1,150}$/.test(cursor))) return json({ error: "Invalid cursor" }, 400);
@@ -117,10 +120,11 @@ async function listings(request, db) {
       source && (row.error || row.paused_until > now) ? "unavailable" :
         (!source && !p.sourceUrl) || routeUnproven || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
     return {
-      ...p, legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
+      ...p, kind: scope === "all" ? p.kind : legacyKind(p.kind) || p.kind,
+      legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
       discoveredAt: row.created_at, confirmedAt: row.confirmed_at, changedAt: row.changed_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
       ...(scope === "all" ? {
-        category: p.category || legacyCategory(p.kind), categoryLabel: CATEGORY_LABELS[p.category || legacyCategory(p.kind)] || null,
+        category: categoryOf(p.kind), categoryLabel: CATEGORY_LABELS[categoryOf(p.kind)] || null,
         classifications: firm?.classifications || [], reopenedAt: row.reopened_at || null, fieldsChangedAt: row.fields_changed_at || null,
         status: applicationStatus({ row, p, state, verification, now }),
       } : {}),
