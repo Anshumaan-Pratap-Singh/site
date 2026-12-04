@@ -438,3 +438,37 @@ test("administrator actions are narrow, validated and audited, and policy refusa
     assert.equal((await admin(new Request("https://tracker.internal/admin/" + view), { TRACKER_DB: sql })).status, 200, view);
   assert.equal((await admin(new Request("https://tracker.internal/admin/action"), { TRACKER_DB: sql })).status, 405);
 });
+
+test("429s never quarantine a route and make every tenant of the platform back off", async () => {
+  const { db, sql } = local();
+  addSource(db, workdaySource);
+  const busy = async url => new URL(url).pathname === "/robots.txt" ? new Response(null, { status: 404 }) : new Response(null, { status: 429 });
+  for (let i = 0; i < 4; i++) {
+    db.prepare("UPDATE source_health SET next_at=0,paused_until=0").run();
+    db.prepare("DELETE FROM tracker_origin").run();
+    assert.equal(await checkSource(sql, workdaySource, () => at + i * day, busy), false);
+  }
+  const health = db.prepare("SELECT failures,error,quarantined_at,paused_until,next_at FROM source_health").get();
+  assert.equal(health.failures, 0);
+  assert.equal(health.error, "rate_limit");
+  assert.equal(health.quarantined_at, null);
+  assert.equal(health.paused_until, 0);
+  assert.equal(health.next_at, at + 3 * day + 2 * 3600_000);
+  const platform = db.prepare("SELECT owner,expires FROM tracker_origin WHERE origin='platform:myworkdayjobs.com'").get();
+  assert.equal(platform.owner, "");
+  assert.ok(platform.expires >= at + 3 * day + 10 * 60_000);
+});
+
+test("tenants of a shared platform are leased one at a time", async () => {
+  const { originLease, originRelease, platformKey } = await import("../tracker/operations.mjs");
+  const { sql } = local();
+  assert.equal(platformKey("https://equinor.wd3.myworkdayjobs.com"), "platform:myworkdayjobs.com");
+  assert.equal(platformKey("https://hdid.fa.ocs.oraclecloud.com"), "platform:oraclecloud.com");
+  assert.equal(platformKey("https://boards.greenhouse.io"), null);
+  assert.equal(await originLease(sql, "https://a.wd3.myworkdayjobs.com", "one", at), true);
+  assert.equal(await originLease(sql, "https://b.wd5.myworkdayjobs.com", "two", at), false);
+  await originRelease(sql, "one", at + 1000);
+  assert.equal(await originLease(sql, "https://b.wd5.myworkdayjobs.com", "two", at + 2000), false);
+  assert.equal(await originLease(sql, "https://b.wd5.myworkdayjobs.com", "two", at + 22_000), true);
+  assert.equal(await originLease(sql, "https://boards.greenhouse.io", "three", at), true);
+});

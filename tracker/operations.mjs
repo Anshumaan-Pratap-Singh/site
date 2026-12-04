@@ -25,15 +25,40 @@ export async function record(db, key, time) {
     ON CONFLICT(key) DO UPDATE SET value=MAX(value,excluded.value)`, key, time).run();
 }
 
-export async function originLease(db, origin, owner, now) {
-  const result = await bind(db, `INSERT INTO tracker_origin(origin,owner,expires) VALUES (?,?,?)
+// Hosting platforms that rate-limit across all their customers, not per tenant.
+// Requests to any tenant on one of these share a single lease, spaced apart.
+const sharedPlatforms = ["myworkdayjobs.com", "oraclecloud.com"];
+export const platformGap = 20_000;
+export function platformKey(origin) {
+  try {
+    const host = new URL(origin).hostname;
+    const platform = sharedPlatforms.find(p => host === p || host.endsWith("." + p));
+    return platform ? "platform:" + platform : null;
+  } catch { return null; }
+}
+
+function lease(db, key, owner, now) {
+  return bind(db, `INSERT INTO tracker_origin(origin,owner,expires) VALUES (?,?,?)
     ON CONFLICT(origin) DO UPDATE SET owner=excluded.owner,expires=excluded.expires
-    WHERE expires<=? OR owner=excluded.owner`, origin, owner, now + 150_000, now).run();
-  return result.meta.changes > 0;
+    WHERE expires<=? OR owner=excluded.owner`, key, owner, now + 150_000, now).run();
+}
+
+export async function originLease(db, origin, owner, now) {
+  const platform = platformKey(origin);
+  if (platform && !(await lease(db, platform, owner, now)).meta.changes) return false;
+  return (await lease(db, origin, owner, now)).meta.changes > 0;
+}
+
+// Keep every tenant of a shared platform quiet after one of them is rate limited.
+export function platformCooldown(db, origin, until) {
+  const platform = platformKey(origin);
+  return platform ? bind(db, `INSERT INTO tracker_origin(origin,owner,expires) VALUES (?,'',?)
+    ON CONFLICT(origin) DO UPDATE SET owner='',expires=MAX(expires,excluded.expires)`, platform, until).run() : null;
 }
 
 export function originRelease(db, owner, now) {
-  return bind(db,"UPDATE tracker_origin SET owner='',expires=? WHERE owner=?",now + 1500,owner).run();
+  return bind(db,`UPDATE tracker_origin SET owner='',
+    expires=CASE WHEN origin LIKE 'platform:%' THEN ? ELSE ? END WHERE owner=?`,now + platformGap,now + 1500,owner).run();
 }
 
 export function diagnostic(metrics, error, extras = {}) {

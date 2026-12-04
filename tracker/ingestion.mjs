@@ -5,7 +5,7 @@ import { normalise, plain, reviewCandidate } from "./listings.mjs";
 import { sourceById, firmById } from "./registry.mjs";
 import { allSources, ensureRoutes } from "./routes.mjs";
 import { discoverFirm, dueFirm, event, requestRediscovery } from "./firm-discovery.mjs";
-import { coverageRevision, diagnostic, originLease, originRelease, record, reserve } from "./operations.mjs";
+import { coverageRevision, diagnostic, originLease, originRelease, platformCooldown, record, reserve } from "./operations.mjs";
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 const slotLength = 15 * minute;
@@ -60,6 +60,9 @@ async function attempt(db, source, start, end, metrics, error, extras = {}) {
 
 const permanentPolicyErrors = new Set(["robots_disallowed","authentication_required","restricted"]);
 const deferralErrors = new Set(["host_cooldown","crawl_delay","external_budget","detail_budget"]);
+// A 429 says the host is busy, not that the route is wrong: it never counts towards
+// quarantine or pausing, but the source and its platform back off for a while.
+const rateLimitBackoff = (job, retry) => Math.max(retry || 0, (job.error === "rate_limit" ? 2 : 0.5) * hour);
 const observationPriority = source => source.relevance || 1;
 
 // UK early-careers recruitment is concentrated in these months (applications for
@@ -495,13 +498,15 @@ export async function checkSource(db, source, clock = Date.now, fetcher = fetch)
     return true;
   } catch (e) {
     const now = clock(), code = e instanceof SourceError ? e.code : "database_or_runtime";
-    if (code === "rate_limit" && e.retry > 0) {
+    const limited = code === "rate_limit";
+    if (limited && e.retry > 0) {
       await bind(db, "UPDATE robots SET next_at=MAX(next_at,?) WHERE origin=?", now + e.retry, new URL(source.url).origin).run();
     }
+    if (limited) await platformCooldown(db, new URL(source.url).origin, now + Math.max(e.retry || 0, 10 * minute));
     const budget = code.endsWith("_budget");
-    const defer = deferralErrors.has(code) || budget;
+    const defer = deferralErrors.has(code) || budget || limited;
     const pause = permanentPolicyErrors.has(code) ? Number.MAX_SAFE_INTEGER : !defer && job.failures + 1 >= 5 ? now + Math.max(2 * day, e.retry || 0) : 0;
-    const next = budget ? (Math.floor(now / day) + 1) * day : defer ? now + Math.max(minute, e.retry || 0) :
+    const next = budget ? (Math.floor(now / day) + 1) * day : limited ? now + rateLimitBackoff(job, e.retry) : defer ? now + Math.max(minute, e.retry || 0) :
       now + backoff(job.interval_minutes, job.failures + 1, e.retry || 0);
     // A route that never passed validation is quarantined after three real failures or
     // any access refusal. It cannot affect published data, and the firm is queued for
