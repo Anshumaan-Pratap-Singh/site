@@ -147,7 +147,7 @@
      };
      promoInput.oninput=syncControls;promoInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();changePromo(false);}};apply.onclick=()=>changePromo(false);remove.onclick=()=>changePromo(true);
      form.append(promo,express,mount,renewal,submit,back,note);card.append(form);updatePrice(session);
-     paymentElement=checkout.createPaymentElement({layout:{type:"accordion",defaultCollapsed:false,radios:"auto",spacedAccordionItems:false},paymentMethodOrder:["card"]});
+     paymentElement=checkout.createPaymentElement({layout:{type:"accordion",defaultCollapsed:false,radios:"auto",spacedAccordionItems:false}});
      paymentElement.on("ready",()=>{paymentReady=true;syncControls();});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
      paymentElement.mount(mount);
