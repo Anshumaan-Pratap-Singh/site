@@ -46,7 +46,9 @@ export function springOrInsight(title, text = "", start = null, end = null) {
 
 const competitionWord = /\b(?:competitions?|challenges?|hackathons?|datathons?|olympiads?|tournaments?|estimathons?|trading games?|quant cup|code ?sprints?|case (?:study )?competitions?|prosperity)\b/i;
 // Job titles that merely mention a challenge are not competitions.
-const notCompetition = /\b(?:engineer|developer|manager|director|vice president|vp|associate|recruit(?:er|ing)|coordinator|counsel|assistant|lead)\b/i;
+// That includes the competition-law and competition-economics practices of consultancies
+// ("Competition Economist", "Intern (European Competition practice)").
+const notCompetition = /\b(?:engineer|developer|manager|director|vice president|vp|associate|recruit(?:er|ing)|coordinator|counsel|assistant|lead|economists?|economics|antitrust|practice|principal|consultant|analyst|interns?|internship|placement|officer|specialist|partner|lawyer|solicitor|trainee|paralegal|policy|regulat\w*|compliance|scientist|researcher|graduate programme)\b/i;
 
 export function isCompetition(title) {
   const text = String(title || "");

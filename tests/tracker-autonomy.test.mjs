@@ -61,6 +61,12 @@ test("only spring weeks, insights, summer internships and competitions are store
     "Software Engineer, Challenge Platform", "Recruiting Coordinator, Trading Competition", "HR Business Partner"])
     assert.equal(n(title, "Join our team."), null, title);
   assert.equal(isCompetition("Challenger Bank Analyst"), false);
+  for (const title of ["Competition Economist (European Competition practice)", "Intern (European Competition practice) - m/f/d",
+    "[2028 graduates] Intern (Antitrust & Competition Economics Practice) - Summer 2027", "2027 Research Analyst - Competition - London",
+    "Principal (European Competition practice)", "Trainee Solicitor - Competition Law"])
+    assert.equal(isCompetition(title), false, title);
+  for (const title of ["Jane Street Estimathon", "Optiver Trading Challenge 2027", "Warwick x IMC Hackathon", "Student Trading Competition 2027"])
+    assert.equal(isCompetition(title), true, title);
   // Owner rule: an insight lasting three days or more is a spring week.
   assert.equal(n("Insight Programme", "A four-day insight programme for first-year students.").kind, "Spring");
   assert.equal(n("Insight Programme", "Runs 5–8 April 2027 for first-year students.").kind, "Spring");
