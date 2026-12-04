@@ -342,40 +342,54 @@ export async function eightfold(source, validators, fetcher, verify) {
 // ---------------------------------------------------------------------------
 // Single-response public boards.
 // ---------------------------------------------------------------------------
+
+// Some boards list one posting several times, once per location (seen live on
+// Workable, 4 Dec 2026). Merge repeats of the same ID into one row with every
+// location instead of rejecting the board.
+export function mergeRepeats(rows) {
+  const byId = new Map();
+  for (const row of rows) {
+    const seen = byId.get(row.id);
+    if (!seen) { byId.set(row.id, { ...row, locations: [...(row.locations || [])] }); continue; }
+    for (const loc of row.locations || []) if (loc && !seen.locations.includes(loc)) seen.locations.push(loc);
+    if (!seen.description && row.description) seen.description = row.description;
+  }
+  return [...byId.values()];
+}
 export function recruitee(data, source) {
   if (!Array.isArray(data?.offers)) throw new SourceError("format");
   const origin = new URL(source.evidence).origin;
-  return unique(data.offers.filter(row => !row.status || row.status === "published").map(row => {
+  return unique(mergeRepeats(data.offers.filter(row => !row.status || row.status === "published").map(row => {
     if (!Number.isSafeInteger(row?.id) || typeof row.title !== "string") throw new SourceError("format");
     const url = httpsUrl(row.careers_url, origin, [origin]) || `${origin}/o/${String(row.slug || row.id).replace(/[^\w-]/g, "")}`;
     return { id: String(row.id), title: row.title, description: clip([row.description, row.requirements].filter(Boolean).join(" ")),
       locations: [row.location || [row.city, row.country].filter(Boolean).join(", ")], url,
       postedAt: row.published_at, ...(typeof row.close_at === "string" ? { deadline: row.close_at } : {}) };
-  }));
+  })));
 }
 
 export function breezy(data, source) {
   if (!Array.isArray(data)) throw new SourceError("format");
   const origin = new URL(source.evidence).origin;
-  return unique(data.map(row => {
+  return unique(mergeRepeats(data.map(row => {
     if (typeof row?.id !== "string" || !/^[\w-]{4,60}$/.test(row.id) || typeof row.name !== "string") throw new SourceError("format");
     const url = httpsUrl(row.url, origin, [origin]) || `${origin}/p/${row.id}`;
     return { id: row.id, title: row.name, description: clip(row.description || ""),
       locations: [row.location?.name || [row.location?.city, row.location?.country?.name].filter(Boolean).join(", ")], url,
       postedAt: row.published_date };
-  }));
+  })));
 }
 
 export function pinpoint(data, source) {
   if (!Array.isArray(data?.data)) throw new SourceError("format");
   const origin = new URL(source.evidence).origin;
-  return unique(data.data.map(row => {
+  return unique(mergeRepeats(data.data.map(row => {
     if (!/^\d{1,20}$/.test(String(row?.id)) || typeof row.title !== "string") throw new SourceError("format");
     const url = httpsUrl(row.url, origin, [origin]) || `${origin}/postings/${row.id}`;
     return { id: String(row.id), title: row.title, description: clip([row.description, row.key_responsibilities, row.skills_knowledge_expertise].filter(Boolean).join(" ")),
       locations: [row.location?.name || row.location?.city], url,
       ...(typeof row.deadline_at === "string" ? { deadline: row.deadline_at } : {}) };
-  }));
+  })));
 }
 
 const xmlText = (block, tag) => {
@@ -392,18 +406,18 @@ export function personio(xml, source) {
     return { id, title, description: clip(description), locations: [xmlText(block, "office")], url: `${origin}/job/${id}`,
       postedAt: xmlText(block, "createdAt") || undefined };
   });
-  return unique(rows);
+  return unique(mergeRepeats(rows));
 }
 
 export function workableWidget(data, source) {
   if (!Array.isArray(data?.jobs)) throw new SourceError("format");
-  return unique(data.jobs.map(row => {
+  return unique(mergeRepeats(data.jobs.map(row => {
     if (!/^[a-z0-9]{6,16}$/i.test(row?.shortcode || "") || typeof row.title !== "string") throw new SourceError("format");
     const locs = Array.isArray(row.locations) && row.locations.length ? row.locations.filter(l => !l?.hidden).map(l => [l.city, l.country].filter(Boolean).join(", "))
       : [[row.city, row.country].filter(Boolean).join(", ")];
     return { id: row.shortcode, title: row.title, description: clip([row.description, row.requirements].filter(Boolean).join(" ")),
       locations: locs, url: `${source.evidence}/j/${row.shortcode}`, postedAt: row.published_on || row.created_at };
-  }));
+  })));
 }
 
 export async function singleResponse(source, conditional, fetcher, verify) {
