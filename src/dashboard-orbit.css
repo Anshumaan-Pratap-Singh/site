@@ -30,4 +30,4 @@
 
 /* DASHBOARD_PATH_STYLES */
 /* The 3D track is a true circle in its own plane. */
-#root .app .dash-orbit-track{border-radius:50%;}
+#root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.dash-orbit-track{border-radius:50%;}
