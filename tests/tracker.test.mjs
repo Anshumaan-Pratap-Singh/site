@@ -8,7 +8,7 @@ import worker from "../tracker/worker.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
-import { backoff, configure, dispatchBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink, processCheck } from "../tracker/ingestion.mjs";
+import { backoff, configure, dispatchBudget, sourceBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink, processCheck } from "../tracker/ingestion.mjs";
 import { firmId, firmById, sources, sourceById } from "../tracker/registry.mjs";
 import { body, robotsAllows, retryAfter, request } from "../tracker/http.mjs";
 
@@ -42,6 +42,7 @@ function local(seed = false, upgrade = true) {
   }
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0007_operations.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0009_discovery_evidence.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0011_autonomous_routes.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -273,7 +274,8 @@ test("expanded scheduling remains bounded and automatic backoff probes recover",
     assert.equal(new Set(bySource.map(source => source.firm)).size, bySource.length);
     assert.ok(bySource.every(source => source.enabled !== false));
   } } };
-  assert.equal(await schedule(env, at), 12);
+  // Every source slot is used and one firm discovery is queued; links and audit share the rest.
+  assert.equal(await schedule(env, at), sourceBudget + 1);
   db.prepare("UPDATE source_health SET failures=4,next_at=0 WHERE id=?").run(greenhouse.id);
   await checkSource(sql, greenhouse, () => at, mock(() => new Response(null,{status:503})));
   const read = () => db.prepare("SELECT failures,paused_until FROM source_health WHERE id=?").get(greenhouse.id);
@@ -509,20 +511,21 @@ test("metadata-first Greenhouse persists bounded details, reuses validators, and
 
 test("publisher robots, authentication, DNS, TLS and Workable redirects are diagnosed by stage", async () => {
   const workable=sourceById.get("workable:capula-investment-management-ltd");
+  // Workable now reads the public careers widget endpoint directly. Any redirect is refused.
+  assert.equal(workable.url,"https://apply.workable.com/api/v1/widget/accounts/capula-investment-management-ltd?details=true");
   const opened=[],robots=[];
   const response=await snapshot(workable,{etag:'"stale"'},async(url,opt)=>{
     opened.push([url.hostname,opt.headers["if-none-match"] || null]);
-    if(opened.length===1)return new Response(null,{status:301,headers:{location:workable.url.replace("www.workable.com","apply.workable.com")}});
-    return Response.json({jobs:[]});
+    return Response.json({jobs:[{shortcode:"ABC12345",title:"Investment Analyst Intern - Summer 2027",description:"Summer 2027 internship for students.",city:"London",country:"United Kingdom"}]});
   },async url=>robots.push(url.hostname));
-  assert.equal(response.count,0);
-  assert.deepEqual(opened,[["www.workable.com",'"stale"'],["apply.workable.com",null]]);
-  assert.deepEqual(robots,opened.map(row=>row[0]));
-  for(const target of ["http://apply.workable.com/api/accounts/a?details=true","https://169.254.169.254/latest","https://apply.workable.com/api/accounts/someone-else?details=true","https://evil.com/"]) {
+  assert.equal(response.count,1);
+  assert.equal(response.jobs[0].url,"https://apply.workable.com/capula-investment-management-ltd/j/ABC12345");
+  assert.deepEqual(opened,[["apply.workable.com",'"stale"']]);
+  assert.deepEqual(robots,["apply.workable.com"]);
+  for(const target of ["http://apply.workable.com/api/accounts/a?details=true","https://169.254.169.254/latest","https://apply.workable.com/api/v1/widget/accounts/someone-else?details=true","https://evil.com/",workable.url]) {
     await assert.rejects(snapshot(workable,{},async()=>new Response(null,{status:302,headers:{location:target}}),allow),
-      error=>error.code==="redirect_rejected" && error.phase==="board");
+      error=>["redirect_rejected","redirect_loop"].includes(error.code) && error.phase==="board");
   }
-  await assert.rejects(snapshot(workable,{},async()=>new Response(null,{status:301,headers:{location:workable.url}}),allow),/redirect_loop/);
   for(const [phase,status,category] of [["robots",403,"restricted"],["board",401,"authentication_required"],["board",404,"endpoint_missing"],["board",503,"upstream"]]){
     const {db,sql}=local();addSource(db,greenhouse);
     await checkSource(sql,greenhouse,()=>at,async url=>new Response(null,{status:url.pathname==="/robots.txt" && phase==="board" ? 404:status}));
@@ -619,6 +622,8 @@ test("new migration upgrades a populated database and preserves seed, prior hist
   assert.equal(db.prepare("SELECT enabled,failures FROM source_health WHERE id=?").get(greenhouse.id).enabled,0);
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
   db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("old-worker-new-row","imc",populated);
+  // The current Worker requires migrations 0009 and 0011; rollout applies them before deployment.
+  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
   assert.equal((await worker.fetch(new Request("https://tracker.internal/listings"),{TRACKER_DB:sql})).status,200);
 });
 
@@ -991,7 +996,8 @@ test("individual audits and registry inventories describe every baseline coverag
   for (const row of review) {
     assert.ok(row.query.includes(row.employer) && firmById.has(row.id) && row.finding && row.nextAction);
     assert.ok(row.registeredPortalsAtBaseline.every(portal=>portal.url.startsWith("https://")&&portal.reason&&portal.nextAction));
-    const gotEnabled=sources.some(source=>source.firm===row.id&&source.enabled!==false);
+    // Portal routes added on 4 December (origin "registry") post-date this 2 December review.
+    const gotEnabled=sources.some(source=>source.firm===row.id&&source.enabled!==false&&source.origin!=="registry"&&source.adapter!=="workable");
     assert.equal(gotEnabled,row.coverage==="partial-configured-live-unverified",row.id);
   }
 });

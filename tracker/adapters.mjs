@@ -2,19 +2,21 @@ import { body, request, requireOK, SourceError, safeTarget } from "./http.mjs";
 import { hrtSummer, gResearchSummer, citadelDiscover, optiverFutureFocus, publisherCandidates } from "./publisher-programmes.mjs";
 import { janeStreetProgram } from "./jane-street.mjs";
 import { httpsUrl, plain } from "./listings.mjs";
+import { listDetailAdapters, singleAdapters, singleResponse } from "./platforms.mjs";
 
 const pending = (response, jobs, count = jobs.length) => ({
   jobs, count, etag: response.headers.get("etag"), modified: response.headers.get("last-modified"),
 });
 
-async function read(url, conditional, fetcher, verify, phase = "board", redirectAllowed) {
+export async function read(url, conditional, fetcher, verify, phase = "board", redirectAllowed, options = {}) {
   let target = safeTarget(url);
   const visited = new Set();
   for (let hops = 0; ; hops++) {
     if (visited.has(target.href)) throw new SourceError("redirect_loop", 0, { phase });
     visited.add(target.href);
     await verify(target);
-    const response = await request(target, { headers: hops ? {} : conditional, phase }, fetcher);
+    const response = await request(target, { headers: { ...(hops ? {} : conditional), ...options.headers },
+      phase, method: options.method, body: options.body }, fetcher);
     if (response.status === 304) return { response, unchanged: true };
     if (![301, 302, 303, 307, 308].includes(response.status)) {
       requireOK(response, phase);
@@ -35,18 +37,18 @@ export function workableRedirect(source, target) {
     target.pathname === new URL(source.url).pathname && target.search === "?details=true" && !target.hash;
 }
 
-async function jsonData(response) {
+export async function jsonData(response, limit = 2_000_000) {
   const type = response.headers.get("content-type") || "";
   if (!/\bjson\b/i.test(type)) throw new SourceError("format");
   try {
-    return JSON.parse(await body(response, 2_000_000));
+    return JSON.parse(await body(response, limit));
   } catch (e) {
     if (e instanceof SourceError) throw e;
     throw new SourceError("format");
   }
 }
 
-function unique(jobs) {
+export function unique(jobs) {
   if (new Set(jobs.map(j => j.id)).size !== jobs.length) throw new SourceError("duplicate_source_ids");
   return jobs;
 }
@@ -196,9 +198,11 @@ export function deshawCampus(html) {
 export async function snapshot(source, validators, fetcher, verify) {
   const url = new URL(source.url);
   if (source.adapter === "smartrecruiters") return smartRecruiters(source, validators.cursor, fetcher, verify);
+  if (Object.hasOwn(listDetailAdapters, source.adapter)) return listDetailAdapters[source.adapter](source, validators, fetcher, verify);
   const conditional = Object.fromEntries([
     ["if-none-match", validators.etag], ["if-modified-since", validators.modified],
   ].filter(([, value]) => value));
+  if (singleAdapters.has(source.adapter)) return singleResponse(source, conditional, fetcher, verify);
   if (source.adapter === "lever") {
     const jobs = [];
     for (let skip = 0; skip <= 200; skip += 100) {

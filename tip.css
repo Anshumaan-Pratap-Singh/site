@@ -2138,6 +2138,9 @@ button.cd-cell { cursor: pointer; transition: border-color .15s, transform .12s 
 .trk-kind { display: inline-block; margin-left: 8px; font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 6px; vertical-align: 1px; }
 .trk-kind.k-Spring { background: color-mix(in srgb, var(--k5) 14%, transparent); color: var(--k5); }
 .trk-kind.k-Summer { background: color-mix(in srgb, var(--k1) 14%, transparent); color: var(--k1); }
+.trk-kind.k-Internship, .trk-kind.k-Off-cycle, .trk-kind.k-Placement { background: color-mix(in srgb, var(--k1) 10%, transparent); color: var(--k1); }
+.trk-kind.k-Graduate { background: color-mix(in srgb, var(--k3) 14%, transparent); color: var(--k3); }
+.trk-kind.k-Experienced { background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; opacity: .85; }
 .trk-d em { display: none; font-style: normal; color: var(--muted); margin-right: 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
 .trk-st { display: inline-block; font-style: normal; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
 .trk-st.s-open { background: color-mix(in srgb, var(--k3) 16%, transparent); color: var(--k3); }

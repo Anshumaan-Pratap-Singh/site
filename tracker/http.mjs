@@ -26,11 +26,11 @@ export function safeTarget(raw) {
 }
 
 export async function request(url, options = {}, fetcher = fetch) {
-  const { phase = "board", timeout = 9000, metrics, headers: supplied, method = "GET" } = options;
+  const { phase = "board", timeout = 9000, metrics, headers: supplied, method = "GET", body: payload } = options;
   if (metrics) metrics.phase = phase;
   try {
     const response = await fetcher(safeTarget(url), {
-      method, headers: { ...headers, ...supplied },
+      method, headers: { ...headers, ...supplied }, ...(payload === undefined ? {} : { body: payload }),
       redirect: "manual", signal: AbortSignal.timeout(timeout),
     }, phase);
     if (metrics) metrics.status = response.status;

@@ -1,5 +1,7 @@
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
+import { ensureRoutes } from "./routes.mjs";
+import { CATEGORY_LABELS, KINDS, LEGACY_KINDS, legacyCategory } from "./taxonomy.mjs";
 
 const day = 86_400_000;
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -14,6 +16,13 @@ async function listings(request, db) {
   const cursor = params.get("after") || "";
   const view = params.get("view") || "legacy";
   if (!["legacy", "recent", "archive", "saved"].includes(view)) return json({ error: "Invalid view" }, 400);
+  // scope=all opts in to every programme kind. Without it the response keeps the
+  // historical Spring/Summer contract that installed clients validate strictly.
+  const scope = params.get("scope") || "legacy";
+  if (!["legacy", "all"].includes(scope)) return json({ error: "Invalid scope" }, 400);
+  const kindFilter = (params.get("kind") || "").split(",").filter(Boolean);
+  if (kindFilter.some(kind => !KINDS.includes(kind)) || kindFilter.length > KINDS.length) return json({ error: "Invalid kind" }, 400);
+  const kinds = scope === "legacy" ? (kindFilter.length ? kindFilter.filter(kind => LEGACY_KINDS.includes(kind)) : LEGACY_KINDS) : (kindFilter.length ? kindFilter : KINDS);
   const sorted = view !== "legacy", now = Date.now();
   const start = cursor.match(/^(\d{13})\.([\w.:-]{1,150})$/);
   if (cursor && (sorted ? !start : !/^[\w.:-]{1,150}$/.test(cursor))) return json({ error: "Invalid cursor" }, 400);
@@ -26,12 +35,17 @@ async function listings(request, db) {
     return words.every(word => label.includes(word));
   }).map(firm => firm.id) : [];
   const version = await bind(db, "SELECT MAX(attempted) AS revision FROM source_health").first();
-  const fingerprint = [view, cursor, query, ...ids].join("|");
+  await ensureRoutes(db, now);
+  const fingerprint = [view, scope, kinds.join(","), cursor, query, ...ids].join("|");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint)));
   const tag = [...digest.slice(0, 10)].map(b => b.toString(16).padStart(2,"0")).join("");
-  const etag = `W/"tracker-2-${version?.revision || 0}-${Math.floor(now / 300000)}-${tag}"`;
+  const etag = `W/"tracker-3-${version?.revision || 0}-${Math.floor(now / 300000)}-${tag}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
   const filter = [], args = [];
+  if (kinds.length < KINDS.length) {
+    filter.push("EXISTS (SELECT 1 FROM observation kind_match WHERE kind_match.opportunity=opportunity.id AND kind_match.payload->>'kind' IN (SELECT value FROM json_each(?)))");
+    args.push(JSON.stringify(kinds));
+  }
   if (view === "recent") {
     filter.push("EXISTS (SELECT 1 FROM observation eligible WHERE eligible.opportunity=opportunity.id AND eligible.review_required=0)");
     filter.push(`(created_at>=? OR id IN (
@@ -64,13 +78,16 @@ async function listings(request, db) {
       ORDER BY ${order} LIMIT 61
     )
     SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,h.snapshot_at,
-      h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,
+      h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,h.validations,h.quarantined_at,
       (SELECT json_group_array(alias) FROM (
         SELECT DISTINCT token.value AS alias FROM observation alias_source,
           json_each(alias_source.payload,'$.legacyKeys') token
         WHERE alias_source.opportunity=p.id AND token.type='text' LIMIT 30)) AS aliases,
       (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND state='open'
-        AND reason<>'first_observation') AS opened_at
+        AND reason<>'first_observation') AS opened_at,
+      (SELECT MAX(reopen.at) FROM opportunity_history reopen WHERE reopen.opportunity=p.id AND reopen.state='open'
+        AND EXISTS (SELECT 1 FROM opportunity_history prior WHERE prior.opportunity=p.id AND prior.state='closed' AND prior.at<reopen.at)) AS reopened_at,
+      (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND reason='field_change') AS fields_changed_at
     FROM page p JOIN observation ob ON ob.rowid=(
       SELECT candidate.rowid FROM observation candidate
       LEFT JOIN source_health health ON health.id=candidate.source
@@ -93,15 +110,41 @@ async function listings(request, db) {
     const state = row.review_required ? "unknown" : p.deadlinePrecision === "instant" && p.deadlineAt && now >= p.deadlineAt ? "closed" :
       row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ||
       row.state === "open" && (!row.confirmed_at || row.missing_since || now - row.confirmed_at > 3 * day) ? "unknown" : row.state;
+    // A route that has not yet passed two structurally valid scans, or is quarantined,
+    // cannot make a listing "verified".
+    const routeUnproven = source && (row.validations ?? 2) < 2 || !!row.quarantined_at;
     const verification = row.review_required ? "unverified" : row.missing_since && state !== "closed" ? "unverified" :
       source && (row.error || row.paused_until > now) ? "unavailable" :
-        (!source && !p.sourceUrl) || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
+        (!source && !p.sourceUrl) || routeUnproven || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
     return {
       ...p, legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
       discoveredAt: row.created_at, confirmedAt: row.confirmed_at, changedAt: row.changed_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
+      ...(scope === "all" ? {
+        category: p.category || legacyCategory(p.kind), categoryLabel: CATEGORY_LABELS[p.category || legacyCategory(p.kind)] || null,
+        classifications: firm?.classifications || [], reopenedAt: row.reopened_at || null, fieldsChangedAt: row.fields_changed_at || null,
+        status: applicationStatus({ row, p, state, verification, now }),
+      } : {}),
     };
   });
   return json({ rows, after }, 200, { etag });
+}
+
+// Differentiated application status. Source health is separate from vacancy status:
+// an unavailable source never turns a listing into "closed".
+export function applicationStatus({ row, p, state, verification, now }) {
+  if (row.review_required) return "pending_verification";
+  if (state === "closed") return "confirmed_closed";
+  if (row.missing_since) return "potentially_closed";
+  if (verification === "unavailable") return "temporarily_unavailable";
+  if (state === "soon") return verification === "verified" ? "confirmed_upcoming" : "pending_verification";
+  if (state === "open") {
+    if (verification !== "verified") return "pending_verification";
+    if (row.reopened_at && now - row.reopened_at < 30 * day) return "confirmed_reopened";
+    return p.deadlineKind === "rolling" ? "rolling" : "confirmed_open";
+  }
+  // state "unknown": stale previously-open evidence versus never-confirmed evidence.
+  if (row.state === "open" && row.confirmed_at && now - row.confirmed_at > 3 * day) return "stale";
+  return p.deadlineKind === "rolling" && verification === "verified" ? "rolling" : "unknown";
 }
 
 async function report(request, db) {

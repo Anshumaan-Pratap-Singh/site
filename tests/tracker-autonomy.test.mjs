@@ -1,0 +1,416 @@
+// Tests for the 4 December 2026 autonomy work: broad taxonomy, new ATS adapters,
+// list-then-detail completeness, runtime routes, discovery, quarantine, field
+// history, application status, listings scope and administrator actions.
+// All network access is mocked. Nothing here is evidence of live-source coverage.
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import assert from "node:assert/strict";
+import test from "node:test";
+import worker, { applicationStatus } from "../tracker/worker.mjs";
+import { admin } from "../tracker/admin.mjs";
+import { snapshot } from "../tracker/adapters.mjs";
+import { normalise } from "../tracker/listings.mjs";
+import { classifyBroad, track } from "../tracker/taxonomy.mjs";
+import { portalRoute, unsupportedPlatform, registrable, personio } from "../tracker/platforms.mjs";
+import { configure, checkSource, schedule, processCheck, nextInterval, metered } from "../tracker/ingestion.mjs";
+import { firmById, portalSource, sourceById, sources } from "../tracker/registry.mjs";
+import { ensureRoutes, resetRoutes, buildRuntimeSource, allSources } from "../tracker/routes.mjs";
+import { discoverFirm, extractLinks } from "../tracker/firm-discovery.mjs";
+
+const hour = 3600000, day = 24 * hour;
+const at = Date.parse("2026-12-04T12:00:00Z");
+const migrations = ["0001_tracker.sql","0005_source_policy.sql","0007_operations.sql","0009_discovery_evidence.sql","0011_autonomous_routes.sql"];
+
+function local() {
+  const db = new DatabaseSync(":memory:");
+  for (const name of migrations) db.exec(readFileSync(new URL("../tracker/migrations/" + name, import.meta.url), "utf8"));
+  let queries = 0;
+  const sql = { prepare(query) { return { bind(...args) {
+    const stmt = db.prepare(query);
+    const read = () => ({ results: stmt.all(...args), meta: { rows_read: 0 } });
+    return {
+      all: async () => { queries++; return read(); },
+      first: async () => { queries++; return stmt.get(...args) || null; },
+      run: async () => { queries++; return { meta: stmt.run(...args) }; },
+      execute: () => /^(SELECT|WITH)\b/i.test(query) || /\bRETURNING\b/i.test(query) ? read() : ({ meta: stmt.run(...args) }),
+    };
+  } }; }, async batch(statements) {
+    queries++;
+    db.exec("BEGIN");
+    try { const results = statements.map(s => s.execute()); db.exec("COMMIT"); return results; }
+    catch (e) { db.exec("ROLLBACK"); throw e; }
+  }, get queries() { return queries; }, reset() { queries = 0; } };
+  return { db, sql };
+}
+const addSource = (db, source) => db.prepare("INSERT INTO source_health(id,firm,interval_minutes,next_at) VALUES(?,?,?,0)").run(source.id, source.firm, source.interval);
+const allow = async () => {};
+
+// ---------------------------------------------------------------------------
+test("broad taxonomy accepts only relevant titles and keeps Spring/Summer decisions unchanged", () => {
+  assert.deepEqual(classifyBroad("Quantitative Researcher", "Join our research team."), { kind: "Experienced", category: "experienced_role", track: "quant_research" });
+  assert.equal(classifyBroad("Graduate Trader 2027", "").kind, "Graduate");
+  assert.equal(classifyBroad("Quantitative Research Off-Cycle Intern", "").kind, "Off-cycle");
+  assert.equal(classifyBroad("Technology Industrial Placement 2027", "").kind, "Placement");
+  assert.equal(classifyBroad("Software Engineering Intern", "Join us.").kind, "Internship");
+  assert.equal(classifyBroad("Investment Banking Analyst Programme", "").kind, "Graduate");
+  for (const title of ["Recruiting Coordinator, Trading", "Office Manager", "Executive Assistant to the CIO", "Legal Counsel", "Chef", "Marketing Manager", "Facilities Engineer Apprentice", "Trading Degree Apprenticeship"])
+    assert.equal(classifyBroad(title, ""), null, title);
+  assert.equal(track("Senior Data Scientist"), "data");
+  // Summer/Spring precedence and unchanged payload shape (no new fields => no churn).
+  const summer = normalise({ id: "1", title: "Quantitative Research Intern – Summer 2027", description: "This summer internship is for students.", url: "https://example.com/a" }, at);
+  assert.equal(summer.kind, "Summer");
+  assert.equal("category" in summer, false);
+  const experienced = normalise({ id: "2", title: "Quantitative Developer", description: "C++.", url: "https://example.com/b", postedAt: "2026-11-30T00:00:00Z" }, at);
+  assert.equal(experienced.kind, "Experienced");
+  assert.equal(experienced.track, "quant_dev");
+  assert.equal(experienced.postedOn, "2026-11-30");
+  assert.equal(normalise({ id: "3", title: "HR Business Partner", description: "", url: "https://example.com/c" }, at), null);
+});
+
+test("portal parsing is restricted to fixed ATS host patterns and safe tokens", () => {
+  assert.deepEqual(portalRoute("https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers"),
+    { platform: "workday", token: "lbg.Undergraduate_careers", evidence: "https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers",
+      url: "https://lbg.wd3.myworkdayjobs.com/wday/cxs/lbg/Undergraduate_careers/jobs" });
+  assert.equal(portalRoute("https://baincapital.wd1.myworkdayjobs.com/en-US/External_Public").token, "baincapital.External_Public");
+  assert.equal(portalRoute("https://wd3.myworkdaysite.com/en-US/recruiting/acme/External").token, "acme.External");
+  const oracle = portalRoute("https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/jobs");
+  assert.equal(oracle.site, "CX_1001");
+  assert.equal(portalRoute("https://boards.greenhouse.io/embed/job_board?for=acme").token, "acme");
+  assert.equal(portalRoute("https://jobs.eu.lever.co/acme").platform, "lever-eu");
+  for (const bad of ["http://lbg.wd3.myworkdayjobs.com/x", "https://user@lbg.wd3.myworkdayjobs.com/x", "https://lbg.wd3.myworkdayjobs.com.evil.com/x",
+    "https://evil.com/hcmUI/CandidateExperience/en/sites/X", "https://lbg.wd3.myworkdayjobs.com:8443/x", "https://www.recruitee.com/", "javascript:alert(1)"])
+    assert.equal(portalRoute(bad), null, bad);
+  assert.equal(unsupportedPlatform("https://hsbc.tal.net/vx/candidate"), "oleeo");
+  assert.equal(unsupportedPlatform("https://careers.icims.com/jobs"), "icims");
+  assert.equal(registrable("careers.goldmansachs.co.uk"), "goldmansachs.co.uk");
+});
+
+test("registry adds firms.json portals as unverified routes and excludes publisher-terms firms", () => {
+  const added = sources.filter(source => source.origin === "registry");
+  assert.ok(added.length >= 30);
+  assert.ok(added.every(source => source.liveState === "unverified" && source.enabled !== false));
+  assert.ok(!added.some(source => source.firm === "gresearch"), "G-Research terms restrict automated use");
+  assert.ok(!added.some(source => ["citadel","deshaw"].includes(source.firm)));
+  const lloyds = sourceById.get("workday:lbg.Undergraduate_careers");
+  assert.equal(lloyds.exhaustive, false);
+  assert.deepEqual(lloyds.scope.queries, ["intern","graduate","insight","placement"]);
+  assert.deepEqual(sourceById.get("workday:tp.TP-ICAP").scope.queries, [""]);
+  assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
+  for (const source of sources) assert.match(source.id, /^[\w.:-]{1,150}$/);
+});
+
+// ---------------------------------------------------------------------------
+const workdaySource = sourceById.get("workday:lbg.Undergraduate_careers");
+function workdayFetcher({ total = 2, missingDetail = false, pages } = {}) {
+  const calls = [];
+  const fetcher = async (url, init) => {
+    calls.push([url.pathname, init.method || "GET", init.body ? JSON.parse(init.body) : null]);
+    if (url.pathname.endsWith("/jobs")) {
+      const body = JSON.parse(init.body);
+      const rows = (pages ? pages(body) : body.searchText === "intern" ? [
+        { title: "Technology Summer Internship 2027", externalPath: "/job/London/Technology-Summer-Internship-2027_R1", locationsText: "London" },
+        { title: "Markets Spring Insight 2027", externalPath: "/job/London/Markets-Spring-Insight_R2", locationsText: "London" },
+      ] : []).slice(body.offset, body.offset + body.limit);
+      return Response.json({ total: body.offset === 0 ? (body.searchText === "intern" ? total : rows.length) : 0, jobPostings: rows });
+    }
+    if (missingDetail) return new Response(null, { status: 404 });
+    const id = url.pathname.split("_").pop();
+    return Response.json({ jobPostingInfo: { title: id === "R1" ? "Technology Summer Internship 2027" : "Markets Spring Insight 2027",
+      jobDescription: id === "R1" ? "<p>Our 10-week summer internship for students runs June to August 2027. Applications are now open.</p>"
+        : "<p>A one-day spring insight programme for first-year students. Application deadline: 31 January 2027.</p>",
+      location: "London", externalUrl: `https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers/job/London/x_${id}`, jobReqId: id, startDate: "2026-11-20" } });
+  };
+  return { fetcher, calls };
+}
+
+test("Workday reads every query to completion, fetches bounded details and reports complete scope", async () => {
+  const { fetcher, calls } = workdayFetcher();
+  const result = await snapshot(workdaySource, { checkedAt: at }, fetcher, allow);
+  assert.equal(result.complete, true);
+  assert.equal(result.partial, false);
+  assert.deepEqual(result.presentIds.sort(), ["Markets-Spring-Insight_R2", "Technology-Summer-Internship-2027_R1"]);
+  assert.equal(result.jobs.length, 2);
+  assert.ok(calls.filter(c => c[1] === "POST").every(c => c[2].limit === 20 && typeof c[2].searchText === "string"));
+  const spring = normalise(result.jobs.find(j => j.id.endsWith("R2")), at);
+  assert.equal(spring.kind, "Spring");
+  assert.equal(spring.closes, "2027-01-31");
+  // Second run reuses the detail cache: list requests only.
+  const again = workdayFetcher();
+  const second = await snapshot(workdaySource, { checkedAt: at + hour, metadata: result.metadata }, again.fetcher, allow);
+  assert.equal(again.calls.filter(c => c[1] === "GET").length, 0);
+  assert.equal(second.jobs.length, 2);
+});
+
+test("Workday marks capped paging as partial and never fetches more than the detail budget", async () => {
+  const many = Array.from({ length: 90 }, (_, i) => ({ title: `Graduate Analyst Programme ${i}`, externalPath: `/job/L/Grad_${i}`, locationsText: "London" }));
+  const { fetcher, calls } = workdayFetcher({ pages: body => body.searchText === "graduate" ? many : [] });
+  const wrapped = async (url, init) => url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText === "graduate" && JSON.parse(init.body).offset === 0
+    ? Response.json({ total: 90, jobPostings: many.slice(0, 20) }) : fetcher(url, init);
+  const result = await snapshot(workdaySource, { checkedAt: at }, wrapped, allow);
+  assert.equal(result.complete, false);
+  assert.equal(result.partial, true);
+  assert.equal(result.more, true);
+  assert.ok(calls.filter(c => c[1] === "GET").length <= 5);
+  // Workday reports the total only on the first page; a missing first-page total is a format error.
+  await assert.rejects(snapshot(workdaySource, {}, async () => Response.json({ jobPostings: [] }), allow), /format/);
+  await assert.rejects(snapshot(workdaySource, {}, async () => Response.json({ total: 1, jobPostings: [{ title: "x", externalPath: "https://evil.com/job" }] }), allow), /format/);
+});
+
+test("Oracle, Eightfold and single-response boards validate structure and keep official URLs", async () => {
+  const oracle = sourceById.get("oracle:jpmc.CX_1001");
+  const result = await snapshot(oracle, { checkedAt: at }, async url => {
+    if (url.pathname.endsWith("recruitingCEJobRequisitions")) {
+      assert.match(url.searchParams.get("finder"), /^findReqs;siteNumber=CX_1001,limit=25,offset=0,keyword="[a-z]+",sortBy=POSTING_DATES_DESC$/);
+      return Response.json({ items: [{ TotalJobsCount: 1, requisitionList: [{ Id: "210123", Title: "2027 Markets Summer Analyst – London", PrimaryLocation: "London, United Kingdom" }] }] });
+    }
+    return Response.json({ items: [{ Id: "210123", Title: "2027 Markets Summer Analyst – London",
+      ExternalDescriptionStr: "Our summer analyst program runs over the summer of 2027 for students.", PrimaryLocation: "London, United Kingdom",
+      ExternalPostedEndDate: "2027-01-15T23:59:00+00:00" }] });
+  }, allow);
+  assert.equal(result.jobs[0].url, "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210123");
+  const listing = normalise(result.jobs[0], at);
+  assert.equal(listing.kind, "Summer");
+  assert.equal(listing.deadlineAt, Date.parse("2027-01-15T23:59:00Z"));
+  await assert.rejects(snapshot(oracle, {}, async () => Response.json({ items: [{}] }), allow), /format/);
+
+  const eight = sourceById.get("eightfold:campusjobs.mlp.com");
+  const e = await snapshot(eight, { checkedAt: at }, async url => url.pathname.endsWith("/jobs")
+    ? Response.json({ count: 1, positions: [{ id: 77, name: "Quantitative Research Intern – Summer 2027" }] })
+    : Response.json({ id: 77, name: "Quantitative Research Intern – Summer 2027", job_description: "Summer 2027 internship for students.", locations: ["London"], canonicalPositionUrl: "https://campusjobs.mlp.com/careers/job/77" }), allow);
+  assert.equal(e.complete, true);
+  assert.equal(e.jobs[0].url, "https://campusjobs.mlp.com/careers/job/77");
+
+  const recruitee = sourceById.get("recruitee:webbtraders");
+  const r = await snapshot(recruitee, {}, async () => Response.json({ offers: [{ id: 5, title: "Junior Trader", description: "", status: "published",
+    careers_url: "https://evil.com/phish", slug: "junior-trader", location: "Amsterdam" }] }), allow);
+  assert.equal(r.jobs[0].url, "https://webbtraders.recruitee.com/o/junior-trader", "off-origin URLs are replaced by the tenant URL");
+  const breezy = sourceById.get("breezy:marex");
+  assert.equal((await snapshot(breezy, {}, async () => Response.json([{ id: "abc123", name: "Graduate Trader", url: "https://marex.breezy.hr/p/abc123" }]), allow)).count, 1);
+  const xml = `<?xml version="1.0"?><workzag-jobs><position><id>42</id><office>Berlin</office><name>Quant Developer</name>
+    <jobDescriptions><jobDescription><name>About</name><value><![CDATA[<p>C++ low latency</p>]]></value></jobDescription></jobDescriptions></position></workzag-jobs>`;
+  const parsed = personio(xml, { evidence: "https://acme.jobs.personio.de/" });
+  assert.deepEqual([parsed[0].id, parsed[0].url], ["42", "https://acme.jobs.personio.de/job/42"]);
+  assert.throws(() => personio("<html></html>", { evidence: "https://acme.jobs.personio.de/" }), /format/);
+});
+
+// ---------------------------------------------------------------------------
+test("list-then-detail scans never close unseen postings and stay under the Free plan D1 query limit", async () => {
+  const { db, sql } = local();
+  addSource(db, workdaySource);
+  const robots = async (url, init) => new URL(url).pathname === "/robots.txt" ? new Response("User-agent: *\nAllow: /\n", { headers: { "content-type": "text/plain" } }) : null;
+  const run = async (later, options) => {
+    const { fetcher } = workdayFetcher(options);
+    sql.reset();
+    db.prepare("UPDATE source_health SET next_at=0,pending_until=0").run();
+    const ok = await checkSource(sql, workdaySource, () => later, async (url, init) => (await robots(url, init)) || fetcher(url, init));
+    return { ok, queries: sql.queries };
+  };
+  const first = await run(at);
+  assert.equal(first.ok, true);
+  assert.ok(first.queries < 40, "D1 queries in one scan: " + first.queries);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM observation").get().n, 2);
+  assert.equal(db.prepare("SELECT validations FROM source_health").get().validations, 1);
+  // A failed detail fetch fails the whole scan; nothing is closed.
+  const broken = await run(at + 7 * day + hour, { missingDetail: true });
+  assert.equal(broken.ok, false);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM observation WHERE state='closed' OR missing_since IS NOT NULL").get().n, 0);
+  // A complete scan without R2 starts the absence window but does not close it immediately.
+  db.prepare("UPDATE source_health SET failures=0,error=NULL").run();
+  await run(at + 8 * day, { total: 1, pages: body => body.searchText === "intern" ? [{ title: "Technology Summer Internship 2027", externalPath: "/job/London/Technology-Summer-Internship-2027_R1" }] : [] });
+  const r2 = db.prepare("SELECT state,missing_since FROM observation WHERE external LIKE '%R2'").get();
+  assert.notEqual(r2.state, "closed");
+  assert.ok(r2.missing_since);
+  assert.equal(db.prepare("SELECT validations FROM source_health").get().validations, 2);
+  assert.ok(db.prepare("SELECT verified_at FROM source_health").get().verified_at);
+});
+
+test("deadline and eligibility changes are recorded as field history separately from status", async () => {
+  const { db, sql } = local();
+  const greenhouse = sourceById.get("greenhouse:imc");
+  addSource(db, greenhouse);
+  const job = deadline => ({ id: 1, internal_job_id: 1, title: "Quantitative Trader Intern – Summer 2027",
+    content: `This summer internship is for students. Application deadline: ${deadline}. Applications are now open.`, location: { name: "London" } });
+  const respond = deadline => async url => new URL(url).pathname === "/robots.txt" ? new Response(null, { status: 404 })
+    : Response.json({ jobs: [job(deadline)], meta: { total: 1 } });
+  assert.equal(await checkSource(sql, greenhouse, () => at, respond("1 January 2027")), true);
+  db.prepare("UPDATE source_health SET next_at=0").run();
+  assert.equal(await checkSource(sql, greenhouse, () => at + day, respond("15 January 2027")), true);
+  const change = db.prepare("SELECT reason,detail FROM opportunity_history WHERE reason='field_change'").get();
+  assert.deepEqual(JSON.parse(change.detail).fields.closes, ["2027-01-01", "2027-01-15"]);
+});
+
+test("unverified routes are quarantined after repeated failures and their firm is queued for rediscovery", async () => {
+  const { db, sql } = local();
+  addSource(db, workdaySource);
+  const fail = async url => new URL(url).pathname === "/robots.txt" ? new Response(null, { status: 404 }) : new Response(null, { status: 503 });
+  for (let i = 0; i < 3; i++) {
+    db.prepare("UPDATE source_health SET next_at=0,paused_until=0").run();
+    await checkSource(sql, workdaySource, () => at + i * day, fail);
+  }
+  const health = db.prepare("SELECT quarantined_at,quarantine_reason FROM source_health").get();
+  assert.ok(health.quarantined_at);
+  assert.equal(health.quarantine_reason, "upstream");
+  assert.equal(db.prepare("SELECT next_discovery FROM tracker_firm_state WHERE firm='lloyds'").get().next_discovery <= at + 2 * day, true);
+  assert.equal(db.prepare("SELECT kind FROM tracker_event WHERE subject=?").get(workdaySource.id).kind, "route_quarantined");
+  // A 403 on an unverified route quarantines it immediately and is never retried automatically.
+  const { db: db2, sql: sql2 } = local();
+  const breezy = sourceById.get("breezy:marex");
+  addSource(db2, breezy);
+  await checkSource(sql2, breezy, () => at, async url => new URL(url).pathname === "/robots.txt" ? new Response(null, { status: 404 }) : new Response(null, { status: 403 }));
+  const blocked = db2.prepare("SELECT quarantined_at,paused_until FROM source_health").get();
+  assert.ok(blocked.quarantined_at);
+  assert.equal(blocked.paused_until, Number.MAX_SAFE_INTEGER);
+});
+
+test("adaptive intervals: imminent openings are checked within 30 minutes and quiet sources at most daily", () => {
+  const source = { relevance: 1 };
+  assert.equal(nextInterval(source, { interval_minutes: 240, accepted: 3 }, at, false, 3, 2), 30);
+  assert.equal(nextInterval(source, { interval_minutes: 240, accepted: 0 }, Date.parse("2026-06-15T00:00:00Z"), false, 0, 0), 720);
+  assert.equal(nextInterval(source, { interval_minutes: 240, accepted: 0 }, Date.parse("2026-10-15T00:00:00Z"), false, 0, 0), 360);
+  assert.ok(nextInterval(source, { interval_minutes: 1440, accepted: 0 }, at, false, 0, 0) <= 1440);
+});
+
+test("metered requests reserve budget in blocks and still stop at the daily limit", async () => {
+  const { db, sql } = local();
+  const metrics = { requests: 0 };
+  const call = metered(sql, () => at, async () => new Response("ok"), metrics);
+  sql.reset();
+  for (let i = 0; i < 12; i++) await call(new URL("https://example.com/"), {}, "board");
+  assert.ok(sql.queries <= 3, "reservation queries: " + sql.queries);
+  db.prepare("UPDATE tracker_usage SET used=5500 WHERE kind='external'").run();
+  const capped = metered(sql, () => at, async () => new Response("ok"), { requests: 0 });
+  await assert.rejects(capped(new URL("https://example.com/"), {}, "board"), /external_budget/);
+});
+
+// ---------------------------------------------------------------------------
+test("runtime routes load from D1, ignore tampered targets and never shadow code routes", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  const insert = db.prepare(`INSERT INTO tracker_route(id,firm,adapter,config,lifecycle,origin,evidence_url,discovered_at,updated_at)
+    VALUES(?,?,?,?,?, 'discovery','https://www.example.com/careers',0,0)`);
+  insert.run("greenhouse:acmequant", "jump", "greenhouse", JSON.stringify({ evidence: "https://job-boards.greenhouse.io/acmequant", platform: "greenhouse" }), "active");
+  insert.run("greenhouse:evil", "jump", "greenhouse", JSON.stringify({ evidence: "https://evil.com/steal", platform: "greenhouse" }), "active");
+  insert.run("greenhouse:imc", "imc", "greenhouse", JSON.stringify({ evidence: "https://job-boards.greenhouse.io/imc", platform: "greenhouse" }), "active");
+  insert.run("greenhouse:waiting", "jump", "greenhouse", JSON.stringify({ evidence: "https://job-boards.greenhouse.io/waiting", platform: "greenhouse" }), "candidate");
+  const runtime = await ensureRoutes(sql, at, true);
+  assert.deepEqual(runtime.map(s => s.id), ["greenhouse:acmequant"]);
+  assert.equal(sourceById.get("greenhouse:acmequant").url, "https://boards-api.greenhouse.io/v1/boards/acmequant/jobs?content=true");
+  assert.equal(sourceById.get("greenhouse:imc").runtime, undefined);
+  assert.equal(buildRuntimeSource({ id: "x", firm: "nobody", config: "{}" }), null);
+  await configure(sql, at);
+  assert.equal(db.prepare("SELECT registry_state FROM source_health WHERE id='greenhouse:acmequant'").get().registry_state, "enabled");
+  resetRoutes();
+  assert.equal(sourceById.has("greenhouse:acmequant"), false);
+});
+
+test("discovery reads first-party careers pages, registers supported ATS links and records unsupported ones", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  const firm = firmById.get("hsbc");
+  const pages = [];
+  const fetcher = async url => {
+    url = new URL(url);
+    pages.push(url.href);
+    if (url.pathname === "/robots.txt") return new Response("User-agent: *\nDisallow: /private\n", { headers: { "content-type": "text/plain" } });
+    return new Response(`<html><a href="https://hsbcglobal.wd3.myworkdayjobs.com/en-US/Early_Careers">Apply</a>
+      <a href="https://hsbc.tal.net/vx/candidate/apply">Graduate</a><a href="/careers/students">Students</a>
+      <script>var x="https:\\/\\/jobs.lever.co\\/notreal"</script><a href="https://evil.example/careers">x</a></html>`,
+      { headers: { "content-type": "text/html; charset=utf-8" } });
+  };
+  const result = await discoverFirm(sql, firm.id, () => at, fetcher);
+  assert.equal(result.outcome, "routes_found");
+  assert.ok(result.added.includes("workday:hsbcglobal.Early_Careers"));
+  assert.ok(result.unsupported.includes("oleeo"));
+  assert.ok(pages.every(page => new URL(page).hostname.endsWith("hsbc.com") || new URL(page).hostname.endsWith("hsbc.co.uk")), pages.join(" "));
+  const route = db.prepare("SELECT lifecycle,first_party,origin FROM tracker_route WHERE id='workday:hsbcglobal.Early_Careers'").get();
+  assert.deepEqual({ ...route }, { lifecycle: "active", first_party: 1, origin: "discovery" });
+  assert.ok(allSources().some(s => s.id === "workday:hsbcglobal.Early_Careers"));
+  // Not due again for 30 days; a second delivery does nothing.
+  assert.equal((await discoverFirm(sql, firm.id, () => at + hour, fetcher)).outcome, "not_due");
+  assert.ok(db.prepare("SELECT next_discovery FROM tracker_firm_state WHERE firm='hsbc'").get().next_discovery >= at + 29 * day);
+  resetRoutes();
+  assert.ok(extractLinks('<a href="/jobs">x</a>', "https://www.example.com/careers").includes("https://www.example.com/jobs"));
+});
+
+test("cron dispatches one discovery per slot and consumers run it", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  const sent = [];
+  await schedule({ TRACKER_DB: sql, TRACKER_CHECKS: { async sendBatch(batch) { sent.push(...batch); } } }, at);
+  const discover = sent.filter(m => m.body.kind === "discover");
+  assert.equal(discover.length, 1);
+  assert.ok(firmById.has(discover[0].body.firm));
+  await processCheck(sql, discover[0].body, 1);
+  assert.ok(db.prepare("SELECT last_discovery FROM tracker_firm_state WHERE firm=?").get(discover[0].body.firm));
+  resetRoutes();
+});
+
+// ---------------------------------------------------------------------------
+test("listings keep the legacy Spring/Summer contract unless scope=all and expose differentiated status", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  await configure(sql, at);
+  const insert = (id, kind, state, extra = {}) => {
+    db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)").run(id, "imc", Date.now());
+    db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,confirmed_at)
+      VALUES('greenhouse:imc',?,?,100,'https://job-boards.greenhouse.io/imc/jobs/1',?,?,?,?)`)
+      .run(id, id, JSON.stringify({ prog: id, kind, loc: ["London"], ...extra }), state, Date.now(), Date.now());
+  };
+  insert("spring", "Spring", "open");
+  insert("experienced", "Experienced", "open", { category: "experienced_role", track: "trading" });
+  db.prepare("UPDATE source_health SET succeeded=?,snapshot_at=?,validations=2 WHERE id='greenhouse:imc'").run(Date.now(), Date.now());
+  const get = async query => (await worker.fetch(new Request("https://tracker.internal/listings?" + query), { TRACKER_DB: sql })).json();
+  const legacy = await get("view=recent");
+  assert.deepEqual(legacy.rows.map(r => r.id), ["spring"]);
+  assert.equal("status" in legacy.rows[0], false);
+  const all = await get("view=recent&scope=all");
+  assert.deepEqual(all.rows.map(r => r.id).sort(), ["experienced", "spring"]);
+  assert.equal(all.rows.find(r => r.id === "spring").status, "confirmed_open");
+  assert.equal(all.rows.find(r => r.id === "experienced").category, "experienced_role");
+  assert.deepEqual((await get("view=recent&scope=all&kind=Experienced")).rows.map(r => r.id), ["experienced"]);
+  assert.equal((await worker.fetch(new Request("https://tracker.internal/listings?scope=bogus"), { TRACKER_DB: sql })).status, 400);
+  assert.equal((await worker.fetch(new Request("https://tracker.internal/listings?scope=all&kind=Senior"), { TRACKER_DB: sql })).status, 400);
+  // An unverified route can never make a listing verified.
+  db.prepare("UPDATE source_health SET validations=1").run();
+  assert.equal((await get("view=recent&scope=all")).rows.find(r => r.id === "spring").status, "pending_verification");
+});
+
+test("application status separates source health from closure", () => {
+  const now = at;
+  const s = (row, p, state, verification) => applicationStatus({ row, p, state, verification, now });
+  assert.equal(s({}, {}, "open", "unavailable"), "temporarily_unavailable");
+  assert.equal(s({ missing_since: now - hour }, {}, "open", "unverified"), "potentially_closed");
+  assert.equal(s({}, {}, "closed", "verified"), "confirmed_closed");
+  assert.equal(s({ reopened_at: now - day }, {}, "open", "verified"), "confirmed_reopened");
+  assert.equal(s({}, { deadlineKind: "rolling" }, "open", "verified"), "rolling");
+  assert.equal(s({}, {}, "soon", "verified"), "confirmed_upcoming");
+  assert.equal(s({ review_required: 1 }, {}, "open", "verified"), "pending_verification");
+  assert.equal(s({ state: "open", confirmed_at: now - 5 * day }, {}, "unknown", "unverified"), "stale");
+});
+
+test("administrator actions are narrow, validated and audited, and policy refusals cannot be resumed", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  await configure(sql, at);
+  const post = (body, actor = "a".repeat(64)) => admin(new Request("https://tracker.internal/admin/action", { method: "POST",
+    headers: { "content-type": "application/json", ...(actor ? { "x-tracker-actor": actor } : {}) }, body: JSON.stringify(body) }), { TRACKER_DB: sql });
+  assert.equal((await post({ action: "scan_source", id: "greenhouse:imc" }, null)).status, 401);
+  assert.equal((await post({ action: "drop_table" })).status, 400);
+  assert.equal((await post({ action: "scan_source", id: "https://evil.com" })).status, 400);
+  assert.equal((await post({ action: "scan_source", id: "greenhouse:nope" })).status, 404);
+  assert.equal((await (await post({ action: "scan_source", id: "greenhouse:imc" })).json()).ok, true);
+  assert.equal(db.prepare("SELECT selector,value FROM tracker_manual").get().value, "greenhouse:imc");
+  db.prepare("UPDATE source_health SET error='robots_disallowed',paused_until=?,quarantined_at=1,quarantine_reason='robots_disallowed' WHERE id='greenhouse:imc'").run(Number.MAX_SAFE_INTEGER);
+  await post({ action: "resume_route", id: "greenhouse:imc" });
+  const row = db.prepare("SELECT paused_until,quarantined_at FROM source_health WHERE id='greenhouse:imc'").get();
+  assert.equal(row.paused_until, Number.MAX_SAFE_INTEGER);
+  assert.equal(row.quarantined_at, 1);
+  await post({ action: "rediscover_firm", firm: "imc" });
+  assert.ok(db.prepare("SELECT 1 FROM tracker_firm_state WHERE firm='imc'").get());
+  const events = db.prepare("SELECT kind,detail FROM tracker_event WHERE kind LIKE 'admin_%'").all();
+  assert.equal(events.length, 3);
+  assert.ok(events.every(e => !JSON.parse(e.detail).actor.includes("a".repeat(20))), "actor is truncated hash only");
+  for (const view of ["routes", "events", "firms", "candidates"])
+    assert.equal((await admin(new Request("https://tracker.internal/admin/" + view), { TRACKER_DB: sql })).status, 200, view);
+  assert.equal((await admin(new Request("https://tracker.internal/admin/action"), { TRACKER_DB: sql })).status, 405);
+});

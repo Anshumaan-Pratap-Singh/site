@@ -469,7 +469,7 @@ async function refreshBillingSession(req,env,user){
       verificationPending:true,sessionExpiresAt:prior.expiresAt});
   }
 }
-const adminViews = new Set(["overview","sources","opportunities","history","audit","discovery"]);
+const adminViews = new Set(["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","action"]);
 function adminUids(env) {
   if (typeof env.ADMIN_UIDS !== "string" || env.ADMIN_UIDS.length > 4096) return [];
   try {
@@ -480,16 +480,29 @@ function adminUids(env) {
 }
 async function trackerAdmin(req,env,view) {
   if (!adminViews.has(view)) deny(404,"Not found");
-  if (req.method!=="GET") deny(405,"Read only");
+  // Every view is read only except "action", which accepts a small JSON POST.
+  if (view==="action" ? req.method!=="POST" : req.method!=="GET") deny(405,view==="action"?"POST required":"Read only");
   const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
+  if (view==="action" && origin!==new URL(req.url).origin) deny(403,"Same-origin request required");
   const user=await identity(req);
   if(!adminUids(env).includes(user.uid))deny(403,"Tracker administrator access required");
   if(!env.TRACKER_ADMIN)
     deny(503,"Tracker administration unavailable");
+  if (view==="action") {
+    if (!(req.headers.get("content-type")||"").startsWith("application/json")) deny(415,"JSON required");
+    const text=await req.text();
+    if (text.length>1000) deny(413,"Action too large");
+    // The actor is recorded as a one-way hash of the Firebase UID, never the UID itself.
+    const res=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/action",{method:"POST",
+      headers:{"content-type":"application/json","x-tracker-actor":await hash("tracker-admin:"+user.uid)},body:text}));
+    return new Response(res.body,{status:res.status,headers:{
+      "content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff","vary":"Authorization",
+    }});
+  }
   const target=new URL("https://tracker.internal/admin/"+view);
   const params=new URL(req.url).searchParams;
-  for(const key of ["q","filter","platform","firm","error","sort","after","id"]){
+  for(const key of ["q","filter","platform","firm","error","sort","after","id","lifecycle","severity"]){
     const value=params.get(key);if(value && value.length<=300)target.searchParams.set(key,value);
     else if(value)deny(400,"Invalid dashboard filter");
   }
@@ -526,7 +539,7 @@ async function trackerApi(req,env,p){
   const target=new URL(report?"https://tracker.internal/report":"https://tracker.internal/listings");
   if(!report){
     const params=new URL(req.url).searchParams;
-    for(const key of ["after","view","q","ids"]){
+    for(const key of ["after","view","q","ids","scope","kind"]){
       const value=params.get(key);
       if(value)target.searchParams.set(key,value);
     }

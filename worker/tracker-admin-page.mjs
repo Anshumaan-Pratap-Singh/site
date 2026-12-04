@@ -16,7 +16,9 @@ const html = `<!doctype html>
 <div id="dashboard" hidden><nav aria-label="Tracker administration">
 <button data-section="overview" aria-pressed="true">Overview</button><button data-section="sources" aria-pressed="false">Sources</button>
 <button data-section="opportunities" aria-pressed="false">Opportunities</button><button data-section="audit" aria-pressed="false">Coverage audit</button>
-<button data-section="discovery" aria-pressed="false">Source discovery</button></nav>
+<button data-section="discovery" aria-pressed="false">Source discovery</button>
+<button data-section="firms" aria-pressed="false">Firms</button><button data-section="routes" aria-pressed="false">Discovered routes</button>
+<button data-section="events" aria-pressed="false">Events</button><button data-section="candidates" aria-pressed="false">New firm review</button></nav>
 <div class="controls"><button id="refresh">Refresh</button><button id="leave">Sign out</button></div>
 <form id="filters" class="controls" hidden><label>Search <input type="search" name="q" maxlength="100"></label>
 <label>Status <select name="filter"></select></label>
@@ -94,7 +96,10 @@ function dashboard() {
     opportunities:{open:"Applications open",closed:"Closed",soon:"Upcoming",unknown:"Unknown availability",
       Spring:"Spring Weeks & Insights",Summer:"Summer Internships"},
     audit:titles,
+    routes:{active:"Active",candidate:"Awaiting review",quarantined:"Quarantined",rejected:"Rejected",retired:"Retired"},
+    events:{action:"Needs action",attention:"Needs attention",info:"Information"},
   };
+  const filterKey = {routes:"lifecycle",events:"severity"};
   let section="overview", after="", cursors=[], next=null, applied={}, current, last=0, account, authenticated=false;
   const select = by("theme"), preference = "tradermath-theme", media=matchMedia("(prefers-color-scheme: dark)");
   try { const saved=localStorage.getItem(preference); select.value=saved==="dark"?"Dark":saved==="light"?"Light":"system"; } catch {}
@@ -123,6 +128,14 @@ function dashboard() {
       ["Firms without an enabled source",data.firmsWithoutSource],
     ]);
     const count = (key,field) => data.availability.filter(row=>row[key]===field).reduce((total,row)=>total+row.total,0);
+    const a=data.autonomy||{};
+    panel(root,"Verification and autonomous maintenance",[
+      ["Verified routes (two valid scans)",data.verifiedRoutes],["Unverified routes",data.unverifiedRoutes],["Quarantined routes",data.quarantinedRoutes],
+      ["Firms with a verified route",data.verifiedFirms],["Firms with a verified route that succeeded in 24 hours",data.currentVerifiedFirms],
+      ["Firms investigated by discovery",a.investigatedFirms],["Firms due for discovery",a.discoveryBacklog],["Routes registered by discovery",a.runtimeRoutes],
+      ["Routes awaiting review",a.routesAwaitingReview],["New firms awaiting review",a.firmsAwaitingReview],
+      ["Events needing action (7 days)",a.actionEvents7d],["Events needing attention (7 days)",a.attentionEvents7d],["Field changes recorded today",a.fieldChangesToday],
+    ]);
     panel(root,"Live opportunity counts",[
       ["Stored opportunities",data.stored],["Original seed opportunities",data.initialSeeds],["Added from reviewed postings",data.reviewedSeeds],["Discovered by ingestion",data.discovered],
       ["Added today",data.addedToday],["Updated today",data.updatedToday],["Open",count("availability","open")],["Closed",count("availability","closed")],
@@ -155,6 +168,31 @@ function dashboard() {
     }
     for (const row of data.rows) {
       const card=node("details",null,root); card.className="panel";
+      if (row.severity) {
+        node("summary",row.kind.replaceAll("_"," ")+" · "+row.subject,card);
+        stats(card,[["Severity",row.severity],["Time",time(row.at)],["Detail",row.detail?JSON.stringify(row.detail):null]]);
+        continue;
+      }
+      if (row.monitoring) {
+        node("summary",row.name+" · "+row.monitoring,card);
+        const d=row.discoveryDetail||{};
+        stats(card,[["Sector",row.sector],["Routes",row.routes],["Enabled routes",row.enabledRoutes],["Verified routes",row.verifiedRoutes],
+          ["Routes current in 24 hours",row.currentRoutes],["Quarantined routes",row.quarantinedRoutes],["Last success",time(row.lastSuccess)],
+          ["Last discovery",time(row.last_discovery)],["Next discovery",time(row.next_discovery)],["Discovery outcome",row.outcome],
+          ["Pages read",d.visited?.length],["Routes added",d.added?.join(", ")||null],["Unsupported platforms",d.unsupported?.join(", ")||null]]);
+        actions(card,[["Scan all routes now","scan_firm",{firm:row.id}],["Rediscover sources","rediscover_firm",{firm:row.id}]]);
+        continue;
+      }
+      if (row.lifecycle) {
+        node("summary",row.firmName+" · "+row.id,card);
+        stats(card,[["Lifecycle",row.lifecycle],["Origin",row.origin],["First-party link",row.first_party?"Yes":"No"],["Replaces",row.replaces],
+          ["Validations",row.validations],["Verified",time(row.verified_at)],["Quarantined",time(row.quarantined_at)],["Quarantine reason",row.quarantine_reason],
+          ["Latest error",row.error],["Last success",time(row.succeeded)],["Discovered",time(row.discovered_at)],["Reason",row.reason]]);
+        link(row.evidence_url,"Page that linked this route",card);
+        actions(card,row.lifecycle==="candidate"?[["Approve","approve_route",{id:row.id}],["Reject","reject_route",{id:row.id}]]:
+          [["Scan now","scan_source",{id:row.id}],["Pause","pause_route",{id:row.id}],["Resume","resume_route",{id:row.id}]]);
+        continue;
+      }
       const title=node("summary",row.programme?.prog||row.firmName||titles[row.code]||row.candidate,card);
       const subtitle=node("span",row.programme?row.firmName+" · "+row.availability:row.id||row.subject||row.source,title);
       subtitle.className="source-state";
@@ -193,6 +231,11 @@ function dashboard() {
           ["Failure count",row.failures],["Freshness",row.succeeded?(Date.now()-row.succeeded>86400000?"Stale":"Current"):"No successful check"],["Latest error",row.error],["Request phase",detail.phase],["HTTP status",detail.status],["Redirect outcome",detail.redirectCategory],["Robots policy",detail.robots],
           ["Requests",row.requests],["Duration (ms)",row.duration_ms],["Payload bytes",detail.bytes],["Jobs detected",row.detected],
           ["Jobs accepted",row.accepted],["Ambiguous in attempt",detail.ambiguous],["New discoveries",row.new_count],["Retry reason",detail.reason]]);
+        actions(card,[["Scan now","scan_source",{id:row.id}],["Pause","pause_route",{id:row.id}],["Resume","resume_route",{id:row.id}]]);
+      } else if (row.candidate && section==="candidates") {
+        stats(card,[["Name",row.name],["Platform",row.platform],["Review status",row.status],["First seen",time(row.first_seen)],["Last seen",time(row.last_seen)]]);
+        link(row.evidence_url,"Evidence",card);
+        if(row.status==="review")actions(card,[["Accept","review_firm_candidate",{id:row.candidate,decision:"accepted"}],["Reject","review_firm_candidate",{id:row.candidate,decision:"rejected"}]]);
       } else if (row.candidate) {
         stats(card,[["Review status",row.status],["First seen",time(row.first_seen)],["Last seen",time(row.last_seen)]]);
         link(row.candidate,"Candidate recruitment portal",card);
@@ -206,6 +249,24 @@ function dashboard() {
       }
     }
     if (!data.rows.length) node("p","No records match this view.",root);
+  }
+  function actions(root,list) {
+    const bar=node("div",null,root); bar.className="controls";
+    for (const [label,name,payload] of list) {
+      const button=node("button",label,bar); button.type="button";
+      button.onclick=async()=>{
+        if(!confirm(label+"?"))return;
+        button.disabled=true;
+        try{
+          const token=await auth.user?.getIdToken();
+          const res=await fetch("/api/tracker-admin/action",{method:"POST",cache:"no-store",
+            headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({action:name,...payload})});
+          const out=await res.json().catch(()=>({}));
+          status.textContent=res.ok?(out.ok?label+": done.":label+": no change was needed."):label+" failed.";
+        }catch{status.textContent=label+" failed.";}
+        finally{button.disabled=false;}
+      };
+    }
   }
   async function api(route,params,signal) {
     const token=await auth.user?.getIdToken();
@@ -243,12 +304,13 @@ function dashboard() {
   for(const button of nav)button.onclick=()=>{
     section=button.dataset.section;resetPage();applied={};form.reset();
     for(const item of nav)item.setAttribute("aria-pressed",String(item===button));
-    form.hidden=["overview","discovery"].includes(section);
+    form.hidden=["overview","discovery","candidates"].includes(section);
     form.elements.filter.replaceChildren(new Option("Any status",""),...Object.entries(filters[section]||{}).map(([key,title])=>new Option(title,key)));
-    by("platform").hidden=by("error").hidden=section!=="sources";by("firm").hidden=!["sources","opportunities"].includes(section);by("sort").hidden=section!=="opportunities";
+    by("platform").hidden=by("error").hidden=section!=="sources";by("firm").hidden=!["sources","opportunities","routes"].includes(section);by("sort").hidden=section!=="opportunities";
     refresh(true);
   };
-  form.onsubmit=event=>{event.preventDefault();resetPage();applied=Object.fromEntries([...new FormData(form)].filter(([key])=>!form.elements[key].closest("label").hidden));refresh(true);};
+  form.onsubmit=event=>{event.preventDefault();resetPage();applied=Object.fromEntries([...new FormData(form)].filter(([key])=>!form.elements[key].closest("label").hidden)
+    .map(([key,value])=>[key==="filter"&&filterKey[section]?filterKey[section]:key,value]));refresh(true);};
   by("refresh").onclick=()=>refresh(true);
   by("next").onclick=()=>{if(next){cursors.push(after);after=next;refresh(true);}};
   by("prev").onclick=()=>{if(cursors.length){after=cursors.pop();refresh(true);}};

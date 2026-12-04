@@ -1,0 +1,266 @@
+{
+ "measuredAt": "2026-12-04T11:30Z",
+ "method": "Read-only SQL against production D1 orbitrading-tracker-db (a97378e0-dde6-4a5a-ae40-4771e4e16f8b) through the Cloudflare connector, plus the code registry at main e805ea6. No scans, writes or deployments were made.",
+ "deployment": {
+  "worker": "orbitrading-tracker",
+  "appliedMigrations": 10,
+  "lastMigration": "0010_publisher_opportunities.sql",
+  "cron": "*/15 * * * *",
+  "lastCronSuccessUtcMs": 1796383832000
+ },
+ "firms": {
+  "registered": 222,
+  "withEnabledRoute": 100,
+  "withRouteThatEverSucceeded": 79,
+  "withHealthyRouteLast24h": 79,
+  "withoutAnyRoute": 122,
+  "percentWithHealthyRoute": 35.6,
+  "note": "withEnabledRoute counts source_health rows whose administrator flag is on, including permission and technical holds that the scheduler never dispatches. Firms with a dispatchable (registry_state=enabled) route that has succeeded: 78 (35.1%)."
+ },
+ "routes": {
+  "registered": 126,
+  "registryEnabled": 95,
+  "permissionHold": 20,
+  "technicalHold": 12,
+  "healthy": 91,
+  "everSucceeded": 92,
+  "neverSucceeded": 34,
+  "nonHealthy": {
+   "workable:capula-investment-management-ltd": "technical hold; redirect",
+   "workable:arena-investors-lp": "technical hold; redirect",
+   "workable:synthesisim": "technical hold; redirect",
+   "workable:pension-services-corporation-limited": "technical hold; redirect",
+   "ashby:keyrock": "permission hold; HTTP 403",
+   "ashby:ardea-partners": "permission hold; HTTP 403",
+   "ashby:wincent": "permission hold; HTTP 403",
+   "ashby:blocktech": "permission hold; HTTP 403",
+   "ashby:voleon": "permission hold; HTTP 403",
+   "ashby:talos-trading": "permission hold; HTTP 403",
+   "greenhouse-eu:imc": "technical hold; upstream 5xx",
+   "greenhouse-eu:davinciderivatives": "technical hold; upstream 5xx",
+   "greenhouse-eu:mangroup": "technical hold; upstream 5xx",
+   "greenhouse-eu:isam": "technical hold; upstream 5xx",
+   "greenhouse-eu:eqtstudentcareers": "technical hold; upstream 5xx",
+   "greenhouse-eu:deepfinresearch": "technical hold; never attempted",
+   "greenhouse:straitsx": "technical hold; never attempted",
+   "greenhouse:eqtpartners": "technical hold; never attempted",
+   "smartrecruiters:SocieteGenerale4": "permission hold; robots.txt disallows",
+   "careers:deshaw-campus": "permission hold; publisher terms",
+   "citadel-discover:us": "permission hold; publisher terms",
+   "citadel-discover:emea": "permission hold; publisher terms",
+   "citadel-discover:singapore": "permission hold; publisher terms",
+   "citadel-discover:hong-kong": "permission hold; publisher terms",
+   "citadel-discover:india": "permission hold; publisher terms",
+   "g-research-summer:quant-research": "permission hold; publisher terms",
+   "g-research-summer:software-engineering": "permission hold; publisher terms",
+   "g-research-summer:infrastructure": "permission hold; publisher terms",
+   "g-research-summer:data-science": "permission hold; publisher terms",
+   "g-research-summer:natural-language": "permission hold; publisher terms",
+   "g-research-summer:ml-research": "permission hold; publisher terms",
+   "g-research-summer:ml-engineering": "permission hold; publisher terms",
+   "optiver-futurefocus:emea-quants": "enabled; failing (campus_window_unverified), 3 consecutive failures, never succeeded",
+   "hrt-summer:students": "enabled; HTTP 403 restricted, automatically paused, never succeeded"
+  }
+ },
+ "adapters": {
+  "supported": [
+   "greenhouse",
+   "lever",
+   "ashby (held)",
+   "workable (held)",
+   "smartrecruiters (held)",
+   "jane-street-programme",
+   "hrt-summer",
+   "optiver-futurefocus",
+   "g-research-summer (held)",
+   "citadel-discover (held)",
+   "deshaw-campus (held)"
+  ],
+  "unsupportedButIdentifiedInFirmsJson": {
+   "workday": 27,
+   "oracle": 7,
+   "successfactors": 4,
+   "icims": 4,
+   "tal.net/oleeo": 8,
+   "eightfold": 2,
+   "breezy": 1,
+   "recruitee": 2,
+   "custom": 217
+  }
+ },
+ "scans": {
+  "attemptsLast24h": 1151,
+  "successfulLast24h": 1106,
+  "successRateLast24h": 0.961,
+  "attemptsLast7dRecorded": 2449,
+  "successLast7d": 2344,
+  "hostCooldownDeferralsLast7d": 94,
+  "averageSuccessfulScanMs": 1106,
+  "maxScanMs": 7513,
+  "note": "Attempt logging began with the 2 December deployment, so 7-day figures cover about 2 days."
+ },
+ "budgetsYesterdayUtc": {
+  "source": [
+   1150,
+   1150
+  ],
+  "dispatch": [
+   1312,
+   1350
+  ],
+  "consume": [
+   1312,
+   2200
+  ],
+  "external": [
+   1273,
+   3500
+  ],
+  "link": [
+   160,
+   350
+  ],
+  "detail": [
+   5,
+   550
+  ],
+  "discovery": [
+   1,
+   20
+  ],
+  "note": "The daily source-attempt cap (1,150) was fully used, so scan frequency was budget-bound, not interval-bound."
+ },
+ "opportunities": {
+  "stored": 202,
+  "observations": 202,
+  "byState": {
+   "open": 40,
+   "unknown": 158,
+   "closed": 4
+  },
+  "byKind": {
+   "Spring": 14,
+   "Summer": 188
+  },
+  "reviewRequired": 8,
+  "historyEvents": 293,
+  "discoveryCandidates": 3,
+  "firmsWithAnyOpportunity": 50,
+  "perFirm": {
+   "alpha-fmc": 1,
+   "aquatic-capital-management": 2,
+   "axq-capital": 3,
+   "bessemer-venture-partners": 1,
+   "blackrock": 1,
+   "bracebridge-capital": 1,
+   "capstone": 7,
+   "charles-river-associates": 6,
+   "ctc": 2,
+   "deshaw": 1,
+   "drw": 7,
+   "ducera-partners": 4,
+   "dv-trading": 14,
+   "eqt": 1,
+   "eqt-corporation": 3,
+   "fiverings": 4,
+   "flow": 3,
+   "ft-partners": 2,
+   "garda-capital": 1,
+   "gcm-grosvenor": 10,
+   "gelber-group": 1,
+   "general-atlantic": 1,
+   "geneva": 2,
+   "graham-capital-management": 2,
+   "gsa-capital": 2,
+   "harrison-street": 1,
+   "hrt": 4,
+   "hsbc": 2,
+   "icapital": 18,
+   "imc": 11,
+   "janestreet": 1,
+   "jump": 2,
+   "llr-partners": 2,
+   "marshallwace": 1,
+   "maven": 3,
+   "optiver": 2,
+   "pdt-partners": 3,
+   "point72": 14,
+   "princo": 1,
+   "rclco": 2,
+   "schonfeld": 8,
+   "sig": 8,
+   "the-brattle-group": 7,
+   "tower": 4,
+   "tpg": 1,
+   "tudor-group": 1,
+   "verition-fund-management": 8,
+   "viking-global-investors": 2,
+   "virtu": 12,
+   "xantium": 2
+  }
+ },
+ "classifierScope": "Only Spring weeks/insights and Summer internships were stored. Graduate, off-cycle, placement, generic internship and experienced roles were discarded.",
+ "largeBoardsDetectedVsAccepted": {
+  "greenhouse:janestreet": [
+   222,
+   0
+  ],
+  "greenhouse:icapitalnetwork": [
+   222,
+   4
+  ],
+  "greenhouse:quberesearchandtechnologies": [
+   209,
+   0
+  ],
+  "greenhouse:point72": [
+   205,
+   14
+  ],
+  "greenhouse:drweng": [
+   149,
+   7
+  ],
+  "greenhouse:imc": [
+   143,
+   9
+  ],
+  "greenhouse:charlesriverassociates": [
+   94,
+   5
+  ],
+  "greenhouse:towerresearchcapital": [
+   92,
+   3
+  ],
+  "greenhouse:jumptrading": [
+   82,
+   2
+  ],
+  "greenhouse:alphafmcroles": [
+   74,
+   0
+  ],
+  "greenhouse:dvtrading": [
+   68,
+   14
+  ],
+  "greenhouse:schonfeld": [
+   65,
+   4
+  ]
+ },
+ "frontend": {
+  "staticRowsInBundle": "app-orbital-v21.js TIP_TRACKER.ROWS: static rows covering 151 firm names, many sourced from third-party trackers; changing them requires a website build.",
+  "liveApi": "/api/tracker/listings via the billing gateway; the client rejects any kind other than Spring or Summer."
+ },
+ "unmeasured": [
+  "Worker CPU time",
+  "Queue backlog and exact Queue operations",
+  "account-wide Cloudflare usage across workers",
+  "relevant-vacancy recall and precision",
+  "application status accuracy",
+  "deadline extraction accuracy",
+  "detection latency"
+ ]
+}

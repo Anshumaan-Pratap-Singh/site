@@ -30,6 +30,14 @@ const regional = {
     {region:"EU",closes:"2027-02-01",deadlineTime:"23:59 CET",programmeDates:["2027-05-10"]},
   ],
 };
+const graduate = {
+  ...fresh, id:"fixture:graduate", firm:"Lloyds Banking Group", cat:"European & Other Banks", prog:"Technology Graduate Programme 2027",
+  kind:"Graduate", category:"graduate_programme", url:"https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers/job/London/x_R1", state:"open",
+};
+const experienced = {
+  ...fresh, id:"fixture:experienced", firm:"Lloyds Banking Group", cat:"European & Other Banks", prog:"Senior Quantitative Analyst",
+  kind:"Experienced", category:"experienced_role", url:"https://lbg.wd3.myworkdayjobs.com/Undergraduate_careers/job/London/x_R9", state:"open",
+};
 (async () => {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
   try {
@@ -38,12 +46,21 @@ const regional = {
     ]) {
       const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: width < 1000, serviceWorkers: "block" });
       for (const file of ["auth.js", "cloud.js"]) await context.route("**/" + file, route => route.fulfill({ body: "", contentType: "application/javascript" }));
-      let mode = "unavailable", submitted = false;
-      await context.route("**/api/tracker/listings*", route => mode === "unavailable" ?
+      let mode = "unavailable", submitted = false, experiencedRequests = 0;
+      await context.route("**/api/tracker/listings*", route => {
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get("kind") === "Experienced") {
+          experiencedRequests++;
+          return route.fulfill({ json: { rows: [experienced], after: null } });
+        }
+        assert.equal(params.get("scope"), "all");
+        assert.ok(!(params.get("kind") || "").includes("Experienced"));
+        return mode === "unavailable" ?
         route.fulfill({ status: 503 }) : route.fulfill({
-          json: { rows: mode === "fresh" ? [annual, fresh, commodities, regional] : [annual], after: null },
+          json: { rows: mode === "fresh" ? [annual, fresh, commodities, regional, graduate] : [annual], after: null },
           headers: { "x-tracker-reporting": "enabled" },
-        }));
+        });
+      });
       await context.route("**/api/tracker/report", route => {
         submitted = route.request().postDataJSON().details === "Calendar listing needs verification.";
         return route.fulfill({ status: 201, json: { ok: true } });
@@ -100,6 +117,12 @@ const regional = {
       assert.equal(await tracker.getByRole("link",{name:regional.prog,exact:true}).count(),1);
       await tracker.getByText(/UK \/ Ireland · 6 Dec 2026 23:59 CET/).waitFor();
       await tracker.getByText(/EU · 1 Feb 2027 23:59 CET/).waitFor();
+      // Broader kinds: graduate programmes load by default; experienced roles only on request.
+      await search.fill("Lloyds");
+      await tracker.getByRole("button",{name:/Lloyds Banking Group ·/}).click();
+      await tracker.getByRole("link",{name:graduate.prog,exact:true}).waitFor();
+      assert.equal(experiencedRequests, 0);
+      assert.equal(await tracker.getByRole("link",{name:experienced.prog,exact:true}).count(), 0);
       assert.deepEqual(errors, []);
       const layout = await tracker.evaluate(element => {
         const boxes = [...element.querySelectorAll(".trk2-row, .trk-report form, .trk-head, .trk-prog")];

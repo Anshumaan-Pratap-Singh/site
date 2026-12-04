@@ -1,3 +1,5 @@
+import { classifyBroad } from "./taxonomy.mjs";
+
 const months = "january february march april may june july august september october november december".split(" ");
 
 export function plain(value, max = 14_000) {
@@ -164,7 +166,11 @@ export function locations(value) {
 
 export function normalise(raw, now) {
   const prog = plain(raw.title, 220), description = plain(raw.description);
-  const kind = raw.programmeScoped ? "Spring" : category(prog, description);
+  const legacy = raw.programmeScoped ? "Spring" : category(prog, description);
+  // Only consult the broad taxonomy when the original Spring/Summer rules decline.
+  // Spring/Summer payloads keep their historical shape so stored rows do not churn.
+  const broad = legacy || raw.legacyOnly ? null : classifyBroad(prog, description);
+  const kind = legacy || broad?.kind;
   if (!kind || !prog || !raw.url) return null;
   const dates = deadlines(description, raw.deadline, raw);
   const { loc, locationRaw, locationDetails } = locations(raw.locations);
@@ -187,5 +193,7 @@ export function normalise(raw, now) {
     ...(raw.programmeEnd ? {programmeEnd:writtenDate(raw.programmeEnd)} : {}),
     ...(raw.attendanceText ? {attendanceText:plain(raw.attendanceText,70)} : {}),
     ...(raw.applicationWindows ? {applicationWindows:raw.applicationWindows} : {}),
-    state, ...dates, legacyKeys: raw.legacyKeys || [] };
+    state, ...dates, legacyKeys: raw.legacyKeys || [],
+    ...(broad ? { category: broad.category, track: broad.track } : {}),
+    ...(raw.postedAt && dateOnly(String(raw.postedAt).slice(0, 10)) ? { postedOn: String(raw.postedAt).slice(0, 10) } : {}) };
 }

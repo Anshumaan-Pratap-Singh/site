@@ -1,5 +1,7 @@
 import { firmById, sourceById } from "./registry.mjs";
 import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
+import { ensureRoutes } from "./routes.mjs";
+import { event, requestRediscovery } from "./firm-discovery.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
 const json = (value, status = 200) => Response.json(value, { status, headers: {
@@ -25,8 +27,13 @@ async function overview(db, now) {
       SUM(${enabled} AND ${deferred}) AS deferred, SUM(${enabled} AND lease_until>?) AS inProgress,
       SUM(${enabled} AND paused_until>?) AS paused,
       SUM(${enabled} AND succeeded<?) AS stale,
-      SUM(${enabled} AND pending_until>? AND lease_until<=?) AS dispatchedAwaitingCheck
-      FROM source_health WHERE registry_state<>'removed'`, now, now, now-dayMs, now, now),
+      SUM(${enabled} AND pending_until>? AND lease_until<=?) AS dispatchedAwaitingCheck,
+      SUM(${enabled} AND validations>=2 AND quarantined_at IS NULL) AS verifiedRoutes,
+      SUM(${enabled} AND validations<2 AND quarantined_at IS NULL) AS unverifiedRoutes,
+      SUM(quarantined_at IS NOT NULL) AS quarantinedRoutes,
+      COUNT(DISTINCT CASE WHEN ${enabled} AND validations>=2 AND quarantined_at IS NULL THEN firm END) AS verifiedFirms,
+      COUNT(DISTINCT CASE WHEN ${enabled} AND validations>=2 AND quarantined_at IS NULL AND error IS NULL AND succeeded>=? THEN firm END) AS currentVerifiedFirms
+      FROM source_health WHERE registry_state<>'removed'`, now, now, now-dayMs, now, now, now-dayMs),
     q(`SELECT COUNT(*) AS stored, SUM(created_at>=?) AS addedToday,
       SUM(EXISTS(SELECT 1 FROM observation x WHERE x.opportunity=opportunity.id AND x.changed_at>=?)) AS updatedToday
       FROM opportunity`, midnight, midnight),
@@ -53,8 +60,16 @@ async function overview(db, now) {
         SUM(json_extract(detail,'$.snapshotWrites')) AS sourceSnapshotWrites
       FROM ranked`, midnight),
     q("SELECT COUNT(DISTINCT CASE WHEN initial_seed=1 THEN opportunity END) AS initialSeeds, COUNT(DISTINCT CASE WHEN evidence_seed=1 THEN opportunity END) AS reviewedSeeds FROM observation WHERE initial_seed=1 OR evidence_seed=1"),
+    q(`SELECT (SELECT COUNT(*) FROM tracker_firm_state WHERE last_discovery IS NOT NULL) AS investigatedFirms,
+      (SELECT COUNT(*) FROM tracker_firm_state WHERE next_discovery<=?) AS discoveryBacklog,
+      (SELECT COUNT(*) FROM tracker_route WHERE lifecycle='active') AS runtimeRoutes,
+      (SELECT COUNT(*) FROM tracker_route WHERE lifecycle='candidate') AS routesAwaitingReview,
+      (SELECT COUNT(*) FROM tracker_firm_candidate WHERE status='review') AS firmsAwaitingReview,
+      (SELECT COUNT(*) FROM tracker_event WHERE severity='action' AND at>=?) AS actionEvents7d,
+      (SELECT COUNT(*) FROM tracker_event WHERE severity='attention' AND at>=?) AS attentionEvents7d,
+      (SELECT COUNT(*) FROM opportunity_history WHERE reason='field_change' AND at>=?) AS fieldChangesToday`, now, now-7*dayMs, now-7*dayMs, midnight),
   ]);
-  const [health,ops,state,audit,scheduler,usage,durations,provenance] = queries.map(result=>result.results);
+  const [health,ops,state,audit,scheduler,usage,durations,provenance,autonomy] = queries.map(result=>result.results);
   const times = Object.fromEntries(scheduler.map(row => [row.key,row.value]));
   const running = times["cron-succeeded"] ?? null;
   const count = Object.fromEntries(Object.entries(health[0]).map(([key,value]) => [key,value ?? 0]));
@@ -62,7 +77,7 @@ async function overview(db, now) {
   const auditSummary=audit.find(row=>row.code==="coverage_summary");
   const summary=auditSummary?.summary ? JSON.parse(auditSummary.summary) : null;
   const auditStale=times["audit-revision"]!==coverageRevision || times.audit!==Math.floor(now/dayMs);
-  return { at: now, firms: firmById.size, registeredInCode: sourceById.size, ...count,
+  return { at: now, firms: firmById.size, registeredInCode: sourceById.size, ...count, autonomy: autonomy[0],
     disabled: count.sources - count.enabled, firmsWithoutSource: firmById.size - count.enabledFirms,
     ...ops[0], ...provenance[0], discovered: stored-provenance[0].initialSeeds-provenance[0].reviewedSeeds, availability: state,
     sourceSuccessRate: count.successful + count.failed ? count.successful / (count.successful + count.failed) : null,
@@ -86,15 +101,69 @@ const sourceStates = {
 };
 
 const recent = new WeakMap();
+
+// Administrative actions. Each one is narrow, validated against the registry and
+// recorded in tracker_event with a hashed actor. No action accepts a URL.
+const actions = new Set(["scan_source","scan_firm","retry_failed","pause_route","resume_route","rediscover_firm","approve_route","reject_route","review_firm_candidate"]);
+async function action(request, db) {
+  const actor = request.headers.get("x-tracker-actor") || "";
+  if (!/^[a-f0-9]{64}$/.test(actor)) return json({ error: "Unknown administrator" }, 401);
+  let body;
+  try { body = JSON.parse(await request.text()); } catch { return json({ error: "Invalid action" }, 400); }
+  const { action: name, id = "", firm = "", decision = "" } = body || {};
+  if (!actions.has(name) || typeof id !== "string" || typeof firm !== "string" || id.length > 150 || firm.length > 100 ||
+      !/^[\w.:-]*$/.test(id) || !/^[\w.-]*$/.test(firm)) return json({ error: "Invalid action" }, 400);
+  const now = Date.now();
+  if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
+  await ensureRoutes(db, now);
+  const manual = (selector, value, max) => bind(db, `INSERT INTO tracker_manual(id,selector,value,created,expires,max_sources)
+    VALUES(?,?,?,?,?,?)`, crypto.randomUUID(), selector, value, now, now + dayMs, max).run();
+  let changes = 0;
+  if (name === "scan_source") {
+    if (!sourceById.has(id)) return json({ error: "Unknown route" }, 404);
+    await bind(db, "UPDATE source_health SET next_at=MIN(next_at,?) WHERE id=?", now, id).run();
+    changes = (await manual("source", id, 1)).meta.changes;
+  } else if (name === "scan_firm") {
+    if (!firmById.has(firm)) return json({ error: "Unknown firm" }, 404);
+    await bind(db, "UPDATE source_health SET next_at=MIN(next_at,?) WHERE firm=?", now, firm).run();
+    changes = (await manual("firm", firm, 20)).meta.changes;
+  } else if (name === "retry_failed") {
+    changes = (await manual("failed", "", 50)).meta.changes;
+  } else if (name === "pause_route") {
+    changes = (await bind(db, "UPDATE source_health SET enabled=0 WHERE id=?", id).run()).meta.changes;
+  } else if (name === "resume_route") {
+    // Policy refusals (robots, 401, 403) stay paused: resuming cannot override an access control.
+    changes = (await bind(db, `UPDATE source_health SET enabled=1,next_at=MIN(next_at,?),failures=0,
+      quarantined_at=CASE WHEN quarantine_reason IN ('robots_disallowed','authentication_required','restricted') THEN quarantined_at END,
+      quarantine_reason=CASE WHEN quarantine_reason IN ('robots_disallowed','authentication_required','restricted') THEN quarantine_reason END,
+      paused_until=CASE WHEN error IN ('robots_disallowed','authentication_required','restricted') THEN paused_until ELSE 0 END WHERE id=?`, now, id).run()).meta.changes;
+  } else if (name === "rediscover_firm") {
+    if (!firmById.has(firm)) return json({ error: "Unknown firm" }, 404);
+    await requestRediscovery(db, firm, "administrator", now);
+    changes = 1;
+  } else if (name === "approve_route" || name === "reject_route") {
+    changes = (await bind(db, `UPDATE tracker_route SET lifecycle=?,updated_at=?,reason=? WHERE id=? AND lifecycle='candidate'`,
+      name === "approve_route" ? "active" : "rejected", now, "administrator", id).run()).meta.changes;
+    if (changes) await ensureRoutes(db, now, true);
+  } else if (name === "review_firm_candidate") {
+    if (!["accepted","rejected"].includes(decision)) return json({ error: "Invalid decision" }, 400);
+    // Accepting records the decision. The firm is added to firms.json in a reviewed change.
+    changes = (await bind(db, "UPDATE tracker_firm_candidate SET status=? WHERE candidate=? AND status='review'", decision, id).run()).meta.changes;
+  }
+  await event(db, "admin_" + name, id || firm || "all", "info", { actor: actor.slice(0, 16), changes, decision: decision || undefined }, now);
+  recent.delete(db);
+  return json({ ok: changes > 0, changes });
+}
 export async function admin(request, env) {
   const db = env.TRACKER_DB;
   // Only called by the separately bound TrackerAdminEntrypoint; never the default fetch handler.
   if (new URL(request.url).origin !== "https://tracker.internal")
     return json({ error: "Invalid internal request" }, 403);
-  if (request.method !== "GET") return json({ error: "Read only" }, 405);
   const { pathname, searchParams: p } = new URL(request.url);
   const route = pathname.slice(7);
-  if (!["overview","sources","opportunities","history","audit","discovery"].includes(route)) return json({ error: "Unknown administrative view" }, 404);
+  if (route === "action") return request.method === "POST" ? action(request, db) : json({ error: "POST required" }, 405);
+  if (request.method !== "GET") return json({ error: "Read only" }, 405);
+  if (!["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates"].includes(route)) return json({ error: "Unknown administrative view" }, 404);
   const filter = p.get("filter") || "", platform = p.get("platform") || "", firm = p.get("firm") || "", error = p.get("error") || "";
   const query = (p.get("q") || "").trim().toLowerCase(), after = p.get("after") || "", id = p.get("id") || "";
   if (query.length>100 || filter.length>48 || platform.length>30 || firm.length>100 || error.length>100 ||
@@ -102,6 +171,7 @@ export async function admin(request, env) {
     return json({ error: "Invalid dashboard filter" }, 400);
   const now = Date.now();
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
+  await ensureRoutes(db, now);
   if (route === "overview") {
     const cached = recent.get(db);
     if (cached && now-cached.at<30_000) return json(cached.data);
@@ -164,6 +234,38 @@ export async function admin(request, env) {
     result = await bind(db, `SELECT seq,source,at,state,reason FROM opportunity_history
       WHERE opportunity=? AND seq<? ORDER BY seq DESC LIMIT 26`,id,Number(after || Number.MAX_SAFE_INTEGER)).all();
     result.results = result.results.map(row => ({ ...row,cursor:String(row.seq) }));
+  } else if (route === "routes") {
+    const lifecycle = p.get("lifecycle") || "";
+    if (lifecycle && !["candidate","active","quarantined","rejected","retired"].includes(lifecycle)) return json({ error:"Unknown lifecycle" },400);
+    result = await bind(db, `SELECT r.id,r.firm,r.adapter,r.lifecycle,r.origin,r.evidence_url,r.first_party,r.replaces,r.reason,r.discovered_at,r.updated_at,
+      h.validations,h.verified_at,h.quarantined_at,h.quarantine_reason,h.error,h.succeeded,r.id AS cursor
+      FROM tracker_route r LEFT JOIN source_health h ON h.id=r.id
+      WHERE r.id>? AND (?='' OR r.lifecycle=?) AND (?='' OR r.firm=?) ORDER BY r.id LIMIT 26`,after,lifecycle,lifecycle,firm,firm).all();
+    result.results = result.results.map(row => ({ ...row, firmName: firmById.get(row.firm)?.name || row.firm }));
+  } else if (route === "events") {
+    const severity = p.get("severity") || "";
+    if (severity && !["info","attention","action"].includes(severity)) return json({ error:"Unknown severity" },400);
+    if (after && !/^\d{1,15}$/.test(after)) return json({ error:"Invalid cursor" },400);
+    result = await bind(db, `SELECT seq,at,kind,subject,severity,detail,CAST(seq AS TEXT) AS cursor FROM tracker_event
+      WHERE seq<? AND (?='' OR severity=?) ORDER BY seq DESC LIMIT 26`,Number(after || Number.MAX_SAFE_INTEGER),severity,severity).all();
+    result.results = result.results.map(row => ({ ...row, detail: row.detail ? JSON.parse(row.detail) : null }));
+  } else if (route === "firms") {
+    // Per-firm monitoring tier, computed from live route state.
+    const firms = JSON.stringify([...firmById.values()].filter(f => !query || f.name.toLowerCase().includes(query)).map(f => ({ id: f.id, name: f.name, sector: f.sector })));
+    result = await bind(db, `SELECT f.value->>'id' AS id,f.value->>'name' AS name,f.value->>'sector' AS sector,
+      COUNT(h.id) AS routes,SUM(h.registry_state='enabled' AND h.enabled=1) AS enabledRoutes,
+      SUM(h.registry_state='enabled' AND h.enabled=1 AND h.validations>=2 AND h.quarantined_at IS NULL) AS verifiedRoutes,
+      SUM(h.registry_state='enabled' AND h.enabled=1 AND h.validations>=2 AND h.quarantined_at IS NULL AND h.error IS NULL AND h.succeeded>=?) AS currentRoutes,
+      SUM(h.quarantined_at IS NOT NULL) AS quarantinedRoutes,MAX(h.succeeded) AS lastSuccess,
+      s.last_discovery,s.next_discovery,s.outcome,s.detail AS discoveryDetail,f.value->>'id' AS cursor
+      FROM json_each(?) f LEFT JOIN source_health h ON h.firm=f.value->>'id' AND h.registry_state<>'removed'
+      LEFT JOIN tracker_firm_state s ON s.firm=f.value->>'id'
+      WHERE f.value->>'id'>? GROUP BY f.value->>'id' ORDER BY f.value->>'id' LIMIT 26`,now-dayMs,firms,after).all();
+    result.results = result.results.map(row => ({ ...row, discoveryDetail: row.discoveryDetail ? JSON.parse(row.discoveryDetail) : null,
+      monitoring: !row.enabledRoutes ? "none" : row.currentRoutes ? "working" : row.verifiedRoutes ? "stale" : "unverified" }));
+  } else if (route === "candidates") {
+    result = await bind(db, `SELECT candidate,name,platform,evidence_url,first_seen,last_seen,status,candidate AS cursor
+      FROM tracker_firm_candidate WHERE candidate>? ORDER BY status='review' DESC,candidate LIMIT 26`,after).all();
   } else if (route === "discovery") {
     result = await bind(db, `SELECT source,candidate,status,first_seen,last_seen,platform,evidence_url,candidate||'|'||source AS cursor
       FROM tracker_discovery WHERE candidate>=? AND (candidate||'|'||source)>? ORDER BY candidate,source LIMIT 26`,after.split("|",1)[0],after).all();
