@@ -63,7 +63,6 @@
      if(state.paymentFormReady===false)card.append(el("p","Secure payment form is awaiting configuration.","pw-status"));
      actions.append(subscribe);
    }
-   if(state?.hasCustomer)actions.append(button("Contract confirmations",()=>showConfirmations(),"secondary"));
    if(state?.existing&&!state.active){const recovery=el("p","Your existing subscription requires attention. ","pw-status");const link=el("a","Resolve billing");link.href="#billing";link.onclick=e=>{e.preventDefault();manageSubscription();};recovery.append(link);card.append(recovery);}
    actions.append(button("Refresh access",refresh,"secondary","Checking access…"),button("Sign out",signout,"text","Signing out…"));
    const legal=el("nav","","orbi-legal-links");legal.setAttribute("aria-label","Legal information");for(const [label,path] of [["Terms","terms"],["Privacy","privacy"],["Subscriptions & refunds","subscriptions"]]){const link=el("a",label);link.href=new URL("legal/"+path+"/",document.baseURI).href;legal.append(link);}card.append(actions,legal);main.append(card);wrap.append(main);root.append(wrap);
@@ -115,9 +114,8 @@
      const result=await checkout.loadActions();
      if(result.type!=="success")throw Error(result.error?.message||"Payment form could not load.");
      const actions=result.actions, session=actions.getSession();let promoBusy=false,paymentReady=false;
-     const title=card.querySelector(".pw-title");title.replaceChildren(el("span","Secure checkout"));
-     card.querySelector(".pw-sub").textContent="Complete your OrbiTrading Premium subscription.";
-     card.querySelector(".pw-features")?.remove();card.querySelector(".pw-actions")?.remove();card.querySelector(".pw-consent")?.remove();
+     // Keep the plan summary in place (as the Managed Payments flow does); the payment form replaces only consent and actions.
+     card.querySelector(".pw-actions")?.remove();card.querySelector(".pw-consent")?.remove();
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
      const baseAmount=card.querySelector(".pw-price strong")?.textContent||"";const amount=session.total?.total?.amount||baseAmount;
@@ -146,7 +144,7 @@
        finally{promoBusy=false;syncControls();}
      };
      promoInput.oninput=syncControls;promoInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();changePromo(false);}};apply.onclick=()=>changePromo(false);remove.onclick=()=>changePromo(true);
-     form.append(promo,express,mount,renewal,submit,back,note);card.append(form);updatePrice(session);
+     form.append(promo,express,mount,renewal,submit,back,note);card.insertBefore(form,card.querySelector(".orbi-legal-links"));updatePrice(session);
      paymentElement=checkout.createPaymentElement({layout:{type:"tabs",defaultCollapsed:false}});
      paymentElement.on("ready",()=>{paymentReady=true;syncControls();});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
