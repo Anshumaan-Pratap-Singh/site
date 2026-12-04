@@ -100,7 +100,7 @@
   }
 
   /* ---------- screens ---------- */
-  let root = null, mode = "login", busy = false, err = "", info = "", form = { name: "", email: "", pw: "" }, show = false;
+  let root = null, mode = "login", busy = false, ssoBusy = "", err = "", info = "", form = { name: "", email: "", pw: "" }, show = false;
   const C = () => window.tipCloud;
   function field(label, type, key, auto) {
     const inp = H("input", { type: type === "password" && show ? "text" : type, autocomplete: auto, autocapitalize: "none", spellcheck: "false", oninput: e => { form[key] = e.target.value; if (mode === "create" && key === "pw") rules(); } });
@@ -119,13 +119,13 @@
   async function googleLogin() {
     if (busy) return;
     const native=!!window.WBAndroid?.googleSignIn;
-    err="";info=native?"Choose your Google account…":"Opening Google sign-in in this tab…";busy=true;draw();
+    err="";info=native?"Choose your Google account…":"Opening Google sign-in in this tab…";busy=true;ssoBusy="google";draw();
     try{
       if(!native){await C().googleRedirect();return;}
       await C().google();
       if(C().on){if(doc.documentElement.hasAttribute("data-orbi-paywall")){open();window.dispatchEvent(new Event("orbi-auth-ready"));}else location.reload();}
     }catch(e){err=msg(e);info="";}
-    finally{busy=false;if(!C().on)draw();}
+    finally{busy=false;ssoBusy="";if(!C().on)draw();}
   }
   async function microsoftLogin() {
     if(busy)return;
@@ -137,14 +137,14 @@
       catch(e){err=msg(e);draw();}
       return;
     }
-    busy=true;info="Opening Microsoft sign-in in this tab…";draw();
+    busy=true;ssoBusy="microsoft";info="Opening Microsoft sign-in in this tab…";draw();
     try{await C().microsoftRedirect();}
     catch(e){err=msg(e);info="";}
-    finally{busy=false;if(!C().on)draw();}
+    finally{busy=false;ssoBusy="";if(!C().on)draw();}
   }
   function sso(verb) {
-    const g=H("button",{type:"button",class:"au-sso",onclick:googleLogin});g.append(html(G),busy?"Signing in…":verb+" with Google");g.disabled=busy;
-    const m=H("button",{type:"button",class:"au-sso",onclick:microsoftLogin});m.append(html(MS),verb+" with Microsoft");m.disabled=busy;
+    const g=H("button",{type:"button",class:"au-sso",onclick:googleLogin});g.append(html(G),ssoBusy==="google"?"Signing in…":verb+" with Google");g.disabled=busy;
+    const m=H("button",{type:"button",class:"au-sso",onclick:microsoftLogin});m.append(html(MS),ssoBusy==="microsoft"?"Signing in…":verb+" with Microsoft");m.disabled=busy;
     return [g, m, H("div", { class: "au-or" }, "or with email")];
   }
   const note = () => [err ? H("div", { class: "au-err", role: "alert" }, err) : null, info ? H("div", { class: "au-note" }, info) : null];
