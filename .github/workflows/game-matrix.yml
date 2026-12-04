@@ -32,8 +32,19 @@ jobs:
           - {width: 390, height: 844, browser: chromium}
           - {width: 844, height: 390, browser: webkit}
         difficulty: [Easy, Medium, Hard]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    # Match tests/package-lock.json exactly; the verified official image
+    # already contains both browser binaries and their system libraries.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      options: --ipc=host
+      env:
+        ORBI_PLAYWRIGHT_IMAGE_VERSION: '1.65.1'
+        PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    defaults:
+      run:
+        shell: bash
+    timeout-minutes: 12
     env:
       ORBI_WIDTH: ${{ matrix.device.width }}
       ORBI_HEIGHT: ${{ matrix.device.height }}
@@ -42,6 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/playwright
+        timeout-minutes: 3
         with:
           browser: ${{ matrix.device.browser }}
       - uses: actions/download-artifact@v4
@@ -49,7 +61,7 @@ jobs:
           name: orbitrading-practice-matrix
           path: _site
       - run: |
-          python3 -m http.server 8765 --bind 127.0.0.1 --directory _site >/tmp/orbi-server.log 2>&1 &
+          node tests/static-server.cjs _site >/tmp/orbi-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           curl -fsS --retry 8 --retry-connrefused --retry-delay 1 http://127.0.0.1:8765/ -o /dev/null

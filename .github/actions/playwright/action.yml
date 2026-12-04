@@ -1,8 +1,8 @@
 name: Set up Playwright
-description: Install the pinned browser test dependencies and reuse the matching browser binaries.
+description: Install locked npm dependencies and verify the exact prebuilt browser runtime.
 inputs:
   browser:
-    description: Playwright browser to install
+    description: Playwright browser to verify
     required: true
 runs:
   using: composite
@@ -12,30 +12,15 @@ runs:
         node-version: '22'
         cache: npm
         cache-dependency-path: tests/package-lock.json
-    - run: timeout --kill-after=5s 45s npm ci --prefix tests --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=15000
+    - name: Install pinned test package
       shell: bash
-    - id: distribution
-      run: |
-        . /etc/os-release
-        echo "version=$ID-$VERSION_ID" >> "$GITHUB_OUTPUT"
-      shell: bash
-    - id: binaries
-      uses: actions/cache@v4
-      with:
-        path: ~/.cache/ms-playwright
-        key: playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.distribution.outputs.version }}-${{ inputs.browser }}-${{ hashFiles('tests/package-lock.json') }}
-    - name: Install browser system libraries
+      env:
+        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      run: timeout --kill-after=5s 60s npm ci --prefix tests --ignore-scripts --no-audit --no-fund --fetch-retries=1 --fetch-timeout=15000
+    - name: Verify preinstalled browser and system dependencies
       shell: bash
       env:
         ORBI_BROWSER: ${{ inputs.browser }}
       run: |
-        timeout --kill-after=5s 55s tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER" ||
-        timeout --kill-after=5s 35s tests/node_modules/.bin/playwright install-deps "$ORBI_BROWSER"
-    - name: Install matching browser binaries
-      if: steps.binaries.outputs.cache-hit != 'true'
-      shell: bash
-      env:
-        ORBI_BROWSER: ${{ inputs.browser }}
-      run: |
-        PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=15000 timeout --kill-after=5s 60s tests/node_modules/.bin/playwright install "$ORBI_BROWSER" ||
-        PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=15000 timeout --kill-after=5s 35s tests/node_modules/.bin/playwright install "$ORBI_BROWSER"
+        node -e 'const pkg=require("./tests/node_modules/playwright/package.json");if(pkg.version!==process.env.ORBI_PLAYWRIGHT_IMAGE_VERSION)throw Error("Playwright package and pinned container image must match: "+pkg.version)'
+        timeout --kill-after=5s 30s node -e 'const {existsSync}=require("node:fs"),browser=require("./tests/node_modules/playwright")[process.env.ORBI_BROWSER];if(!browser||!existsSync(browser.executablePath()))throw Error("Pinned browser not found");(async()=>{const b=await browser.launch({headless:true,timeout:20000});try{const p=await b.newPage();await p.setContent("<title>Browser preflight</title>");if(await p.title()!=="Browser preflight")throw Error("Browser preflight failed")}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1})'
