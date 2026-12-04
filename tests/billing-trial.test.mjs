@@ -111,3 +111,8 @@ test("unidentifiable cards get no trial, non-trial and missing-card subscription
     assert.equal(calls.length,before);
   }finally{globalThis.fetch=original;}
 });
+
+test("trial card check skips subscriptions that are not trialing or have no trial",async()=>{
+  assert.equal(await checkTrialSubscription({...env,BILLING_DB:null},{object:"subscription",id:"sub_1",status:"active",metadata:{orbi_trial:"3"}}),"skip");
+  assert.equal(await checkTrialSubscription({...env,BILLING_DB:null},{object:"subscription",id:"sub_1",status:"trialing",metadata:{orbi_trial:"0"}}),"skip");
+});
