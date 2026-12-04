@@ -3485,7 +3485,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 
 /* Dec 2026 (owner request): dashboard right column spacing and category key alignment. */
 /* Mistakes card: breathing room between the icon/title row and the description. */
-#root .app>.view:has(>.hero)>.rd-mist>.row{row-gap:4px}
+#root .app>.view:has(>.hero)>.rd-mist>.row{row-gap:4px;margin-bottom:0!important}
 #root .app>.view:has(>.hero)>.rd-mist>p{margin:10px 0 8px!important}
 /* Category card: hug its pills with equal padding on every side. */
 #root .app>.view:has(>.hero)>.orb-dashboard-categories{align-self:start!important;align-content:start;max-height:100%}

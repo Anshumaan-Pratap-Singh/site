@@ -129,15 +129,33 @@ async function startPractice(page,type,id){
     const dots=pills.map(p=>Math.round(p.querySelector("i").getBoundingClientRect().left-p.getBoundingClientRect().left));
     const counts=pills.map(p=>Math.round(p.getBoundingClientRect().right-p.querySelector("b").getBoundingClientRect().right));
     const overlap=pills.some(p=>p.querySelector("span").getBoundingClientRect().right>p.querySelector("b").getBoundingClientRect().left+.5);
-    const mist=document.querySelector(".rd-mist"),gap=mist.querySelector("p").getBoundingClientRect().top-mist.querySelector("h3").getBoundingClientRect().bottom;
+    const mist=document.querySelector(".rd-mist"),gap=mist.querySelector("p").getBoundingClientRect().top-mist.querySelector(".row").getBoundingClientRect().bottom;
     return {pad:[F.top-C.top,F.left-C.left,C.bottom-L.bottom,C.right-L.right],dots,counts,overlap,gap,scroll:c.scrollHeight-c.clientHeight};
    });
    assert.ok(Math.max(...m.pad)-Math.min(...m.pad)<=2&&m.scroll<=1,"category card padding is uneven: "+JSON.stringify(m));
    assert.ok(new Set(m.dots).size===1&&new Set(m.counts).size===1&&!m.overlap,"category pills are misaligned: "+JSON.stringify(m));
-   assert.ok(m.gap>=8,"Mistakes description touches the icon row: "+m.gap);
+   assert.ok(m.gap>=8&&m.gap<=12,"Mistakes description gap should be 8-12px: "+m.gap);
    await ctx.close();
   }
   console.log("Dashboard category key has equal padding and aligned pills");
+  // 7. Market Making Dice settlement on a phone: "Next round" stays inside the
+  //    feedback banner and the game body never scrolls sideways.
+  {
+   const ctx=await context(browser,386,858),page=await ctx.newPage();
+   await startPractice(page,"games","dice");
+   for(let i=0;i<12&&!/settlement/i.test(await page.locator(".playing-view .oa-hud").innerText());i++){
+    const inputs=page.locator(".playing-view input:visible");
+    if(await inputs.count()>=2){await inputs.nth(0).fill("12.5");await inputs.nth(1).fill("15.5");}
+    await page.locator(".playing-view .oa-body button:visible:enabled").last().click();
+    await page.waitForTimeout(1200);
+   }
+   const next=page.getByRole("button",{name:/Next round|See results/});
+   await next.waitFor();
+   const fit=await page.evaluate(()=>{const b=document.querySelector(".playing-view .oa-body"),n=[...b.querySelectorAll("button.start")].pop().getBoundingClientRect(),ban=document.querySelector(".g2-ban").getBoundingClientRect();return {over:b.scrollWidth-b.clientWidth,left:b.scrollLeft,inside:n.left>=ban.left-1&&n.right<=ban.right+1};});
+   assert.ok(fit.over<=1&&fit.left===0&&fit.inside,"settlement banner overflows: "+JSON.stringify(fit));
+   await ctx.close();
+  }
+  console.log("Dice settlement banner fits the phone screen");
   assert.deepEqual(errors,[]);
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

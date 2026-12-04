@@ -885,3 +885,10 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
 /* Audit Dec 2026: the 4px gap meant for the banner title also hit the bold
    answer in the body, rendering "The answer is 316.2 . 249 × 1.27". */
 .oa-banner-t>:not(b) b{margin-right:0}
+/* Dec 2026: on phones the stacked feedback banner used flex-wrap with 100% bases
+   in a column, so "Next round" wrapped into a second column off-screen and the
+   game body scrolled sideways (Market Making Dice settlement and other g2 games). */
+@media(max-width:640px){
+ .g2 .oa-banner.g2-ban{flex-wrap:nowrap}
+ .g2 .oa-banner.g2-ban>:is(span,.start){flex:0 0 auto}
+}
