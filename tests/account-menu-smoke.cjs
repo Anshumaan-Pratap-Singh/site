@@ -3,7 +3,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  const browser=await chromium.launch({headless:true});
  try{
  const context=await browser.newContext({serviceWorkers:"block"}),origin="http://127.0.0.1:8765";
- const fixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",displayName:"Example Account",email:"example.long.email@example.com",providerData:[{providerId:"password"}],getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{},resetPassword:async()=>{}};</script><script src="auth.js"></script><script src="paywall.js"></script></body>');
+ const fixture=fs.readFileSync("_site/index.html","utf8").replace(/<script src="(?!theme-control\.js")[^"]+"><\/script>/g,"").replace("</body>",'<script>window.tipCloud={on:true,user:{uid:"fixture",displayName:"Example Account",email:"example.long.email@example.com",providerData:[{providerId:"password"}],getIdToken:async()=>"fixture"},ready:async()=>{},onChange:()=>{},signOut:async()=>{},resetPassword:async()=>{},deleteAccount:async()=>{window.deleteCalls=(window.deleteCalls||0)+1;}};</script><script src="auth.js"></script><script src="paywall.js"></script></body>');
  await context.route(origin+"/",r=>r.fulfill({contentType:"text/html",body:fixture}));
  for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
@@ -26,6 +26,16 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    assert.equal(page.url(),origin+"/");await dialog.getByRole("button",{name:"Close subscription settings"}).click();await page.locator(".au-acc .au-av").click();
    await menu.getByRole("menuitem",{name:"Change password"}).click();await menu.getByRole("status").filter({hasText:"Password reset link sent"}).waitFor();
    await page.keyboard.press("Escape");await menu.waitFor({state:"hidden"});
+   // Delete account: confirmation dialog, disabled until DELETE is typed, then calls tipCloud.deleteAccount.
+   await page.locator(".au-acc .au-av").click();await menu.getByRole("menuitem",{name:"Delete account"}).click();
+   const del=page.getByRole("dialog",{name:"Delete account"});await del.waitFor();
+   const go=del.getByRole("button",{name:"Delete account",exact:true});assert.equal(await go.isDisabled(),true);
+   const box=await del.locator(".pw-billing-content").boundingBox();assert.ok(box.x>=-1&&box.x+box.width<=width+1,JSON.stringify(box));
+   await del.getByRole("textbox",{name:"Type DELETE to confirm"}).fill("delete");assert.equal(await go.isDisabled(),false);
+   const before=await page.evaluate(()=>window.deleteCalls||0);await go.click();await page.waitForFunction(n=>(window.deleteCalls||0)>n,before);
+   // A real deletion leaves the page; the fixture does not, so close the (still busy) dialog directly.
+   assert.equal(await del.getByRole("button",{name:"Keep account"}).isDisabled(),true);
+   await page.evaluate(()=>document.querySelector("dialog.au-delete").remove());
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.

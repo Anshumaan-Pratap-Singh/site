@@ -94,3 +94,10 @@ html[data-theme="light"] .pw-billing-dialog::backdrop{background:#24334966}
 
 /* Stripe-backed promotion codes use the same payment controls and theme. */
 .pw-promo[hidden],.pw-promo [hidden]{display:none!important}.pw-promo{display:grid;gap:7px;min-width:0}.pw-promo label{font-size:13px;font-weight:550;color:var(--pw-muted)}.pw-promo-row{display:flex;gap:8px;align-items:center}.pw-promo-row input{min-width:0;flex:1 1 0;height:44px;padding:0 12px;border:1px solid var(--orbi-dark-field-line);border-radius:12px;background:var(--orbi-dark-field);color:var(--pw-ink);font:inherit}.pw-promo-row input:focus{outline:2px solid var(--pw-accent);outline-offset:1px}.pw-screen .pw-promo-row .pw-button{width:auto;min-height:44px;padding:8px 14px;flex:none}.pw-promo-status,.pw-promo-summary{margin:0;font-size:13px;color:var(--pw-muted);overflow-wrap:anywhere}.pw-promo-status:empty{display:none}.pw-promo-summary{font-weight:600;color:var(--pw-ink)}
+
+/* Delete account dialog (auth.js, 4 Dec 2026) */
+.au-delete-label{display:grid;gap:6px;margin:14px 0 4px;font-size:.9rem;color:var(--orbi-dark-text-2,#C5C7D7)}
+.au-delete-input{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--orbi-dark-field-line,#40516a);background:var(--orbi-dark-field,#20212C);color:var(--orbi-dark-text,#F0F0F7);letter-spacing:.06em}
+.au-delete-input:focus-visible{outline:2px solid var(--orbi-dark-accent,#6aa5ff);outline-offset:1px}
+[data-theme="light"] .au-delete-label{color:inherit}
+[data-theme="light"] .au-delete-input{background:#fff;color:#171820;border-color:#c9cedb}

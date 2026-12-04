@@ -8,9 +8,9 @@ import { initializeApp } from "firebase/app";
 import {
   initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, browserPopupRedirectResolver, onAuthStateChanged,
   signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile, sendEmailVerification, sendPasswordResetEmail,
-  GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, signOut, reload
+  GoogleAuthProvider, OAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, signInWithCredential, signOut, reload, deleteUser
 } from "firebase/auth";
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction } from "firebase/firestore/lite";
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, runTransaction, collection, getDocs } from "firebase/firestore/lite";
 
 const CONFIG = {
   apiKey: "AIzaSyCKMStv9jPN_1xMAMXvIhsleYg-nBcfKBU",
@@ -275,6 +275,30 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     } finally { signingOut = false; }
   }
 
+  /* Account deletion (4 Dec 2026). The Worker first cancels billing and removes server records; then this device
+     deletes the account's Firestore documents and the Firebase sign-in. Firebase only deletes a sign-in that is
+     recent, so the user is asked to sign in again first when the last sign-in is older than 4 minutes. */
+  async function removeAccount() {
+    const u = auth.currentUser;
+    if (!u || !usable(u)) throw Error("Sign in first.");
+    const last = Date.parse(u.metadata && u.metadata.lastSignInTime || "");
+    if (!(Date.now() - last < 240000)) { const e = Error("For your security, sign out, sign in again, then delete your account within 4 minutes."); e.code = "orbi/recent-login"; throw e; }
+    const token = await u.getIdToken(true);
+    const r = await fetch("/api/account/delete", { method: "POST", credentials: "same-origin", headers: { authorization: "Bearer " + token, "content-type": "application/json" }, body: JSON.stringify({ confirm: "DELETE" }) });
+    if (!r.ok) { let m = ""; try { m = (await r.json()).error || ""; } catch (e) {} throw Error(m || "Your account could not be deleted. Please try again."); }
+    const uid = u.uid;
+    signingOut = true; generation++; clearTimeout(timer); timer = null;
+    try {
+      const names = new Set(["progress", "small"]);
+      try { (await getDocs(collection(fs, "users", uid, "docs"))).forEach(d => names.add(d.id)); } catch (e) {}
+      for (const name of names) await deleteDoc(doc(fs, "users", uid, "docs", name));
+      await deleteUser(u);
+      clearLocalAccount();
+      try { window.google?.accounts?.id?.disableAutoSelect(); } catch (e) {}
+      location.assign("/?account=deleted");
+    } finally { signingOut = false; }
+  }
+
   window.tipCloud = {
     get on() { return usable(user); },
     get user() { return user; },
@@ -297,6 +321,7 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     googleRedirect: () => { const p = new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     microsoftRedirect: () => { const p = new OAuthProvider("microsoft.com"); p.setCustomParameters({prompt:"select_account"}); return signInWithRedirect(auth,p); },
     signOut: out,
+    deleteAccount: removeAccount,
     resync
   };
 })();

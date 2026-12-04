@@ -9,7 +9,7 @@
   doc.documentElement.classList.add("au-gate");   /* app hidden until signed in */
 
   const MSG = {
-    "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with that email.",
+    "auth/requires-recent-login": "For your security, sign out, sign in again, then delete your account within 4 minutes.", "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with that email.",
     "auth/invalid-email": "That email doesn't look right.", "auth/email-already-in-use": "There's already an account with that email. Sign in instead.",
     "auth/weak-password": "Use at least 8 characters, including a number.", "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
     "auth/network-request-failed": "You're offline. Connect to the internet to sign in.", "auth/popup-closed-by-user": "The sign-in window closed before sign-in finished. Open this page in Chrome or Safari and try again.", "auth/cancelled-popup-request": "Sign-in was cancelled. Try again.",
@@ -235,13 +235,15 @@
         };
         const billingIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>';
         const lockIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
+        const trashIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
         const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
-          action("Sign out",exitIcon,()=>{close();return C().signOut();}),inf);
+          action("Sign out",exitIcon,()=>{close();return C().signOut();}),
+          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();deleteAccountDialog();}) : null,inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
       };
       doc.addEventListener("pointerdown", e => { if (!(e.target.closest && e.target.closest(".au-acc"))) close(); });
@@ -249,6 +251,42 @@
       wrap.append(btn); top.after(wrap);
     };
     put(); new MutationObserver(put).observe(doc.getElementById("root") || doc.body, { childList: true, subtree: true });
+  }
+
+  /* ---------- delete account (4 Dec 2026) ---------- */
+  function deleteAccountDialog() {
+    const dialog = H("dialog", { class: "pw-billing-dialog au-delete", "aria-labelledby": "au-delete-title" });
+    const closeBtn = H("button", { type: "button", class: "pw-billing-close", "aria-label": "Close" }, "×");
+    const note = H("p", { class: "pw-billing-feedback", role: "status", hidden: "" });
+    const input = H("input", { type: "text", class: "au-delete-input", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", "aria-label": "Type DELETE to confirm" });
+    const go = H("button", { type: "button", class: "pw-billing-button danger", disabled: "" }, "Delete account");
+    const keep = H("button", { type: "button", class: "pw-billing-button secondary" }, "Keep account");
+    let busy = false;
+    const sync = () => { go.disabled = busy || input.value.trim().toUpperCase() !== "DELETE"; keep.disabled = closeBtn.disabled = busy; };
+    input.addEventListener("input", sync);
+    closeBtn.onclick = keep.onclick = () => { if (!busy) dialog.close(); };
+    dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
+    dialog.addEventListener("close", () => dialog.remove());
+    go.onclick = async () => {
+      busy = true; sync(); go.setAttribute("aria-busy", "true"); go.textContent = "Deleting…";
+      note.hidden = false; note.classList.remove("is-error"); note.textContent = "Deleting your account…";
+      try { await C().deleteAccount(); }
+      catch (e) {
+        busy = false; go.removeAttribute("aria-busy"); go.textContent = "Delete account"; sync();
+        note.classList.add("is-error"); note.textContent = msg(e);
+      }
+    };
+    dialog.append(H("div", { class: "pw-billing-content" },
+      H("header", { class: "pw-billing-head" }, H("h2", { id: "au-delete-title" }, "Delete account"), closeBtn),
+      note,
+      H("div", { class: "pw-billing-body" },
+        H("section", { class: "pw-billing-section" },
+          H("p", { class: "pw-billing-note" }, "This permanently deletes your OrbiTrading account: your sign-in, saved progress, settings and leaderboard entries. It can't be undone."),
+          H("p", { class: "pw-billing-note" }, "Any subscription or free trial ends immediately and won't renew. Ending it this way doesn't refund the current month, except where the law gives you a refund."),
+          H("p", { class: "pw-billing-note" }, "Billing records and contract confirmations are kept for 6 years after the end of the tax year, as the law requires. See the privacy notice for details."),
+          H("label", { class: "au-delete-label" }, H("span", null, "Type DELETE to confirm"), input),
+          H("div", { class: "pw-billing-actions" }, go, keep)))));
+    doc.body.append(dialog); dialog.showModal(); input.focus();
   }
 
   /* ---------- gate ---------- */

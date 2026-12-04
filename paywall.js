@@ -54,7 +54,7 @@
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
-     const consent=()=>({policyVersion:state.policyVersion||"2026-12-04-v4",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
+     const consent=()=>({policyVersion:state.policyVersion||"2026-12-04-v5",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked});
      const subscribe=button(state.trialDays>0?"Start "+state.trialDays+"-day free trial":"Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
