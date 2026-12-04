@@ -1,9 +1,12 @@
 export const dayMs = 86_400_000;
 export const cronMs = 15 * 60_000;
-export const coverageRevision = 2;
+export const coverageRevision = 3;
+// Daily UTC budgets, sized against the Cloudflare Workers Free plan (see
+// docs/recruitment-tracker-autonomy.md for the arithmetic). Queue operations stay
+// below 10,000/day: about three per dispatch plus retries.
 export const limits = Object.freeze({
-  dispatch: 1350, source: 1150, link: 350, consume: 2200, external: 3500,
-  audit: 4, retry: 2200, admin: 480, detail: 550, discovery: 20,
+  dispatch: 1700, source: 1400, link: 350, consume: 2600, external: 5500,
+  audit: 4, retry: 2200, admin: 600, detail: 900, discovery: 20, discover: 48,
 });
 const bind = (db, sql, ...values) => db.prepare(sql).bind(...values);
 

@@ -1,5 +1,6 @@
 import firms from "./firms.json" with { type: "json" };
 import expanded from "./expanded-boards.json" with { type: "json" };
+import { portalRoute } from "./platforms.mjs";
 
 const boards = {
   greenhouse: {
@@ -17,6 +18,11 @@ const boards = {
     api: "https://www.workable.com/api/accounts/",
     docs: "https://help.workable.com/hc/en-us/articles/115012771647-Using-the-Workable-API-to-create-a-careers-page",
   },
+  "lever-eu": {
+    public: "https://jobs.eu.lever.co/",
+    api: "https://api.eu.lever.co/v0/postings/",
+    docs: "https://github.com/lever/postings-api",
+  },
   lever: {
     public: "https://jobs.lever.co/",
     api: "https://api.lever.co/v0/postings/",
@@ -33,16 +39,19 @@ const boards = {
 const priorityFirms = new Set(["imc", "drw", "maven", "point72", "akuna", "ctc", "qrt",
   "flow", "belvedere", "capula", "jump", "tower", "xtx"]);
 const board = (firm, token, adapter = "greenhouse", interval = priorityFirms.has(firm) ? 30 : 120) => {
-  const blocked = adapter === "ashby" ? "permission" : ["greenhouse-eu","workable"].includes(adapter) || ["eqtpartners","straitsx"].includes(token) ? "technical" : null;
+  const blocked = adapter === "ashby" ? "permission" : adapter === "greenhouse-eu" || ["eqtpartners","straitsx"].includes(token) ? "technical" : null;
   const restriction = adapter === "ashby" ? "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed." :
     token === "mangroup" ? "Man Group confirms the European candidate board. The previous API attempt failed before a robots policy was cached, and an authorised European data endpoint has not been confirmed." :
     (adapter === "greenhouse-eu" || ["eqtpartners","straitsx"].includes(token)) ? "Public employer board exists; the European feed hostname or tenant has not been corroborated." :
-    adapter === "workable" ? "Initial live scan redirected; the exact canonical API destination remains unconfirmed." : null;
+    null;
   const vendor = boards[adapter];
   return {
-    id: `${adapter}:${token}`, firm, adapter: adapter === "greenhouse-eu" ? "greenhouse" : adapter, interval,
+    id: `${adapter}:${token}`, firm, adapter: adapter === "greenhouse-eu" ? "greenhouse" : adapter === "lever-eu" ? "lever" : adapter, interval,
     evidence: vendor.public + token, policy: vendor.docs,
-    url: vendor.api + token + (adapter.startsWith("greenhouse") ? "/jobs?content=true" : adapter === "workable" ? "?details=true" : ""),
+    // Workable's public careers widget endpoint is what apply.workable.com itself uses.
+    // The older /api/accounts route redirected and was never polled successfully.
+    url: adapter === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}?details=true` :
+      vendor.api + token + (adapter.startsWith("greenhouse") ? "/jobs?content=true" : ""),
     priority: 100, exhaustive: true, relevance: priorityFirms.has(firm) ? 3 : 1,
     permission: "vendor-public-read", liveState: "unverified",
     ...(blocked ? { enabled: false, blocked, restriction } : {}),
@@ -171,8 +180,57 @@ export const sources = [
   })),
 ];
 
+// Public candidate-facing ATS portals already recorded on employer pages in firms.json.
+// They start unverified: listings stay labelled unverified until the route has passed
+// two successful, structurally valid checks (source_health.validations >= 2).
+// Firms whose own terms restrict automated commercial use are excluded entirely.
+const portalAdapters = new Set(["workday","oracle","eightfold","recruitee","breezy","pinpoint","personio"]);
+// Platforms already handled by board(). Runtime discovery may register new tenants of these.
+const boardAdapters = new Set(["greenhouse","greenhouse-eu","lever","lever-eu","ashby","workable"]);
+const termsRestricted = firm => (firm.portals || []).some(portal => /\bterms\b|commercial (?:re)?use|commercial use/i.test(portal.restriction || ""));
+const broadBoards = new Set(["Quant & Prop Trading","Hedge Fund"]);
+export function portalSource(firm, portal, origin = "registry") {
+  const route = portalRoute(portal.url, portal.platform);
+  if (!route) return null;
+  if (boardAdapters.has(route.platform)) {
+    const { enabled, blocked, restriction, ...source } = board(firm.id, route.token, route.platform, 240);
+    // Earlier Ashby holds were tenant-specific 403s. A new tenant is tried once;
+    // a 401/403 or robots refusal pauses it permanently and is reported.
+    return { ...source, relevance: broadBoards.has(firm.sector) ? 2 : 1, permission: "vendor-public-read", origin };
+  }
+  if (!portalAdapters.has(route.platform)) return null;
+  const listDetail = ["workday","oracle","eightfold"].includes(route.platform);
+  const broad = broadBoards.has(firm.sector);
+  return {
+    id: `${route.platform}:${route.token}`, firm: firm.id, adapter: route.platform,
+    url: route.url, evidence: route.evidence, policy: new URL("/robots.txt", route.url).href,
+    interval: listDetail ? 360 : 240, priority: 100, relevance: broad ? 2 : 1,
+    // List-and-detail scans only prove completeness when every query is paged to the end.
+    exhaustive: !listDetail,
+    ...(listDetail ? { scope: {
+      queries: broad ? [""] : ["intern","spring","insight","competition"],
+      pageCap: broad ? 5 : 3, detailBudget: 5,
+      ...(route.site ? { site: route.site } : {}), ...(route.domain ? { domain: route.domain } : {}),
+    } } : {}),
+    permission: "candidate-facing-public-endpoint", liveState: "unverified", origin,
+  };
+}
+const portalSources = [];
+for (const firm of firms) {
+  if (termsRestricted(firm)) continue;
+  for (const portal of firm.portals || []) {
+    if (!portalAdapters.has(portal.platform)) continue;
+    const source = portalSource(firm, portal);
+    if (source && !sources.some(s => s.id === source.id) && !portalSources.some(s => s.id === source.id)) portalSources.push(source);
+  }
+}
+sources.push(...portalSources);
+
 export const firmById = new Map(firms.map(firm => [firm.id, firm]));
 export const sourceById = new Map(sources.map(source => [source.id, source]));
+// Code-reviewed routes. Runtime routes discovered autonomously are added to
+// sourceById by routes.mjs and never shadow these.
+export const staticSourceIds = new Set(sources.map(source => source.id));
 
 export function normaliseName(value) {
   return String(value).normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
