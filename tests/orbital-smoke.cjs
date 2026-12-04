@@ -57,13 +57,42 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       const dashboardHub=await page.locator(".hero .grid4>.stat").first().evaluate(el=>({w:el.getBoundingClientRect().width,h:el.getBoundingClientRect().height}));
       const libraryHubs={};
       for(const tab of dashboardOnly?['Trading Questions']:['Trading Questions','Coding Bank','Lessons','Trainers','Market Games','Firms']){
-        await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
-        await page.waitForTimeout(100);
         if(tab==='Trading Questions'){
-          const motion=await page.evaluate(()=>{const h=document.querySelector('.orb-nav-halo');return {running:h?.getAnimations().some(a=>a.playState==='running'),mask:getComputedStyle(document.querySelector('.top .tabs'),'::after').maskImage}});
-          console.log('orbit motion',JSON.stringify(motion));if(!motion.running||!motion.mask.includes('to right'))throw Error('Orbital guide mask or navigation animation missing');
+          // Capture the actual Web Animations API invocation before clicking.
+          // On loaded CI runners a short animation can finish before Playwright
+          // returns from click(), so sampling playState after a fixed sleep
+          // is not evidence that the motion never happened.
+          await page.evaluate(()=>{
+            const original=Element.prototype.animate;
+            const record={animations:[],restore:()=>{Element.prototype.animate=original}};
+            window.__orbiNavMotionProbe=record;
+            Element.prototype.animate=function(...args){
+              const animation=Reflect.apply(original,this,args);
+              if(this.classList.contains('orb-nav-halo')){
+                const frames=animation.effect.getKeyframes();
+                record.animations.push({animation,frames,duration:animation.effect.getTiming().duration,from:frames[0]?.transform,to:frames.at(-1)?.transform});
+              }
+              return animation;
+            };
+          });
         }
-        await page.waitForTimeout(600);
+        await page.locator('.top .tabs .tab').filter({hasText:tab}).click();
+        if(tab==='Trading Questions'){
+          try {
+            await page.waitForFunction(()=>window.__orbiNavMotionProbe?.animations.length>0,{},{timeout:5000});
+            const motion=await page.evaluate(async()=>{
+              const r=window.__orbiNavMotionProbe.animations.at(-1);
+              // Verify actual completion, not just creation of an animation.
+              await r.animation.finished;
+              return {frames:r.frames.length,duration:r.duration,from:r.from,to:r.to,finished:r.animation.playState==='finished',mask:getComputedStyle(document.querySelector('.top .tabs'),'::after').maskImage};
+            });
+            console.log('orbit motion',JSON.stringify(motion));
+            if(!motion.finished||motion.frames<20||motion.duration<300||motion.duration>650||!motion.from||!motion.to||motion.from===motion.to||!motion.mask.includes('to right'))throw Error('Orbital guide mask or navigation animation missing '+JSON.stringify(motion));
+          } finally {
+            await page.evaluate(()=>{window.__orbiNavMotionProbe?.restore();delete window.__orbiNavMotionProbe});
+          }
+        }
+        await page.waitForFunction(()=>!!document.querySelector('.orb-lesson-hub'));
         await checkBrand(tab);
         const symmetry=await page.evaluate(()=>{const h=document.querySelector(".orb-lesson-hub").getBoundingClientRect(),p=document.querySelector(".orb-lesson-topics").getBoundingClientRect();return {w:h.width,h:h.height,delta:Math.abs(h.top+h.height/2-p.top-p.height/2)}});if(Math.abs(symmetry.w-dashboardHub.w)>3||Math.abs(symmetry.h-dashboardHub.h)>3||symmetry.delta>3)throw Error(tab+" hub geometry mismatch "+JSON.stringify({dashboardHub,symmetry}));
         if(['Trading Questions','Coding Bank','Lessons'].includes(tab)){libraryHubs[tab]=await page.locator('.orb-lesson-hub').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});if(tab==='Lessons'){for(const other of ['Trading Questions','Coding Bank']){if(libraryHubs[other].some((v,i)=>Math.abs(v-libraryHubs.Lessons[i])>3))throw Error('Library hub geometry differs '+JSON.stringify(libraryHubs));}}}
