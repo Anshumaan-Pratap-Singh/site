@@ -1,6 +1,7 @@
 import { firmById, sourceById } from "./registry.mjs";
 import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
 import { ensureRoutes } from "./routes.mjs";
+import { rawDatabase,D1_SOFT_READS,D1_SOFT_WRITES,D1_FREE_READS,D1_FREE_WRITES } from "./d1-usage.mjs";
 import { event, requestRediscovery } from "./firm-discovery.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -72,6 +73,7 @@ async function overview(db, now) {
   const [health,ops,state,audit,scheduler,usage,durations,provenance,autonomy] = queries.map(result=>result.results);
   const times = Object.fromEntries(scheduler.map(row => [row.key,row.value]));
   const running = times["cron-succeeded"] ?? null;
+  const trackerReads=usage.find(row=>row.kind==="d1-read")?.used??null,trackerWrites=usage.find(row=>row.kind==="d1-write")?.used??null;
   const count = Object.fromEntries(Object.entries(health[0]).map(([key,value]) => [key,value ?? 0]));
   const stored = ops[0].stored;
   const auditSummary=audit.find(row=>row.code==="coverage_summary");
@@ -85,7 +87,10 @@ async function overview(db, now) {
       nextExpected: (Math.floor(now/cronMs)+1)*cronMs, stale: running === null ? null : now-running>2*cronMs },
     audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>row),
       comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
-    usage: { counts: Object.fromEntries(usage.map(row => [row.kind,row.used])), limits,
+    usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
+      trackerD1:{reads:trackerReads,writes:trackerWrites,readSoftLimit:D1_SOFT_READS,writeSoftLimit:D1_SOFT_WRITES,
+        readFreeLimit:D1_FREE_READS,writeFreeLimit:D1_FREE_WRITES,guarded:(trackerReads??0)>=D1_SOFT_READS||(trackerWrites??0)>=D1_SOFT_WRITES,
+        scope:"Tracker Worker successful-query metadata; not account-wide or exact billing totals"},
       windowStart: midnight, ...durations[0], dispatchDeferredAt: times["dispatch-budget"] ?? null,
       workerCpu: null, workerExecutions: null, queueBacklog: null, queueOperations: null, queueRetries: usage.find(row=>row.kind==="retry")?.used ?? null,
       accountRemaining: null, databaseSize: queries[0]?.meta?.size_after ?? null, databaseReads: null, databaseWrites: null },
@@ -151,7 +156,7 @@ async function action(request, db) {
     changes = (await bind(db, "UPDATE tracker_firm_candidate SET status=? WHERE candidate=? AND status='review'", decision, id).run()).meta.changes;
   }
   await event(db, "admin_" + name, id || firm || "all", "info", { actor: actor.slice(0, 16), changes, decision: decision || undefined }, now);
-  recent.delete(db);
+  recent.delete(rawDatabase(db));
   return json({ ok: changes > 0, changes });
 }
 export async function admin(request, env) {
@@ -170,13 +175,16 @@ export async function admin(request, env) {
       !/^[a-zA-Z0-9 |:._\/-]{0,300}$/.test(after) || !/^[\w.:-]{0,150}$/.test(id))
     return json({ error: "Invalid dashboard filter" }, 400);
   const now = Date.now();
+  const cacheKey=rawDatabase(db);
+  if(route==="overview"){
+    const cached=recent.get(cacheKey);
+    if(cached && now-cached.at<60_000) return json(cached.data);
+  }
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const cached = recent.get(db);
-    if (cached && now-cached.at<30_000) return json(cached.data);
     const data = await overview(db,now);
-    recent.set(db,{at:now,data});
+    recent.set(cacheKey,{at:now,data});
     return json(data);
   }
   const matches = query ? [...firmById.values()].filter(entry => entry.name.toLowerCase().includes(query)).map(entry => entry.id) : [];

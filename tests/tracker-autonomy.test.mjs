@@ -527,3 +527,26 @@ test("source scheduling drives registry join by indexed source ID with unchanged
     assert.ok(checked);
   } finally { resetRoutes(); }
 });
+
+test("registry reconciliation skips unchanged configuration, detects changes and periodically repairs",async()=>{
+  const {db,sql}=local();
+  const source=sourceById.get("greenhouse:imc");
+  assert.equal(await configure(sql,at,[source],true),true);
+  assert.equal(await configure(sql,at+900000,[source],true),false);
+  assert.equal(await configure(sql,at+1800000,[{...source,interval:45}],true),true);
+  assert.equal(db.prepare("SELECT interval_minutes FROM source_health WHERE id=?").get(source.id).interval_minutes,45);
+  assert.equal(await configure(sql,at+7*hour,[{...source,interval:45}],true),true);
+});
+test("strict registry refresh fails safely without clearing loaded routes",async()=>{
+  const {db,sql}=local();
+  resetRoutes();
+  try{
+    db.prepare(`INSERT INTO tracker_route(id,firm,adapter,config,lifecycle,origin,evidence_url,discovered_at,updated_at)
+      VALUES('greenhouse:acmequant','jump','greenhouse',?,'active','discovery','https://example.com/careers',0,0)`).run(JSON.stringify({evidence:"https://job-boards.greenhouse.io/acmequant",platform:"greenhouse"}));
+    await ensureRoutes(sql,at,true,true);
+    const broken={prepare(){throw new Error("unavailable");}};
+    assert.equal((await ensureRoutes(broken,at+hour,true)).length,1);
+    await assert.rejects(ensureRoutes(broken,at+hour,true,true),/unavailable/);
+    assert.ok(sourceById.has("greenhouse:acmequant"));
+  }finally{resetRoutes();}
+});

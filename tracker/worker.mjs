@@ -1,6 +1,7 @@
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 import { ensureRoutes } from "./routes.mjs";
+import { hasD1Headroom } from "./d1-usage.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
@@ -13,7 +14,8 @@ function json(value, status = 200, headers = {}) {
   } });
 }
 
-async function listings(request, db) {
+async function listings(request, db, internal = null) {
+  const pageSize = internal?.pageSize ?? PAGE;
   const params = new URL(request.url).searchParams;
   const cursor = params.get("after") || "";
   const view = params.get("view") || "legacy";
@@ -28,7 +30,7 @@ async function listings(request, db) {
   const legacyStored = { Spring: ["Spring", "Insight"], Summer: ["Summer"] };
   const kinds = scope === "legacy" ? (kindFilter.length ? kindFilter : ["Spring", "Summer"]).flatMap(kind => legacyStored[kind] || [])
     : (kindFilter.length ? kindFilter : KINDS);
-  const sorted = view !== "legacy", now = Date.now();
+  const sorted = view !== "legacy", now = internal?.now ?? Date.now();
   const start = cursor.match(/^(\d{13})\.([\w.:-]{1,150})$/);
   if (cursor && (sorted ? !start : !/^[\w.:-]{1,150}$/.test(cursor))) return json({ error: "Invalid cursor" }, 400);
   const query = params.get("q") || "", ids = (params.get("ids") || "").split(",").filter(Boolean);
@@ -41,8 +43,8 @@ async function listings(request, db) {
   }).map(firm => firm.id) : [];
   // Revision changes only when a programme's state or fields change (every change writes history),
   // so unchanged polls get a cheap 304 instead of re-reading the whole feed.
-  const version = await bind(db, "SELECT MAX(seq) AS revision FROM opportunity_history").first();
-  await ensureRoutes(db, now);
+  const version = internal ? {revision:internal.revision} : await bind(db, "SELECT MAX(seq) AS revision FROM opportunity_history").first();
+  if (!internal) await ensureRoutes(db, now);
   const fingerprint = [view, scope, kinds.join(","), cursor, query, ...ids].join("|");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint)));
   const tag = [...digest.slice(0, 10)].map(b => b.toString(16).padStart(2,"0")).join("");
@@ -82,7 +84,7 @@ async function listings(request, db) {
   const order = sorted ? "created_at DESC,id" : "id";
   const page = await bind(db, `WITH page AS (
       SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
-      ORDER BY ${order} LIMIT ${PAGE + 1}
+      ORDER BY ${order} LIMIT ${pageSize + 1}
     )
     SELECT p.*,ob.source,ob.url,ob.payload,ob.state,
       (SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
@@ -110,9 +112,9 @@ async function listings(request, db) {
     LEFT JOIN source_health h ON h.id=ob.source
     ORDER BY ${sorted ? "p.created_at DESC,p.id" : "p.id"}`, ...args, now + day, now).all();
 
-  const tail = page.results.length > PAGE ? page.results[PAGE - 1] : null;
+  const tail = page.results.length > pageSize ? page.results[pageSize - 1] : null;
   const after = tail ? sorted ? tail.created_at + "." + tail.id : tail.id : null;
-  const rows = page.results.slice(0, PAGE).map(row => {
+  const rows = page.results.slice(0, pageSize).map(row => {
     const p = JSON.parse(row.payload);
     // Another source for the same programme may hold dates this one lacks.
     const sib = row.sibling ? JSON.parse(row.sibling) : {};
@@ -216,25 +218,30 @@ const FEED_KEY = "feed/recent-all.json";
 const FEED_MIN_GAP = 10 * 60_000, FEED_PERIOD = 2 * 3_600_000;
 export async function publishFeed(env, now = Date.now(), force = false) {
   if (!env.FEED || !env.TRACKER_DB) return null;
-  const revision = (await bind(env.TRACKER_DB, "SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision || 0;
   const period = Math.floor(now / FEED_PERIOD);
   const meta = (await env.FEED.head(FEED_KEY))?.customMetadata;
-  if (!force && meta) {
-    if (Number(meta.revision) === revision && Number(meta.period) === period) return null;
-    if (now - Number(meta.builtAt || 0) < FEED_MIN_GAP) return null;
-  }
+  if (!force && meta && now>=Number(meta.builtAt||0) && now-Number(meta.builtAt||0)<FEED_MIN_GAP) return null;
+  const revision = (await bind(env.TRACKER_DB, "SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision || 0;
+  if (!force && meta && Number(meta.revision)===revision && Number(meta.period)===period) return null;
+  const buildNow=Date.now();
+  await ensureRoutes(env.TRACKER_DB,buildNow,false,true);
+  const internal={pageSize:400,revision,now:buildNow};
   const rows = [];
   let after = "";
-  for (let page = 0; page < 40; page++) {
+  for (let page = 0; page < 20; page++) {
     const url = new URL("https://tracker.internal/listings?view=recent&scope=all");
     if (after) url.searchParams.set("after", after);
-    const response = await listings(new Request(url), env.TRACKER_DB);
+    const response = await listings(new Request(url), env.TRACKER_DB, internal);
     const body = await response.json();
     if (!response.ok || !Array.isArray(body.rows)) throw new Error("feed build failed");
     rows.push(...body.rows);
-    if (!body.after) break;
-    after = body.after;
+    after=body.after;
+    if (!after) break;
   }
+  // Preserve the last complete feed if pagination is truncated or the revision changes.
+  if (after) throw new Error("feed exceeds safe build size");
+  const latest=(await bind(env.TRACKER_DB,"SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision||0;
+  if(latest!==revision) return null;
   await env.FEED.put(FEED_KEY, JSON.stringify({ rows, after: null }), {
     httpMetadata: { contentType: "application/json" },
     customMetadata: { revision: String(revision), period: String(period), builtAt: String(now), count: String(rows.length) },
@@ -260,7 +267,9 @@ export default {
       if (path === "/listings" && request.method === "GET") {
         let cached = null;
         try { cached = await servedFeed(request, env); } catch { cached = null; }
-        return cached || await listings(request, env.TRACKER_DB);
+        if(cached) return cached;
+        if(env.D1_METERED && !await hasD1Headroom(env.TRACKER_DB)) return json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"});
+        return await listings(request, env.TRACKER_DB);
       }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
@@ -270,10 +279,15 @@ export default {
     }
   },
   scheduled(controller, env, ctx) {
-    ctx.waitUntil(schedule(env, controller.scheduledTime));
-    // Independent of the scan gate, so the feed stays current even when scanning is paused.
-    ctx.waitUntil(publishFeed(env, controller.scheduledTime).catch(() =>
-      console.error(JSON.stringify({ event: "tracker_feed_publish_failed" }))));
+    ctx.waitUntil((async()=>{
+      if(env.D1_METERED && !await hasD1Headroom(env.TRACKER_DB)) {
+        console.warn(JSON.stringify({event:"tracker_d1_soft_budget",at:controller.scheduledTime}));
+        return;
+      }
+      const results=await Promise.allSettled([schedule(env,controller.scheduledTime),publishFeed(env,controller.scheduledTime)]);
+      if(results[1].status==="rejected") console.error(JSON.stringify({event:"tracker_feed_publish_failed"}));
+      if(results[0].status==="rejected") throw results[0].reason;
+    })());
   },
   async queue(batch, env) {
     for (const message of batch.messages) {

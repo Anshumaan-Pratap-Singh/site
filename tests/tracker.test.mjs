@@ -6,6 +6,7 @@ import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { publishFeed } from "../tracker/worker.mjs";
+import { meterDatabase,hasD1Headroom,D1_SOFT_READS } from "../tracker/d1-usage.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
@@ -1131,4 +1132,31 @@ test("a scheduler marker left in the future cannot stop scanning", async () => {
   assert.equal(await schedule(env, at + 1), 0);
   db.prepare("UPDATE scheduler SET value=? WHERE key='cron'").run(slot + 1);
   assert.equal(await schedule(env, at), 0);
+});
+
+test("D1 metering counts rows and leaves cache-only invocations untouched",async()=>{
+  const {db}=local();
+  const raw={prepare(query){return {bind(...args){
+    const stmt=db.prepare(query);
+    return {all:async()=>({results:stmt.all(...args),meta:{rows_read:7,rows_written:0}}),run:async()=>({meta:stmt.run(...args)})};
+  }};}};
+  const meter=meterDatabase(raw,at);
+  await meter.flush();
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_usage").get().n,0);
+  assert.equal((await meter.db.prepare("SELECT 1 AS n").bind().first()).n,1);
+  await meter.flush();
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='d1-read'").get().used,9);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='d1-write'").get().used,2);
+  assert.equal(await hasD1Headroom(raw,at),true);
+  db.prepare("UPDATE tracker_usage SET used=? WHERE kind='d1-read'").run(D1_SOFT_READS);
+  assert.equal(await hasD1Headroom(raw,at),false);
+  assert.equal(await hasD1Headroom(raw,at+86400000),true);
+});
+test("D1 indexes are additive and replayable",()=>{
+  const {db}=local(true);
+  const before=db.prepare("SELECT COUNT(*) AS n FROM observation").get().n;
+  const sql=readFileSync(new URL("../tracker/migrations/0017_d1_efficiency.sql",import.meta.url),"utf8");
+  db.exec(sql);db.exec(sql);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation").get().n,before);
+  assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='observation_review_opportunity'").get());
 });

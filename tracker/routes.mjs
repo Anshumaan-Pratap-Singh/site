@@ -24,17 +24,10 @@ export function buildRuntimeSource(row) {
   return { ...source, runtime: true, lifecycle: row.lifecycle };
 }
 
-export async function ensureRoutes(db, now = Date.now(), force = false) {
+export async function ensureRoutes(db, now = Date.now(), force = false, strict = false) {
   if (!force && now - loadedAt < refreshMs) return runtime;
-  if (loading) return loading;
-  loading = (async () => {
-    let rows = [];
-    try {
-      rows = (await db.prepare("SELECT id,firm,adapter,config,lifecycle FROM tracker_route WHERE lifecycle='active' ORDER BY id LIMIT 600").bind().all()).results;
-    } catch {
-      // Before migration 0011 is applied the table does not exist. Keep code routes only.
-      rows = [];
-    }
+  if (!loading) loading = (async () => {
+    const rows = (await db.prepare("SELECT id,firm,adapter,config,lifecycle FROM tracker_route WHERE lifecycle='active' ORDER BY id LIMIT 600").bind().all()).results;
     for (const source of runtime) if (!staticSourceIds.has(source.id)) sourceById.delete(source.id);
     const next = [];
     for (const row of rows) {
@@ -47,7 +40,10 @@ export async function ensureRoutes(db, now = Date.now(), force = false) {
     loadedAt = now;
     return runtime;
   })();
-  try { return await loading; } finally { loading = null; }
+  const pending=loading;
+  try { return await pending; }
+  catch(error) { if(strict) throw error; return runtime; }
+  finally { if(loading===pending) loading=null; }
 }
 
 // Test helper: forget runtime routes between isolated databases.

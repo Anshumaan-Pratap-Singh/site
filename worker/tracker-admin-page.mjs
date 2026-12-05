@@ -118,6 +118,18 @@ function dashboard() {
   };
   function renderOverview(root,data) {
     const cron=data.cron, usage=data.usage;
+    const d1=usage.trackerD1;
+    if(d1){
+      const progress=(value,limit)=>value==null?"Awaiting telemetry":value.toLocaleString("en-GB")+" / "+limit.toLocaleString("en-GB")+" ("+(100*value/limit).toFixed(1)+"%)";
+      panel(root,"D1 database consumption (UTC today)",[
+        ["Tracker rows read",progress(d1.reads,d1.readFreeLimit)],
+        ["Tracker rows written",progress(d1.writes,d1.writeFreeLimit)],
+        ["Read safeguard",progress(d1.reads,d1.readSoftLimit)],
+        ["Write safeguard",progress(d1.writes,d1.writeSoftLimit)],
+        ["Protection",d1.guarded?"New scans and uncached listings deferred; cached feed retained":"Within tracker soft budget"],
+        ["Scope",d1.scope],
+      ]);
+    }
     panel(root,"Scheduled execution",[
       ["Status",cron.stale===null?"Awaiting runtime telemetry":cron.stale?"Cron overdue":"Cron current"],
       ["Last attempt",time(cron.attempted)],["Last success",time(cron.succeeded)],["Next expected",time(cron.nextExpected)],

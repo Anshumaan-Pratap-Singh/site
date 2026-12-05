@@ -146,12 +146,25 @@ function spread(id, interval) {
   return n % (interval * minute);
 }
 
-export async function configure(db, now, registry = allSources()) {
-  const config = JSON.stringify(registry.map(source => ({
+export async function configure(db, now, registry = allSources(), skipUnchanged = false) {
+  const entries = registry.map(source => ({
     id: source.id, firm: source.firm, interval: source.interval, policy: registryPolicy(source),
     revision: [source.adapter, source.url, source.exhaustive ? 1 : 0, source.applyOrigin || "", source.applyPath || "", ...(source.metadataFirst ? ["metadata-first"] : [])].join("|"),
     due: now + spread(source.id, source.interval),
-  })));
+  }));
+  const config = JSON.stringify(entries);
+  let marker = [];
+  if (skipUnchanged) {
+    // Only reconcile changed configuration or every six hours. Exclude moving due times.
+    const canonical = JSON.stringify(entries.map(({due, ...entry})=>entry).sort((a,b)=>a.id.localeCompare(b.id)));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical)));
+    const signature = digest.slice(0,6).reduce((n,b)=>n*256+b,0);
+    const previous = await bind(db,"SELECT key,value FROM scheduler WHERE key IN ('registry-signature','registry-reconciled')").all();
+    const saved = new Map(previous.results.map(row=>[row.key,row.value]));
+    if(saved.get("registry-signature")===signature && now>=saved.get("registry-reconciled") && now-saved.get("registry-reconciled")<6*hour) return false;
+    marker=[bind(db,`INSERT INTO scheduler(key,value) VALUES('registry-signature',?),('registry-reconciled',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`,signature,now)];
+  }
   await db.batch([
     bind(db, `INSERT INTO source_health(id,firm,interval_minutes,registry_state,revision,next_at)
       SELECT value->>'id',value->>'firm',value->>'interval',value->>'policy',value->>'revision',value->>'due'
@@ -177,7 +190,9 @@ export async function configure(db, now, registry = allSources()) {
         OR registry_state<>excluded.registry_state OR revision IS NOT excluded.revision`, config),
     bind(db,`UPDATE source_health SET registry_state='removed',lease=NULL,lease_until=0
       WHERE registry_state<>'removed' AND id NOT IN (SELECT value->>'id' FROM json_each(?))`, config),
+    ...marker,
   ]);
+  return true;
 }
 
 export async function schedule(env, at = Date.now()) {
@@ -194,8 +209,9 @@ export async function schedule(env, at = Date.now()) {
     await event(db, "scheduler_gate_reset", "cron", "attention", { stored: prior, slot }, at);
   }
   await record(db, "cron-attempted", at);
-  await ensureRoutes(db, at);
-  await configure(db, at);
+  // Failed runtime registry reads must not retire valid routes.
+  await ensureRoutes(db, at, true, true);
+  await configure(db, at, allSources(), true);
   const active = JSON.stringify(allSources().filter(source => registryPolicy(source) === "enabled")
     .map(source => ({ id: source.id, weight: observationPriority(source), adapter: source.adapter })));
   const result = await db.batch([
