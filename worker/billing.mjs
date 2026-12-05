@@ -657,11 +657,11 @@ function adminUids(env) {
   }catch{}
   return [];
 }
-async function requireAdmin(req,env) {
+async function requireAdmin(req,env,message="Administrator access required") {
   const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
   const user=await identity(req);
-  if(!adminUids(env).includes(user.uid))deny(403,"Administrator access required");
+  if(!adminUids(env).includes(user.uid))deny(403,message);
   return user;
 }
 async function platformAdmin(req,env,view) {
@@ -694,7 +694,7 @@ async function trackerAdmin(req,env,view) {
   // Every view is read only except "action", which accepts a small JSON POST.
   if (view==="action" ? req.method!=="POST" : req.method!=="GET") deny(405,view==="action"?"POST required":"Read only");
   if (view==="action" && req.headers.get("origin")!==new URL(req.url).origin) deny(403,"Same-origin request required");
-  const user=await requireAdmin(req,env);
+  const user=await requireAdmin(req,env,"Tracker administrator access required");
   if(!env.TRACKER_ADMIN)
     deny(503,"Tracker administration unavailable");
   if (view==="action") {

@@ -2,12 +2,12 @@ import {adminNav} from "./admin-dashboard.mjs";
 const base = "/tracker-admin/";
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Recruitment tracker · OrbiTrading</title><link rel="icon" href="/icons/icon-192.png">
+<title>Recruitment tracker · OrbiTrading</title><link rel="icon" href="/icons/icon-192.png"><script src="/theme-control.js"></script><script defer src="/admin/theme.js"></script>
 <link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
-<link rel="stylesheet" href="/landing-orbit.css"><link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
-<script defer src="/tracker-admin/view.js"></script></head><body class="orbi-public orbi-admin tracker-admin"><main class="landing-main">
-<header><a class="brand" href="/dashboard/"><img src="/icons/icon-wordmark.svg" alt="">OrbiTrading</a>
-<label>Theme <select id="theme"><option value="system">System</option><option>Light</option><option>Dark</option></select></label></header>
+<link rel="stylesheet" href="/landing-orbit.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/admin/style.css"><link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
+<script defer src="/tracker-admin/view.js"></script></head><body class="orbi-public orbi-admin tracker-admin">
+<header class="site-header"><a class="brand" href="/dashboard/"><span class="mark" aria-hidden="true"></span><span>OrbiTrading</span></a><div class="header-actions"><span id="admin-theme"></span><a class="button compact" href="/dashboard/">Back to app</a></div></header>
+<main class="landing-main admin-main">
 <h1>Recruitment tracker</h1>
 <p id="status" role="status">Checking administrator access…</p>
 <form class="panel" id="signin" hidden><h2>Administrator sign-in</h2>
@@ -112,15 +112,6 @@ function dashboard() {
   };
   const filterKey = {routes:"lifecycle",events:"severity"};
   let section="overview", after="", cursors=[], next=null, applied={}, current, last=0, account, authenticated=false;
-  const select = by("theme"), preference = "tradermath-theme", media=matchMedia("(prefers-color-scheme: dark)");
-  try { const saved=localStorage.getItem(preference); select.value=saved==="dark"?"Dark":saved==="light"?"Light":"system"; } catch {}
-  function theme() {
-    document.documentElement.dataset.theme = select.value==="system" ? (media.matches?"dark":"light") : select.value.toLowerCase();
-  }
-  theme(); media.addEventListener("change",theme); select.onchange=()=>{
-    theme();
-    try { if(select.value==="system")localStorage.removeItem(preference);else localStorage.setItem(preference,select.value.toLowerCase()); } catch {}
-  };
   function renderOverview(root,data) {
     const cron=data.cron, usage=data.usage;
     panel(root,"Scheduled execution",[
@@ -366,6 +357,6 @@ export function adminPage(path, method) {
   return new Response(method === "HEAD" ? null : asset[0],{headers:{
     "content-type":asset[1]+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     "x-robots-tag":"noindex, nofollow","referrer-policy":"no-referrer",
-    "content-security-policy":"default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-security-policy":"default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self' 'sha256-aY59ZYaje1MMNJKo8GOE9SZ9jWeq9IvOT/oLEV1JRvo='; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   }});
 }
