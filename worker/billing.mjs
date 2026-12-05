@@ -1,5 +1,6 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
+import {platformAdminPage,platformAdminSnapshot} from "./platform-admin.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
 import {DAY,formatLondon,money,cancellationText,endedText,coolingOffText,refundText,renewalReminderText,proRataRefund} from "./notices.mjs";
@@ -656,6 +657,16 @@ function adminUids(env) {
   }catch{}
   return [];
 }
+async function platformAdmin(req,env,view) {
+  if(!["access","overview"].includes(view))deny(404,"Not found");
+  if(req.method!=="GET")deny(405,"Read only");
+  const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
+  if((site&&site!=="same-origin")||(origin&&origin!==new URL(req.url).origin))deny(403,"Cross-origin request blocked");
+  const user=await identity(req);
+  if(!adminUids(env).includes(user.uid))deny(403,"Administrator access required");
+  if(view==="access")return json({admin:true},200,{vary:"Authorization"});
+  return json(await platformAdminSnapshot(env,{billingReady:config(env),checkoutReady:checkoutEnabled(env),paywall:paywallEnabled(env)?"enforced":"disabled"}),200,{vary:"Authorization"});
+}
 async function trackerAdmin(req,env,view) {
   if (!adminViews.has(view)) deny(404,"Not found");
   // Every view is read only except "action", which accepts a small JSON POST.
@@ -836,6 +847,13 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotificatio
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
+    if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
+    if(["/admin/","/admin/style.css","/admin/view.js"].includes(p)){
+      if(!adminUids(env).length)deny(404,"Not found");
+      if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
+      return platformAdminPage(p,req.method);
+    }
+    if(p==="/admin")return Response.redirect(new URL("/admin/",u).href,308);
     if(p.startsWith("/api/tracker-admin/"))return await trackerAdmin(req,env,p.slice("/api/tracker-admin/".length));
     if(["/tracker-admin/","/tracker-admin/style.css","/tracker-admin/view.js"].includes(p)){
       if(!adminUids(env).length)deny(404,"Not found");
