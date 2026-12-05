@@ -1,4 +1,5 @@
 import { snapshot } from "./adapters.mjs";
+const LIVE_BOARDS = new Set(["greenhouse","lever","ashby","workable","workday","oracle","eightfold","recruitee","breezy","pinpoint","personio","smartrecruiters"]);
 import { noteCandidates } from "./discovery.mjs";
 import { body, observeResponse, request, requireOK, retryAfter, robotsAllows, SourceError } from "./http.mjs";
 import { normalise, plain, reviewCandidate } from "./listings.mjs";
@@ -286,7 +287,9 @@ async function timeSensitive(db, source, now) {
 function candidateRows(jobs, source, now) {
   const candidates = [], review = [];
   for (const raw of jobs) {
-    const listing = normalise(raw, now);
+    // Vacancies on an employer's own applicant-tracking board are live until removed;
+    // publisher programme pages (HRT, G-Research, Optiver events...) are not vacancy lists.
+    const listing = normalise(LIVE_BOARDS.has(source.adapter) && !source.programme ? { ...raw, liveBoard: true } : raw, now);
     if (!listing) {
       if (review.length < 30 && reviewCandidate(raw.title, raw.description)) review.push({ title: plain(raw.title, 220), url: raw.url });
       continue;

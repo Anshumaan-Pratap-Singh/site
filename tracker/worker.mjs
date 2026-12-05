@@ -80,7 +80,7 @@ async function listings(request, db) {
       SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
       ORDER BY ${order} LIMIT 61
     )
-    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,h.snapshot_at,
+    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,ob.evidence_seed,ob.initial_seed,h.snapshot_at,
       h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,h.validations,h.quarantined_at,
       (SELECT json_group_array(alias) FROM (
         SELECT DISTINCT token.value AS alias FROM observation alias_source,
@@ -110,9 +110,13 @@ async function listings(request, db) {
     const firm = firmById.get(row.firm);
     const source = sourceById.get(row.source);
     const verifiedAt = Math.max(row.seen_at, source?.exhaustive && !row.missing_since && row.state !== "closed" ? row.snapshot_at || 0 : 0);
+    // Researched seeds (built-in list, aggregator snapshot) are never scanned: show the
+    // state their own dates give. Their verification stays "unverified".
+    const seeded = !source && (row.evidence_seed === 1 || row.initial_seed === 1) && !row.missing_since;
     const state = row.review_required ? "unknown" : p.deadlinePrecision === "instant" && p.deadlineAt && now >= p.deadlineAt ? "closed" :
       row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ||
-      row.state === "open" && (!row.confirmed_at || row.missing_since || now - row.confirmed_at > 3 * day) ? "unknown" : row.state;
+      row.state === "open" && !seeded && (!row.confirmed_at || row.missing_since || now - row.confirmed_at > 3 * day) ? "unknown" :
+      seeded && row.state === "open" && p.opens && Date.parse(p.opens) > now ? "soon" : row.state;
     // A route that has not yet passed two structurally valid scans, or is quarantined,
     // cannot make a listing "verified".
     const routeUnproven = source && (row.validations ?? 2) < 2 || !!row.quarantined_at;

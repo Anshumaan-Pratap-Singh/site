@@ -184,7 +184,9 @@ export function normalise(raw, now) {
   const future = dates.opens && Date.parse(dates.opens) > now;
   const expired = dates.deadlineAt && now >= dates.deadlineAt;
   const announcedOpen = /\b(?:applications (?:are (?:now )?open|open now)|now accepting applications)\b/i.test(description.slice(0, 5000));
-  const state = closed || expired ? "closed" : future ? "soon" : announcedOpen ? "open" : "unknown";
+  // A posting still listed on the employer's live applicant-tracking board is taken as open
+  // unless its own text or dates say closed or not yet open (owner decision, 5 Dec 2026).
+  const state = closed || expired ? "closed" : future ? "soon" : announcedOpen || raw.liveBoard ? "open" : "unknown";
   const titleCycle = prog.replace(/\b(?:graduat(?:e|ing|ion)|class of|degree expected)[^,;]{0,24}\b20\d{2}\b/gi, "");
   const cycle = titleCycle.match(/\b20\d{2}\b/)?.[0] || description.match(/\b(?:summer|spring) (20\d{2})\b/i)?.[1] || null;
   const fingerprint = cycle && loc.length ? [kind, cycle, identityTitle(prog), ...loc.map(identityTitle).sort()].join("|") : null;

@@ -1067,3 +1067,11 @@ test("a reused publisher application URL keeps separate annual programmes and ol
 });
 
 test("tracker Big 4 contains only Deloitte, EY, KPMG and PwC",()=>{const firms=JSON.parse(readFileSync(new URL("../tracker/firms.json",import.meta.url),"utf8"));assert.deepEqual(firms.filter(f=>f.sector==="Big 4").map(f=>f.id).sort(),["deloitte","ey","kpmg","pwc"]);assert.equal(firmById.get("bdo").sector,"Accounting & Advisory");});
+
+test("a posting on a live job board is open unless its text or dates say otherwise", () => {
+  const at = Date.parse("2026-12-05T12:00:00Z");
+  const base = { id: "9", title: "Summer internship 2027", description: "A ten-week internship.", url: "https://example.com/job" };
+  assert.equal(normalise({ ...base, liveBoard: true }, at).state, "open");
+  assert.equal(normalise(base, at).state, "unknown");
+  assert.equal(normalise({ ...base, liveBoard: true, description: "Applications are now closed." }, at).state, "closed");
+});
