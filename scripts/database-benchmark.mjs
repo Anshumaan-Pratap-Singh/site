@@ -1,0 +1,213 @@
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync,writeFileSync,appendFileSync } from "node:fs";
+import { createHash,randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import worker from "../tracker/worker.mjs";
+import { configure,schedule } from "../tracker/ingestion.mjs";
+import { dueFirm } from "../tracker/firm-discovery.mjs";
+
+const day=86400000, anchor=Date.parse("2026-12-05T12:00:00Z");
+const migrations=["0001_tracker.sql","0005_source_policy.sql","0007_operations.sql","0009_discovery_evidence.sql","0011_autonomous_routes.sql","0016_history_indexes.sql","0017_d1_efficiency.sql"];
+const quote=x=>'"'+x.replaceAll('"','""')+'"';
+const hash=x=>createHash("sha256").update(JSON.stringify(x)).digest("hex");
+const canonical=rows=>rows.map(row=>Object.fromEntries(Object.keys(row).sort().map(k=>[k,typeof row[k]==="bigint"?Number(row[k]):row[k]])));
+const checksum=rows=>hash(canonical(rows));
+const read=(sql,args=[])=>({sql,args});
+function localAdapter(db,record=()=>{}){
+  function execute(sql,args){
+    const stmt=db.prepare(sql), results=stmt.all(...args);
+    const changes=db.prepare("SELECT changes() AS n").get().n;
+    record(sql,args,results);
+    return {results,meta:{changes,rows_read:0,rows_written:0}};
+  }
+  return {prepare(sql){return {bind(...args){return {
+    all:async()=>execute(sql,args),first:async()=>execute(sql,args).results[0]??null,
+    run:async()=>execute(sql,args),execute:()=>execute(sql,args)
+  };}};},async batch(stmts){
+    db.exec("BEGIN");try{const rows=stmts.map(s=>s.execute());db.exec("COMMIT");return rows;}
+    catch(e){db.exec("ROLLBACK");throw e;}
+  }};
+}
+async function fixture(){
+  const db=new DatabaseSync(":memory:");
+  for(const name of migrations)db.exec(readFileSync(new URL("../tracker/migrations/"+name,import.meta.url),"utf8"));
+  let capture=null;
+  const adapter=localAdapter(db,(sql,args,rows)=>{
+    if(capture&&/^\s*(?:SELECT|WITH due AS|WITH page AS)\b/i.test(sql))capture.push({sql,args,expected:checksum(rows),rowCount:rows.length});
+  });
+  await configure(adapter,anchor,undefined,true);
+  db.prepare("UPDATE source_health SET next_at=?,succeeded=?,snapshot_at=?,validations=2,verified_at=? WHERE registry_state='enabled'").run(anchor-1000,anchor,anchor,anchor);
+  const sources=db.prepare("SELECT id,firm FROM source_health WHERE registry_state='enabled' ORDER BY id").all();
+  assert.ok(sources.length>10,"registry fixture too small");
+  const opp=db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)");
+  const ob=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,fingerprint,payload,state,seen_at,confirmed_at,changed_at,next_link) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
+  const history=db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES(?,?,?,?,?,?)");
+  db.exec("BEGIN");
+  for(let i=0;i<800;i++){
+    const s=sources[i%sources.length],id="bench-"+String(i).padStart(5,"0"),created=anchor-(i%500)*day;
+    opp.run(id,s.firm,created);
+    const kind=["Spring","Summer","Insight","Competition"][i%4],state=["open","soon","closed","unknown"][Math.floor(i/4)%4];
+    const payload=JSON.stringify({prog:"Synthetic Quant Programme "+i,kind,cycle:"2027",loc:["London"],deadlineKind:"rolling",legacyKeys:["bench:"+id],sourceUrl:"https://example.invalid/"});
+    for(let j=0;j<(i%2?1:2);j++){
+      const external=id+"-"+j;
+      ob.run(s.id,external,id,100-j,"https://example.invalid/"+external,"bench:"+id,payload,state,anchor,anchor,created,anchor);
+      history.run(id,s.id,external,created+1,"closed","source_evidence");
+      history.run(id,s.id,external,created+2,"open","source_evidence");
+      history.run(id,s.id,external,created+3,state,"field_change");
+    }
+  }
+  db.exec("COMMIT");
+  // Reproduce the current table/index/trigger schema, not live user data. Seed
+  // history before installing triggers to avoid duplicated trigger-generated rows.
+  const schema=db.prepare("SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY rowid").all();
+  const seed=schema.filter(x=>x.type==="table").map(x=>{
+    const rows=db.prepare("SELECT * FROM "+quote(x.name)+" ORDER BY "+db.prepare("PRAGMA table_info("+quote(x.name)+")").all().filter(c=>c.pk).sort((a,b)=>a.pk-b.pk).map(c=>quote(c.name)).join(",")).all();
+    return {table:x.name,rows};
+  });
+  const setup=schema.filter(x=>x.type==="table").map(x=>read(x.sql));
+  for(const {table,rows} of seed){
+    if(!rows.length)continue;
+    const cols=Object.keys(rows[0]);
+    for(let start=0;start<rows.length;start+=100){
+      const batch=rows.slice(start,start+100).map(row=>cols.map(k=>row[k]));
+      setup.push(read("INSERT INTO "+quote(table)+"("+cols.map(quote).join(",")+") SELECT "+cols.map((_,i)=>"json_extract(value,'$["+i+"]')").join(",")+" FROM json_each(?)",[JSON.stringify(batch)]));
+    }
+  }
+  setup.push(...schema.filter(x=>x.type!=="table").map(x=>read(x.sql)));
+  const fingerprint=hash(setup);
+  setup.push(read("CREATE TABLE benchmark_manifest (id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL)"),
+    read("INSERT INTO benchmark_manifest VALUES('orbitrading-synthetic-v1',?)",[fingerprint]),
+    read("CREATE TABLE benchmark_probe (id TEXT PRIMARY KEY, value INTEGER NOT NULL)"));
+  const scenarios={};
+  async function collect(name,fn){
+    capture=[];await fn();assert.ok(capture.length,name+" emitted no read queries");scenarios[name]=capture;capture=null;
+  }
+  const request=async query=>{
+    const res=await worker.fetch(new Request("https://benchmark.invalid/listings?"+query),{TRACKER_DB:adapter});
+    assert.equal(res.status,200,"local listing returned non-200");
+    const body=await res.json();assert.ok(body.rows.length,"fixture listing empty");return body;
+  };
+  // Warm only the route registry; the production query paths below are unmodified.
+  await request("scope=all&view=archive");
+  await collect("recent listings",()=>request("scope=all&view=recent"));
+  await collect("archive search",()=>request("scope=all&view=archive&q=quant"));
+  await collect("filtered listings",()=>request("scope=all&view=archive&kind=Summer"));
+  await collect("saved listings",()=>request("scope=all&view=saved&ids=bench-00001,bench-00004,bench-00012"));
+  await collect("full archive pagination",async()=>{
+    let after="",pages=0;do{const body=await request("scope=all&view=archive"+(after?"&after="+encodeURIComponent(after):""));after=body.after;pages++;assert.ok(pages<=10);}while(after);
+    assert.ok(pages>=4);
+  });
+  await collect("firm discovery",()=>dueFirm(adapter,anchor));
+  await collect("source scheduling",()=>schedule({TRACKER_DB:adapter,TRACKER_CHECKS:{sendBatch:async()=>{}}},anchor));
+  scenarios["source scheduling"]=scenarios["source scheduling"].filter(x=>/WITH due AS|SELECT source,external FROM observation/.test(x.sql));
+  assert.ok(scenarios["source scheduling"].some(x=>x.sql.includes("WITH due AS")));
+  scenarios["point read"]=[{sql:"SELECT * FROM opportunity WHERE id=?",args:["bench-00001"],expected:checksum(db.prepare("SELECT * FROM opportunity WHERE id=?").all("bench-00001")),rowCount:1}];
+  db.exec("CREATE TABLE benchmark_probe(id TEXT PRIMARY KEY,value INTEGER NOT NULL)");
+  return {db,setup,fingerprint,scenarios,counts:{firms:new Set(sources.map(s=>s.firm)).size,sources:sources.length,opportunities:800,observations:1200,history:4800}};
+}
+const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.max(0,Math.ceil(q*values.length)-1)];
+const stats=values=>({n:values.length,p50:+percentile(values,.5).toFixed(2),p95:+percentile(values,.95).toFixed(2),max:+Math.max(...values).toFixed(2)});
+const safeCode=e=>typeof e?.code==="string"&&/^[A-Z0-9_]{1,80}$/.test(e.code)?e.code:e?.name==="AssertionError"?"CORRECTNESS_MISMATCH":"ERROR";
+function localClient(db){
+  return {async execute(q){const stmt=db.prepare(q.sql);return {rows:stmt.all(...q.args),rowsAffected:db.prepare("SELECT changes() AS n").get().n};},
+    async batch(queries){db.exec("BEGIN");try{const out=[];for(const q of queries)out.push(await this.execute(q));db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},close(){}};
+}
+async function remoteClient(provider){
+  const url=process.env[provider+"_DATABASE_URL"],token=process.env[provider+"_AUTH_TOKEN"];
+  if(!url||!token)throw Object.assign(Error("Missing benchmark secret"),{code:"MISSING_SECRET"});
+  const parsed=new URL(url.replace(/^libsql:/,"https:"));
+  const suffix=provider==="TURSO"?".turso.io":".cloud.layerbase.dev";
+  if(parsed.protocol!=="https:"||!parsed.hostname.endsWith(suffix)||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")
+    throw Object.assign(Error("Unexpected database endpoint"),{code:"INVALID_BENCHMARK_URL"});
+  const {createClient}=await import("@libsql/client/web");
+  return createClient({url:parsed.href,authToken:token,intMode:"number"});
+}
+async function prepareRemote(client,f){
+  const start=performance.now();
+  const schema=await client.execute(read("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"));
+  const connectMs=+(performance.now()-start).toFixed(2);
+  if(!schema.rows.length){
+    // A single atomic batch creates the fixture. No DROP, DELETE, production data,
+    // credential logging or writes to pre-existing unrecognised databases.
+    await client.batch(f.setup,"write");
+  }else{
+    if(!schema.rows.some(r=>r.name==="benchmark_manifest"))throw Object.assign(Error("Not a dedicated benchmark DB"),{code:"NONEMPTY_UNRECOGNISED_DATABASE"});
+    const marker=await client.execute(read("SELECT fingerprint FROM benchmark_manifest WHERE id='orbitrading-synthetic-v1'"));
+    if(marker.rows[0]?.fingerprint!==f.fingerprint)throw Object.assign(Error("Different fixture"),{code:"FIXTURE_VERSION_MISMATCH"});
+  }
+  const counts=await client.execute(read("SELECT (SELECT COUNT(*) FROM opportunity) AS opportunities,(SELECT COUNT(*) FROM observation) AS observations,(SELECT COUNT(*) FROM opportunity_history) AS history"));
+  for(const key of ["opportunities","observations","history"])assert.equal(counts.rows[0][key],f.counts[key]);
+  return connectMs;
+}
+async function measured(client,f,connectMs){
+  const results={connectMs,scenarios:{},concurrency:{},writes:{},checks:0};
+  async function replay(queries){
+    for(const {sql,args,expected,rowCount} of queries){
+      const result=await client.execute(read(sql,args));
+      assert.equal(result.rows.length,rowCount);
+      assert.equal(checksum(result.rows),expected);
+      results.checks++;
+    }
+  }
+  async function timed(fn,n){
+    const samples=[];
+    for(let j=0;j<n;j++){const start=performance.now();await fn(j);samples.push(performance.now()-start);}
+    return stats(samples);
+  }
+  for(const [name,queries] of Object.entries(f.scenarios)){
+    await replay(queries); // Untimed warm-up and correctness gate.
+    results.scenarios[name]=await timed(()=>replay(queries),name.includes("pagination")?3:12);
+  }
+  for(const n of [1,5,10]){
+    const queries=f.scenarios["recent listings"],samples=[];
+    for(let j=0;j<3;j++)await Promise.all(Array.from({length:n},async()=>{
+      const start=performance.now();await replay(queries);samples.push(performance.now()-start);
+    }));
+    results.concurrency[n]=stats(samples);
+  }
+  const upsert=(id)=>read("INSERT INTO benchmark_probe(id,value) VALUES(?,1) ON CONFLICT(id) DO UPDATE SET value=value+1",[id]);
+  results.writes.single=await timed(async i=>{assert.equal((await client.execute(upsert("single-"+i))).rowsAffected,1);},20);
+  results.writes.batch10=await timed(async i=>{
+    const rows=await client.batch(Array.from({length:10},(_,j)=>upsert("batch-"+i+"-"+j)),"write");
+    assert.ok(rows.every(r=>r.rowsAffected===1));
+  },8);
+  const rollback="rollback-"+randomUUID();
+  let failed=false;
+  try{await client.batch([read("INSERT INTO benchmark_probe VALUES(?,1)",[rollback]),read("INSERT INTO benchmark_probe VALUES(?,2)",[rollback])],"write");}
+  catch(e){failed=/CONSTRAINT|UNIQUE/i.test(String(e.code)+" "+String(e.message));}
+  assert.ok(failed,"expected duplicate-key constraint failure");
+  assert.equal((await client.execute(read("SELECT COUNT(*) AS n FROM benchmark_probe WHERE id=?",[rollback]))).rows[0].n,0);
+  results.rollback="passed";
+  return results;
+}
+function markdown(report){
+  const names=Object.keys(report.providers),out=["# OrbiTrading database benchmark","","Synthetic fixture: "+JSON.stringify(report.fixture),"","Runner: GitHub Actions Node.js (not Cloudflare edge). All latency values are milliseconds. Local SQLite is a correctness reference, not a hosted D1 latency comparison.","","| Provider | Status | Initial connection | Query checks | Rollback |","|---|---|---:|---:|---|"];
+  for(const name of names){const p=report.providers[name];out.push("| "+name+" | "+p.status+(p.code?" ("+p.code+")":"")+" | "+(p.connectMs??"—")+" | "+(p.checks??"—")+" | "+(p.rollback??"—")+" |");}
+  out.push("","| Scenario | "+names.map(n=>n+" p50 / p95").join(" | ")+" |","|---|"+names.map(()=> "---:").join("|")+"|");
+  const format=s=>s?s.p50+" / "+s.p95:"—";
+  for(const name of Object.keys(report.scenarios))out.push("| "+name+" | "+names.map(n=>format(report.providers[n].scenarios?.[name])).join(" | ")+" |");
+  for(const n of [1,5,10])out.push("| Concurrent "+n+" | "+names.map(k=>format(report.providers[k].concurrency?.[n])).join(" | ")+" |");
+  for(const n of ["single","batch10"])out.push("| Write "+n+" | "+names.map(k=>format(report.providers[k].writes?.[n])).join(" | ")+" |");
+  out.push("","No live tracker, billing or personal data was accessed. No production migration was performed. Initial connection timing is not a controlled cold-start test. Provider quota consumption and longer endurance testing must be checked separately.");
+  return out.join("\n")+"\n";
+}
+async function main(){
+  const f=await fixture(),report={fixture:f.counts,scenarios:Object.fromEntries(Object.entries(f.scenarios).map(([n,q])=>[n,q.length])),providers:{}};
+  const names=process.argv.includes("--local-only")?["SQLite local"]:["SQLite local","TURSO","LAYERBASE"];
+  for(const name of names){
+    let client,phase="connection";
+    try{
+      client=name==="SQLite local"?localClient(f.db):await remoteClient(name);
+      const connectMs=name==="SQLite local"?null:await prepareRemote(client,f);
+      phase="workload";
+      report.providers[name]={status:"passed",...await measured(client,f,connectMs)};
+    }catch(e){report.providers[name]={status:"failed",phase,code:safeCode(e)};}
+    finally{try{client?.close();}catch{}}
+    console.log(name+": "+report.providers[name].status+(report.providers[name].code?" ("+report.providers[name].code+")":""));
+  }
+  const md=markdown(report);writeFileSync("database-benchmark.json",JSON.stringify(report,null,2));writeFileSync("database-benchmark.md",md);
+  if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,md);
+  console.log(md);
+  f.db.close();if(Object.values(report.providers).some(x=>x.status!=="passed"))process.exitCode=1;
+}
+main().catch(e=>{console.error("Benchmark setup failed: "+safeCode(e));process.exitCode=1;});
