@@ -664,15 +664,29 @@ async function deleteAccount(req,env,user){
   const body=await readJson(req,256);
   if(body?.confirm!=="DELETE")deny(400,"Type DELETE to confirm.");
   if(!env.BILLING_DB)deny(503,"Account deletion is temporarily unavailable.");
-  const id=await customer(env,user.uid);
+  const id=await customer(env,user.uid),ended=[];
   if(id){
     if(!config(env))deny(503,"Account deletion is temporarily unavailable. Please try again later.");
     const open=(await allSubscriptions(env,id)).filter(s=>!["canceled","incomplete_expired"].includes(s.status));
-    for(const s of open)await stripe(env,"subscriptions/"+encodeURIComponent(s.id),null,"orbi-delete-"+s.id,"DELETE");
+    for(const s of open){await stripe(env,"subscriptions/"+encodeURIComponent(s.id),null,"orbi-delete-"+s.id,"DELETE");ended.push(s.status==="trialing"?"trial":"paid");}
     await stripe(env,"customers/"+encodeURIComponent(id),{"metadata[orbi_account_deleted_at]":String(now())});
   }
   await deleteAccountRecords(env,user.uid);
+  // Best effort: deletion has already happened, so a failed email is logged, never reported as a failed deletion.
+  if(user.email&&emailConfigured(env)){try{await sendEmail(env,{to:user.email,subject:(env.STRIPE_MODE==="test"?"[TEST] ":"")+"Your OrbiTrading account has been deleted",text:accountDeletedText({ended,hadBilling:!!id,at:now(),test:env.STRIPE_MODE==="test"}),key:"orbi-account-deleted-"+user.uid});}catch(e){console.error("Account deletion email failed",e?.message||"error");}}
   return json({ok:true},200,{"set-cookie":cookieHeader("",0)});
+}
+export function accountDeletedText({ended=[],hadBilling=false,at=Date.now(),test=false}={}){
+  const sub=ended.includes("paid")?"Your OrbiTrading Premium subscription was cancelled immediately. No further payments will be taken. Deleting an account does not automatically refund the current month, but your statutory cooling-off and refund rights are unaffected: see https://orbitrading.org/legal/subscriptions/ or reply to this email.":ended.includes("trial")?"Your free trial was ended immediately. You have not been charged and no payment will be taken.":"You had no active subscription or free trial, so nothing was cancelled and no payment will be taken.";
+  return [...(test?["TEST MODE - this is a sandbox account."]:[]),
+    "Your OrbiTrading account was deleted on "+formatLondon(at)+", at your request.",
+    "Subscription: "+sub,
+    "What we deleted:\n- Your sign-in account (email and Google or Microsoft sign-in link)\n- Your synced progress, answers, exercise history, lesson completion, drafts, settings and uploaded practice packs\n- Your ranked practice results and leaderboard alias\n- Your sign-in sessions and access records\n- Your link between this account and our payment records\n- Any pending free-trial reminder emails",
+    "What we keep, and why:\n"+(hadBilling?"- Invoices, payment and refund records and your contract confirmations: kept for 6 years after the end of the UK tax year they relate to, because tax and consumer law require them.\n- A one-way code made from your payment card's Stripe fingerprint: kept while we offer free trials, so the card cannot start a second trial. It cannot be turned back into card details.\n- Stripe, our payment provider, keeps its own payment records under its own legal duties (https://stripe.com/privacy).\n":"- We held no payment records for this account.\n")+"- Support emails: kept for up to 2 years after the matter is closed.\n- Copies on your own devices are removed when you sign out there.",
+    "You can create a new account at any time, but your previous progress cannot be recovered. A new account does not get another free trial with a payment card that has already had one.",
+    "If you did not ask for this, reply to this email straight away or write to support@orbitrading.org. You can also complain to the Information Commissioner's Office: https://ico.org.uk/make-a-complaint/",
+    "Full details are in our privacy notice: https://orbitrading.org/legal/privacy/",
+    "OrbiTrading is operated by Anshumaan Pratap Singh, Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom."].join("\n\n");
 }
 // Firebase's same-origin helper for browsers that block third-party auth storage.
 async function authHelper(req,p){

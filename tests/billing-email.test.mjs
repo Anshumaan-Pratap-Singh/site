@@ -3,7 +3,7 @@ import {DatabaseSync} from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {sendEmail,textToHtml,base64,EMAIL_FROM,EMAIL_REPLY_TO} from "../worker/email.mjs";
-import {deliverContractConfirmation,recordTrialReminder,runNotifications,trialReminderText,deleteAccountRecords} from "../worker/billing.mjs";
+import {deliverContractConfirmation,recordTrialReminder,runNotifications,trialReminderText,deleteAccountRecords,accountDeletedText} from "../worker/billing.mjs";
 
 const KEY="re_test_fake";
 function database(){
@@ -133,4 +133,18 @@ test("deleting an account removes its pending trial reminders",async()=>{
   db.prepare("INSERT INTO trial_reminders(subscription,uid,trial_end,sent_at,created_at) VALUES('sub_1','u1',1,NULL,0),('sub_2','u2',1,NULL,0)").run();
   await deleteAccountRecords(env,"u1");
   assert.deepEqual(db.prepare("SELECT uid FROM trial_reminders").all().map(r=>r.uid),["u2"]);
+});
+
+test("account deletion email explains cancellation, what was deleted and what is kept",()=>{
+  const paid=accountDeletedText({ended:["paid"],hadBilling:true,at:2000000000000});
+  assert.match(paid,/cancelled immediately/);
+  assert.match(paid,/What we deleted:/);
+  assert.match(paid,/6 years/);
+  assert.match(paid,/one-way code/);
+  assert.match(paid,/ico\.org\.uk/);
+  assert.match(accountDeletedText({ended:["trial"],hadBilling:true}),/not been charged/);
+  const none=accountDeletedText({});
+  assert.match(none,/no active subscription/);
+  assert.match(none,/held no payment records/);
+  assert.match(accountDeletedText({test:true}),/TEST MODE/);
 });
