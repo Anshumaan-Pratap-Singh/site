@@ -1946,7 +1946,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse:liontree",
@@ -1960,7 +1961,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "workable:control-risks-6",
@@ -1974,7 +1976,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse-eu:orchardglobal_careers",
@@ -1991,7 +1994,8 @@
     "liveState": "unverified",
     "enabled": false,
     "blocked": "technical",
-    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
+    "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated.",
+    "origin": "aggregator"
   },
   {
     "id": "ashby:teza-technologies",
@@ -2008,7 +2012,8 @@
     "liveState": "unverified",
     "enabled": false,
     "blocked": "permission",
-    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed.",
+    "origin": "aggregator"
   },
   {
     "id": "workable:rystad-energy",
@@ -2022,11 +2027,12 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "lever:raine",
-    "firm": "raine-group",
+    "firm": "the-raine-group",
     "adapter": "lever",
     "interval": 240,
     "evidence": "https://jobs.lever.co/raine",
@@ -2036,7 +2042,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse:ctccampusboard",
@@ -2050,7 +2057,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "workable:weatherbys-bank",
@@ -2064,7 +2072,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse:mwinternshipprogram",
@@ -2078,7 +2087,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse:hasbro",
@@ -2092,7 +2102,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse:btig27",
@@ -2106,7 +2117,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "workable:bmlltech",
@@ -2120,7 +2132,8 @@
     "exhaustive": true,
     "relevance": 1,
     "permission": "vendor-public-read",
-    "liveState": "unverified"
+    "liveState": "unverified",
+    "origin": "aggregator"
   },
   {
     "id": "ashby:lendable",
@@ -2137,7 +2150,8 @@
     "liveState": "unverified",
     "enabled": false,
     "blocked": "permission",
-    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed."
+    "restriction": "Initial live scan returned restricted; rejected phase and permitted reuse remain unconfirmed.",
+    "origin": "aggregator"
   },
   {
     "id": "greenhouse-eu:eqtpartners",
@@ -2367,6 +2381,31 @@
       "pageCap": 3,
       "detailBudget": 5,
       "site": "BDOEntryLevelCareers"
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "workday:bdouk.BDO_Early_in_Career",
+    "firm": "bdo",
+    "adapter": "workday",
+    "url": "https://bdouk.wd3.myworkdayjobs.com/wday/cxs/bdouk/BDO_Early_in_Career/jobs",
+    "evidence": "https://bdouk.wd3.myworkdayjobs.com/BDO_Early_in_Career",
+    "policy": "https://bdouk.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
     },
     "permission": "candidate-facing-public-endpoint",
     "liveState": "unverified",
@@ -3202,6 +3241,31 @@
     "origin": "registry"
   },
   {
+    "id": "workday:rbs.RBS",
+    "firm": "natwest",
+    "adapter": "workday",
+    "url": "https://rbs.wd3.myworkdayjobs.com/wday/cxs/rbs/RBS/jobs",
+    "evidence": "https://rbs.wd3.myworkdayjobs.com/RBS",
+    "policy": "https://rbs.wd3.myworkdayjobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "queries": [
+        "intern",
+        "spring",
+        "insight",
+        "competition"
+      ],
+      "pageCap": 3,
+      "detailBudget": 5
+    },
+    "permission": "candidate-facing-public-endpoint",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "workday:peak6group.PEAK6",
     "firm": "peak6",
     "adapter": "workday",
@@ -3494,56 +3558,6 @@
     "url": "https://jll.wd1.myworkdayjobs.com/wday/cxs/jll/jllcareers/jobs",
     "evidence": "https://jll.wd1.myworkdayjobs.com/jllcareers",
     "policy": "https://jll.wd1.myworkdayjobs.com/robots.txt",
-    "interval": 360,
-    "priority": 100,
-    "relevance": 1,
-    "exhaustive": false,
-    "scope": {
-      "queries": [
-        "intern",
-        "spring",
-        "insight",
-        "competition"
-      ],
-      "pageCap": 3,
-      "detailBudget": 5
-    },
-    "permission": "candidate-facing-public-endpoint",
-    "liveState": "unverified",
-    "origin": "registry"
-  },
-  {
-    "id": "workday:rbs.RBS",
-    "firm": "natwest-markets",
-    "adapter": "workday",
-    "url": "https://rbs.wd3.myworkdayjobs.com/wday/cxs/rbs/RBS/jobs",
-    "evidence": "https://rbs.wd3.myworkdayjobs.com/RBS",
-    "policy": "https://rbs.wd3.myworkdayjobs.com/robots.txt",
-    "interval": 360,
-    "priority": 100,
-    "relevance": 1,
-    "exhaustive": false,
-    "scope": {
-      "queries": [
-        "intern",
-        "spring",
-        "insight",
-        "competition"
-      ],
-      "pageCap": 3,
-      "detailBudget": 5
-    },
-    "permission": "candidate-facing-public-endpoint",
-    "liveState": "unverified",
-    "origin": "registry"
-  },
-  {
-    "id": "workday:bdouk.BDO_Early_in_Career",
-    "firm": "bdo-global",
-    "adapter": "workday",
-    "url": "https://bdouk.wd3.myworkdayjobs.com/wday/cxs/bdouk/BDO_Early_in_Career/jobs",
-    "evidence": "https://bdouk.wd3.myworkdayjobs.com/BDO_Early_in_Career",
-    "policy": "https://bdouk.wd3.myworkdayjobs.com/robots.txt",
     "interval": 360,
     "priority": 100,
     "relevance": 1,

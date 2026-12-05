@@ -89,7 +89,7 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
   assert.deepEqual(inventory, sources);
-  assert.equal(firmById.size, 513);
+  assert.equal(firmById.size, 502);
   assert.equal(firmId("Gunvor Group"), "gunvor");
   assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
   for (const firm of firmById.values()) {
@@ -997,8 +997,9 @@ test("individual audits and registry inventories describe every baseline coverag
   for (const row of review) {
     assert.ok(row.query.includes(row.employer) && firmById.has(row.id) && row.finding && row.nextAction);
     assert.ok(row.registeredPortalsAtBaseline.every(portal=>portal.url.startsWith("https://")&&portal.reason&&portal.nextAction));
-    // Portal routes added on 4 December (origin "registry") post-date this 2 December review.
-    const gotEnabled=sources.some(source=>source.firm===row.id&&source.enabled!==false&&source.origin!=="registry"&&source.adapter!=="workable");
+    // Portal routes added on 4 December (origin "registry") and boards from the 5 December
+    // aggregator snapshot (origin "aggregator") post-date this 2 December review.
+    const gotEnabled=sources.some(source=>source.firm===row.id&&source.enabled!==false&&source.origin!=="registry"&&source.origin!=="aggregator"&&source.adapter!=="workable");
     assert.equal(gotEnabled,row.coverage==="partial-configured-live-unverified",row.id);
   }
 });

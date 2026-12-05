@@ -174,8 +174,9 @@ export const sources = [
     priority: 110, exhaustive: false, enabled: false, blocked: "permission",
     permission: "commercial-reuse-permission-required", liveState: "unverified",
   },
-  ...expanded.map(({ firm, token, adapter, interval, relevance }) => ({
+  ...expanded.map(({ firm, token, adapter, interval, relevance, origin }) => ({
     ...board(firm, token, adapter, relevance ? interval : Math.max(120, interval)), relevance: relevance || 1,
+    ...(origin ? { origin } : {}),
     ...(firm === "optiver" ? { applyOrigin: "https://www.optiver.com", applyPath: "/join-us/jobs/" } : {}),
   })),
 ];
