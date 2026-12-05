@@ -11,13 +11,30 @@ export function adminNav(active="overview",hidden=false){
 }
 const html="<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1, viewport-fit=cover\"><meta name=\"robots\" content=\"noindex, nofollow\"><title>Admin dashboard · OrbiTrading</title><link rel=\"icon\" href=\"/icons/icon-192.png\">\n<script src=\"/theme-control.js\"></script><script defer src=\"/admin/theme.js\"></script><link rel=\"stylesheet\" href=\"/public-site.css\"><link rel=\"stylesheet\" href=\"/auth.css\"><link rel=\"stylesheet\" href=\"/branding.css\"><link rel=\"stylesheet\" href=\"/orbital-v21.css\"><link rel=\"stylesheet\" href=\"/landing-orbit.css\"><link rel=\"stylesheet\" href=\"/theme-control.css\"><link rel=\"stylesheet\" href=\"/admin/style.css\">\n<script defer src=\"/cloud.js\"></script><script defer src=\"/admin/view.js\"></script></head><body class=\"orbi-public orbi-admin\">\n<header class=\"site-header\"><a class=\"brand\" href=\"/dashboard/\"><span class=\"mark\" aria-hidden=\"true\"></span><span>OrbiTrading</span></a><div class=\"header-actions\"><span id=\"admin-theme\"></span><a class=\"button compact\" href=\"/dashboard/\">Back to app</a></div></header>\n<main class=\"landing-main admin-main\"><p class=\"admin-eyebrow\">Administration</p><h1 id=\"admin-heading\">Admin dashboard</h1><p id=\"admin-status\" role=\"status\">Checking administrator access…</p><button class=\"button compact\" id=\"admin-retry\" hidden>Retry</button><div id=\"admin-workspace\" hidden><div class=\"admin-controls admin-toolbar\"><button class=\"button compact\" id=\"admin-refresh\">Refresh</button></div><div id=\"admin-content\"></div></div></main><!--NAV--></body></html>";
 const css="\n.orbi-admin {--admin-radius:var(--radius,18px);background:var(--bg);color:var(--text);min-height:100dvh}\n.orbi-admin [hidden]{display:none!important}\n.orbi-admin .site-header{width:calc(100% - 32px);max-width:1360px;height:auto;min-height:72px;gap:8px}\n.orbi-admin .header-actions{flex-wrap:wrap;justify-content:flex-end;gap:7px}\n\n.orbi-admin select,.orbi-admin input{font:inherit;color:var(--text);border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px;max-width:100%}\n.orbi-admin .admin-main{padding-top:22px;padding-bottom:24px;min-width:0;overflow-wrap:anywhere}\n.orbi-admin .admin-main h1{font-size:clamp(26px,4vw,36px);margin:6px 0 8px;font-weight:650}\n.orbi-admin .admin-eyebrow{font-size:11px;font-weight:650;color:var(--accent);letter-spacing:.12em;text-transform:uppercase}\n.orbi-admin #admin-status{font-size:12px;margin:6px 0 10px;min-height:1.5em}\n.orbi-admin .admin-toolbar{justify-content:flex-end;margin-bottom:10px}\n.orbi-admin .admin-controls{display:flex;gap:8px;align-items:end;flex-wrap:wrap}\n.orbi-admin .admin-controls label{display:grid;gap:5px;min-width:0;flex:1 1 200px;color:var(--text-2);font-size:12px}\n.orbi-admin .admin-panel{border:1px solid var(--line);border-radius:var(--admin-radius);background:var(--surface);padding:clamp(12px,2vw,20px);margin:0 0 12px;min-width:0}\n.orbi-admin .admin-panel h2{font-size:18px;letter-spacing:-.025em;margin:0 0 12px}\n.orbi-admin .admin-note{font-size:13px;line-height:1.55;margin:10px 0;color:var(--text-2)}\n.orbi-admin .admin-panel .button{margin:4px 6px 0 0}\n.orbi-admin .admin-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:9px}\n.orbi-admin .admin-metric{display:grid;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:12px;min-width:0}\n.orbi-admin .admin-metric span{font-size:12px;line-height:1.35;color:var(--text-2)}\n.orbi-admin .admin-metric strong{font-size:clamp(15px,2vw,22px);line-height:1.3;overflow-wrap:anywhere;font-weight:650;font-variant-numeric:tabular-nums}\n.orbi-admin .admin-overview{display:grid;grid-template-columns:minmax(160px,1fr) minmax(0,2fr);align-items:center;gap:clamp(12px,3vw,32px);margin-bottom:12px}\n.orbi-admin .admin-overview-panel{margin:0}\n.orbi-admin .admin-core{justify-self:center;display:grid;place-content:center;gap:8px;aspect-ratio:1;width:min(100%,225px);border-radius:50%;border:1px solid color-mix(in srgb,var(--accent) 55%,var(--line));box-shadow:inset 0 0 25px color-mix(in srgb,var(--accent) 12%,transparent),0 0 28px color-mix(in srgb,var(--accent) 12%,transparent);background:radial-gradient(circle,var(--surface),var(--bg));text-align:center;padding:16px}\n.orbi-admin .admin-core strong{font-size:clamp(23px,3.8vw,40px);line-height:1;letter-spacing:-.06em;color:var(--accent);overflow-wrap:anywhere}\n.orbi-admin .admin-core span{font-size:11px;color:var(--text-2)}\n.orbi-admin .admin-account-results{margin-top:12px}\n.orbi-admin .admin-account{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);font-size:12px;overflow-wrap:anywhere}\n.orbi-admin .admin-account small{color:var(--text-2)}\n.orbi-admin .admin-orbit a.tab{outline-offset:4px}\n@media(min-width:1000px){.orbi-admin .admin-main{width:min(1140px,calc(100% - var(--landing-rail-space) - 38px));margin-left:max(var(--landing-rail-space),calc((100% - 1140px + var(--landing-rail-space) - 38px)/2));margin-right:auto}}\n@media(max-width:999px){.orbi-admin .admin-main{width:calc(100% - 28px);margin-inline:auto}}\n@media(max-width:570px){.orbi-admin .site-header{width:calc(100% - 20px)}.orbi-admin .admin-overview{grid-template-columns:1fr;gap:12px}.orbi-admin .admin-core{width:min(100%,168px)}.orbi-admin .admin-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.orbi-admin .admin-account{grid-template-columns:repeat(2,minmax(0,1fr))}.orbi-admin .admin-account strong{grid-column:1/-1}}\n@media(prefers-reduced-motion:no-preference){.orbi-admin .admin-panel{animation:admin-appear .2s ease-out}@keyframes admin-appear{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:none}}}\n\n/* The administrative canvas follows the authenticated workspace theme, not the public landing override. */\nhtml:has(>body.orbi-admin),html[data-theme=light]:has(>body.orbi-admin){--orbi-public-canvas:var(--bg)}\n.orbi-admin .orbi-theme-control button{min-height:0}\n.orbi-admin #admin-content[aria-busy=\"true\"]{opacity:.8}\n@media(prefers-reduced-motion:no-preference){.orbi-admin #admin-content{transition:opacity .16s ease}}\n";
-function themeBoot(){
+// Keep browser scripts as literal source, never Function.toString(). Wrangler's
+// production bundler injects runtime helpers into functions that do not exist
+// in the browser when only the function is serialized.
+const themeScript=`(function themeBoot(){
+  // Independent startup recovery if the main script fails to load.
+  function startupFailure(){
+    const status=document.getElementById("admin-status")||document.getElementById("status");
+    if(!status||status.textContent!=="Checking administrator access…")return;
+    status.textContent="Administrator dashboard could not start. Reload to try again.";
+    const retry=document.getElementById("admin-retry");
+    if(retry){retry.hidden=false;retry.onclick=()=>location.reload();}
+    else {const button=document.createElement("button");button.textContent="Reload";button.onclick=()=>location.reload();status.after(button);}
+  }
+  window.addEventListener("error",e=>{
+    const src=e.target?.src||"";
+    if(/\\/(?:admin|tracker-admin)\\/view\\.js(?:\\?|$)|\\/cloud\\.js(?:\\?|$)/.test(src)||/\\/(?:admin|tracker-admin)\\/view\\.js(?:\\?|$)/.test(e.filename||""))startupFailure();
+  },true);
+  setTimeout(startupFailure,30000);
   document.addEventListener("DOMContentLoaded",()=>{
     const slot=document.getElementById("admin-theme");
     if(slot&&!slot.firstElementChild&&window.OrbiTheme)slot.append(window.OrbiTheme.button());
   });
-}
-function dashboard(){
+})();`;
+const dashboardScript=`(function dashboard(){
   const by=id=>document.getElementById(id), auth=window.tipCloud, status=by("admin-status"), workspace=by("admin-workspace"), root=by("admin-content"), nav=by("admin-navigation"), retry=by("admin-retry");
   const labels={overview:"Overview",users:"Users & learning",billing:"Subscriptions & revenue",system:"System & deployments"};
   let epoch=0,active=null,controller=null,ready=false;
@@ -104,7 +121,7 @@ function dashboard(){
     else clear();
     retry.hidden=true;active=user;
     if(!user){denied("Sign in with your administrator account to continue.");return;}
-    status.textContent="Checking administrator access…";
+    status.textContent="Loading administrator data…";
     const request=new AbortController();controller=request;
     const timer=setTimeout(()=>{
       if(id===epoch&&controller===request) {
@@ -129,10 +146,14 @@ function dashboard(){
   window.addEventListener("pageshow",e=>{if(e.persisted)refresh();});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){++epoch;clear();}else refresh();});
   if(!auth){denied("Authentication is unavailable.",true);return;}
-  Promise.resolve(auth.ready()).then(()=>{ready=true;auth.onChange?.(user=>{if(user!==active)refresh();});refresh();}).catch(()=>denied("Authentication is unavailable.",true));
-}
+  const bootTimer=setTimeout(()=>denied("Sign-in service did not load. Try again.",true),12000);
+  Promise.resolve().then(()=>auth.ready()).then(()=>{
+    clearTimeout(bootTimer);
+    ready=true;auth.onChange?.(user=>{if(user!==active)refresh();});refresh();
+  }).catch(()=>{clearTimeout(bootTimer);denied("Authentication is unavailable.",true);});
+})();`;
 export function adminDashboardPage(path,method){
-  const files={"/admin/style.css":[css,"text/css"],"/admin/view.js":["("+dashboard.toString()+")();","text/javascript"],"/admin/theme.js":["("+themeBoot.toString()+")();","text/javascript"],"/admin/":[html.replace("<!--NAV-->",adminNav("overview",true)),"text/html"]};
+  const files={"/admin/style.css":[css,"text/css"],"/admin/view.js":[dashboardScript,"text/javascript"],"/admin/theme.js":[themeScript,"text/javascript"],"/admin/":[html.replace("<!--NAV-->",adminNav("overview",true)),"text/html"]};
   const item=files[path];if(!item)return new Response("Not found",{status:404});
   return new Response(method==="HEAD"?null:item[0],{headers:{
     "content-type":item[1]+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",

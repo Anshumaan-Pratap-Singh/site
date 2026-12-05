@@ -64,7 +64,8 @@ table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;bord
 @media(prefers-reduced-motion:no-preference){.panel{animation:orb-open .16s ease-out}}
 `;
 
-function dashboard() {
+// Serve literal browser code: no Worker bundler helpers may leak into it.
+const dashboardScript=`(function dashboard() {
   const by = id => document.getElementById(id);
   const result = by("result"), status = by("status"), nav = Array.from(document.querySelectorAll("[data-section]"));
   const form = by("filters"), auth = window.tipCloud;
@@ -416,11 +417,11 @@ function dashboard() {
   });
   window.addEventListener("pagehide",()=>{current?.abort();result.replaceChildren();by("dashboard").hidden=true;last=0;});
   window.addEventListener("pageshow",event=>{if(event.persisted)refresh(true);});
-}
+})();`;
 
 export function adminPage(path, method) {
   const asset = path === base+"style.css" ? [css,"text/css"] : path === base+"view.js" ?
-    ["("+dashboard.toString()+")();","text/javascript"] : [html,"text/html"];
+    [dashboardScript,"text/javascript"] : [html,"text/html"];
   return new Response(method === "HEAD" ? null : asset[0],{headers:{
     "content-type":asset[1]+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     "x-robots-tag":"noindex, nofollow","referrer-policy":"no-referrer",
