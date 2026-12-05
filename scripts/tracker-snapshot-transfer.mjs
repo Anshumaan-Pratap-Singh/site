@@ -93,14 +93,26 @@ export async function transfer(db,client,{refresh=false}={}){
     // If any operation fails (including verification), the old snapshot survives.
     const tx=await client.transaction("write");
     try{
+      const active=await tx.execute("SELECT state FROM "+marker+" WHERE id=1");
+      const copy=await tx.execute("SELECT state,fingerprint FROM "+journal+" WHERE id=1");
+      assert.equal(active.rows[0]?.state,"reserved","destination is no longer passive");
+      assert.equal(copy.rows[0]?.state,"copied","destination is no longer verified");
+      assert.equal(copy.rows[0]?.fingerprint,prior.rows[0].fingerprint,"destination changed");
       const old=(await remoteSchema(tx)).filter(x=>![marker,journal].includes(x.name));
-      assert.deepEqual(old.map(x=>[x.type,x.name,x.tbl_name,x.sql]),snapshot.schema.map(x=>[x.type,x.name,x.tbl_name,x.sql]),"schema changed: manual backup schema migration required");
+      // Ordinary D1 index-only migrations are supported; destructive or
+      // structural schema changes require review, leaving the old copy intact.
+      const signature=x=>JSON.stringify([x.type,x.name,x.tbl_name,x.sql]);
+      const current=new Set(old.map(signature)),next=new Set(snapshot.schema.map(signature));
+      assert.ok([...current].every(x=>next.has(x)),"existing schema changed: reviewed backup migration required");
+      const additions=snapshot.schema.filter(x=>!current.has(signature(x)));
+      assert.ok(additions.every(x=>x.type==="index"),"non-index schema changed: reviewed backup migration required");
       const triggers=snapshot.schema.filter(x=>x.type==="trigger");
       for(const t of triggers)await tx.execute("DROP TRIGGER "+q(t.name));
       // Reverse dependency order prevents FK cascades from destroying retained rows.
       for(const t of [...snapshot.descriptors].reverse())await tx.execute("DELETE FROM "+q(t.name));
       for(const t of snapshot.descriptors)for(const batch of insertBatches(t))await tx.batch(batch);
       for(const t of triggers)await tx.execute(t.sql);
+      for(const index of additions)await tx.execute(index.sql);
       await verifyCopy(tx,snapshot);
       await tx.execute(stmt("UPDATE "+journal+" SET fingerprint=?,state='copied' WHERE id=1",[snapshot.fingerprint]));
       await tx.commit();

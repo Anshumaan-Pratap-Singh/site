@@ -10,7 +10,11 @@ function localClient(db){
     const s=db.prepare(sql);s.setReadBigInts(true);
     return {rows:s.all(...args)};
   };
-  return {execute:async query=>exec(query),async batch(queries,mode){
+  return {execute:async query=>exec(query),async transaction(mode){
+    assert.equal(mode,"write");db.exec("BEGIN");
+    return {execute:async query=>exec(query),batch:async queries=>queries.map(exec),
+      commit:async()=>db.exec("COMMIT"),rollback:async()=>db.exec("ROLLBACK"),close(){}};
+  },async batch(queries,mode){
     assert.equal(mode,"write");db.exec("BEGIN");
     try{const result=queries.map(exec);db.exec("COMMIT");return result;}
     catch(e){db.exec("ROLLBACK");throw e;}
@@ -28,6 +32,15 @@ test("transfer preserves data, explicit history IDs, schema, indexes and trigger
     assert.equal(target.prepare("SELECT MAX(seq) AS n FROM opportunity_history").get().n,100);
     assert.equal(target.prepare("SELECT state FROM tracker_migration_manifest").get().state,"reserved");
     assert.equal((await transfer(source,client)).alreadyCopied,true);
+    source.exec("UPDATE opportunity SET created_at=456 WHERE id='one'; CREATE INDEX recovery_extra ON opportunity(created_at)");
+    assert.equal((await transfer(source,client,{refresh:true})).refreshed,true);
+    assert.equal(target.prepare("SELECT created_at FROM opportunity WHERE id='one'").get().created_at,456);
+    assert.equal(target.prepare("SELECT COUNT(*) AS n FROM opportunity_history").get().n,2);
+    assert.ok(target.prepare("SELECT name FROM sqlite_schema WHERE name='recovery_extra'").get());
+    source.exec("ALTER TABLE opportunity ADD COLUMN incompatible TEXT");
+    await assert.rejects(transfer(source,client,{refresh:true}));
+    assert.equal(target.prepare("SELECT created_at FROM opportunity WHERE id='one'").get().created_at,456);
+    assert.equal(target.prepare("PRAGMA table_info(opportunity)").all().some(x=>x.name==="incompatible"),false);
     target.exec("UPDATE observation SET state='closed' WHERE external='ext'");
     assert.equal(target.prepare("SELECT COUNT(*) AS n FROM opportunity_history").get().n,3);
   }finally{source.close();target.close();}
