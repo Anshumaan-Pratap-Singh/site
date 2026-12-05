@@ -4,11 +4,17 @@ export const D1_SOFT_READS=3500000,D1_SOFT_WRITES=70000;
 export const D1_FREE_READS=5000000,D1_FREE_WRITES=100000;
 const day=86400000, raw=Symbol("raw db"), statement=Symbol("raw statement");
 export const rawDatabase=db=>db[raw]||db;
-export async function hasD1Headroom(db,now=Date.now()) {
+export function budgetStage(reads=0,writes=0) {
+  const fraction=Math.max(reads/D1_FREE_READS,writes/D1_FREE_WRITES);
+  return fraction>=0.85?"emergency":fraction>=0.70?"protection":fraction>=0.60?"conservation":"normal";
+}
+export async function d1Budget(db,now=Date.now()) {
   const result=await db.prepare("SELECT kind,used FROM tracker_usage WHERE day=? AND kind IN ('d1-read','d1-write')").bind(Math.floor(now/day)).all();
   const counts=Object.fromEntries(result.results.map(row=>[row.kind,row.used]));
-  return (counts["d1-read"]||0)<D1_SOFT_READS && (counts["d1-write"]||0)<D1_SOFT_WRITES;
+  const reads=counts["d1-read"]||0,writes=counts["d1-write"]||0;
+  return {reads,writes,stage:budgetStage(reads,writes),headroom:reads<D1_SOFT_READS&&writes<D1_SOFT_WRITES};
 }
+export async function hasD1Headroom(db,now=Date.now()){return (await d1Budget(db,now)).headroom;}
 export function meterDatabase(db,now=Date.now()) {
   let reads=0,writes=0,statements=0;
   const count=result=>{

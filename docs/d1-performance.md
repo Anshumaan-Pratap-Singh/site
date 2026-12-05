@@ -1,0 +1,9 @@
+# Free-tier infrastructure performance
+
+The tracker uses indexed scheduling, set-based firm discovery, periodic registry reconciliation, a private R2 feed sidecar for incremental builds, and a six-hour registry repair. Full feed generation remains every two hours for time-dependent states; the sidecar is never served to users. A D1 lease prevents overlapping rebuilds. The public API shape is unchanged.
+
+D1 telemetry is approximate and tracker-only. Stages use the larger fraction of the read/write allowance: normal below 60%, conservation at 60% (defer audit, discovery and link checks; retain ordinary source scans), protection at 70% (defer new scheduled work and uncached reads), emergency at 85% (same fail-safe with more severe status). Existing queue work may finish. All stages reset by UTC day.
+
+Archive/recent query responses can use a bounded isolate-local cache (60 seconds; 24 entries); saved lists are excluded. Cache data never includes identity or authorisation. R2 cached recent feed reads do not require D1. No paid service is enabled.
+
+Production validation: compare same-length UTC windows and similar workload in Cloudflare D1 insights, verify billing and tracker health, monitor feed freshness, queue retries, CPU, R2 operations and account-wide usage. Do not treat local SQLite instruction counts as actual billed D1 rows. Do not drop indexes or archive/delete operational records until production plans and recovery tests justify it.

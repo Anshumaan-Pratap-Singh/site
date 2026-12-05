@@ -126,9 +126,22 @@ function dashboard() {
         ["Tracker rows written",progress(d1.writes,d1.writeFreeLimit)],
         ["Read safeguard",progress(d1.reads,d1.readSoftLimit)],
         ["Write safeguard",progress(d1.writes,d1.writeSoftLimit)],
-        ["Protection",d1.guarded?"New scans and uncached listings deferred; cached feed retained":"Within tracker soft budget"],
+        ["Protection",d1.stage==="emergency"||d1.stage==="protection"?"New scans and uncached listings deferred; cached feed retained":d1.stage==="conservation"?"Source polling continues; discovery, audits and link checks deferred":"Normal operation"],
+        ["Projected reads by midnight",d1.projectedReads],["Projected writes by midnight",d1.projectedWrites],
+        ["Feed generated",usage.feed?time(usage.feed.builtAt):null],["Feed build type",usage.feed?.mode],["Feed rows",usage.feed?.rows],["Rows refreshed",usage.feed?.changed],["Feed bytes",usage.feed?.bytes],
         ["Scope",d1.scope],
       ]);
+      if(d1.trend?.length){
+        const trend=node("section",null,root);trend.className="panel";node("h2","D1 usage · last 7 UTC days",trend);
+        for(const sample of d1.trend){
+          const label=new Date(sample.day*86400000).toISOString().slice(0,10);
+          node("p",label,trend);
+          for(const [name,value,max] of [["Reads",sample.reads,d1.readFreeLimit],["Writes",sample.writes,d1.writeFreeLimit]]){
+            const line=node("div",null,trend);node("span",name+": "+progress(value,max),line);
+            if(value!=null){const bar=node("progress",null,line);bar.max=max;bar.value=Math.min(max,value);bar.setAttribute("aria-label",label+" "+name);}
+          }
+        }
+      }
     }
     panel(root,"Scheduled execution",[
       ["Status",cron.stale===null?"Awaiting runtime telemetry":cron.stale?"Cron overdue":"Cron current"],

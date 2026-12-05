@@ -6,7 +6,7 @@ import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { publishFeed } from "../tracker/worker.mjs";
-import { meterDatabase,hasD1Headroom,D1_SOFT_READS } from "../tracker/d1-usage.mjs";
+import { meterDatabase,hasD1Headroom,D1_SOFT_READS,budgetStage } from "../tracker/d1-usage.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
@@ -1159,4 +1159,31 @@ test("D1 indexes are additive and replayable",()=>{
   db.exec(sql);db.exec(sql);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation").get().n,before);
   assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='observation_review_opportunity'").get());
+});
+
+test("D1 staged protection is monotonic and applies to either resource",()=>{
+  assert.equal(budgetStage(2999999,0),"normal");
+  assert.equal(budgetStage(3000000,0),"conservation");
+  assert.equal(budgetStage(0,70000),"protection");
+  assert.equal(budgetStage(4250000,0),"emergency");
+});
+test("incremental feed matches full rebuild and skips unaffected opportunity queries",async()=>{
+  const {db,sql}=local(true),FEED=memoryBucket(),env={TRACKER_DB:sql,FEED};
+  const clock=Date.parse("2026-12-05T08:00:00Z");
+  await publishFeed(env,clock);
+  const id=db.prepare("SELECT id FROM opportunity ORDER BY id LIMIT 1").get().id;
+  db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES(?,'fixture','x',?,'open','field_change')").run(id,clock);
+  await publishFeed(env,clock+15*60000);
+  const delta=JSON.parse(FEED.store.get("feed/recent-all.json").body);
+  const meta=FEED.store.get("feed/recent-all.json").meta;
+  assert.equal(meta.mode,"incremental");assert.equal(meta.changed,"1");
+  await publishFeed(env,clock+15*60000,true);
+  assert.deepEqual(JSON.parse(FEED.store.get("feed/recent-all.json").body),delta);
+});
+test("conservation retains source scheduling but skips discovery and links",async()=>{
+  const {db,sql}=local();
+  await configure(sql,at);db.prepare("UPDATE source_health SET next_at=0 WHERE registry_state='enabled'").run();
+  const messages=[];
+  await schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>messages.push(...batch.map(x=>x.body))}},at,{conservation:true});
+  assert.ok(messages.length>0);assert.ok(messages.every(x=>x.kind==="source"));
 });

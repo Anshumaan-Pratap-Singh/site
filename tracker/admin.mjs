@@ -1,7 +1,7 @@
 import { firmById, sourceById } from "./registry.mjs";
 import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
 import { ensureRoutes } from "./routes.mjs";
-import { rawDatabase,D1_SOFT_READS,D1_SOFT_WRITES,D1_FREE_READS,D1_FREE_WRITES } from "./d1-usage.mjs";
+import { rawDatabase,D1_SOFT_READS,D1_SOFT_WRITES,D1_FREE_READS,D1_FREE_WRITES,budgetStage } from "./d1-usage.mjs";
 import { event, requestRediscovery } from "./firm-discovery.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -13,7 +13,7 @@ const effectiveState = `CASE WHEN review_required=1 THEN 'unknown' WHEN state='o
 const enabled = "registry_state='enabled' AND enabled=1";
 const deferred = `(error IN ('host_cooldown','crawl_delay') OR substr(error,-7)='_budget')`;
 
-async function overview(db, now) {
+async function overview(db, now, feed) {
   const q = (sql, ...params) => bind(db, sql, ...params);
   const midnight = Math.floor(now/dayMs)*dayMs;
   const queries=await db.batch([
@@ -74,6 +74,14 @@ async function overview(db, now) {
   const times = Object.fromEntries(scheduler.map(row => [row.key,row.value]));
   const running = times["cron-succeeded"] ?? null;
   const trackerReads=usage.find(row=>row.kind==="d1-read")?.used??null,trackerWrites=usage.find(row=>row.kind==="d1-write")?.used??null;
+  const daily=await q("SELECT day,kind,used FROM tracker_usage WHERE day>=? AND kind IN ('d1-read','d1-write') ORDER BY day,kind",Math.floor(now/dayMs)-6).all();
+  const trend=Array.from({length:7},(_,n)=>{
+    const day=Math.floor(now/dayMs)-6+n;
+    const counts=Object.fromEntries(daily.results.filter(x=>x.day===day).map(x=>[x.kind,x.used]));
+    return {day,reads:counts["d1-read"]??null,writes:counts["d1-write"]??null};
+  });
+  let feedMeta=null;
+  try{feedMeta=(await feed?.head("feed/recent-all.json"))?.customMetadata??null;}catch{}
   const count = Object.fromEntries(Object.entries(health[0]).map(([key,value]) => [key,value ?? 0]));
   const stored = ops[0].stored;
   const auditSummary=audit.find(row=>row.code==="coverage_summary");
@@ -90,7 +98,11 @@ async function overview(db, now) {
     usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
       trackerD1:{reads:trackerReads,writes:trackerWrites,readSoftLimit:D1_SOFT_READS,writeSoftLimit:D1_SOFT_WRITES,
         readFreeLimit:D1_FREE_READS,writeFreeLimit:D1_FREE_WRITES,guarded:(trackerReads??0)>=D1_SOFT_READS||(trackerWrites??0)>=D1_SOFT_WRITES,
+        stage:budgetStage(trackerReads??0,trackerWrites??0),trend,
+        projectedReads:trackerReads==null||now-midnight<3600000?null:Math.round(trackerReads*dayMs/(now-midnight)),
+        projectedWrites:trackerWrites==null||now-midnight<3600000?null:Math.round(trackerWrites*dayMs/(now-midnight)),
         scope:"Tracker Worker successful-query metadata; not account-wide or exact billing totals"},
+      feed:feedMeta?{builtAt:Number(feedMeta.builtAt),mode:feedMeta.mode||"full",rows:Number(feedMeta.count),changed:feedMeta.changed==null?null:Number(feedMeta.changed),bytes:feedMeta.bytes==null?null:Number(feedMeta.bytes)}:null,
       windowStart: midnight, ...durations[0], dispatchDeferredAt: times["dispatch-budget"] ?? null,
       workerCpu: null, workerExecutions: null, queueBacklog: null, queueOperations: null, queueRetries: usage.find(row=>row.kind==="retry")?.used ?? null,
       accountRemaining: null, databaseSize: queries[0]?.meta?.size_after ?? null, databaseReads: null, databaseWrites: null },
@@ -183,7 +195,7 @@ export async function admin(request, env) {
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const data = await overview(db,now);
+    const data = await overview(db,now,env.FEED);
     recent.set(cacheKey,{at:now,data});
     return json(data);
   }

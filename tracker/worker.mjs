@@ -1,7 +1,7 @@
 import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 import { ensureRoutes } from "./routes.mjs";
-import { hasD1Headroom } from "./d1-usage.mjs";
+import { d1Budget, rawDatabase } from "./d1-usage.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
@@ -51,15 +51,19 @@ async function listings(request, db, internal = null) {
   const etag = `W/"tracker-4-${version?.revision || 0}-${Math.floor(now / 3600000)}-${tag}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
   const filter = [], args = [];
+  if(internal?.ids) {
+    filter.push("id IN (SELECT value FROM json_each(?))");
+    args.push(JSON.stringify(internal.ids));
+  }
   if (kinds.length < KINDS.length) {
     filter.push("EXISTS (SELECT 1 FROM observation kind_match WHERE kind_match.opportunity=opportunity.id AND kind_match.payload->>'kind' IN (SELECT value FROM json_each(?)))");
     args.push(JSON.stringify(kinds));
   }
   if (view === "recent") {
     filter.push("EXISTS (SELECT 1 FROM observation eligible WHERE eligible.opportunity=opportunity.id AND eligible.review_required=0)");
-    filter.push(`(created_at>=? OR id IN (
-      SELECT active.opportunity FROM observation active JOIN source_health fresh ON fresh.id=active.source
-      WHERE active.state IN ('open','soon') AND active.missing_since IS NULL AND fresh.succeeded>=?
+    filter.push(`(created_at>=? OR EXISTS (
+      SELECT 1 FROM observation active JOIN source_health fresh ON fresh.id=active.source
+      WHERE active.opportunity=opportunity.id AND active.state IN ('open','soon') AND active.missing_since IS NULL AND fresh.succeeded>=?
         AND fresh.registry_state='enabled' AND fresh.enabled=1 AND fresh.error IS NULL))`);
     args.push(now - 400 * day, now - 7 * day);
   }
@@ -214,43 +218,90 @@ async function report(request, db) {
 // The full recent feed (every programme, all kinds) is built at most every 10 minutes
 // after a change, plus every 2 hours for date-driven states, and written to R2 as one
 // file. Visitors are served that file, so viewing the tracker reads nothing from D1.
-const FEED_KEY = "feed/recent-all.json";
+const FEED_KEY = "feed/recent-all.json", FEED_STATE_KEY="feed/recent-all-state-v1.json";
 const FEED_MIN_GAP = 10 * 60_000, FEED_PERIOD = 2 * 3_600_000;
+// Per-source metadata affecting selected observations or verification. Stored privately
+// in a sidecar; the public feed JSON is unchanged.
+async function sourceVersions(db) {
+  const result=await bind(db,`SELECT id,snapshot_at,succeeded,error,enabled,registry_state,paused_until,validations,quarantined_at
+    FROM source_health ORDER BY id`).all();
+  return Object.fromEntries(result.results.map(({id,...rest})=>[id,JSON.stringify(rest)]));
+}
+async function readObject(bucket,key) {
+  const item=await bucket.get(key);
+  return item?{data:await new Response(item.body).json(),etag:item.etag,meta:item.customMetadata}:null;
+}
+const orderRows=(a,b)=>b.discoveredAt-a.discoveredAt||(a.id<b.id?-1:a.id>b.id?1:0);
 export async function publishFeed(env, now = Date.now(), force = false) {
   if (!env.FEED || !env.TRACKER_DB) return null;
-  const period = Math.floor(now / FEED_PERIOD);
-  const meta = (await env.FEED.head(FEED_KEY))?.customMetadata;
-  if (!force && meta && now>=Number(meta.builtAt||0) && now-Number(meta.builtAt||0)<FEED_MIN_GAP) return null;
-  const revision = (await bind(env.TRACKER_DB, "SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision || 0;
-  if (!force && meta && Number(meta.revision)===revision && Number(meta.period)===period) return null;
-  const buildNow=Date.now();
-  await ensureRoutes(env.TRACKER_DB,buildNow,false,true);
-  const internal={pageSize:400,revision,now:buildNow};
-  const rows = [];
-  let after = "";
-  for (let page = 0; page < 20; page++) {
-    const url = new URL("https://tracker.internal/listings?view=recent&scope=all");
-    if (after) url.searchParams.set("after", after);
-    const response = await listings(new Request(url), env.TRACKER_DB, internal);
-    const body = await response.json();
-    if (!response.ok || !Array.isArray(body.rows)) throw new Error("feed build failed");
-    rows.push(...body.rows);
-    after=body.after;
-    if (!after) break;
+  const db=env.TRACKER_DB,period=Math.floor(now/FEED_PERIOD);
+  let meta=(await env.FEED.head(FEED_KEY))?.customMetadata;
+  if(!force&&meta&&now>=Number(meta.builtAt||0)&&now-Number(meta.builtAt||0)<FEED_MIN_GAP)return null;
+  const revision=(await bind(db,"SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision||0;
+  if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period)return null;
+  // The lease is shared across isolates. A crashed invocation expires automatically.
+  const lease=Date.now()+10*60_000;
+  const claimed=await bind(db,`INSERT INTO scheduler(key,value) VALUES('feed-lease',?)
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value<=?`,lease,Date.now()).run();
+  if(!claimed.meta.changes)return null;
+  try {
+    meta=(await env.FEED.head(FEED_KEY))?.customMetadata;
+    if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period)return null;
+    const buildNow=Date.now();
+    await ensureRoutes(db,buildNow,false,true);
+    const versions=await sourceVersions(db);
+    let rows=[],mode="full",changedCount=null;
+    const oldRevision=Number(meta?.revision);
+    // Only incremental within the same time period; full rebuilds account for
+    // date-driven status changes, deletes and migration/registry changes.
+    if(!force&&meta&&Number(meta.period)===period&&Number.isSafeInteger(oldRevision)&&oldRevision<revision&&meta.version==="1"){
+      const side=await readObject(env.FEED,FEED_STATE_KEY);
+      if(side?.data?.builtAt===meta.builtAt&&side.data.revision===oldRevision&&side.data.versions){
+        const before=side.data.versions;
+        const sources=[...new Set([...Object.keys(before),...Object.keys(versions)])].filter(id=>before[id]!==versions[id]);
+        const history=await bind(db,`SELECT DISTINCT opportunity AS id FROM opportunity_history WHERE seq>? AND seq<=? LIMIT 401`,oldRevision,revision).all();
+        const affected= sources.length?await bind(db,`SELECT DISTINCT opportunity AS id FROM observation WHERE source IN (SELECT value FROM json_each(?)) LIMIT 401`,JSON.stringify(sources)).all():{results:[]};
+        const ids=[...new Set([...history.results,...affected.results].map(x=>x.id))];
+        if(ids.length<=400){
+          const old=await readObject(env.FEED,FEED_KEY);
+          if(old?.meta?.builtAt===meta.builtAt&&Array.isArray(old.data.rows)){
+            const response=await listings(new Request("https://tracker.internal/listings?view=recent&scope=all"),db,{pageSize:400,revision,now:buildNow,ids});
+            const body=await response.json();
+            if(!response.ok||body.after||!Array.isArray(body.rows))throw Error("delta build failed");
+            const remove=new Set(ids);
+            rows=[...old.data.rows.filter(row=>!remove.has(row.id)),...body.rows].sort(orderRows);
+            mode="incremental";changedCount=ids.length;
+          }
+        }
+      }
+    }
+    if(mode==="full"){
+      let after="";
+      for(let page=0;page<20;page++){
+        const url=new URL("https://tracker.internal/listings?view=recent&scope=all");
+        if(after)url.searchParams.set("after",after);
+        const response=await listings(new Request(url),db,{pageSize:400,revision,now:buildNow});
+        const body=await response.json();
+        if(!response.ok||!Array.isArray(body.rows))throw Error("feed build failed");
+        rows.push(...body.rows);after=body.after;
+        if(!after)break;
+      }
+      if(after)throw Error("feed exceeds safe build size");
+    }
+    const latest=(await bind(db,"SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision||0;
+    if(latest!==revision)return null;
+    const builtAt=String(now),payload=JSON.stringify({rows,after:null});
+    // Write sidecar first; if public write fails, mismatched sidecar forces a full rebuild.
+    await env.FEED.put(FEED_STATE_KEY,JSON.stringify({builtAt,revision,versions}),{httpMetadata:{contentType:"application/json"},customMetadata:{builtAt}});
+    await env.FEED.put(FEED_KEY,payload,{httpMetadata:{contentType:"application/json"},customMetadata:{version:"1",revision:String(revision),period:String(period),builtAt,count:String(rows.length),mode,changed:String(changedCount??rows.length),bytes:String(new TextEncoder().encode(payload).length)}});
+    return rows.length;
+  }finally{
+    await bind(db,"DELETE FROM scheduler WHERE key='feed-lease' AND value=?",lease).run();
   }
-  // Preserve the last complete feed if pagination is truncated or the revision changes.
-  if (after) throw new Error("feed exceeds safe build size");
-  const latest=(await bind(env.TRACKER_DB,"SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision||0;
-  if(latest!==revision) return null;
-  await env.FEED.put(FEED_KEY, JSON.stringify({ rows, after: null }), {
-    httpMetadata: { contentType: "application/json" },
-    customMetadata: { revision: String(revision), period: String(period), builtAt: String(now), count: String(rows.length) },
-  });
-  return rows.length;
 }
 async function servedFeed(request, env) {
   const params = new URL(request.url).searchParams;
-  if (!env.FEED || params.get("view") !== "recent" || params.get("scope") !== "all" || params.get("after") || params.get("kind")) return null;
+  if (!env.FEED || params.get("view") !== "recent" || params.get("scope") !== "all" || params.get("after") || params.get("kind") || params.get("q") || params.get("ids")) return null;
   const object = await env.FEED.get(FEED_KEY);
   if (!object) return null;
   const etag = `W/"tracker-feed-${object.etag}"`;
@@ -260,6 +311,32 @@ async function servedFeed(request, env) {
   } });
 }
 
+// Short, bounded isolate-local cache for identical listing requests. No auth,
+// identity or saved-list membership is stored: saved IDs are excluded.
+const pageCaches=new WeakMap();
+async function cachedPage(request,env,allowBuild){
+  const db=rawDatabase(env.TRACKER_DB),url=new URL(request.url);
+  if(url.searchParams.get("view")==="saved")return allowBuild?listings(request,env.TRACKER_DB):null;
+  const key=url.searchParams.toString();
+  let cache=pageCaches.get(db);
+  if(!cache){cache=new Map();pageCaches.set(db,cache);}
+  const hit=cache.get(key),now=Date.now();
+  if(hit&&now-hit.at<60_000){
+    if(request.headers.get("if-none-match")===hit.etag)return new Response(null,{status:304,headers:{etag:hit.etag}});
+    return new Response(hit.body,{status:200,headers:hit.headers});
+  }
+  if(hit)cache.delete(key);
+  if(!allowBuild)return null;
+  const response=await listings(request,env.TRACKER_DB);
+  if(response.status===200){
+    const body=await response.clone().text();
+    if(body.length<=250_000){
+      if(cache.size>=24)cache.delete(cache.keys().next().value);
+      cache.set(key,{at:now,body,etag:response.headers.get("etag"),headers:[...response.headers]});
+    }
+  }
+  return response;
+}
 export default {
   async fetch(request, env) {
     try {
@@ -268,8 +345,14 @@ export default {
         let cached = null;
         try { cached = await servedFeed(request, env); } catch { cached = null; }
         if(cached) return cached;
-        if(env.D1_METERED && !await hasD1Headroom(env.TRACKER_DB)) return json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"});
-        return await listings(request, env.TRACKER_DB);
+        if(env.D1_METERED){
+          const hit=await cachedPage(request,env,false);
+          if(hit)return hit;
+          const budget=await d1Budget(env.TRACKER_DB);
+          if(!budget.headroom)return json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"});
+          return await cachedPage(request,env,true);
+        }
+        return await listings(request,env.TRACKER_DB);
       }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
@@ -280,11 +363,21 @@ export default {
   },
   scheduled(controller, env, ctx) {
     ctx.waitUntil((async()=>{
-      if(env.D1_METERED && !await hasD1Headroom(env.TRACKER_DB)) {
-        console.warn(JSON.stringify({event:"tracker_d1_soft_budget",at:controller.scheduledTime}));
+      const budget=env.D1_METERED?await d1Budget(env.TRACKER_DB):{headroom:true,stage:"normal"};
+      if(!budget.headroom){
+        console.warn(JSON.stringify({event:"tracker_d1_soft_budget",at:controller.scheduledTime,stage:budget.stage}));
         return;
       }
-      const results=await Promise.allSettled([schedule(env,controller.scheduledTime),publishFeed(env,controller.scheduledTime)]);
+      const conservation=budget.stage==="conservation";
+      // Keep source polling at normal cadence; defer low-priority discovery/link/audit
+      // work and rebuild the feed on its regular two-hour boundary in conservation.
+      // In conservation, build only at the boundary (or if the prior feed is missing).
+      const feedWork=conservation?(async()=>{
+        const meta=(await env.FEED?.head(FEED_KEY))?.customMetadata;
+        if(!meta||Number(meta.period)!==Math.floor(controller.scheduledTime/FEED_PERIOD))return publishFeed(env,controller.scheduledTime);
+        return null;
+      })():publishFeed(env,controller.scheduledTime);
+      const results=await Promise.allSettled([schedule(env,controller.scheduledTime,{conservation}),feedWork]);
       if(results[1].status==="rejected") console.error(JSON.stringify({event:"tracker_feed_publish_failed"}));
       if(results[0].status==="rejected") throw results[0].reason;
     })());

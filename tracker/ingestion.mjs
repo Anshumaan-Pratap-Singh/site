@@ -195,7 +195,7 @@ export async function configure(db, now, registry = allSources(), skipUnchanged 
   return true;
 }
 
-export async function schedule(env, at = Date.now()) {
+export async function schedule(env, at = Date.now(), policy = {}) {
   const db = env.TRACKER_DB;
   const slot = Math.floor(at / slotLength);
   // A marker more than one slot in the future can only come from a manual or faulty write. Left alone it
@@ -249,29 +249,36 @@ export async function schedule(env, at = Date.now()) {
     bind(db,auditKeys),
   ]);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
-  const needsAudit = !currentAudit(result[2].results,at) &&
+  const needsAudit = !policy.conservation && !currentAudit(result[2].results,at) &&
     at - (audit.get("audit-dispatch") ?? -day) >= 6 * hour;
   // One firm discovery per slot at most; the daily "discover" budget caps the rest.
   let discovery = null;
-  try { discovery = await dueFirm(db, at); } catch { discovery = null; }
+  if(!policy.conservation)try { discovery = await dueFirm(db, at); } catch { discovery = null; }
   const reserved = Number(needsAudit) + Number(!!discovery);
   const linkCount = Math.min(linkMax, Math.max(linkReserve, dispatchBudget - reserved - result[0].results.length));
   const messages = [
     ...result[0].results.slice(0, dispatchBudget - reserved - linkReserve).map(({ id }) => ({ kind: "source", id })),
     ...(needsAudit ? [{ kind:"audit",day:Math.floor(at/day) }] : []),
     ...(discovery ? [{ kind:"discover", firm:discovery.firm }] : []),
-    ...result[1].results.slice(0, linkCount).map(({ source, external }) => ({ kind: "link", id: source, external })),
+    ...result[1].results.slice(0, policy.conservation?0:linkCount).map(({ source, external }) => ({ kind: "link", id: source, external })),
   ];
-  const selected = [];
-  for (const message of messages) {
-    if (!await reserve(db, "dispatch", 1, at)) { await record(db, "dispatch-budget", at); break; }
-    const until = at + 2 * slotLength;
-    const reservation = message.kind === "source" ?
-      await bind(db, "UPDATE source_health SET pending_until=? WHERE id=? AND pending_until<=?", until, message.id, at).run() :
-      message.kind === "link" ? await bind(db, "UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",
-        until, message.id, message.external, at).run() : null;
-    if (!reservation || changed(reservation)) selected.push(message);
+  const selected = [], grants=[];
+  // Reserve a whole dispatch batch atomically; only fall back to individual
+  // reservations when close to the existing daily cap.
+  if(messages.length&&await reserve(db,"dispatch",messages.length,at))grants.push(...messages);
+  else for(const message of messages){
+    if(!await reserve(db,"dispatch",1,at)){await record(db,"dispatch-budget",at);break;}
+    grants.push(message);
   }
+  const until=at+2*slotLength, pending=[];
+  for(const message of grants){
+    const stmt=message.kind==="source"?bind(db,"UPDATE source_health SET pending_until=? WHERE id=? AND pending_until<=?",until,message.id,at):
+      message.kind==="link"?bind(db,"UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",until,message.id,message.external,at):null;
+    if(stmt)pending.push({message,stmt});
+  }
+  const reservedRows=pending.length?await db.batch(pending.map(x=>x.stmt)):[];
+  const approved=new Set(pending.filter((x,k)=>changed(reservedRows[k])).map(x=>x.message));
+  for(const message of grants)if(message.kind==="audit"||message.kind==="discover"||approved.has(message))selected.push(message);
   if (selected.length) {
     const hostOffsets = new Map();
     await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
@@ -283,12 +290,10 @@ export async function schedule(env, at = Date.now()) {
       return {body:message,contentType:"json",delaySeconds};
     }));
     const manual = new Map(result[0].results.filter(row => row.manual).map(row => [row.id, row.manual]));
-    for (const { kind, id } of selected) {
-      if (kind !== "source" || !manual.has(id)) continue;
-      await bind(db, `INSERT OR IGNORE INTO tracker_manual_dispatch(request,source,dispatched)
+    const dispatches=selected.filter(({kind,id})=>kind==="source"&&manual.has(id)).map(({id})=>bind(db,`INSERT OR IGNORE INTO tracker_manual_dispatch(request,source,dispatched)
         SELECT id,?,? FROM tracker_manual WHERE id=? AND
-          (SELECT COUNT(*) FROM tracker_manual_dispatch WHERE request=id)<max_sources`, id, at, manual.get(id)).run();
-    }
+          (SELECT COUNT(*) FROM tracker_manual_dispatch WHERE request=id)<max_sources`,id,at,manual.get(id)));
+    if(dispatches.length)await db.batch(dispatches);
   }
   if (selected.some(message => message.kind === "audit")) await record(db, "audit-dispatch", at);
   await record(db, "cron-succeeded", at);
