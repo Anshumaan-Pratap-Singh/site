@@ -106,7 +106,12 @@ function dashboard(){
     if(!user){denied("Sign in with your administrator account to continue.");return;}
     status.textContent="Checking administrator access…";
     const request=new AbortController();controller=request;
-    const timer=setTimeout(()=>request.abort(),20000);
+    const timer=setTimeout(()=>{
+      if(id===epoch&&controller===request) {
+        ++epoch;
+        denied("Administration is temporarily unavailable.",true);
+      }
+    },20000);
     try{
       const d=await api("summary",request.signal);
       if(id!==epoch||request.signal.aborted||auth.user!==user)return;
@@ -117,7 +122,6 @@ function dashboard(){
       if(id!==epoch)return;
       denied(e.status===401||e.status===403?"Administrator access is required.":"Administration is temporarily unavailable.",e.status!==401&&e.status!==403);
     }finally{clearTimeout(timer);}
-    if(id===epoch&&request.signal.aborted)denied("Administration is temporarily unavailable.",true);
   }
   retry.onclick=()=>ready?refresh():location.reload();by("admin-refresh").onclick=refresh;
   window.addEventListener("hashchange",refresh);
