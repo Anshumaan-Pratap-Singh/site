@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
+import { publishFeed } from "../tracker/worker.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
@@ -1085,4 +1086,33 @@ test("an unchanged feed answers repeat polls with 304, even after more scan atte
   assert.ok(etag);
   db.prepare("UPDATE source_health SET attempted=attempted+1").run();
   assert.equal((await get({ "if-none-match": etag })).status, 304);
+});
+
+function memoryBucket() {
+  const store = new Map();
+  return {
+    store,
+    async head(key) { const item = store.get(key); return item ? { customMetadata: item.meta, etag: item.etag } : null; },
+    async get(key) { const item = store.get(key); return item ? { body: item.body, etag: item.etag, customMetadata: item.meta } : null; },
+    async put(key, body, options) { store.set(key, { body, meta: options.customMetadata, etag: String(store.size + 1) + "-" + body.length }); },
+  };
+}
+
+test("the pre-built feed serves visitors from R2 without reading D1, and rebuilds only after changes", async () => {
+  const { db, sql } = local(true);
+  const FEED = memoryBucket();
+  const env = { TRACKER_DB: sql, FEED };
+  const at = Date.parse("2026-12-05T08:00:00Z");
+  const direct = await (await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all"), { TRACKER_DB: sql })).json();
+  assert.equal(await publishFeed(env, at), direct.rows.length);
+  assert.equal(await publishFeed(env, at + 60_000), null, "unchanged: no rebuild");
+  db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) SELECT id,'fixture','x',?, 'open','field_change' FROM opportunity LIMIT 1").run(at);
+  assert.equal(await publishFeed(env, at + 5 * 60_000), null, "changed, but within 10 minutes of the last build");
+  assert.equal(await publishFeed(env, at + 11 * 60_000), direct.rows.length);
+  const noDb = { FEED, TRACKER_DB: { prepare() { throw new Error("D1 must not be read"); } } };
+  const served = await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all"), noDb);
+  assert.equal(served.status, 200);
+  assert.deepEqual((await served.json()).rows.map(row => row.id), direct.rows.map(row => row.id));
+  const again = await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all", { headers: { "if-none-match": served.headers.get("etag") } }), noDb);
+  assert.equal(again.status, 304);
 });

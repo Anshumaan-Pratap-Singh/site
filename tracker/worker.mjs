@@ -208,11 +208,60 @@ async function report(request, db) {
   return result[1].meta.changes ? json({ ok: true }, 201) : json({ error: "Daily report limit reached" }, 429);
 }
 
+// ---- Pre-built feed in R2 ----
+// The full recent feed (every programme, all kinds) is built at most every 10 minutes
+// after a change, plus every 2 hours for date-driven states, and written to R2 as one
+// file. Visitors are served that file, so viewing the tracker reads nothing from D1.
+const FEED_KEY = "feed/recent-all.json";
+const FEED_MIN_GAP = 10 * 60_000, FEED_PERIOD = 2 * 3_600_000;
+export async function publishFeed(env, now = Date.now(), force = false) {
+  if (!env.FEED || !env.TRACKER_DB) return null;
+  const revision = (await bind(env.TRACKER_DB, "SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision || 0;
+  const period = Math.floor(now / FEED_PERIOD);
+  const meta = (await env.FEED.head(FEED_KEY))?.customMetadata;
+  if (!force && meta) {
+    if (Number(meta.revision) === revision && Number(meta.period) === period) return null;
+    if (now - Number(meta.builtAt || 0) < FEED_MIN_GAP) return null;
+  }
+  const rows = [];
+  let after = "";
+  for (let page = 0; page < 40; page++) {
+    const url = new URL("https://tracker.internal/listings?view=recent&scope=all");
+    if (after) url.searchParams.set("after", after);
+    const response = await listings(new Request(url), env.TRACKER_DB);
+    const body = await response.json();
+    if (!response.ok || !Array.isArray(body.rows)) throw new Error("feed build failed");
+    rows.push(...body.rows);
+    if (!body.after) break;
+    after = body.after;
+  }
+  await env.FEED.put(FEED_KEY, JSON.stringify({ rows, after: null }), {
+    httpMetadata: { contentType: "application/json" },
+    customMetadata: { revision: String(revision), period: String(period), builtAt: String(now), count: String(rows.length) },
+  });
+  return rows.length;
+}
+async function servedFeed(request, env) {
+  const params = new URL(request.url).searchParams;
+  if (!env.FEED || params.get("view") !== "recent" || params.get("scope") !== "all" || params.get("after") || params.get("kind")) return null;
+  const object = await env.FEED.get(FEED_KEY);
+  if (!object) return null;
+  const etag = `W/"tracker-feed-${object.etag}"`;
+  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
+  return new Response(object.body, { status: 200, headers: {
+    "content-type": "application/json", "cache-control": "private, no-store", "x-content-type-options": "nosniff", etag,
+  } });
+}
+
 export default {
   async fetch(request, env) {
     try {
       const path = new URL(request.url).pathname;
-      if (path === "/listings" && request.method === "GET") return await listings(request, env.TRACKER_DB);
+      if (path === "/listings" && request.method === "GET") {
+        let cached = null;
+        try { cached = await servedFeed(request, env); } catch { cached = null; }
+        return cached || await listings(request, env.TRACKER_DB);
+      }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
     } catch {
@@ -222,6 +271,9 @@ export default {
   },
   scheduled(controller, env, ctx) {
     ctx.waitUntil(schedule(env, controller.scheduledTime));
+    // Independent of the scan gate, so the feed stays current even when scanning is paused.
+    ctx.waitUntil(publishFeed(env, controller.scheduledTime).catch(() =>
+      console.error(JSON.stringify({ event: "tracker_feed_publish_failed" }))));
   },
   async queue(batch, env) {
     for (const message of batch.messages) {
