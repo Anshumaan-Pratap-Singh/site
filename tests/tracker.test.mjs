@@ -1116,3 +1116,19 @@ test("the pre-built feed serves visitors from R2 without reading D1, and rebuild
   const again = await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all", { headers: { "if-none-match": served.headers.get("etag") } }), noDb);
   assert.equal(again.status, 304);
 });
+
+test("a scheduler marker left in the future cannot stop scanning", async () => {
+  const { db, sql } = local();
+  const queued = [];
+  const env = { TRACKER_DB: sql, TRACKER_CHECKS: { async sendBatch(batch) { queued.push(...batch.map(entry => entry.body)); } } };
+  const slot = Math.floor(at / (15 * 60_000));
+  db.prepare("INSERT INTO scheduler(key,value) VALUES('cron',?)").run(slot + 69);
+  await schedule(env, at);
+  assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='cron'").get().value, slot);
+  assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='cron-attempted'").get()?.value, at, "the cycle ran");
+  assert.equal(db.prepare("SELECT kind,severity FROM tracker_event WHERE kind='scheduler_gate_reset'").get()?.severity, "attention");
+  // Same slot again and one slot ahead (clock skew) still deduplicate.
+  assert.equal(await schedule(env, at + 1), 0);
+  db.prepare("UPDATE scheduler SET value=? WHERE key='cron'").run(slot + 1);
+  assert.equal(await schedule(env, at), 0);
+});
