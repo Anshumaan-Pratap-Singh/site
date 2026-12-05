@@ -594,16 +594,25 @@ async function webhook(req,env){
 // Read-only production preflight while payments are staged. No customer or payment is created.
 let preflight=null,preflightUntil=0,preflightPending=null;
 async function livePreflight(env){
-  if(!config(env)||!publishableKey(env))return {ready:false,paymentsEnabled:false};
+  if(!config(env)||!publishableKey(env))return {ready:false,paymentsEnabled:false,reason:"configuration_missing"};
   if(preflightUntil>now()&&preflight)return preflight;
   if(!preflightPending)preflightPending=(async()=>{
+    let phase="stripe_plan";
     try{
       const price=await plan(env);
-      await stmt(env,"SELECT COUNT(*) AS n FROM entitlements").first();
+      // Check the real table, but never scan all customers for a health probe.
+      phase="billing_database";
+      await stmt(env,"SELECT 1 AS ok FROM entitlements LIMIT 1").first();
       const ready=price.currency==="gbp"&&price.amount===999&&price.interval==="month"&&price.intervalCount===1;
-      preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env)};
-    }catch(e){preflight={ready:false,paymentsEnabled:false};}
-    preflightUntil=now()+60000;return preflight;
+      preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env),...(!ready?{reason:"plan_mismatch"}:{})};
+    }catch(e){
+      const allowed=new Set(["invalid_key","permission_denied","resource_missing","invalid_request","rate_limited","stripe_unavailable"]);
+      const reason=phase==="billing_database"?"billing_database_unavailable":allowed.has(e.billingReason)?e.billingReason:"plan_unavailable";
+      console.warn("Billing preflight failed",reason);
+      preflight={ready:false,paymentsEnabled:false,reason};
+    }
+    // A failed dependency is retried sooner; successful probes retain normal caching.
+    preflightUntil=now()+(preflight.ready?60000:10000);return preflight;
   })().finally(()=>{preflightPending=null;});
   return preflightPending;
 }
