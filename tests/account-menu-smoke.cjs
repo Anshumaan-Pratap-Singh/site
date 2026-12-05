@@ -8,6 +8,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
  await context.route(origin+"/api/billing/session",r=>r.fulfill({json:{active:true,existing:true,hasCustomer:true,mode:"test"}}));
+ let adminAllowed=false;
+ await context.route(origin+"/api/admin/access",r=>{assert.equal(r.request().headers().authorization,"Bearer fixture");return r.fulfill({status:adminAllowed?200:403,json:adminAllowed?{admin:true}:{error:"Administrator access required"}});});
  let overviewCalls=0,cancelled=false;
  await context.route(origin+"/api/billing/overview",r=>{overviewCalls++;return r.fulfill({json:{mode:"test",price:{amount:999,currency:"gbp",interval:"month",intervalCount:1},status:"active",periodEnd:1800000000,cancelAtPeriodEnd:cancelled,canCancel:!cancelled,canResume:cancelled,canUpdate:false,card:{brand:"visa",last4:"4242",expMonth:12,expYear:2029},invoices:[]}});});
  await context.route(origin+"/api/billing/cancel",r=>{cancelled=true;return r.fulfill({json:{ok:true}});});
@@ -17,6 +19,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await page.setViewportSize({width,height});await page.goto(origin+"/");await page.waitForFunction(()=>typeof window.OrbiBilling?.manage==="function"&&!!document.querySelector(".au-acc"));
    await page.locator(".au-acc .au-av").click();
    const menu=page.getByRole("menu",{name:"Account options"});await menu.waitFor();
+   assert.equal(await menu.getByRole("menuitem",{name:"Admin dashboard"}).count(),0);
    assert.equal(await page.getByText("Manage subscription",{exact:true}).count(),1);
    assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
    assert.equal(await menu.locator(".au-minfo").isVisible(),false);
@@ -38,6 +41,13 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await page.evaluate(()=>document.querySelector("dialog.au-delete").remove());
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
+ adminAllowed=true;
+ await context.route(origin+"/admin/",r=>r.fulfill({contentType:"text/html",body:"<h1>Admin dashboard</h1>"}));
+ await page.goto(origin+"/");await page.waitForFunction(()=>!!document.querySelector(".au-acc"));
+ await page.locator(".au-acc .au-av").click();
+ await page.getByRole("menuitem",{name:"Admin dashboard"}).click();
+ await page.waitForURL(origin+"/admin/");
+ console.log("Admin profile entry is enabled only after server approval");
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.
  for(const native of [false,true]){
    const authPage=await context.newPage();

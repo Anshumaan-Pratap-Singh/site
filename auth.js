@@ -227,6 +227,23 @@
       const ini = ((u.displayName || u.email || "?").trim()[0] || "?").toUpperCase(), pw = (u.providerData||[]).some(p => p.providerId === "password");
       const wrap = H("div", { class: "theme-dd au-acc" }), btn = H("button", { class: "au-av", "aria-label": "Account", "aria-haspopup": "menu", "aria-expanded": "false" }, ini);
       let menu = null;
+      // The UID allowlist lives exclusively in the Worker. A role is never inferred
+      // from an email, subscription, local storage or a client-side claim.
+      let roleCheck = null;
+      function checkAdmin() {
+        if (roleCheck) return roleCheck;
+        roleCheck = (async () => {
+          if (C()?.user?.uid !== u.uid || !u.uid || typeof u.getIdToken !== "function") return false;
+          const controller = new AbortController(), timeout = setTimeout(() => controller.abort(), 8000);
+          try {
+            const token = await u.getIdToken();
+            if (C()?.user?.uid !== u.uid || !token) return false;
+            const res = await fetch("/api/admin/access", {headers:{authorization:"Bearer "+token},cache:"no-store",signal:controller.signal});
+            return res.ok && (await res.json()).admin === true && C()?.user?.uid === u.uid;
+          } catch { return false; } finally { clearTimeout(timeout); }
+        })().finally(() => { roleCheck = null; });
+        return roleCheck;
+      }
       const close = () => { if (menu) { menu.remove(); menu = null; btn.setAttribute("aria-expanded", "false"); } };
       btn.onclick = () => {
         if (menu) return close();
@@ -250,6 +267,12 @@
           action("Sign out",exitIcon,async()=>{close();if(publicShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
           typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(publicShell){location.assign("/dashboard/?account=delete");return;}deleteAccountDialog();}) : null,inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
+        const opened = menu;
+        checkAdmin().then(allowed => {
+          if (!allowed || menu !== opened || !opened.isConnected || C()?.user?.uid !== u.uid) return;
+          const adminIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 0 10 10M12 2v3m10 7h-3M5 19l2-2"/><circle cx="19" cy="5" r="2"/></svg>';
+          opened.insertBefore(action("Admin dashboard", adminIcon, () => { close(); location.assign("/admin/"); }), inf);
+        });
       };
       const listeners=new AbortController();
       doc.addEventListener("pointerdown",e=>{if(!wrap.contains(e.target))close();},{signal:listeners.signal});

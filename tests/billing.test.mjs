@@ -194,7 +194,7 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
  db.exec(readFileSync(new URL("../migrations/0001_billing.sql",import.meta.url),"utf8"));
  const billingDb={
    prepare(sql){return {bind(...args){const query=db.prepare(sql);return {
-     first:async()=>query.get(...args),run:()=>query.run(...args)
+     first:async()=>query.get(...args),all:async()=>({results:query.all(...args)}),run:()=>query.run(...args)
    };}};},
    async batch(writes){db.exec("BEGIN");try{for(const write of writes)write.run();db.exec("COMMIT");}catch(e){db.exec("ROLLBACK");throw e;}}
  };
@@ -233,6 +233,21 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
    origin:"https://example.com",authorization:"Bearer "+token(sub),cookie
  }}),{...configured,...opts});}
  try{
+   // Administrative APIs require a verified UID on the configured allowlist.
+   const adminEnv={...configured,ADMIN_UIDS:JSON.stringify([uid])};
+   const adminGet=(path,sub=uid,extra={})=>worker.fetch(request("/api/admin/"+path,{headers:{authorization:"Bearer "+token(sub),...extra}}),adminEnv);
+   assert.equal((await worker.fetch(request("/api/admin/access"),adminEnv)).status,401);
+   assert.equal((await adminGet("access","another-user")).status,403);
+   assert.equal((await adminGet("summary","another-user")).status,403);
+   assert.equal((await adminGet("access",uid,{origin:"https://evil.example"})).status,403);
+   const access=await adminGet("access");assert.equal(access.status,200);assert.deepEqual(await access.json(),{admin:true});
+   assert.match(access.headers.get("cache-control"),/no-store/);
+   const adminSummary=await adminGet("summary");assert.equal(adminSummary.status,200);const overview=await adminSummary.json();assert.equal(overview.billing.customers,1);assert.equal(overview.billing.active,1);assert.equal(overview.practice,null);
+   const accountRequest=(sub,origin="https://example.com")=>worker.fetch(request("/api/admin/accounts",{method:"POST",headers:{origin,authorization:"Bearer "+token(sub),"content-type":"application/json"},body:JSON.stringify({uid})}),adminEnv);
+   assert.equal((await accountRequest("another-user")).status,403);assert.equal((await accountRequest(uid,"https://evil.example")).status,403);
+   const found=await accountRequest(uid);assert.equal(found.status,200);assert.equal((await found.json()).rows[0].uid,uid);
+   assert.equal((await worker.fetch(request("/admin/"),configured)).status,404);
+   const adminShell=await worker.fetch(request("/admin/"),adminEnv);assert.equal(adminShell.status,200);assert.match(await adminShell.text(),/admin-workspace/);
    const failedPrice=await post("session");
    assert.equal(failedPrice.status,200);
    assert.equal(failedPrice.headers.get("set-cookie"),null);
