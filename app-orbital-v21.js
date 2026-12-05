@@ -9802,7 +9802,7 @@ var TIP_TRACKER = (function() {
             }
             after = result.after;
             if (live && page === 0) setData(old => ({ rows: [...new Map(old.rows.concat([...rows.values()]).map(row => [row.id,row])).values()], availability: "live", reporting }));
-          } while (after && ++page < 20);
+          } while (after && ++page < 60);
           if (after && live) setData({ rows: [...rows.values()], availability: "live", reporting });
           etag = firstTag;
           if (live) setData({ rows: [...rows.values()], availability: "live", reporting });

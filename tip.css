@@ -2149,6 +2149,8 @@ button.cd-cell { cursor: pointer; transition: border-color .15s, transform .12s 
 @media (max-width: 720px) {
   .trk-row { grid-template-columns: 1fr 1fr; }
   .trk-th { display: none; }
+  /* With the header row hidden, the first programme sits flush under the panel top: no divider or extra gap. */
+  .trk-th + .trk-row { border-top: 0; padding-top: 0; }
   .trk-prog { grid-column: 1 / -1; order: -1; }
   .trk-d em { display: inline; }
 }
