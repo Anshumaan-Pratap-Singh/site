@@ -110,7 +110,7 @@ async function fixture(){
   return {db:baseline,setup,fingerprint,scenarios,counts:{firms:new Set(sources.map(s=>s.firm)).size,sources:sources.length,opportunities:800,observations:1200,history:4800}};
 }
 const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.max(0,Math.ceil(q*values.length)-1)];
-const stats=values=>({n:values.length,p50:+percentile(values,.5).toFixed(2),p95:+percentile(values,.95).toFixed(2),max:+Math.max(...values).toFixed(2)});
+const stats=values=>({n:values.length,p50:+percentile(values,.5).toFixed(2),p95:+percentile(values,.95).toFixed(2),max:+Math.max(...values).toFixed(2),samples:values});
 const safeCode=e=>e?.benchmarkCode||(e?.name==="AssertionError"?"CORRECTNESS_MISMATCH":typeof e?.code==="string"&&/^[A-Z0-9_]{1,80}$/.test(e.code)?e.code:"ERROR");
 function localClient(db){
   return {async execute(q){const stmt=db.prepare(q.sql);return {rows:stmt.all(...q.args),rowsAffected:db.prepare("SELECT changes() AS n").get().n};},
@@ -248,9 +248,8 @@ function markdown(report){
   out.push("","No live tracker, billing or personal data was accessed. No production migration was performed. Initial connection timing is not a controlled cold-start test. Provider quota consumption and longer endurance testing must be checked separately.");
   return out.join("\n")+"\n";
 }
-async function main(){
-  const f=await fixture(),report={fixture:f.counts,scenarios:Object.fromEntries(Object.entries(f.scenarios).map(([n,q])=>[n,q.length])),providers:{}};
-  const names=process.argv.includes("--local-only")?["SQLite local"]:["SQLite local","TURSO","LAYERBASE"];
+async function oneRound(f,names,round){
+  const report={fixture:f.counts,scenarios:Object.fromEntries(Object.entries(f.scenarios).map(([n,q])=>[n,q.length])),providers:{},round};
   for(const name of names){
     let client,phase="connection";
     try{
@@ -264,11 +263,51 @@ async function main(){
       if(diagnostic)console.log(name+" connection diagnostic: "+diagnostic);
     }
     finally{try{client?.close();}catch{}}
-    console.log(name+": "+report.providers[name].status+(report.providers[name].code?" ("+report.providers[name].code+")":""));
+    console.log("Round "+round+" | "+name+": "+report.providers[name].status+(report.providers[name].code?" ("+report.providers[name].code+")":""));
   }
-  const md=markdown(report);writeFileSync("database-benchmark.json",JSON.stringify(report,null,2));writeFileSync("database-benchmark.md",md);
-  if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,md);
-  console.log(md);
-  f.db.close();if(Object.values(report.providers).some(x=>x.status!=="passed"))process.exitCode=1;
+  return report;
+}
+function repeatedReport(rounds,names,total){
+  const out=["# OrbiTrading repeated database benchmark","","Completed rounds: "+rounds.length+" / "+total,"Each round runs the complete original workload, sequentially, with a fresh remote client. TURSO/LAYERBASE order alternates. The synthetic database persists between rounds; connection times are not controlled cold starts.","GitHub Actions runner; not Cloudflare Worker or hosted D1 latency.","","| Provider | Passed / requested | Correctness checks (completed rounds) | Atomic rollback passes |","|---|---:|---:|---:|"];
+  for(const name of names){
+    const passed=rounds.map(r=>r.providers[name]).filter(p=>p.status==="passed");
+    out.push("| "+name+" | "+passed.length+" / "+total+" | "+passed.reduce((n,p)=>n+p.checks,0)+" | "+passed.filter(p=>p.rollback==="passed").length+" |");
+  }
+  const metrics=[...Object.keys(rounds[0].scenarios).map(k=>["scenarios",k,k]),...[1,5,10].map(k=>["concurrency",k,"Concurrent "+k]),...["single","batch10"].map(k=>["writes",k,"Write "+k])];
+  out.push("","## Paired latency comparison","Only rounds where both remote databases passed are pooled. p50/p95 are calculated from original individual timings, not averages of rounded percentiles.","","| Operation | Turso pooled p50 / p95 ms | Layerbase pooled p50 / p95 ms | Layerbase/Turso p50 | Turso faster rounds |","|---|---:|---:|---:|---:|");
+  const paired=rounds.filter(r=>r.providers.TURSO?.status==="passed"&&r.providers.LAYERBASE?.status==="passed");
+  const aggregate={pairedRounds:paired.length,metrics:{}};
+  for(const [group,key,label] of metrics){
+    if(!paired.length)continue;
+    const t=stats(paired.flatMap(r=>r.providers.TURSO[group][key].samples)),l=stats(paired.flatMap(r=>r.providers.LAYERBASE[group][key].samples));
+    const faster=paired.filter(r=>r.providers.TURSO[group][key].p50<r.providers.LAYERBASE[group][key].p50).length;
+    const ratio=t.p50?+(l.p50/t.p50).toFixed(2):null;
+    aggregate.metrics[label]={turso:t,layerbase:l,ratio,tursoFasterRounds:faster};
+    out.push("| "+label+" | "+t.p50+" / "+t.p95+" | "+l.p50+" / "+l.p95+" | "+(ratio??"—")+"× | "+faster+" / "+paired.length+" |");
+  }
+  out.push("","## Round results","","| Round | SQLite | Turso | Layerbase |","|---:|---|---|---|");
+  for(const r of rounds)out.push("| "+r.round+" | "+["SQLite local","TURSO","LAYERBASE"].map(n=>{const p=r.providers[n];return p?p.status+(p.code?" ("+p.code+")":""):"not requested";}).join(" | ")+" |");
+  out.push("","No production data was accessed. Remote free-tier usage must be checked separately. A repeat failure is counted, not replaced. No migration was performed.");
+  return {markdown:out.join("\n")+"\n",aggregate};
+}
+async function main(){
+  const count=Number(process.env.BENCHMARK_ROUNDS||1);
+  assert.ok(Number.isInteger(count)&&count>=1&&count<=10,"BENCHMARK_ROUNDS must be 1–10");
+  const f=await fixture(),rounds=[],localOnly=process.argv.includes("--local-only");
+  const names=localOnly?["SQLite local"]:["SQLite local","TURSO","LAYERBASE"];
+  try{
+    for(let i=1;i<=count;i++){
+      const order=localOnly?names:i%2?names:["SQLite local","LAYERBASE","TURSO"];
+      const report=await oneRound(f,order,i);rounds.push(report);
+      const {markdown:md,aggregate}=count===1?{markdown:markdown(report),aggregate:null}:repeatedReport(rounds,names,count);
+      writeFileSync("database-benchmark.json",JSON.stringify(count===1?report:{requestedRounds:count,rounds,aggregate},null,2));
+      writeFileSync("database-benchmark.md",md);
+      if(i===count){
+        if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,md);
+        console.log(md);
+      }
+    }
+  }finally{f.db.close();}
+  if(rounds.some(r=>Object.values(r.providers).some(p=>p.status!=="passed")))process.exitCode=1;
 }
 main().catch(e=>{console.error("Benchmark setup failed: "+safeCode(e));process.exitCode=1;});

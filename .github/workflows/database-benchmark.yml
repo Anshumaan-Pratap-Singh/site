@@ -1,6 +1,12 @@
 name: Database benchmark (synthetic)
 on:
   workflow_dispatch:
+    inputs:
+      rounds:
+        description: Number of complete benchmark rounds
+        type: choice
+        options: ['1', '10']
+        default: '10'
   push:
     branches: [main]
     paths:
@@ -14,7 +20,7 @@ concurrency:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +32,7 @@ jobs:
         run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
       - name: Benchmark isolated test databases
         env:
+          BENCHMARK_ROUNDS: ${{ inputs.rounds || '10' }}
           TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
           TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
           LAYERBASE_DATABASE_URL: ${{ secrets.LAYERBASE_DATABASE_URL }}
