@@ -306,6 +306,9 @@ function panel(state,error){
        if(!loaded.size)root.replaceChildren();
        for(const file of files)await load(file);
        opened=true;
+       if(new URLSearchParams(location.search).get("account")==="subscription"){
+         const u=new URL(location.href);u.searchParams.delete("account");history.replaceState(history.state,"",u);await manageSubscription();
+       }
        if(new URLSearchParams(location.search).get("billing")==="success"){const u=new URL(location.href);u.searchParams.delete("billing");u.searchParams.delete("session_id");history.replaceState(history.state,"",u);await showConfirmations();}
      }
    }catch(e){

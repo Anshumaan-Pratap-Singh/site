@@ -146,12 +146,25 @@ function spread(id, interval) {
   return n % (interval * minute);
 }
 
-export async function configure(db, now, registry = allSources()) {
-  const config = JSON.stringify(registry.map(source => ({
+export async function configure(db, now, registry = allSources(), skipUnchanged = false) {
+  const entries = registry.map(source => ({
     id: source.id, firm: source.firm, interval: source.interval, policy: registryPolicy(source),
     revision: [source.adapter, source.url, source.exhaustive ? 1 : 0, source.applyOrigin || "", source.applyPath || "", ...(source.metadataFirst ? ["metadata-first"] : [])].join("|"),
     due: now + spread(source.id, source.interval),
-  })));
+  }));
+  const config = JSON.stringify(entries);
+  let marker = [];
+  if (skipUnchanged) {
+    // Only reconcile changed configuration or every six hours. Exclude moving due times.
+    const canonical = JSON.stringify(entries.map(({due, ...entry})=>entry).sort((a,b)=>a.id.localeCompare(b.id)));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical)));
+    const signature = digest.slice(0,6).reduce((n,b)=>n*256+b,0);
+    const previous = await bind(db,"SELECT key,value FROM scheduler WHERE key IN ('registry-signature','registry-reconciled')").all();
+    const saved = new Map(previous.results.map(row=>[row.key,row.value]));
+    if(saved.get("registry-signature")===signature && now>=saved.get("registry-reconciled") && now-saved.get("registry-reconciled")<6*hour) return false;
+    marker=[bind(db,`INSERT INTO scheduler(key,value) VALUES('registry-signature',?),('registry-reconciled',?)
+      ON CONFLICT(key) DO UPDATE SET value=excluded.value`,signature,now)];
+  }
   await db.batch([
     bind(db, `INSERT INTO source_health(id,firm,interval_minutes,registry_state,revision,next_at)
       SELECT value->>'id',value->>'firm',value->>'interval',value->>'policy',value->>'revision',value->>'due'
@@ -177,10 +190,12 @@ export async function configure(db, now, registry = allSources()) {
         OR registry_state<>excluded.registry_state OR revision IS NOT excluded.revision`, config),
     bind(db,`UPDATE source_health SET registry_state='removed',lease=NULL,lease_until=0
       WHERE registry_state<>'removed' AND id NOT IN (SELECT value->>'id' FROM json_each(?))`, config),
+    ...marker,
   ]);
+  return true;
 }
 
-export async function schedule(env, at = Date.now()) {
+export async function schedule(env, at = Date.now(), policy = {}) {
   const db = env.TRACKER_DB;
   const slot = Math.floor(at / slotLength);
   // A marker more than one slot in the future can only come from a manual or faulty write. Left alone it
@@ -194,11 +209,14 @@ export async function schedule(env, at = Date.now()) {
     await event(db, "scheduler_gate_reset", "cron", "attention", { stored: prior, slot }, at);
   }
   await record(db, "cron-attempted", at);
-  await ensureRoutes(db, at);
-  await configure(db, at);
+  // Failed runtime registry reads must not retire valid routes.
+  await ensureRoutes(db, at, true, true);
+  await configure(db, at, allSources(), true);
   const active = JSON.stringify(allSources().filter(source => registryPolicy(source) === "enabled")
     .map(source => ({ id: source.id, weight: observationPriority(source), adapter: source.adapter })));
   const result = await db.batch([
+    // Drive the join from the configured IDs, not the due-time index. Otherwise
+    // SQLite may scan the entire JSON registry for every eligible health row.
     bind(db, `WITH due AS (
       SELECT h.id,h.firm,h.next_at,h.succeeded,
         (SELECT m.id FROM tracker_manual m WHERE m.created<=? AND m.expires>? AND
@@ -209,7 +227,8 @@ export async function schedule(env, at = Date.now()) {
           AND (SELECT COUNT(*) FROM tracker_manual_dispatch d WHERE d.request=m.id)<m.max_sources
           ORDER BY m.created LIMIT 1) AS manual,
         next_at - 450000*(configured.value->>'weight') - CASE WHEN last_change>=? THEN 900000 ELSE 0 END AS priority
-      FROM source_health h JOIN json_each(?) configured ON h.id=configured.value->>'id'
+      FROM json_each(?) configured CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1
+        ON h.id=configured.value->>'id'
       WHERE h.registry_state='enabled' AND h.enabled=1 AND (h.quarantined_at IS NULL OR h.quarantined_at<?-1209600000
         AND h.quarantine_reason NOT IN ('robots_disallowed','authentication_required','restricted')) AND h.next_at<=? AND h.lease_until<=? AND h.paused_until<=? AND h.pending_until<=?
       ), requested AS (
@@ -222,37 +241,44 @@ export async function schedule(env, at = Date.now()) {
         SELECT *,ROW_NUMBER() OVER (PARTITION BY firm ORDER BY manual IS NULL,priority,id) AS rank FROM eligible
       ) SELECT id,manual FROM ranked WHERE rank=1 ORDER BY manual IS NULL,priority,COALESCE(succeeded,0),id LIMIT ?`,
     at, at, at - 3 * day, active, at, at, at, at, at, sourceBudget),
-    bind(db, `SELECT source,external FROM observation ob WHERE next_link<=? AND pending_until<=? AND state<>'closed'
+    policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external WHERE 0"):bind(db, `SELECT source,external FROM observation ob WHERE next_link<=? AND pending_until<=? AND state<>'closed'
       AND EXISTS (SELECT 1 FROM source_health h WHERE h.id=ob.source AND h.enabled=1
         AND h.registry_state='enabled' AND h.paused_until<=?)
       AND source IN (SELECT value->>'id' FROM json_each(?))
       ORDER BY next_link LIMIT ?`, at, at, at, active, linkMax),
-    bind(db,auditKeys),
+    policy.conservation?bind(db,"SELECT NULL AS key,NULL AS value WHERE 0"):bind(db,auditKeys),
   ]);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
-  const needsAudit = !currentAudit(result[2].results,at) &&
+  const needsAudit = !policy.conservation && !currentAudit(result[2].results,at) &&
     at - (audit.get("audit-dispatch") ?? -day) >= 6 * hour;
   // One firm discovery per slot at most; the daily "discover" budget caps the rest.
   let discovery = null;
-  try { discovery = await dueFirm(db, at); } catch { discovery = null; }
+  if(!policy.conservation)try { discovery = await dueFirm(db, at); } catch { discovery = null; }
   const reserved = Number(needsAudit) + Number(!!discovery);
   const linkCount = Math.min(linkMax, Math.max(linkReserve, dispatchBudget - reserved - result[0].results.length));
   const messages = [
     ...result[0].results.slice(0, dispatchBudget - reserved - linkReserve).map(({ id }) => ({ kind: "source", id })),
     ...(needsAudit ? [{ kind:"audit",day:Math.floor(at/day) }] : []),
     ...(discovery ? [{ kind:"discover", firm:discovery.firm }] : []),
-    ...result[1].results.slice(0, linkCount).map(({ source, external }) => ({ kind: "link", id: source, external })),
+    ...result[1].results.slice(0, policy.conservation?0:linkCount).map(({ source, external }) => ({ kind: "link", id: source, external })),
   ];
-  const selected = [];
-  for (const message of messages) {
-    if (!await reserve(db, "dispatch", 1, at)) { await record(db, "dispatch-budget", at); break; }
-    const until = at + 2 * slotLength;
-    const reservation = message.kind === "source" ?
-      await bind(db, "UPDATE source_health SET pending_until=? WHERE id=? AND pending_until<=?", until, message.id, at).run() :
-      message.kind === "link" ? await bind(db, "UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",
-        until, message.id, message.external, at).run() : null;
-    if (!reservation || changed(reservation)) selected.push(message);
+  const selected = [], grants=[];
+  // Reserve a whole dispatch batch atomically; only fall back to individual
+  // reservations when close to the existing daily cap.
+  if(messages.length&&await reserve(db,"dispatch",messages.length,at))grants.push(...messages);
+  else for(const message of messages){
+    if(!await reserve(db,"dispatch",1,at)){await record(db,"dispatch-budget",at);break;}
+    grants.push(message);
   }
+  const until=at+2*slotLength, pending=[];
+  for(const message of grants){
+    const stmt=message.kind==="source"?bind(db,"UPDATE source_health SET pending_until=? WHERE id=? AND pending_until<=?",until,message.id,at):
+      message.kind==="link"?bind(db,"UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",until,message.id,message.external,at):null;
+    if(stmt)pending.push({message,stmt});
+  }
+  const reservedRows=pending.length?await db.batch(pending.map(x=>x.stmt)):[];
+  const approved=new Set(pending.filter((x,k)=>changed(reservedRows[k])).map(x=>x.message));
+  for(const message of grants)if(message.kind==="audit"||message.kind==="discover"||approved.has(message))selected.push(message);
   if (selected.length) {
     const hostOffsets = new Map();
     await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
@@ -264,12 +290,10 @@ export async function schedule(env, at = Date.now()) {
       return {body:message,contentType:"json",delaySeconds};
     }));
     const manual = new Map(result[0].results.filter(row => row.manual).map(row => [row.id, row.manual]));
-    for (const { kind, id } of selected) {
-      if (kind !== "source" || !manual.has(id)) continue;
-      await bind(db, `INSERT OR IGNORE INTO tracker_manual_dispatch(request,source,dispatched)
+    const dispatches=selected.filter(({kind,id})=>kind==="source"&&manual.has(id)).map(({id})=>bind(db,`INSERT OR IGNORE INTO tracker_manual_dispatch(request,source,dispatched)
         SELECT id,?,? FROM tracker_manual WHERE id=? AND
-          (SELECT COUNT(*) FROM tracker_manual_dispatch WHERE request=id)<max_sources`, id, at, manual.get(id)).run();
-    }
+          (SELECT COUNT(*) FROM tracker_manual_dispatch WHERE request=id)<max_sources`,id,at,manual.get(id)));
+    if(dispatches.length)await db.batch(dispatches);
   }
   if (selected.some(message => message.kind === "audit")) await record(db, "audit-dispatch", at);
   await record(db, "cron-succeeded", at);
@@ -318,12 +342,14 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
   if (candidate.length > 700_000) throw new SourceError("candidate_limit");
   const guard = "(SELECT lease FROM source_health WHERE id=? AND enabled=1 AND registry_state='enabled')=?";
   const q = (sql, ...values) => bind(db, sql, ...values);
-  const matched = q(`WITH incoming AS (SELECT value AS row FROM json_each(?))
+  const matched = q(`WITH incoming AS (
+    SELECT value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?)
+  )
     SELECT row->>'external' AS external,saved.payload AS previous,
       CASE WHEN saved.opportunity IS NULL THEN NULL ELSE
         saved.payload<>row->>'payload' OR saved.url<>row->>'url' OR
         (row->>'state'<>'unknown' AND saved.state<>row->>'state') OR saved.review_required<>0 END AS revised,
-      COALESCE((SELECT opportunity FROM observation WHERE source=? AND external=row->>'external'),
+      COALESCE(saved.opportunity,
         (SELECT CASE WHEN COUNT(DISTINCT ob.opportunity)=1 THEN MIN(ob.opportunity) END
           FROM observation ob JOIN opportunity op ON op.id=ob.opportunity
           WHERE ob.url IN (row->>'url',row->>'aliasUrl') AND op.firm=? AND ob.source<>?
@@ -332,8 +358,8 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
               json_extract(row->>'payload','$.cycle') IS NULL OR ob.payload->>'cycle'=json_extract(row->>'payload','$.cycle'))
             AND (ob.payload->>'programmeDate' IS NULL OR json_extract(row->>'payload','$.programmeDate') IS NULL OR
               ob.payload->>'programmeDate'=json_extract(row->>'payload','$.programmeDate'))
-            AND (SELECT COUNT(*) FROM incoming other WHERE other.row->>'url'=row->>'url')=1),
-        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.id, source.firm, source.id, source.id);
+            AND incoming.url_count=1 AND row->>'url' IS NOT NULL),
+        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.firm, source.id, source.id);
   const matches = await matched.all();
   const identities = new Map(matches.results.map(match => [match.external,match]));
   const observations = JSON.stringify(candidates.map(row => {
@@ -427,9 +453,11 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
   JSON.stringify(result.partial ? [...new Map([...JSON.parse(job.review || "[]"), ...review].map(item => [item.url,item])).values()].slice(-30) : review),
   result.cursor ?? null, result.metadata ?? null, now, Number(!!result.partial), candidates.length, now, source.id, token));
   const writes = await db.batch(statements);
-  const metrics = [matches, ...writes].reduce((total, entry) => ({
-    read: total.read + (entry.meta.rows_read || 0), written: total.written + (entry.meta.rows_written || 0),
-  }), { read: 0, written: 0 });
+  // libSQL does not expose D1's billed row counters; unknown is not zero.
+  const entries=[matches,...writes];
+  const metrics=entries.every(entry=>Number.isFinite(entry.meta.rows_read)&&Number.isFinite(entry.meta.rows_written))?
+    entries.reduce((total,entry)=>({read:total.read+entry.meta.rows_read,written:total.written+entry.meta.rows_written}),{read:0,written:0}):
+    {read:null,written:null};
   const health = await q(`UPDATE source_health SET rows_read=?,rows_written=? WHERE id=? AND succeeded=?
     RETURNING new_count,validations`,metrics.read,metrics.written,source.id,now).first();
   if (health?.validations === 2) await verified(db, source, now);
@@ -661,9 +689,11 @@ export async function audit(db, now = Date.now()) {
       WHERE NOT EXISTS (SELECT 1 FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
         WHERE o.firm=f.value->>'id' AND ob.payload->>'kind'=k.value AND ob.review_required=0 AND
           MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?)`,now,firms,now-400*day),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    q(`WITH enabled_firms AS (
+      SELECT DISTINCT firm FROM source_health WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
+    ) INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_region',f.value->>'id'||':'||m.value,
-        CASE WHEN EXISTS(SELECT 1 FROM source_health h WHERE h.firm=f.value->>'id' AND h.enabled=1 AND h.registry_state='enabled' AND h.id IN (SELECT value FROM json_each(?)))
+        CASE WHEN f.value->>'id' IN (SELECT firm FROM enabled_firms)
         THEN 'Employer market recorded. Complete recruitment scope unverified.'
         ELSE 'Employer market recorded. No enabled recruitment route.' END,?
       FROM json_each(?) f CROSS JOIN json_each(f.value->'markets') m`,active,now,firms),

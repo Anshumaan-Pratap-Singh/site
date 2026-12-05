@@ -1,0 +1,201 @@
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+
+  /* ---------- Pump: Pymetrics Balloon ---------- */
+  // Each colour has its own pop-point distribution (uniform on 1..max), as in the BART the game is built on.
+  const BCOL = { blue: { max: 64, tone: 1 }, yellow: { max: 32, tone: 2 }, orange: { max: 16, tone: 5 } };
+  function Balloon({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [seq] = useState(() => Array.from({ length: s.balloons }, () => {
+      const c = s.colours === "one" ? "blue" : rng.pick(Object.keys(BCOL));
+      return { c, pop: rng.int(1, BCOL[c].max) };
+    }));
+    const [i, setI] = useState(0), [p, setP] = useState(0), [bank, setBank] = useState(0), [state, setState] = useState("live"), [log, setLog] = useState([]), [done, setDone] = useState(false);
+    const [t0] = useState(() => Date.now());
+    const now = K.useTick(!done && s.secs > 0, 200);
+    const left = s.secs > 0 ? Math.max(0, s.secs - (now - t0) / 1e3) : null;
+    const later = G.useTimers();
+    const b = seq[i], pot = Math.round(p * s.value * 100) / 100;
+    useEffect(() => {
+      if (left != null && left <= 0 && !done) setDone(true);
+    }, [left != null && left <= 0]);
+    const next = () => {
+      if (i + 1 >= seq.length) return setDone(true);
+      setI((x) => x + 1);
+      setP(0);
+      setState("live");
+    };
+    function pump() {
+      if (state !== "live" || done) return;
+      const n = p + 1;
+      setP(n);
+      if (n >= b.pop) {
+        setState("pop");
+        setLog((l) => [...l, { c: b.c, pumps: n, popped: true, won: 0 }]);
+        later(next, 1100);
+      }
+    }
+    function collect() {
+      if (state !== "live" || done || !p) return;
+      setBank((x) => Math.round((x + pot) * 100) / 100);
+      setState("bank");
+      setLog((l) => [...l, { c: b.c, pumps: p, popped: false, won: pot }]);
+      later(next, 700);
+    }
+    G.useKeys((e) => {
+      if (e.key === " ") { e.preventDefault(); pump(); }
+      if (e.key === "Enter") { e.preventDefault(); collect(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const kept = log.filter((x) => !x.popped);
+      const by = (c) => {
+        const L = log.filter((x) => x.c === c);
+        return L.length ? { n: L.length, pumps: L.reduce((a, x) => a + x.pumps, 0) / L.length, pops: L.filter((x) => x.popped).length } : null;
+      };
+      return { score: Math.round(bank * 100) / 100, balloons: log.length, popped: log.filter((x) => x.popped).length, adj: kept.length ? Math.round(kept.reduce((a, x) => a + x.pumps, 0) / kept.length * 10) / 10 : 0, by: Object.keys(BCOL).map((c) => [c, by(c)]).filter((x) => x[1]) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score, 2) + " collected",
+      sub: `${res.balloons} balloons, ${res.popped} popped`,
+      onRestart,
+      metrics: [{ label: "Total earned", value: K.money(res.score, 2), tone: "up" }, { label: "Avg pumps (collected)", value: String(res.adj), sub: "your risk level" }, ...res.by.map(([c, v]) => ({ label: c[0].toUpperCase() + c.slice(1), value: v.pumps.toFixed(1) + " pumps", sub: `${v.pops} of ${v.n} popped` }))],
+      notes: "Pymetrics scores how you take risk and whether you adjust after a pop, not just the money. Each colour has its own limit: learn it and size your pumping to it, rather than stopping at the same count every time."
+    });
+    const r = 30 + Math.min(1, p / 48) * 62, tone = BCOL[b.c].tone, cy = 150 - r * 0.25;
+    return TH(K.Stage, { title: "Pump", sub: `Balloon ${i + 1}${s.secs > 0 ? "" : " of " + s.balloons}`, clock: left, clockFrac: left != null ? left / s.secs : null, stats: [{ label: "Total earned", value: K.money(bank, 2), tone: "up", pop: true }], cls: "rg-bal" },
+      TH("div", { className: "rg-bal-wrap" },
+        TH("div", { className: "rg-bal-pot" }, TH("span", null, "This balloon"), TH("b", null, K.money(pot, 2))),
+        TH(K.Art, { w: 300, h: 290, cls: "pm-art rg-bal-art " + state },
+          state === "pop" ? TH("g", { className: "pm-burst" }, Array.from({ length: 14 }, (_, k) => {
+            const a = k * Math.PI / 7, r0 = r * 0.4, r1 = r * 1.05;
+            return TH("path", { key: k, d: `M${(150 + r0 * Math.cos(a)).toFixed(1)},${(cy + r0 * Math.sin(a)).toFixed(1)}L${(150 + r1 * Math.cos(a)).toFixed(1)},${(cy + r1 * Math.sin(a)).toFixed(1)}`, className: "s" + tone });
+          })) : TH("g", { key: "b" + i, className: "pm-ball " + state },
+            TH("path", { d: `M150,${cy + r + 8}C140,${cy + r + 40} 160,${cy + r + 70} 150,284`, className: "pm-line" }),
+            TH("g", { key: "p" + p, className: p ? "pm-grow" : "" },
+              TH("ellipse", { cx: 150, cy, rx: r * 0.88, ry: r, className: "rg-bal-b c-" + b.c }),
+              TH("path", { d: `M143,${cy + r - 1}L150,${cy + r + 9}L157,${cy + r - 1}Z`, className: "rg-bal-b c-" + b.c }),
+              TH("path", { d: `M${150 - r * 0.5},${cy - r * 0.35}Q${150 - r * 0.45},${cy - r * 0.72} ${150 - r * 0.12},${cy - r * 0.82}`, className: "pm-hl" })))),
+        state === "pop" ? TH("div", { className: "rg-flash bad" }, "Popped! You lose this balloon's money.") : state === "bank" ? TH("div", { className: "rg-flash ok" }, "Collected " + K.money(pot, 2)) : TH("div", { className: "rg-flash" }, "Each pump adds " + K.money(s.value, 2)),
+        TH("div", { className: "rg-bal-keys" },
+          TH("button", { type: "button", className: "start", disabled: state !== "live", onClick: pump }, "Pump up balloon ", TH("kbd", null, "Space")),
+          TH("button", { type: "button", className: "btn", disabled: state !== "live" || !p, onClick: collect }, "Collect ", K.money(pot, 2), " ", TH("kbd", null, "Enter")))));
+  }
+  G.reg({
+    id: "pump",
+    name: "Pump",
+    fmtVal: (v) => "$" + Number(v).toFixed(2),
+    unit: "",
+    blurb: "The Pymetrics Balloon game: pump each balloon for 5¢ a pump and collect before it pops. Blue, yellow and orange balloons pop at different, unknown limits, and you have about three minutes.",
+    fields: [
+      { key: "secs", label: "Time limit (0 = none)", type: "num", min: 0, max: 600, unit: "s" },
+      { key: "balloons", label: "Balloons", type: "num", min: 5, max: 80 },
+      { key: "value", label: "Money per pump", type: "sel", choices: [{ value: 0.05, label: "$0.05" }, { value: 0.1, label: "$0.10" }, { value: 0.25, label: "$0.25" }] },
+      { key: "colours", label: "Balloon colours", type: "sel", choices: [{ value: "one", label: "Blue only" }, { value: "three", label: "Blue, yellow and orange" }] }
+    ],
+    presets: { "Real test": { secs: 180, balloons: 80, value: 0.05, colours: "three" }, Easy: { secs: 0, balloons: 15, value: 0.1, colours: "one" }, Medium: { secs: 0, balloons: 24, value: 0.1, colours: "three" }, Hard: { secs: 0, balloons: 36, value: 0.05, colours: "three" } },
+    note: "Space pumps, Enter collects. The real game runs on a timer, so balloons you never reach earn nothing.",
+    component: Balloon
+  });
+
+  /* ---------- Dial Lock: Arctic Shores Security ---------- */
+  const SPEEDS = [1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1, 3.4, 3.7];
+  function Security({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [codes] = useState(() => Array.from({ length: s.locks }, () => Array.from({ length: s.digits }, () => rng.int(0, 9))));
+    const [lock, setLock] = useState(0), [got, setGot] = useState(0), [miss, setMiss] = useState(0), [flash, setFlash] = useState(null), [log, setLog] = useState([]), [done, setDone] = useState(false);
+    const t = G.useFrame(!done);
+    const later = G.useTimers();
+    const base = useRef({ t: 0, a: 0 });
+    // Sweep angle in degrees: lock 1 clockwise, lock 2 anticlockwise, lock 3 reverses every lap, lock 4+ swings back and forth.
+    const speed = s.speed * SPEEDS[Math.min(lock, SPEEDS.length - 1)];
+    const kind = lock === 0 ? "cw" : lock === 1 ? "ccw" : lock === 2 ? "rev" : "swing";
+    const el = (t - base.current.t) / 1e3;
+    let ang;
+    if (kind === "cw") ang = base.current.a + speed * el;
+    else if (kind === "ccw") ang = base.current.a - speed * el;
+    else if (kind === "rev") { const lap = 360 / speed, k = Math.floor(el / lap), f = el - k * lap; ang = base.current.a + (k % 2 ? -1 : 1) * speed * f; }
+    else ang = base.current.a + 150 * Math.sin(el * speed / 150);
+    ang = (ang % 360 + 360) % 360;
+    const width = Math.max(18, s.arc - lock * 4);
+    const target = codes[lock] ? codes[lock][got] : 0;
+    const tAng = target * 36;
+    const finishLock = (opened, skipped) => {
+      setLog((l) => [...l, { lock, opened, skipped }]);
+      if (lock + 1 >= s.locks) return setDone(true);
+      base.current = { t, a: 0 };
+      setLock((x) => x + 1);
+      setGot(0);
+    };
+    function stop() {
+      if (done || flash) return;
+      let d = Math.abs(ang - tAng) % 360;
+      d = Math.min(d, 360 - d);
+      if (d <= width / 2) {
+        setFlash("ok");
+        later(() => setFlash(null), 220);
+        if (got + 1 >= s.digits) finishLock(true, false);
+        else setGot((g) => g + 1);
+      } else {
+        setMiss((m) => m + 1);
+        setFlash("bad");
+        later(() => setFlash(null), 450);
+        setGot(0);
+      }
+    }
+    G.useKeys((e) => {
+      if (e.key === " " && !e.repeat) { e.preventDefault(); stop(); }
+    });
+    const opened = log.filter((x) => x.opened).length;
+    const res = useMemo(() => done ? { score: opened * 100 - miss * 5, opened, miss, skipped: log.filter((x) => x.skipped).length } : null, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.opened} of ${s.locks} locks opened`,
+      sub: `${res.miss} missed stops · ${res.skipped} skipped`,
+      onRestart,
+      metrics: [{ label: "Locks opened", value: `${res.opened} of ${s.locks}`, tone: "up" }, { label: "Misses", value: String(res.miss) }, { label: "Skipped", value: String(res.skipped) }, { label: "Score", value: String(res.score), sub: "100 a lock, −5 a miss" }],
+      notes: "Security measures precise timing and how you persist when a miss wipes the code. Later locks are faster, turn the other way and swing back and forth; the last ones are built to be very hard, and skipping is allowed."
+    });
+    const R0 = 118, C = 150;
+    const pt = (a, r) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
+    const sector = (() => {
+      const [x1, y1] = pt(ang - width / 2, 96), [x2, y2] = pt(ang + width / 2, 96), [x3, y3] = pt(ang + width / 2, 140), [x4, y4] = pt(ang - width / 2, 140);
+      return `M${x1},${y1}A96,96 0 0 1 ${x2},${y2}L${x3},${y3}A140,140 0 0 0 ${x4},${y4}Z`;
+    })();
+    return TH(K.Stage, { title: "Security", sub: `Lock ${lock + 1} of ${s.locks}`, stats: [{ label: "Opened", value: opened, tone: "up", pop: true }, { label: "Misses", value: miss, pop: true }], total: s.locks, results: log.map((x) => x.opened ? true : null), at: lock, cls: "rg-sec " + (flash ? "rg-" + flash : "") },
+      TH("div", { className: "rg-sec-wrap" },
+        TH("div", { className: "rg-sec-code" }, Array.from({ length: s.digits }, (_, k) => TH("i", { key: k, className: k < got ? "on" : k === got ? "cur" : "" }, k < got ? codes[lock][k] : "_")), TH("span", null, "LOCKED")),
+        TH(K.Art, { w: 300, h: 300, cls: "rg-sec-dial", label: "Dial" },
+          TH("circle", { cx: C, cy: C, r: 140, className: "rg-sec-rim" }),
+          TH("circle", { cx: C, cy: C, r: 92, className: "rg-sec-hub" }),
+          TH("path", { d: sector, className: "rg-sec-sweep" }),
+          Array.from({ length: 10 }, (_, k) => {
+            const [x, y] = pt(k * 36, R0);
+            return TH("g", { key: k, className: k === target ? "rg-sec-t" : "" }, k === target ? TH("circle", { cx: x, cy: y, r: 19 }) : null, TH("text", { x, y: y + 7, textAnchor: "middle" }, k));
+          }),
+          TH("text", { x: C, y: C - 8, textAnchor: "middle", className: "rg-sec-big" }, target),
+          TH("text", { x: C, y: C + 22, textAnchor: "middle", className: "mut rg-sec-sm" }, "next digit")),
+        TH("div", { className: "rg-sec-keys" },
+          TH("button", { type: "button", className: "start rg-big-stop", onPointerDown: (e) => { e.preventDefault(); stop(); } }, "Stop ", TH("kbd", null, "Space")),
+          TH("button", { type: "button", className: "ghost sm", onClick: () => finishLock(false, true) }, "Skip lock"))));
+  }
+  G.reg({
+    id: "dial",
+    name: "Dial Lock",
+    blurb: "Arctic Shores Security: a shaded sector sweeps round a dial of digits 0 to 9. Stop it on the highlighted digit to enter each digit of a five-digit code; a miss wipes the lock. Four locks, each faster, turning the other way, then swinging.",
+    fields: [
+      { key: "locks", label: "Locks", type: "num", min: 1, max: 10 },
+      { key: "digits", label: "Digits per lock", type: "num", min: 2, max: 8 },
+      { key: "arc", label: "Sector width", type: "num", min: 18, max: 60, unit: "°" },
+      { key: "speed", label: "Starting speed", type: "num", min: 60, max: 400, unit: "°/s" }
+    ],
+    presets: { "Real test": { locks: 4, digits: 5, arc: 34, speed: 120 }, Easy: { locks: 2, digits: 3, arc: 44, speed: 90 }, Medium: { locks: 3, digits: 4, arc: 36, speed: 120 }, Hard: { locks: 5, digits: 5, arc: 30, speed: 150 } },
+    note: "Space or Stop enters the highlighted digit when the shaded sector covers it. Skip lock moves on. Score: 100 per lock opened, −5 per miss.",
+    component: Security
+  });
+
+})();

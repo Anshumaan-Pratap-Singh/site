@@ -1,0 +1,43 @@
+name: Database benchmark (local only; remote comparison retired)
+on:
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: Number of complete benchmark rounds
+        type: choice
+        options: ['1', '10']
+        default: '10'
+permissions:
+  contents: read
+concurrency:
+  group: orbitrading-synthetic-db-benchmark
+  cancel-in-progress: false
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned libSQL HTTP client (no database secrets)
+        run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
+      # TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are now reserved for production.
+      # Never pass them into a fixture-generating job.
+      - name: Benchmark local synthetic SQLite only
+        env:
+          BENCHMARK_ROUNDS: ${{ inputs.rounds || '10' }}
+        run: node scripts/database-benchmark.mjs --local-only
+      - name: Upload anonymised benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-benchmark
+          path: |
+            database-benchmark.json
+            database-benchmark.md
+          retention-days: 7
+          if-no-files-found: warn

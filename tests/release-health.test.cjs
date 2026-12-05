@@ -108,13 +108,14 @@ test("cold cloud sign-in never overwrites progress before the workspace merger i
  localStorage.setItem("tip-cloud-owner","fixture");
  localStorage.setItem("tradermath:progress",JSON.stringify({solvedT:{local:1}}));
  const docs=new Map([["users/fixture/docs/progress",{json:JSON.stringify({solvedT:{remote:2}}),ts:2}]]);
+ let transactionsWritten=0;
  const snapshot=ref=>({exists:()=>docs.has(ref),data:()=>docs.get(ref)});
  let changed;
  vm.runInNewContext(entry,{window,document,localStorage,Storage,navigator:{onLine:true},CONFIG:{},LOCAL:"tradermath:",SMALL:/^tip-lessons-/,
    indexedDBLocalPersistence:{},browserLocalPersistence:{},browserPopupRedirectResolver:{},initializeApp:()=>({}),initializeAuth:()=>({}),
    getFirestore:()=>({}),getRedirectResult:async()=>null,onAuthStateChanged:(_,fn)=>changed=fn,doc:(_, ...parts)=>parts.join("/"),
    getDoc:async ref=>snapshot(ref),setDoc:async(ref,data)=>docs.set(ref,data),
-   runTransaction:async(_,fn)=>fn({get:async ref=>snapshot(ref),set:(ref,data)=>docs.set(ref,data)}),setTimeout,clearTimeout});
+   runTransaction:async(_,fn)=>fn({get:async ref=>snapshot(ref),set:(ref,data)=>{transactionsWritten++;docs.set(ref,data);}}),setTimeout,clearTimeout});
  changed({uid:"fixture",emailVerified:true,providerData:[]});
  await new Promise(setImmediate);
  const path="users/fixture/docs/progress";
@@ -122,6 +123,9 @@ test("cold cloud sign-in never overwrites progress before the workspace merger i
  window.__tipMerge=(mine,remote)=>({solvedT:{...remote.solvedT,...mine.solvedT}});
  await window.tipCloud.resync();
  assert.deepEqual(JSON.parse(docs.get(path).json),{solvedT:{remote:2,local:1}});
+ const before=transactionsWritten,stamp=docs.get(path).ts;
  await window.tipCloud.resync();
  assert.deepEqual(JSON.parse(docs.get(path).json),{solvedT:{remote:2,local:1}});
+ assert.equal(transactionsWritten,before,"unchanged progress and small docs must not be written");
+ assert.equal(docs.get(path).ts,stamp);
 });

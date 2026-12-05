@@ -3173,7 +3173,12 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.top .tabs>.tab:nth-of-type(6){--orb-x:78.33333%;--orb-y:0.529950}
  #root .app>.top .tabs>.tab:nth-of-type(7){--orb-x:92.50000%;--orb-y:0.673304}
  #root .app>.top .tabs{grid-template-columns:repeat(7,minmax(0,1fr))}
- #root .app>.top .tabs>.tab:nth-of-type(n){width:13.5%!important}
+ /* Keep hit boxes within the end-node centres (7.5% and 92.5%).
+    Intrinsic labels, global minimum widths and focus state must never widen them. */
+ #root .app>.top .tabs>.tab:nth-of-type(n){
+  width:min(13.5%,64px)!important;min-width:0!important;max-width:13.5%!important;
+  box-sizing:border-box!important;flex:0 0 auto!important;translate:none!important;scale:1!important
+ }
  #root .app>.top .tabs>.tab:nth-of-type(7)::after{left:50%;transform:translateX(-50%)}
 }
 

@@ -172,11 +172,12 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
 }
 
 // One firm is due when it has no discovery record yet, or its next time has passed.
-// Firms without any verified route are always considered first.
+// Firms without any verified route are always considered first. Compute the
+// verified firm set once instead of scanning enabled sources for each firm.
 export async function dueFirm(db, now) {
   const firms = JSON.stringify([...firmById.keys()]);
   return bind(db, `SELECT f.value AS firm FROM json_each(?) f LEFT JOIN tracker_firm_state s ON s.firm=f.value
     WHERE COALESCE(s.next_discovery,0)<=?
-    ORDER BY EXISTS(SELECT 1 FROM source_health h WHERE h.firm=f.value AND h.validations>=2 AND h.quarantined_at IS NULL
+    ORDER BY f.value IN (SELECT h.firm FROM source_health h WHERE h.validations>=2 AND h.quarantined_at IS NULL
       AND h.registry_state='enabled' AND h.enabled=1), COALESCE(s.next_discovery,0), f.value LIMIT 1`, firms, now).first();
 }

@@ -1,0 +1,105 @@
+var TIP_RG = (function() {
+  const { TH, TF, R, typing, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT;
+  const D = TIP_TRAINERS.DEFS;
+  const V3 = K.versioned(3);
+  // Keyboard listener that ignores typing in inputs and modifier shortcuts.
+  function useKeys(fn, deps) {
+    const ref = useRef(fn);
+    ref.current = fn;
+    useEffect(() => {
+      const f = (e) => {
+        if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+        ref.current(e);
+      };
+      window.addEventListener("keydown", f);
+      return () => window.removeEventListener("keydown", f);
+    }, deps || []);
+  }
+  // setTimeout that is cleared when the component unmounts.
+  function useTimers() {
+    const ts = useRef([]);
+    useEffect(() => () => ts.current.forEach(clearTimeout), []);
+    return (fn, ms) => {
+      const t = setTimeout(fn, ms);
+      ts.current.push(t);
+      return t;
+    };
+  }
+  // Animation-frame clock (ms since start) while on.
+  function useFrame(on) {
+    const [t, setT] = useState(0);
+    const t0 = useRef(null);
+    useEffect(() => {
+      if (!on) return;
+      let raf, last = performance.now();
+      if (t0.current == null) t0.current = last;
+      const step = (now) => {
+        setT(now - t0.current);
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(raf);
+    }, [on]);
+    return t;
+  }
+  const reg = (def) => TIP_TRAINERS.register({ metric: "score", unit: " pts", version: 3, playFilter: V3, ...def });
+  const Btn = ({ cls, onClick, disabled, children, k, label }) => TH("button", { type: "button", className: cls || "btn", onClick, disabled, "aria-label": label }, children, k ? TH("kbd", null, k) : null);
+
+  // Code Compare (Optiver Zap-N): a seven-character plate, four near-identical options, a clock that shrinks every round.
+  const LOOK = { O: "0", "0": "O", I: "1", "1": "I", S: "5", "5": "S", B: "8", "8": "B", Z: "2", "2": "Z", G: "6", "6": "G", Q: "O", D: "0", E: "F", F: "E", M: "N", N: "M", U: "V", V: "U", C: "G", P: "R", R: "P" };
+  const CH = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789".split("");
+  function plateDecoy(r, code) {
+    for (let t = 0; t < 40; t++) {
+      const a = code.split(""), kind = r.pick(["swap", "look", "look", "swap", "one"]), i = r.int(0, a.length - 1);
+      if (kind === "swap") {
+        if (i >= a.length - 1 || a[i] === a[i + 1]) continue;
+        [a[i], a[i + 1]] = [a[i + 1], a[i]];
+      } else if (kind === "look") {
+        const o = a.map((c, j) => j).filter((j) => LOOK[a[j]]);
+        if (!o.length) continue;
+        const j = r.pick(o);
+        a[j] = LOOK[a[j]];
+      } else a[i] = r.pick(CH);
+      const d = a.join("");
+      if (d !== code) return d;
+    }
+    return code.slice(0, -1) + (code.slice(-1) === "7" ? "1" : "7");
+  }
+  const plate = (c, cls) => TH("span", { className: "cc-plate " + (cls || "") }, c.split("").map((ch, i) => TH("span", { key: i }, ch)));
+  function genCode(r, s) {
+    if (!s.real) return D.codematch.__oldGen(r, s);
+    let code = Array.from({ length: s.length }, () => r.pick(CH)).join("");
+    if (!code.split("").some((ch) => LOOK[ch])) code = code.slice(0, 2) + r.pick(["O", "0", "8", "B", "5", "S"]) + code.slice(3);
+    const set = new Set([code]);
+    while (set.size < s.options) set.add(plateDecoy(r, code));
+    const opts = r.shuffle([...set]);
+    return {
+      text: "Find " + code,
+      answer: code,
+      explain: "Decoys swap two neighbours, swap in a lookalike (0/O, 1/I, 5/S, 8/B, 2/Z, 6/G) or change one character.",
+      prompt: TH("div", { className: "cc-top" }, TH("div", { className: "oa-lbl" }, "Code"), plate(code, "big")),
+      input: "choice",
+      cols: 2,
+      choiceCls: "cc-opts",
+      choices: opts.map((o) => ({ value: o, label: o, node: plate(o) })),
+      check: (v) => v === code
+    };
+  }
+  if (D.codematch) {
+    const d = D.codematch, old = d.spec.gen;
+    d.__oldGen = old;
+    const spec = { ...d.spec, gen: genCode, perQSecs: (s, i) => s.real ? Math.max(0.5, s.start * Math.pow(0.86, i)) : Math.max(1.5, s.start - s.shrink * i), __id: "codematch" };
+    TIP_TRAINERS.register({
+      ...d,
+      blurb: "Optiver's Code Compare (Zap-N): a seven-character code sits at the top and four near-identical copies below. Pick the exact match before the clock runs out; the clock gets shorter every round, down to half a second.",
+      fields: d.fields.concat([{ key: "real", label: "Layout", type: "sel", choices: [{ value: true, label: "Zap-N: 7-character plate, 2 × 2 options" }, { value: false, label: "Classic: split code, list" }] }]),
+      presets: { "Real test": { count: 25, options: 4, length: 7, start: 5, shrink: 0.2, real: true }, Easy: { ...d.presets.Easy, real: false }, Medium: { ...d.presets.Medium, real: false }, Hard: { ...d.presets.Hard, real: false } },
+      note: "Real test: 7 characters, 4 options, the clock shrinks by about 14% a round to a floor of 0.5 s. Read the code once as two chunks.",
+      spec,
+      component: (props) => TH(TIP_DRILL.Drill, { ...props, spec, title: d.name })
+    });
+  }
+  return { useKeys, useTimers, useFrame, reg, Btn, V3 };
+})();

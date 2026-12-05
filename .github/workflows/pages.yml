@@ -46,6 +46,7 @@ jobs:
           node --test tests/*.test.cjs tests/*.test.mjs
           grep -q '<title>OrbiTrading</title>' index.html
           node scripts/build-pages.cjs _site
+          node scripts/asset-budget.cjs _site
       - name: Upload private web build
         uses: actions/upload-artifact@v4
         with:

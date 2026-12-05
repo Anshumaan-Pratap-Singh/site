@@ -15,7 +15,7 @@ import { portalRoute, unsupportedPlatform, registrable, personio } from "../trac
 import { configure, checkSource, schedule, processCheck, nextInterval, metered } from "../tracker/ingestion.mjs";
 import { firmById, portalSource, sourceById, sources } from "../tracker/registry.mjs";
 import { ensureRoutes, resetRoutes, buildRuntimeSource, allSources } from "../tracker/routes.mjs";
-import { discoverFirm, extractLinks } from "../tracker/firm-discovery.mjs";
+import { discoverFirm, extractLinks, dueFirm } from "../tracker/firm-discovery.mjs";
 
 const hour = 3600000, day = 24 * hour;
 const at = Date.parse("2026-12-04T12:00:00Z");
@@ -477,4 +477,76 @@ test("tenants of a shared platform are leased one at a time", async () => {
   assert.equal(await originLease(sql, "https://b.wd5.myworkdayjobs.com", "two", at + 2000), false);
   assert.equal(await originLease(sql, "https://b.wd5.myworkdayjobs.com", "two", at + 22_000), true);
   assert.equal(await originLease(sql, "https://boards.greenhouse.io", "three", at), true);
+});
+
+// D1 bills rows scanned, so guard against reverting to the repeated scans.
+test("firm discovery computes verified firms once and preserves priority", async () => {
+  const { db, sql } = local();
+  const [a,b,c] = [...firmById.keys()].sort();
+  const state = db.prepare("INSERT INTO tracker_firm_state(firm,next_discovery) VALUES(?,?)");
+  for (const firm of firmById.keys()) state.run(firm, firm === a || firm === b || firm === c ? at - 1 : at + day);
+  const source = db.prepare("INSERT INTO source_health(id,firm,interval_minutes,next_at,validations,quarantined_at) VALUES(?,?,60,0,2,?)");
+  source.run("verified-a", a, null);
+  source.run("quarantined-b", b, at - 1);
+  let captured;
+  const capture = { prepare(query) { captured = query; return sql.prepare(query); } };
+  assert.equal((await dueFirm(capture, at)).firm, b);
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + captured).all(JSON.stringify([...firmById.keys()]), at);
+  assert.ok(plan.some(row => /LIST SUBQUERY/i.test(row.detail)));
+  assert.ok(!plan.some(row => /CORRELATED/i.test(row.detail)));
+  db.prepare("UPDATE tracker_firm_state SET next_discovery=? WHERE firm=?").run(at + day, b);
+  assert.equal((await dueFirm(sql, at)).firm, c);
+  db.prepare("UPDATE tracker_firm_state SET next_discovery=? WHERE firm=?").run(at + day, c);
+  assert.equal((await dueFirm(sql, at)).firm, a);
+});
+
+test("source scheduling drives registry join by indexed source ID with unchanged selection", async () => {
+  const { db, sql } = local();
+  resetRoutes();
+  let checked = false;
+  const capture = {
+    prepare(query) {
+      if (!query.includes("WITH due AS")) return sql.prepare(query);
+      return { bind(...args) {
+        const old = query.replace(/FROM json_each\(\?\) configured CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1\s+ON h.id=configured.value->>'id'/, "FROM source_health h JOIN json_each(?) configured ON h.id=configured.value->>'id'");
+        assert.notEqual(old, query);
+        const plan = db.prepare("EXPLAIN QUERY PLAN " + query).all(...args);
+        assert.ok(plan.some(row => /SEARCH h USING INDEX sqlite_autoindex_source_health_1 \(id=\?\)/.test(row.detail)));
+        assert.deepEqual(db.prepare(query).all(...args), db.prepare(old).all(...args));
+        checked = true;
+        return sql.prepare(query).bind(...args);
+      } };
+    },
+    batch: statements => sql.batch(statements),
+  };
+  try {
+    await configure(sql, at);
+    db.prepare("UPDATE source_health SET next_at=0 WHERE registry_state='enabled'").run();
+    db.prepare("INSERT INTO tracker_manual(id,selector,value,created,expires,max_sources) VALUES('test-manual','all','',?,?,3)").run(at - 1, at + hour);
+    await schedule({ TRACKER_DB: capture, TRACKER_CHECKS: { async sendBatch() {} } }, at);
+    assert.ok(checked);
+  } finally { resetRoutes(); }
+});
+
+test("registry reconciliation skips unchanged configuration, detects changes and periodically repairs",async()=>{
+  const {db,sql}=local();
+  const source=sourceById.get("greenhouse:imc");
+  assert.equal(await configure(sql,at,[source],true),true);
+  assert.equal(await configure(sql,at+900000,[source],true),false);
+  assert.equal(await configure(sql,at+1800000,[{...source,interval:45}],true),true);
+  assert.equal(db.prepare("SELECT interval_minutes FROM source_health WHERE id=?").get(source.id).interval_minutes,45);
+  assert.equal(await configure(sql,at+7*hour,[{...source,interval:45}],true),true);
+});
+test("strict registry refresh fails safely without clearing loaded routes",async()=>{
+  const {db,sql}=local();
+  resetRoutes();
+  try{
+    db.prepare(`INSERT INTO tracker_route(id,firm,adapter,config,lifecycle,origin,evidence_url,discovered_at,updated_at)
+      VALUES('greenhouse:acmequant','jump','greenhouse',?,'active','discovery','https://example.com/careers',0,0)`).run(JSON.stringify({evidence:"https://job-boards.greenhouse.io/acmequant",platform:"greenhouse"}));
+    await ensureRoutes(sql,at,true,true);
+    const broken={prepare(){throw new Error("unavailable");}};
+    assert.equal((await ensureRoutes(broken,at+hour,true)).length,1);
+    await assert.rejects(ensureRoutes(broken,at+hour,true,true),/unavailable/);
+    assert.ok(sourceById.has("greenhouse:acmequant"));
+  }finally{resetRoutes();}
 });

@@ -4,6 +4,8 @@
   "compatibility_date": "2026-12-02",
   "workers_dev": false,
   "preview_urls": false,
+  "keep_vars": true,
+  "vars": { "TRACKER_D1_PLAN": "paid", "TRACKER_DB_BACKEND": "d1" },
   "routes": [],
   "triggers": { "crons": ["*/15 * * * *"] },
   "d1_databases": [
@@ -28,6 +30,9 @@
       "retry_delay": 60
     }]
   },
+  "analytics_engine_datasets": [
+    { "binding": "TRACKER_PERFORMANCE", "dataset": "orbitrading_tracker_delivery_v1" }
+  ],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false },

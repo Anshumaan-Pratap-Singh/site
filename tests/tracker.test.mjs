@@ -6,6 +6,7 @@ import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { publishFeed } from "../tracker/worker.mjs";
+import { meterDatabase,hasD1Headroom,D1_SOFT_READS,budgetStage,d1Policy,d1Budget } from "../tracker/d1-usage.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
@@ -1132,3 +1133,148 @@ test("a scheduler marker left in the future cannot stop scanning", async () => {
   db.prepare("UPDATE scheduler SET value=? WHERE key='cron'").run(slot + 1);
   assert.equal(await schedule(env, at), 0);
 });
+
+test("D1 metering counts rows and leaves cache-only invocations untouched",async()=>{
+  const {db}=local();
+  const raw={prepare(query){return {bind(...args){
+    const stmt=db.prepare(query);
+    return {all:async()=>({results:stmt.all(...args),meta:{rows_read:7,rows_written:0}}),run:async()=>({meta:stmt.run(...args)})};
+  }};}};
+  const meter=meterDatabase(raw,at);
+  await meter.flush();
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_usage").get().n,0);
+  assert.equal((await meter.db.prepare("SELECT 1 AS n").bind().first()).n,1);
+  await meter.flush();
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='d1-read'").get().used,9);
+  assert.equal(db.prepare("SELECT used FROM tracker_usage WHERE kind='d1-write'").get().used,2);
+  assert.equal(await hasD1Headroom(raw,at),true);
+  db.prepare("UPDATE tracker_usage SET used=? WHERE kind='d1-read'").run(D1_SOFT_READS);
+  assert.equal(await hasD1Headroom(raw,at),false);
+  assert.equal(await hasD1Headroom(raw,at+86400000),true);
+});
+test("D1 indexes are additive and replayable",()=>{
+  const {db}=local(true);
+  const before=db.prepare("SELECT COUNT(*) AS n FROM observation").get().n;
+  const sql=readFileSync(new URL("../tracker/migrations/0017_d1_efficiency.sql",import.meta.url),"utf8");
+  db.exec(sql);db.exec(sql);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM observation").get().n,before);
+  assert.ok(db.prepare("SELECT name FROM sqlite_master WHERE name='observation_review_opportunity'").get());
+});
+
+test("D1 staged protection is monotonic and applies to either resource",()=>{
+  assert.equal(budgetStage(2999999,0),"normal");
+  assert.equal(budgetStage(3000000,0),"conservation");
+  assert.equal(budgetStage(0,70000),"protection");
+  assert.equal(budgetStage(4250000,0),"emergency");
+});
+test("incremental feed matches full rebuild and skips unaffected opportunity queries",async()=>{
+  const {db,sql}=local(true),FEED=memoryBucket(),env={TRACKER_DB:sql,FEED};
+  const clock=Date.parse("2026-12-05T08:00:00Z");
+  await publishFeed(env,clock);
+  const id=db.prepare("SELECT id FROM opportunity ORDER BY id LIMIT 1").get().id;
+  db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES(?,'fixture','x',?,'open','field_change')").run(id,clock);
+  await publishFeed(env,clock+15*60000);
+  const delta=JSON.parse(FEED.store.get("feed/recent-all.json").body);
+  const meta=FEED.store.get("feed/recent-all.json").meta;
+  assert.equal(meta.mode,"incremental");assert.equal(meta.changed,"1");
+  await publishFeed(env,clock+15*60000,true);
+  assert.deepEqual(JSON.parse(FEED.store.get("feed/recent-all.json").body),delta);
+});
+test("conservation retains source scheduling but skips discovery and links",async()=>{
+  const {db,sql}=local();
+  await configure(sql,at);db.prepare("UPDATE source_health SET next_at=0 WHERE registry_state='enabled'").run();
+  const messages=[];
+  await schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>messages.push(...batch.map(x=>x.body))}},at,{conservation:true});
+  assert.ok(messages.length>0);assert.ok(messages.every(x=>x.kind==="source"));
+});
+
+
+test("bounded archive cache avoids repeat database calls without caching saved-list membership",async()=>{
+  const {sql}=local(true);
+  let count=0;
+  const raw={prepare(q){count++;return sql.prepare(q);},batch(stmts){count++;return sql.batch(stmts);}};
+  const env={TRACKER_DB:raw,D1_METERED:true};
+  const get=path=>worker.fetch(new Request("https://tracker.internal/listings?"+path),env);
+  const first=await get("view=archive&scope=all&q=intern");
+  assert.equal(first.status,200);const before=count;
+  assert.equal((await get("view=archive&scope=all&q=intern")).status,200);
+  assert.equal(count,before,"repeat query must hit cache without D1");
+  await get("view=saved&scope=all&ids=example");
+  assert.ok(count>before,"saved queries are not cached");
+});
+test("account infrastructure analytics are optional and do not require D1",async()=>{
+  const {infrastructure}=await import("../worker/infrastructure.mjs");
+  const now=Date.parse("2026-12-05T12:00:00Z");
+  assert.equal((await infrastructure({},()=>{throw Error("no fetch");},now)).configured,false);
+  const env={CF_ANALYTICS_ACCOUNT_ID:"a".repeat(32),CF_ANALYTICS_TOKEN:"test-only"};
+  let calls=0;
+  const fetcher=async url=>{
+    calls++;
+    if(url.includes("/databases?"))return Response.json({success:true,result:[{database_name:"tracker",rows_read:200,rows_written:40}]});
+    if(url.includes("/queries?"))return Response.json({success:true,result:[]});
+    if(url.endsWith("/analytics_engine/sql"))return Response.json({data:[{source:"r2",requests:80,average_ms:3},{source:"d1",requests:20,average_ms:10}]});
+    return new Response(null,{status:403});
+  };
+  const data=await infrastructure(env,fetcher,now);
+  assert.equal(data.d1.reads,200);assert.equal(data.d1.remainingReads,4999800);
+  assert.equal(data.workers,null);assert.equal(calls,6);
+  assert.equal(data.delivery.cacheHitRate,0.8);
+  await infrastructure(env,fetcher,now+1000);assert.equal(calls,6);
+});
+
+
+test("R2 conditional feed retrieval avoids transferring unchanged bodies",async()=>{
+  let condition;
+  const etag="1234abcd";
+  const FEED={async get(key,options){condition=options;return {etag};}};
+  const res=await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all",{headers:{"if-none-match":'W/"tracker-feed-'+etag+'"'}}),{FEED,TRACKER_DB:{prepare(){throw Error("D1");}}});
+  assert.equal(res.status,304);
+  assert.deepEqual(condition,{onlyIf:{etagDoesNotMatch:etag}});
+});
+test("reopen history summary matches nested EXISTS including equal-time boundaries",()=>{
+  const {db}=local();
+  db.exec("INSERT INTO opportunity VALUES('history-test','imc',0)");
+  const insert=db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES('history-test','fixture','x',?,?,'fixture')");
+  const old=db.prepare("SELECT MAX(reopen.at) AS at FROM opportunity_history reopen WHERE opportunity='history-test' AND state='open' AND EXISTS(SELECT 1 FROM opportunity_history prior WHERE prior.opportunity=reopen.opportunity AND prior.state='closed' AND prior.at<reopen.at)");
+  const next=db.prepare("SELECT MAX(reopen.at) AS at FROM opportunity_history reopen WHERE opportunity='history-test' AND state='open' AND reopen.at>(SELECT MIN(prior.at) FROM opportunity_history prior WHERE prior.opportunity=reopen.opportunity AND prior.state='closed')");
+  for(const [at,state] of [[10,"open"],[10,"closed"],[9,"open"],[11,"open"],[20,"closed"],[30,"open"]]){
+    insert.run(at,state);assert.deepEqual(next.get(),old.get());
+  }
+});
+test("source health flag changes invalidate cached feed even without new opportunity history",async()=>{
+  const {db,sql}=local(true),FEED=memoryBucket(),env={TRACKER_DB:sql,FEED};
+  await configure(sql,at);
+  const clock=Date.parse("2026-12-05T08:00:00Z");
+  await publishFeed(env,clock);
+  const initial=FEED.store.get("feed/recent-all.json").meta;
+  db.prepare("UPDATE source_health SET error='fixture-error' WHERE id='greenhouse:imc'").run();
+  await publishFeed(env,clock+900000);
+  const updated=FEED.store.get("feed/recent-all.json").meta;
+  assert.equal(initial.revision,updated.revision);
+  assert.notEqual(initial.health,updated.health);
+  assert.equal(updated.mode,"incremental");
+});
+
+test("snapshot URL counts computed in one pass match correlated duplicate checks",()=>{
+ const {db}=local(), candidates=JSON.stringify([{url:"a"},{url:"b"},{url:"a"},{url:"c"},{url:null}]);
+ const old=db.prepare(`WITH incoming AS (SELECT key,value AS row FROM json_each(?))
+ SELECT key, (SELECT COUNT(*) FROM incoming other WHERE other.row->>'url'=incoming.row->>'url')=1 AS unique_url FROM incoming ORDER BY key`);
+ const optimized=db.prepare(`WITH incoming AS (SELECT key,value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?))
+ SELECT key,url_count=1 AND row->>'url' IS NOT NULL AS unique_url FROM incoming ORDER BY key`);
+ assert.deepEqual(optimized.all(candidates),old.all(candidates));
+ const plan=db.prepare(`EXPLAIN QUERY PLAN WITH incoming AS (SELECT key,value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?))
+ SELECT key,url_count FROM incoming`).all(candidates);
+ assert.equal(plan.filter(row=>/SCAN .* VIRTUAL TABLE/i.test(row.detail)).length,1);
+});
+
+test("delivery metrics are sampled, anonymous and fail open",async()=>{
+ const {trackDelivery}=await import("../tracker/performance.mjs");
+ const events=[],env={TRACKER_PERFORMANCE:{writeDataPoint:x=>events.push(x)}};
+ trackDelivery(env,"r2",304,2,()=>0.5);
+ trackDelivery(env,"memory",200,5,()=>0.05);
+ trackDelivery(env,"arbitrary-user-input",200,2,()=>0);
+ assert.deepEqual(events,[{indexes:["listing"],blobs:["memory","200"],doubles:[5,10]}]);
+ assert.doesNotThrow(()=>trackDelivery({TRACKER_PERFORMANCE:{writeDataPoint(){throw Error("telemetry");}}},"r2",200,1,()=>0));
+});
+
+ test("Paid D1 guard does not enforce the obsolete free-tier cutoff",async()=>{const {db,sql}=local();try{db.prepare("INSERT INTO tracker_usage(day,kind,used) VALUES(?,?,?)").run(Math.floor(at/day),"d1-read",6_000_000);assert.equal((await d1Budget(sql,at)).headroom,false);const paid=d1Policy("paid");assert.equal(paid.softReads,35_000_000);assert.equal(paid.softWrites,175_000);assert.equal((await d1Budget(sql,at,paid)).headroom,true);assert.equal(budgetStage(35_000_000,0,paid),"protection");}finally{db.close();}});

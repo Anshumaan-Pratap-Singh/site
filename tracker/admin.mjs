@@ -1,6 +1,7 @@
 import { firmById, sourceById } from "./registry.mjs";
 import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
 import { ensureRoutes } from "./routes.mjs";
+import { rawDatabase,d1Policy,budgetStage } from "./d1-usage.mjs";
 import { event, requestRediscovery } from "./firm-discovery.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -12,7 +13,7 @@ const effectiveState = `CASE WHEN review_required=1 THEN 'unknown' WHEN state='o
 const enabled = "registry_state='enabled' AND enabled=1";
 const deferred = `(error IN ('host_cooldown','crawl_delay') OR substr(error,-7)='_budget')`;
 
-async function overview(db, now) {
+async function overview(db, now, feed, backend, policy=d1Policy("free")) {
   const q = (sql, ...params) => bind(db, sql, ...params);
   const midnight = Math.floor(now/dayMs)*dayMs;
   const queries=await db.batch([
@@ -35,7 +36,8 @@ async function overview(db, now) {
       COUNT(DISTINCT CASE WHEN ${enabled} AND validations>=2 AND quarantined_at IS NULL AND error IS NULL AND succeeded>=? THEN firm END) AS currentVerifiedFirms
       FROM source_health WHERE registry_state<>'removed'`, now, now, now-dayMs, now, now, now-dayMs),
     q(`SELECT COUNT(*) AS stored, SUM(created_at>=?) AS addedToday,
-      SUM(EXISTS(SELECT 1 FROM observation x WHERE x.opportunity=opportunity.id AND x.changed_at>=?)) AS updatedToday
+      CASE WHEN COUNT(*)=0 THEN NULL ELSE
+        (SELECT COUNT(DISTINCT x.opportunity) FROM observation x JOIN opportunity o ON o.id=x.opportunity WHERE x.changed_at>=?) END AS updatedToday
       FROM opportunity`, midnight, midnight),
     q(`WITH rows AS (
       SELECT payload->>'kind' AS kind, ${effectiveState} AS availability, link_status,
@@ -72,6 +74,15 @@ async function overview(db, now) {
   const [health,ops,state,audit,scheduler,usage,durations,provenance,autonomy] = queries.map(result=>result.results);
   const times = Object.fromEntries(scheduler.map(row => [row.key,row.value]));
   const running = times["cron-succeeded"] ?? null;
+  const trackerReads=usage.find(row=>row.kind==="d1-read")?.used??null,trackerWrites=usage.find(row=>row.kind==="d1-write")?.used??null;
+  const daily=await q("SELECT day,kind,used FROM tracker_usage WHERE day>=? AND kind IN ('d1-read','d1-write') ORDER BY day,kind",Math.floor(now/dayMs)-6).all();
+  const trend=Array.from({length:7},(_,n)=>{
+    const day=Math.floor(now/dayMs)-6+n;
+    const counts=Object.fromEntries(daily.results.filter(x=>x.day===day).map(x=>[x.kind,x.used]));
+    return {day,reads:counts["d1-read"]??null,writes:counts["d1-write"]??null};
+  });
+  let feedMeta=null;
+  try{feedMeta=(await feed?.head("feed/recent-all.json"))?.customMetadata??null;}catch{}
   const count = Object.fromEntries(Object.entries(health[0]).map(([key,value]) => [key,value ?? 0]));
   const stored = ops[0].stored;
   const auditSummary=audit.find(row=>row.code==="coverage_summary");
@@ -85,7 +96,15 @@ async function overview(db, now) {
       nextExpected: (Math.floor(now/cronMs)+1)*cronMs, stale: running === null ? null : now-running>2*cronMs },
     audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>row),
       comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
-    usage: { counts: Object.fromEntries(usage.map(row => [row.kind,row.used])), limits,
+    usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
+      databaseBackend:backend||"d1",
+      trackerD1:backend==="turso"?null:{plan:policy.plan,reads:trackerReads,writes:trackerWrites,readSoftLimit:policy.softReads,writeSoftLimit:policy.softWrites,
+        readFreeLimit:policy.reads,writeFreeLimit:policy.writes,guarded:(trackerReads??0)>=policy.softReads||(trackerWrites??0)>=policy.softWrites,
+        stage:budgetStage(trackerReads??0,trackerWrites??0,policy),trend,
+        projectedReads:trackerReads==null||now-midnight<3600000?null:Math.round(trackerReads*dayMs/(now-midnight)),
+        projectedWrites:trackerWrites==null||now-midnight<3600000?null:Math.round(trackerWrites*dayMs/(now-midnight)),
+        scope:"Tracker Worker successful-query metadata; not account-wide or exact billing totals"},
+      feed:feedMeta?{builtAt:Number(feedMeta.builtAt),mode:feedMeta.mode||"full",rows:Number(feedMeta.count),changed:feedMeta.changed==null?null:Number(feedMeta.changed),bytes:feedMeta.bytes==null?null:Number(feedMeta.bytes)}:null,
       windowStart: midnight, ...durations[0], dispatchDeferredAt: times["dispatch-budget"] ?? null,
       workerCpu: null, workerExecutions: null, queueBacklog: null, queueOperations: null, queueRetries: usage.find(row=>row.kind==="retry")?.used ?? null,
       accountRemaining: null, databaseSize: queries[0]?.meta?.size_after ?? null, databaseReads: null, databaseWrites: null },
@@ -151,7 +170,7 @@ async function action(request, db) {
     changes = (await bind(db, "UPDATE tracker_firm_candidate SET status=? WHERE candidate=? AND status='review'", decision, id).run()).meta.changes;
   }
   await event(db, "admin_" + name, id || firm || "all", "info", { actor: actor.slice(0, 16), changes, decision: decision || undefined }, now);
-  recent.delete(db);
+  recent.delete(rawDatabase(db));
   return json({ ok: changes > 0, changes });
 }
 export async function admin(request, env) {
@@ -170,13 +189,16 @@ export async function admin(request, env) {
       !/^[a-zA-Z0-9 |:._\/-]{0,300}$/.test(after) || !/^[\w.:-]{0,150}$/.test(id))
     return json({ error: "Invalid dashboard filter" }, 400);
   const now = Date.now();
+  const cacheKey=rawDatabase(db);
+  if(route==="overview"){
+    const cached=recent.get(cacheKey);
+    if(cached && now-cached.at<60_000) return json(cached.data);
+  }
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const cached = recent.get(db);
-    if (cached && now-cached.at<30_000) return json(cached.data);
-    const data = await overview(db,now);
-    recent.set(db,{at:now,data});
+    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND,env.D1_POLICY);
+    recent.set(cacheKey,{at:now,data});
     return json(data);
   }
   const matches = query ? [...firmById.values()].filter(entry => entry.name.toLowerCase().includes(query)).map(entry => entry.id) : [];

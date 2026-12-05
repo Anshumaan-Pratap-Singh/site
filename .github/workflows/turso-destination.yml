@@ -1,0 +1,31 @@
+name: Reserve existing Turso tracker destination
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/reserve-turso-destination.mjs'
+      - '.github/workflows/turso-destination.yml'
+permissions:
+  contents: read
+concurrency:
+  group: turso-production-destination
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned client
+        run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
+      - name: Verify empty destination and reserve it
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: node scripts/reserve-turso-destination.mjs

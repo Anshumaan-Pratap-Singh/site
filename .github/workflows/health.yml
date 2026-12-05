@@ -13,10 +13,20 @@ jobs:
       - name: Verify public site and protected data
         run: |
           set -eu
-          curl -fsS --retry 2 --max-time 20 https://orbitrading.org/healthz | grep -q '"ok":true'
+          # Make each dependency failure identifiable without logging credentials or arbitrary response bodies.
+          probe_json() {
+            url="$1"; assertion="$2"
+            code=$(curl -sS --retry 2 --retry-connrefused --max-time 20 -o /tmp/orbi-health.json -w '%{http_code}' "$url")
+            printf '%s HTTP %s\n' "$url" "$code"
+            jq -c '{ok,ready,reason,paymentsEnabled}' /tmp/orbi-health.json || true
+            test "$code" = 200 && jq -e "$assertion" /tmp/orbi-health.json >/dev/null
+          }
+          failures=0
+          probe_json https://orbitrading.org/healthz '.ok == true' || failures=1
           for host in orbitrading.org orbitrading.amsmzk07.workers.dev; do
-            curl -fsS --retry 2 --max-time 20 "https://$host/api/billing/preflight" | jq -e '.ready == true' >/dev/null
+            probe_json "https://$host/api/billing/preflight" '.ready == true' || failures=1
           done
+          test "$failures" = 0
           curl -fsS --max-time 20 https://orbitrading.org/ | grep -q 'Prepare with'
           curl -fsS --max-time 20 https://orbitrading.org/demo/ -o /tmp/orbi-demo.html
           grep -q 'Free Market Games' /tmp/orbi-demo.html

@@ -58,7 +58,7 @@ export function platformCooldown(db, origin, until) {
 
 export function originRelease(db, owner, now) {
   return bind(db,`UPDATE tracker_origin SET owner='',
-    expires=CASE WHEN origin LIKE 'platform:%' THEN ? ELSE ? END WHERE owner=?`,now + platformGap,now + 1500,owner).run();
+    expires=CASE WHEN origin LIKE 'platform:%' THEN ? ELSE ? END WHERE owner=? AND owner<>''`,now + platformGap,now + 1500,owner).run();
 }
 
 export function diagnostic(metrics, error, extras = {}) {

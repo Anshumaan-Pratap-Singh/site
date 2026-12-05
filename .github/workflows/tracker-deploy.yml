@@ -41,22 +41,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Install pinned Turso Worker client
+        run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
+
       - name: Tracker tests
-        run: node --test tests/tracker.test.mjs tests/tracker-autonomy.test.mjs
+        run: node --test tests/tracker.test.mjs tests/tracker-autonomy.test.mjs tests/tracker-turso.test.mjs
 
       - name: Migrations before
         run: $WRANGLER d1 migrations list orbitrading-tracker-db --remote -c wrangler.tracker.jsonc
 
-      - name: Back up production tracker database
-        run: $WRANGLER d1 export orbitrading-tracker-db --remote --output tracker-backup.sql -c wrangler.tracker.jsonc
-
-      - name: Keep backup (private, 30 days)
-        uses: actions/upload-artifact@v4
-        with:
-          name: tracker-db-backup-${{ github.run_id }}
-          path: tracker-backup.sql
-          retention-days: 30
-          if-no-files-found: error
+      # Never publish a production SQL dump as an Actions artifact from a public repo.
+      - name: Record D1 recovery bookmark before migration
+        run: $WRANGLER d1 time-travel info orbitrading-tracker-db -c wrangler.tracker.jsonc
 
       - name: Apply migrations (additive)
         run: $WRANGLER d1 migrations apply orbitrading-tracker-db --remote -c wrangler.tracker.jsonc

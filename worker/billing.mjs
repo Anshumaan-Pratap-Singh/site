@@ -1,6 +1,7 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary,readAdminAccounts} from "./admin-dashboard.mjs";
+import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
 import {DAY,formatLondon,money,cancellationText,endedText,coolingOffText,refundText,renewalReminderText,proRataRefund} from "./notices.mjs";
@@ -38,6 +39,7 @@ export function billingConfigIssues(env){
 }
 function config(env){return billingConfigIssues(env).length===0;}
 let jwks=null,jwksExpiry=0,jwksRefreshedAt=0;
+let importedKeys=new Map();
 const upstreamTimeout=()=>AbortSignal.timeout(10000);
 
 async function readText(req,limit){
@@ -74,10 +76,14 @@ export async function verifyFirebase(token,fetcher=fetch){
     const r=await fetcher("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com",{signal:upstreamTimeout()});
     if(!r.ok)deny(503,"Identity verification unavailable");
     const d=await r.json();if(!Array.isArray(d.keys))deny(503,"Identity verification unavailable");
-    jwks=d.keys;jwksExpiry=now()+Math.min(3600,Number((r.headers.get("cache-control")||"").match(/max-age=(\d+)/)?.[1]||300))*1000;
+    jwks=d.keys;importedKeys=new Map();jwksExpiry=now()+Math.min(3600,Number((r.headers.get("cache-control")||"").match(/max-age=(\d+)/)?.[1]||300))*1000;
   }
   const k=jwks.find(x=>x.kid===h.kid);if(!k)deny(401,"Unknown signing key");
-  const pub=await crypto.subtle.importKey("jwk",k,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+  // Cache only the public cryptographic key, never identity or entitlement decisions.
+  const keys=importedKeys;
+  let imported=keys.get(h.kid);
+  if(!imported){imported=crypto.subtle.importKey("jwk",k,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);keys.set(h.kid,imported);}
+  let pub;try{pub=await imported;}catch(error){if(keys.get(h.kid)===imported)keys.delete(h.kid);throw error;}
   if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",pub,signature,enc.encode(parts[0]+"."+parts[1])))deny(401,"Invalid identity signature");
   return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp};
 }
@@ -589,16 +595,25 @@ async function webhook(req,env){
 // Read-only production preflight while payments are staged. No customer or payment is created.
 let preflight=null,preflightUntil=0,preflightPending=null;
 async function livePreflight(env){
-  if(!config(env)||!publishableKey(env))return {ready:false,paymentsEnabled:false};
+  if(!config(env)||!publishableKey(env))return {ready:false,paymentsEnabled:false,reason:"configuration_missing"};
   if(preflightUntil>now()&&preflight)return preflight;
   if(!preflightPending)preflightPending=(async()=>{
+    let phase="stripe_plan";
     try{
       const price=await plan(env);
-      await stmt(env,"SELECT COUNT(*) AS n FROM entitlements").first();
+      // Check the real table, but never scan all customers for a health probe.
+      phase="billing_database";
+      await stmt(env,"SELECT 1 AS ok FROM entitlements LIMIT 1").first();
       const ready=price.currency==="gbp"&&price.amount===999&&price.interval==="month"&&price.intervalCount===1;
-      preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env)};
-    }catch(e){preflight={ready:false,paymentsEnabled:false};}
-    preflightUntil=now()+60000;return preflight;
+      preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env),...(!ready?{reason:"plan_mismatch"}:{})};
+    }catch(e){
+      const allowed=new Set(["invalid_key","permission_denied","resource_missing","invalid_request","rate_limited","stripe_unavailable"]);
+      const reason=phase==="billing_database"?"billing_database_unavailable":allowed.has(e.billingReason)?e.billingReason:"plan_unavailable";
+      console.warn("Billing preflight failed",reason);
+      preflight={ready:false,paymentsEnabled:false,reason};
+    }
+    // A failed dependency is retried sooner; successful probes retain normal caching.
+    preflightUntil=now()+(preflight.ready?60000:10000);return preflight;
   })().finally(()=>{preflightPending=null;});
   return preflightPending;
 }
@@ -648,7 +663,7 @@ async function refreshBillingSession(req,env,user){
       verificationPending:true,sessionExpiresAt:prior.expiresAt});
   }
 }
-const adminViews = new Set(["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","action"]);
+const adminViews = new Set(["overview","infrastructure","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","action"]);
 function adminUids(env) {
   if (typeof env.ADMIN_UIDS !== "string" || env.ADMIN_UIDS.length > 4096) return [];
   try {
@@ -695,6 +710,7 @@ async function trackerAdmin(req,env,view) {
   if (view==="action" ? req.method!=="POST" : req.method!=="GET") deny(405,view==="action"?"POST required":"Read only");
   if (view==="action" && req.headers.get("origin")!==new URL(req.url).origin) deny(403,"Same-origin request required");
   const user=await requireAdmin(req,env,"Tracker administrator access required");
+  if(view==="infrastructure")return json(await infrastructure(env),200,{"vary":"Authorization"});
   if(!env.TRACKER_ADMIN)
     deny(503,"Tracker administration unavailable");
   if (view==="action") {
@@ -756,6 +772,8 @@ async function trackerApi(req,env,p){
   const out=new Headers({"cache-control":"private, no-store","content-type":"application/json","x-content-type-options":"nosniff"});
   const etag=response.headers.get("etag");
   if(etag)out.set("etag",etag);
+  const retryAfter=response.headers.get("retry-after");
+  if(retryAfter)out.set("retry-after",retryAfter);
   if(!report&&env.ORBI_ENVIRONMENT==="production")out.set("x-tracker-reporting","enabled");
   return new Response(response.body,{status:response.status,headers:out});
 }

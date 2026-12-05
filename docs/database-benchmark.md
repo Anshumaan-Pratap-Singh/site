@@ -1,0 +1,5 @@
+# Database benchmark (archived remote comparison)
+
+The ten-round remote benchmark completed in run 47563698058. The existing Turso database has been repurposed for production by the user. **Do not rerun historical remote benchmark workflows.** The current workflow runs only local synthetic SQLite without database credentials. The original Turso secret names are now production-only.
+
+The runner records p50/p95 latency for real tracker listing, archive, saved, scheduling and discovery SQL, paginated archive, point reads, concurrent listing queries at 1/5/10, point writes and transactional 10-write batches. It checks row checksums against local SQLite and verifies atomic rollback. D1 is not contacted: local SQLite is a correctness reference, not a hosted D1 comparison. A successful run is not a migration decision. Before migration, compare Worker-to-provider latency, controlled hibernation wake-up, free-tier quota metrics, longer endurance, full tracker integration tests and production backup/rollback. No automatic ongoing benchmark or migration is enabled.

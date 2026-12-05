@@ -60,6 +60,7 @@ const { chromium } = require("playwright");
           overviewCalls++;
           return failures?route.fulfill({status:503}):route.fulfill({json:summary});
         }
+        if(pathname.endsWith("/infrastructure"))return route.fulfill({json:{at,windowStart:at,configured:false}});
         if(pathname.endsWith("/sources")){
           const after=searchParams.get("after"), q=searchParams.get("q");
           const row=(firmName,id)=>({firmName,id,adapter:"greenhouse",coverage:"board snapshot",registry_state:"enabled",enabled:1,attempted:at,
@@ -94,7 +95,12 @@ const { chromium } = require("playwright");
       await page.getByRole("button",{name:"Refresh"}).click();
       await page.getByText("Refresh failed.",{exact:false}).waitFor();
       assert.ok(await page.getByRole("heading",{name:"Live source coverage"}).isVisible());
+      await page.getByRole("button",{name:"Infrastructure",exact:true}).click();
+      await page.getByRole("heading",{name:"Cloudflare account infrastructure"}).waitFor();
+      await page.getByText("Read-only analytics token not configured",{exact:true}).waitFor();
       failures=false;
+      await page.getByRole("button",{name:"Overview",exact:true}).click();
+      await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
       await page.evaluate(()=>Object.defineProperty(document,"hidden",{configurable:true,value:true}));
       const before=overviewCalls;
       await page.getByRole("button",{name:"Refresh"}).click();
