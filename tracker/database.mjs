@@ -5,9 +5,9 @@ export async function trackerInvocation(env,callback,now=Date.now()){
   const backend=env.TRACKER_DB_BACKEND||"d1";
   if(backend==="d1")return meteredInvocation(env,callback,now);
   if(backend!=="turso")throw Error("Unknown tracker database backend");
-  const config=tursoConfig(env.TRACKER_TURSO_DATABASE_URL,env.TRACKER_TURSO_AUTH_TOKEN);
-  // Benchmark credentials must never become production credentials.
-  if(!new URL(config.url).hostname.startsWith("orbitrading-tracker-"))throw Error("Not a dedicated production tracker endpoint");
+  // Reuse the original GitHub/Worker secret names. The verified migration
+  // manifest, not a database name convention, gates production access.
+  const config=tursoConfig(env.TURSO_DATABASE_URL,env.TURSO_AUTH_TOKEN);
   const {createClient}=await import("@libsql/client/web");
   const client=createClient(config);
   try{

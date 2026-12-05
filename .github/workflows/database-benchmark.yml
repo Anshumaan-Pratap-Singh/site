@@ -1,4 +1,4 @@
-name: Database benchmark (synthetic)
+name: Database benchmark (local only; remote comparison retired)
 on:
   workflow_dispatch:
     inputs:
@@ -7,11 +7,6 @@ on:
         type: choice
         options: ['1', '10']
         default: '10'
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/database-benchmark.yml'
-      - 'scripts/database-benchmark.mjs'
 permissions:
   contents: read
 concurrency:
@@ -30,14 +25,12 @@ jobs:
           node-version: '22'
       - name: Install pinned libSQL HTTP client (no database secrets)
         run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
-      - name: Benchmark isolated test databases
+      # TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are now reserved for production.
+      # Never pass them into a fixture-generating job.
+      - name: Benchmark local synthetic SQLite only
         env:
           BENCHMARK_ROUNDS: ${{ inputs.rounds || '10' }}
-          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
-          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
-          LAYERBASE_DATABASE_URL: ${{ secrets.LAYERBASE_DATABASE_URL }}
-          LAYERBASE_AUTH_TOKEN: ${{ secrets.LAYERBASE_AUTH_TOKEN }}
-        run: node scripts/database-benchmark.mjs
+        run: node scripts/database-benchmark.mjs --local-only
       - name: Upload anonymised benchmark report
         if: always()
         uses: actions/upload-artifact@v4

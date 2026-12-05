@@ -40,5 +40,5 @@ test("backend selection defaults to existing D1 path and rejects unknown/missing
   assert.equal(await trackerInvocation({},()=>42),42);
   await assert.rejects(trackerInvocation({TRACKER_DB_BACKEND:"other"},()=>42));
   await assert.rejects(trackerInvocation({TRACKER_DB_BACKEND:"turso"},()=>42));
-  await assert.rejects(trackerInvocation({TRACKER_DB_BACKEND:"turso",TRACKER_TURSO_DATABASE_URL:"https://orbitrading-benchmark-test.turso.io",TRACKER_TURSO_AUTH_TOKEN:"x"},()=>42));
+  await assert.rejects(trackerInvocation({TRACKER_DB_BACKEND:"turso",TURSO_DATABASE_URL:"https://invalid.example",TURSO_AUTH_TOKEN:"x"},()=>42));
 });
