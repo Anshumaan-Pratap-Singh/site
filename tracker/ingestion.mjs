@@ -342,12 +342,14 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
   if (candidate.length > 700_000) throw new SourceError("candidate_limit");
   const guard = "(SELECT lease FROM source_health WHERE id=? AND enabled=1 AND registry_state='enabled')=?";
   const q = (sql, ...values) => bind(db, sql, ...values);
-  const matched = q(`WITH incoming AS (SELECT value AS row FROM json_each(?))
+  const matched = q(`WITH incoming AS (
+    SELECT value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?)
+  )
     SELECT row->>'external' AS external,saved.payload AS previous,
       CASE WHEN saved.opportunity IS NULL THEN NULL ELSE
         saved.payload<>row->>'payload' OR saved.url<>row->>'url' OR
         (row->>'state'<>'unknown' AND saved.state<>row->>'state') OR saved.review_required<>0 END AS revised,
-      COALESCE((SELECT opportunity FROM observation WHERE source=? AND external=row->>'external'),
+      COALESCE(saved.opportunity,
         (SELECT CASE WHEN COUNT(DISTINCT ob.opportunity)=1 THEN MIN(ob.opportunity) END
           FROM observation ob JOIN opportunity op ON op.id=ob.opportunity
           WHERE ob.url IN (row->>'url',row->>'aliasUrl') AND op.firm=? AND ob.source<>?
@@ -356,8 +358,8 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
               json_extract(row->>'payload','$.cycle') IS NULL OR ob.payload->>'cycle'=json_extract(row->>'payload','$.cycle'))
             AND (ob.payload->>'programmeDate' IS NULL OR json_extract(row->>'payload','$.programmeDate') IS NULL OR
               ob.payload->>'programmeDate'=json_extract(row->>'payload','$.programmeDate'))
-            AND (SELECT COUNT(*) FROM incoming other WHERE other.row->>'url'=row->>'url')=1),
-        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.id, source.firm, source.id, source.id);
+            AND incoming.url_count=1 AND row->>'url' IS NOT NULL),
+        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.firm, source.id, source.id);
   const matches = await matched.all();
   const identities = new Map(matches.results.map(match => [match.external,match]));
   const observations = JSON.stringify(candidates.map(row => {
@@ -685,9 +687,11 @@ export async function audit(db, now = Date.now()) {
       WHERE NOT EXISTS (SELECT 1 FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
         WHERE o.firm=f.value->>'id' AND ob.payload->>'kind'=k.value AND ob.review_required=0 AND
           MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?)`,now,firms,now-400*day),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    q(`WITH enabled_firms AS (
+      SELECT DISTINCT firm FROM source_health WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
+    ) INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_region',f.value->>'id'||':'||m.value,
-        CASE WHEN EXISTS(SELECT 1 FROM source_health h WHERE h.firm=f.value->>'id' AND h.enabled=1 AND h.registry_state='enabled' AND h.id IN (SELECT value FROM json_each(?)))
+        CASE WHEN f.value->>'id' IN (SELECT firm FROM enabled_firms)
         THEN 'Employer market recorded. Complete recruitment scope unverified.'
         ELSE 'Employer market recorded. No enabled recruitment route.' END,?
       FROM json_each(?) f CROSS JOIN json_each(f.value->'markets') m`,active,now,firms),

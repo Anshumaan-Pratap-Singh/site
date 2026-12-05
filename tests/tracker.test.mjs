@@ -1252,3 +1252,15 @@ test("source health flag changes invalidate cached feed even without new opportu
   assert.notEqual(initial.health,updated.health);
   assert.equal(updated.mode,"incremental");
 });
+
+test("snapshot URL counts computed in one pass match correlated duplicate checks",()=>{
+ const {db}=local(), candidates=JSON.stringify([{url:"a"},{url:"b"},{url:"a"},{url:"c"},{url:null}]);
+ const old=db.prepare(`WITH incoming AS (SELECT key,value AS row FROM json_each(?))
+ SELECT key, (SELECT COUNT(*) FROM incoming other WHERE other.row->>'url'=incoming.row->>'url')=1 AS unique_url FROM incoming ORDER BY key`);
+ const optimized=db.prepare(`WITH incoming AS (SELECT key,value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?))
+ SELECT key,url_count=1 AND row->>'url' IS NOT NULL AS unique_url FROM incoming ORDER BY key`);
+ assert.deepEqual(optimized.all(candidates),old.all(candidates));
+ const plan=db.prepare(`EXPLAIN QUERY PLAN WITH incoming AS (SELECT key,value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?))
+ SELECT key,url_count FROM incoming`).all(candidates);
+ assert.equal(plan.filter(row=>/SCAN .* VIRTUAL TABLE/i.test(row.detail)).length,1);
+});

@@ -54,3 +54,12 @@ test("selection uses all pending changes from the promoted commit, preserving gi
  assert.throws(()=>productionChanges(()=>{throw Error("no baseline")}));
  assert.throws(()=>productionChanges(()=>"M\0"),/Unexpected Git diff/);
 });
+
+test("isolated tracker server changes select targeted browser checks without weakening shared changes",()=>{
+ const changes=[edit("tracker/worker.mjs"),edit("tracker/migrations/0018_example.sql","A"),edit("worker/tracker-admin-page.mjs"),edit("tests/tracker.test.mjs")];
+ assert.deepEqual(classify(changes).include.map(x=>x.name),["quick","navigation","account"]);
+ assert.deepEqual(classify([...changes,edit("worker/billing.mjs")]).include,jobs);
+ assert.deepEqual(classify([...changes,edit("tracker/worker.mjs","D")]).include,jobs);
+ assert.deepEqual(classify([...changes,edit("sections/tracker.js")]).include,jobs);
+ assert.deepEqual(classify(changes,true).include,jobs);
+});

@@ -29,12 +29,22 @@ const dashboardSources=new Set(["src/dashboard-orbit.js","src/dashboard-orbit.cs
 const publicSources=new Set(["landing/index.html","demo/index.html","landing-orbit-adapter.css",
  "landing-orbit-adapter.js","demo-games.css","demo-runtime.js","public-site.css","public-site.js",
  "legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html","legal/legal.css"]);
-const docs=new Set(["README.md",".gitignore","docs/optimization-audit.md"]);
+const docs=new Set(["README.md",".gitignore","docs/optimization-audit.md","docs/d1-performance.md"]);
+const trackerJob=jobs.find(job=>job.name==="navigation"),accountJob=jobs.find(job=>job.name==="account");
+function trackerOnly({status,path}){
+ // Only server-side tracker code/data and its explicit test fixtures. Shared
+ // billing, auth, frontend assets, native app, CI and unknown changes stay full.
+ return (status==="A"||status==="M")&&(
+  /^tracker\/(?:[^/]+\.(?:mjs|json)|migrations\/\d+_[\w-]+\.sql)$/.test(path)||
+  ["worker/tracker-admin-page.mjs","worker/infrastructure.mjs","tests/tracker-admin-smoke.cjs","tests/tracker-autonomy.test.mjs","tests/tracker.test.mjs","tests/tracker-progress.test.cjs"].includes(path)
+ );
+}
 
 function classify(changes,force=false){
  if(force)return {include:jobs,reason:"Full audit requested or production baseline unavailable"};
  const relevant=changes.filter(({path})=>!docs.has(path));
  if(!relevant.length)return {include:[quick],reason:"Only documentation or no pending changes"};
+ if(relevant.every(trackerOnly))return {include:[quick,trackerJob,accountJob],reason:"Tracker-only changes: navigation, tracker/admin, account isolation and quick smoke; all unit tests still run"};
  if(relevant.every(({status,path})=>(status==="M"&&(dashboardSources.has(path)||publicSources.has(path)))||(status==="A"&&["tests/dashboard-orbit-check.cjs","tests/dashboard-orbit.test.cjs"].includes(path)))){
   const include=[];
   if(relevant.some(({path})=>dashboardSources.has(path)))include.push(...dashboard);

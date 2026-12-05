@@ -36,7 +36,8 @@ async function overview(db, now, feed) {
       COUNT(DISTINCT CASE WHEN ${enabled} AND validations>=2 AND quarantined_at IS NULL AND error IS NULL AND succeeded>=? THEN firm END) AS currentVerifiedFirms
       FROM source_health WHERE registry_state<>'removed'`, now, now, now-dayMs, now, now, now-dayMs),
     q(`SELECT COUNT(*) AS stored, SUM(created_at>=?) AS addedToday,
-      SUM(EXISTS(SELECT 1 FROM observation x WHERE x.opportunity=opportunity.id AND x.changed_at>=?)) AS updatedToday
+      CASE WHEN COUNT(*)=0 THEN NULL ELSE
+        (SELECT COUNT(DISTINCT x.opportunity) FROM observation x JOIN opportunity o ON o.id=x.opportunity WHERE x.changed_at>=?) END AS updatedToday
       FROM opportunity`, midnight, midnight),
     q(`WITH rows AS (
       SELECT payload->>'kind' AS kind, ${effectiveState} AS availability, link_status,
