@@ -9781,7 +9781,7 @@ var TIP_TRACKER = (function() {
             url.searchParams.set("scope", "all");
             if (after) url.searchParams.set("after", after);
             const response = await fetch(url, {
-              credentials: "same-origin", cache: "no-store", signal: controller.signal,
+              credentials: "same-origin", cache: "no-cache", signal: controller.signal,
               headers: !after && etag ? { "If-None-Match": etag } : {},
             });
             if (response.status === 304 && !after) {
@@ -9802,7 +9802,7 @@ var TIP_TRACKER = (function() {
             }
             after = result.after;
             if (live && page === 0) setData(old => ({ rows: [...new Map(old.rows.concat([...rows.values()]).map(row => [row.id,row])).values()], availability: "live", reporting }));
-          } while (after && ++page < 60);
+          } while (after && ++page < 25);
           if (after && live) setData({ rows: [...rows.values()], availability: "live", reporting });
           etag = firstTag;
           if (live) setData({ rows: [...rows.values()], availability: "live", reporting });
@@ -9849,7 +9849,7 @@ var TIP_TRACKER = (function() {
               const params = new URLSearchParams({ ...options, scope: "all" });
               if (after) params.set("after", after);
               const response = await fetch("/api/tracker/listings?" + params, {
-                credentials: "same-origin", cache: "no-store", signal: controller.signal,
+                credentials: "same-origin", cache: "no-cache", signal: controller.signal,
               });
               if (!response.ok) break;
               const result = await response.json();

@@ -305,7 +305,7 @@ test("recent delivery is stable under archived growth, and saved IDs and search 
   const prior = Date.now() - 600 * day;
   const seed = db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)");
   const observation = db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES('fixture',?,?,100,'https://example.com',?,'closed',?)");
-  for (let n=0;n<75;n++) {
+  for (let n=0;n<250;n++) {
     const id="old-"+n;
     seed.run(id,"imc",prior);
     observation.run(id,id,JSON.stringify({prog:"Historical Quant Intern "+n,kind:"Summer",loc:["London"]}),prior);
@@ -316,8 +316,8 @@ test("recent delivery is stable under archived growth, and saved IDs and search 
   assert.ok((await get("view=archive&q=historical")).rows.every(row=>row.id.startsWith("old-")));
   const page=await get("view=archive");
   const following=await get("view=archive&after="+encodeURIComponent(page.after));
-  assert.equal(page.rows.length,60);
-  assert.equal(new Set([...page.rows,...following.rows].map(row=>row.id)).size,93);
+  assert.equal(page.rows.length,200);
+  assert.equal(new Set([...page.rows,...following.rows].map(row=>row.id)).size,268);
 });
 
 test("rate-limit, schema failures and interrupted work preserve listings; absence must persist before closure", async () => {
@@ -1075,4 +1075,14 @@ test("a posting on a live job board is open unless its text or dates say otherwi
   assert.equal(normalise({ ...base, liveBoard: true }, at).state, "open");
   assert.equal(normalise(base, at).state, "unknown");
   assert.equal(normalise({ ...base, liveBoard: true, description: "Applications are now closed." }, at).state, "closed");
+});
+
+test("an unchanged feed answers repeat polls with 304, even after more scan attempts", async () => {
+  const { db, sql } = local(true);
+  const get = headers => worker.fetch(new Request("https://tracker.internal/listings?view=recent", { headers }), { TRACKER_DB: sql });
+  const first = await get({});
+  const etag = first.headers.get("etag");
+  assert.ok(etag);
+  db.prepare("UPDATE source_health SET attempted=attempted+1").run();
+  assert.equal((await get({ "if-none-match": etag })).status, 304);
 });

@@ -4,6 +4,8 @@ import { ensureRoutes } from "./routes.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
+// Listing page size. Larger pages mean fewer statements, each re-reading shared subqueries.
+const PAGE = 200;
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
 function json(value, status = 200, headers = {}) {
   return Response.json(value, { status, headers: {
@@ -37,12 +39,14 @@ async function listings(request, db) {
     const label = [firm.name, ...firm.aliases || []].join(" ").toLowerCase();
     return words.every(word => label.includes(word));
   }).map(firm => firm.id) : [];
-  const version = await bind(db, "SELECT MAX(attempted) AS revision FROM source_health").first();
+  // Revision changes only when a programme's state or fields change (every change writes history),
+  // so unchanged polls get a cheap 304 instead of re-reading the whole feed.
+  const version = await bind(db, "SELECT MAX(seq) AS revision FROM opportunity_history").first();
   await ensureRoutes(db, now);
   const fingerprint = [view, scope, kinds.join(","), cursor, query, ...ids].join("|");
   const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint)));
   const tag = [...digest.slice(0, 10)].map(b => b.toString(16).padStart(2,"0")).join("");
-  const etag = `W/"tracker-3-${version?.revision || 0}-${Math.floor(now / 300000)}-${tag}"`;
+  const etag = `W/"tracker-4-${version?.revision || 0}-${Math.floor(now / 3600000)}-${tag}"`;
   if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
   const filter = [], args = [];
   if (kinds.length < KINDS.length) {
@@ -78,7 +82,7 @@ async function listings(request, db) {
   const order = sorted ? "created_at DESC,id" : "id";
   const page = await bind(db, `WITH page AS (
       SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
-      ORDER BY ${order} LIMIT 61
+      ORDER BY ${order} LIMIT ${PAGE + 1}
     )
     SELECT p.*,ob.source,ob.url,ob.payload,ob.state,
       (SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
@@ -106,9 +110,9 @@ async function listings(request, db) {
     LEFT JOIN source_health h ON h.id=ob.source
     ORDER BY ${sorted ? "p.created_at DESC,p.id" : "p.id"}`, ...args, now + day, now).all();
 
-  const tail = page.results.length > 60 ? page.results[59] : null;
+  const tail = page.results.length > PAGE ? page.results[PAGE - 1] : null;
   const after = tail ? sorted ? tail.created_at + "." + tail.id : tail.id : null;
-  const rows = page.results.slice(0, 60).map(row => {
+  const rows = page.results.slice(0, PAGE).map(row => {
     const p = JSON.parse(row.payload);
     // Another source for the same programme may hold dates this one lacks.
     const sib = row.sibling ? JSON.parse(row.sibling) : {};
