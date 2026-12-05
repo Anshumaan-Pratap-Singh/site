@@ -80,7 +80,10 @@ async function listings(request, db) {
       SELECT id,firm,created_at FROM opportunity ${filter.length ? "WHERE " + filter.join(" AND ") : ""}
       ORDER BY ${order} LIMIT 61
     )
-    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,ob.evidence_seed,ob.initial_seed,h.snapshot_at,
+    SELECT p.*,ob.source,ob.url,ob.payload,ob.state,
+      (SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
+        'postedOn',MIN(sib.payload->>'postedOn'),'rolling',MAX(sib.payload->>'deadlineKind'='rolling'))
+        FROM observation sib WHERE sib.opportunity=p.id AND sib.rowid<>ob.rowid AND sib.review_required=0) AS sibling,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,ob.evidence_seed,ob.initial_seed,h.snapshot_at,
       h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,h.validations,h.quarantined_at,
       (SELECT json_group_array(alias) FROM (
         SELECT DISTINCT token.value AS alias FROM observation alias_source,
@@ -107,6 +110,15 @@ async function listings(request, db) {
   const after = tail ? sorted ? tail.created_at + "." + tail.id : tail.id : null;
   const rows = page.results.slice(0, 60).map(row => {
     const p = JSON.parse(row.payload);
+    // Another source for the same programme may hold dates this one lacks.
+    const sib = row.sibling ? JSON.parse(row.sibling) : {};
+    if (!p.opens && sib.opens) p.opens = sib.opens;
+    if (!p.postedOn && sib.postedOn) p.postedOn = sib.postedOn;
+    if (!p.closes && !p.deadlineAt && sib.closes) {
+      p.closes = sib.closes;
+      if (sib.deadlineAt) { p.deadlineAt = Number(sib.deadlineAt); p.deadlinePrecision = p.deadlinePrecision || "instant"; }
+      if (p.deadlineKind !== "rolling") p.deadlineKind = "fixed";
+    } else if (!p.closes && !p.deadlineAt && sib.rolling) p.deadlineKind = "rolling";
     const firm = firmById.get(row.firm);
     const source = sourceById.get(row.source);
     const verifiedAt = Math.max(row.seen_at, source?.exhaustive && !row.missing_since && row.state !== "closed" ? row.snapshot_at || 0 : 0);

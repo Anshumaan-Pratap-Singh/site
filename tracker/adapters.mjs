@@ -62,7 +62,8 @@ function greenhouse(data, source) {
     const custom = source.applyOrigin && httpsUrl(row.absolute_url, source.applyOrigin, [source.applyOrigin]);
     const url = custom && new URL(custom).pathname.startsWith(source.applyPath) && new URL(custom).pathname.split("/").filter(Boolean).length >= 5 ? custom : hosted;
     return { id: String(row.id), title: row.title, description: row.content, locations: row.location?.name,
-      deadline: row.application_deadline, publisherUrl: row.absolute_url, url };
+      deadline: row.application_deadline, publisherUrl: row.absolute_url, url,
+      postedAt: typeof row.first_published === "string" ? row.first_published : undefined };
   }));
 }
 
@@ -75,7 +76,8 @@ function lever(data, source) {
     return { id: row.id, title: row.text, description: [row.descriptionPlain,
       ...(Array.isArray(row.lists) ? row.lists.map(list => list?.content) : []), row.additionalPlain].filter(Boolean).join(" "),
       locations: row.categories?.allLocations || row.categories?.location, publisherUrl:row.hostedUrl,
-      url: `${origin}/${token}/${row.id}/apply` };
+      url: `${origin}/${token}/${row.id}/apply`,
+      postedAt: Number.isSafeInteger(row.createdAt) ? new Date(row.createdAt).toISOString() : undefined };
   });
 }
 
@@ -89,7 +91,8 @@ function ashby(data, source) {
     if (!path?.toLowerCase().startsWith(expected) || !/^[\da-f-]{36}$/i.test(id || "") ||
         !path.endsWith("/application") || typeof row.title !== "string" || typeof row.descriptionPlain !== "string") throw new SourceError("format");
     return { id, title: row.title, description: row.descriptionPlain,
-      locations: [row.location, ...(row.secondaryLocations || []).map(loc => loc.location)], url };
+      locations: [row.location, ...(row.secondaryLocations || []).map(loc => loc.location)], url,
+      postedAt: typeof row.publishedAt === "string" ? row.publishedAt : undefined };
   }));
 }
 
@@ -102,7 +105,8 @@ function workable(data, source) {
     const location = row.location;
     return { id: row.shortcode, title: row.title,
       description: [row.description, row.requirements].filter(Boolean).join(" "),
-      locations: [location?.city, location?.country].filter(Boolean).join(", "), url };
+      locations: [location?.city, location?.country].filter(Boolean).join(", "), url,
+      postedAt: typeof row.published_on === "string" ? row.published_on : typeof row.created_at === "string" ? row.created_at : undefined };
   }));
 }
 

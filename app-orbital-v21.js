@@ -9949,7 +9949,8 @@ var TIP_TRACKER = (function() {
   }
   const Pill = ({ s }) => /* @__PURE__ */ TH("i", { className: "trk-st s-" + s }, LAB[s]);
   const Kind = ({ k }) => /* @__PURE__ */ TH("em", { className: "trk-kind k-" + k }, KIND_LABEL[k] || k);
-  const closeTxt = (r) => r.closes ? fmt(r.closes) : r.s === "open" ? "Not listed" : "—";
+  const closeTxt = (r) => r.closes ? fmt(r.closes) : r.deadlineKind === "rolling" ? "Rolling" : "Not published";
+  const openTxt = (r) => r.opens || r.postedOn ? fmt(r.opens || r.postedOn) : "Not announced";
   const flat = (list) => list.flatMap((g) => g.rows);
   function FlatTable({ list }) {
     const [k, setK] = useState(null), [dir, setDir] = useState(1);
@@ -9966,13 +9967,13 @@ var TIP_TRACKER = (function() {
         setDir(1);
       }
     } }, children, k === id ? dir > 0 ? " ▲" : " ▼" : "");
-    return /* @__PURE__ */ TH("div", { className: "card trk-flat" }, /* @__PURE__ */ TH("div", { className: "trk-scroll" }, /* @__PURE__ */ TH("table", { className: "trk-t" }, /* @__PURE__ */ TH("thead", null, /* @__PURE__ */ TH("tr", null, /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "s" }, "Status")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "firm" }, "Firm")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "cat" }, "Type")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "prog" }, "Programme")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "opens" }, "Opens")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "closes" }, "Closes")))), /* @__PURE__ */ TH("tbody", null, rs.map((r, i) => /* @__PURE__ */ TH("tr", { key: i }, /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH(Pill, { s: r.s })), /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH("b", null, r.firm)), /* @__PURE__ */ TH("td", { className: "muted small" }, r.cat), /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.prog), " ", /* @__PURE__ */ TH(Kind, { k: r.kind })), /* @__PURE__ */ TH("td", { className: "nowrap" }, fmt(r.opens)), /* @__PURE__ */ TH("td", { className: "nowrap" }, closeTxt(r))))))));
+    return /* @__PURE__ */ TH("div", { className: "card trk-flat" }, /* @__PURE__ */ TH("div", { className: "trk-scroll" }, /* @__PURE__ */ TH("table", { className: "trk-t" }, /* @__PURE__ */ TH("thead", null, /* @__PURE__ */ TH("tr", null, /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "s" }, "Status")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "firm" }, "Firm")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "cat" }, "Type")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "prog" }, "Programme")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "opens" }, "Opens")), /* @__PURE__ */ TH("th", null, /* @__PURE__ */ TH(H, { id: "closes" }, "Closes")))), /* @__PURE__ */ TH("tbody", null, rs.map((r, i) => /* @__PURE__ */ TH("tr", { key: i }, /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH(Pill, { s: r.s })), /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH("b", null, r.firm)), /* @__PURE__ */ TH("td", { className: "muted small" }, r.cat), /* @__PURE__ */ TH("td", null, /* @__PURE__ */ TH("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.prog), " ", /* @__PURE__ */ TH(Kind, { k: r.kind })), /* @__PURE__ */ TH("td", { className: "nowrap" }, openTxt(r)), /* @__PURE__ */ TH("td", { className: "nowrap" }, closeTxt(r))))))));
   }
   function Board({ list }) {
     const rs = flat(list);
     const [tab, setTab] = useState("open");
     const cols = ["open", "soon", "unknown", "closed"];
-    return /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("div", { className: "tip-seg trk-btabs" }, cols.map((c) => /* @__PURE__ */ TH("button", { key: c, className: tab === c ? "on" : "", onClick: () => setTab(c) }, LAB[c], " (", rs.filter((r) => r.s === c).length, ")"))), /* @__PURE__ */ TH("div", { className: "trk-board" }, cols.map((c) => /* @__PURE__ */ TH("div", { key: c, className: "trk-col" + (tab === c ? " cur" : "") }, /* @__PURE__ */ TH("div", { className: "trk-colh" }, /* @__PURE__ */ TH(Pill, { s: c }), /* @__PURE__ */ TH("span", { className: "small muted" }, rs.filter((r) => r.s === c).length)), rs.filter((r) => r.s === c).map((r, i) => /* @__PURE__ */ TH("a", { key: i, className: "card trk-bcard", href: r.url, target: "_blank", rel: "noopener noreferrer" }, /* @__PURE__ */ TH("b", null, r.firm), /* @__PURE__ */ TH("span", null, r.prog), /* @__PURE__ */ TH("div", { className: "trk-bm" }, /* @__PURE__ */ TH(Kind, { k: r.kind }), /* @__PURE__ */ TH("small", { className: "muted" }, r.closes ? "Closes " + fmt(r.closes) : r.opens ? "Opens " + fmt(r.opens) : r.s === "open" ? "No deadline listed" : "No dates yet"))))))));
+    return /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("div", { className: "tip-seg trk-btabs" }, cols.map((c) => /* @__PURE__ */ TH("button", { key: c, className: tab === c ? "on" : "", onClick: () => setTab(c) }, LAB[c], " (", rs.filter((r) => r.s === c).length, ")"))), /* @__PURE__ */ TH("div", { className: "trk-board" }, cols.map((c) => /* @__PURE__ */ TH("div", { key: c, className: "trk-col" + (tab === c ? " cur" : "") }, /* @__PURE__ */ TH("div", { className: "trk-colh" }, /* @__PURE__ */ TH(Pill, { s: c }), /* @__PURE__ */ TH("span", { className: "small muted" }, rs.filter((r) => r.s === c).length)), rs.filter((r) => r.s === c).map((r, i) => /* @__PURE__ */ TH("a", { key: i, className: "card trk-bcard", href: r.url, target: "_blank", rel: "noopener noreferrer" }, /* @__PURE__ */ TH("b", null, r.firm), /* @__PURE__ */ TH("span", null, r.prog), /* @__PURE__ */ TH("div", { className: "trk-bm" }, /* @__PURE__ */ TH(Kind, { k: r.kind }), /* @__PURE__ */ TH("small", { className: "muted" }, r.closes ? "Closes " + fmt(r.closes) : r.opens ? "Opens " + openTxt(r) : r.s === "open" ? "No deadline listed" : "No dates yet"))))))));
   }
   function Timeline({ rows }) {
     const rs = [...rows].sort((a, b) => (a.closes || "9").localeCompare(b.closes || "9") || a.firm.localeCompare(b.firm));
@@ -9997,7 +9998,7 @@ var TIP_TRACKER = (function() {
     }));
   }
   function FirmBody({ g }) {
-    return /* @__PURE__ */ TH("div", { className: "trk-tbl" }, /* @__PURE__ */ TH("div", { className: "trk-row trk-th" }, /* @__PURE__ */ TH("span", null, "Status"), /* @__PURE__ */ TH("span", null, "Programme"), /* @__PURE__ */ TH("span", null, "Opens"), /* @__PURE__ */ TH("span", null, "Closes")), g.rows.map((r, i) => /* @__PURE__ */ TH("div", { key: i, className: "trk-row" }, /* @__PURE__ */ TH("span", null, /* @__PURE__ */ TH("i", { className: "trk-st s-" + r.s }, LAB[r.s])), /* @__PURE__ */ TH("span", { className: "trk-prog" }, /* @__PURE__ */ TH("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.prog), /* @__PURE__ */ TH("em", { className: "trk-kind k-" + r.kind }, KIND_LABEL[r.kind] || r.kind), /* @__PURE__ */ TH("span", { className: "trk-loc" }, r.loc.join(" · ")), r.note ? /* @__PURE__ */ TH("small", null, r.note) : null), /* @__PURE__ */ TH("span", { className: "trk-d" }, /* @__PURE__ */ TH("em", null, "Opens"), fmt(r.opens)), /* @__PURE__ */ TH("span", { className: "trk-d" }, /* @__PURE__ */ TH("em", null, "Closes"), r.closes ? fmt(r.closes) : r.s === "open" ? "Not listed" : "—"))));
+    return /* @__PURE__ */ TH("div", { className: "trk-tbl" }, /* @__PURE__ */ TH("div", { className: "trk-row trk-th" }, /* @__PURE__ */ TH("span", null, "Status"), /* @__PURE__ */ TH("span", null, "Programme"), /* @__PURE__ */ TH("span", null, "Opens"), /* @__PURE__ */ TH("span", null, "Closes")), g.rows.map((r, i) => /* @__PURE__ */ TH("div", { key: i, className: "trk-row" }, /* @__PURE__ */ TH("span", null, /* @__PURE__ */ TH("i", { className: "trk-st s-" + r.s }, LAB[r.s])), /* @__PURE__ */ TH("span", { className: "trk-prog" }, /* @__PURE__ */ TH("a", { href: r.url, target: "_blank", rel: "noopener noreferrer" }, r.prog), /* @__PURE__ */ TH("em", { className: "trk-kind k-" + r.kind }, KIND_LABEL[r.kind] || r.kind), /* @__PURE__ */ TH("span", { className: "trk-loc" }, r.loc.join(" · ")), r.note ? /* @__PURE__ */ TH("small", null, r.note) : null), /* @__PURE__ */ TH("span", { className: "trk-d" }, /* @__PURE__ */ TH("em", null, "Opens"), openTxt(r)), /* @__PURE__ */ TH("span", { className: "trk-d" }, /* @__PURE__ */ TH("em", null, "Closes"), closeTxt(r)))));
   }
   const byType = (list) => {
     const groups = new Map(CATS.map(category => [category, []]));
@@ -10058,7 +10059,7 @@ var TIP_TRACKER = (function() {
     })))));
   }
   function TypeTable({ list }) {
-    return TH("div", null, byType(list).map((t) => TH("section", { key: t.c, className: "card trk2-sec" }, TH(SecH, { t }), TH("div", { className: "trk2-tw" }, TH("table", { className: "trk2-t" }, TH("thead", null, TH("tr", null, ["Status", "Firm", "Programme", "Kind", "Location", "Opens", "Closes"].map((h) => TH("th", { key: h }, h)))), TH("tbody", null, t.firms.flatMap((g) => g.rows).map((r, i) => TH("tr", { key: i }, TH("td", null, TH(Pill, { s: r.s })), TH("td", null, TH("b", null, r.firm)), TH("td", null, TH(A2, { r })), TH("td", { className: "nowrap" }, r.kind === "Spring" ? "Spring week" : r.kind === "Summer" ? "Summer" : KIND_LABEL[r.kind] || r.kind), TH("td", { className: "small muted" }, r.loc.join(", ")), TH("td", { className: "nowrap" }, fmt(r.opens)), TH("td", { className: "nowrap" }, closeTxt(r))))))))));
+    return TH("div", null, byType(list).map((t) => TH("section", { key: t.c, className: "card trk2-sec" }, TH(SecH, { t }), TH("div", { className: "trk2-tw" }, TH("table", { className: "trk2-t" }, TH("thead", null, TH("tr", null, ["Status", "Firm", "Programme", "Kind", "Location", "Opens", "Closes"].map((h) => TH("th", { key: h }, h)))), TH("tbody", null, t.firms.flatMap((g) => g.rows).map((r, i) => TH("tr", { key: i }, TH("td", null, TH(Pill, { s: r.s })), TH("td", null, TH("b", null, r.firm)), TH("td", null, TH(A2, { r })), TH("td", { className: "nowrap" }, r.kind === "Spring" ? "Spring week" : r.kind === "Summer" ? "Summer" : KIND_LABEL[r.kind] || r.kind), TH("td", { className: "small muted" }, r.loc.join(", ")), TH("td", { className: "nowrap" }, openTxt(r)), TH("td", { className: "nowrap" }, closeTxt(r))))))))));
   }
   const LAYC = { typeB: (p) => TH(ByTypeB, p), tRows: (p) => TH(TypeRows, p), tTime: (p) => TH(TypeTime, p), tTiles: (p) => TH(TypeTiles, p), tTable: (p) => TH(TypeTable, p), tAcc: (p) => TH(ByTypeA, p) };
   const TRK3_CSS = `.trk2-sec{padding:0;overflow:hidden;margin-bottom:12px}.trk2-h{display:flex;align-items:center;gap:8px;width:100%;padding:10px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.trk2-h b{font-size:15px}.trk2-h .sp{flex:1}.trk2-sec.shut .trk2-h .trk-chev{transform:rotate(-90deg)}.trk2-h .trk-chev{transition:transform .15s}.trk2-body{border-top:1px solid var(--line,rgba(127,127,127,.2));padding:0 14px}.trk2-body .trk-acc:last-child>.trk-accb{padding-bottom:10px}.trk2-body .trk-accp{padding:0 0 8px}.trk2-body .trk-firm{padding:10px 14px}.trk2-body .trk-tbl>.trk-row:last-child{padding-bottom:2px}.trk2-sec .trk2-h{padding:10px 14px}
@@ -10084,7 +10085,7 @@ var TIP_TRACKER = (function() {
         const closing = r.deadlineAt > now && r.deadlineAt - now < 7 * 86400000;
         const badge = r.verification === "verified" && r.s === "open" ?
           closing ? "Closing soon" : recentOpening ? "Newly opened" : now - r.discoveredAt < 7 * 86400000 ? "New listing" : "" : "";
-        const date = value => value ? fmt(value) + (r.id ? "" : " (unverified)") : "Not listed";
+        const date = (value, missing = "Not published") => value ? fmt(value) + (r.id ? "" : " (unverified)") : missing;
         const windows = Array.isArray(r.applicationWindows) ? r.applicationWindows : [];
         return TH("div", { key: r.id || legacyKey(r), className: "trk-row trk2-row" },
           TH("span", null, TH(Pill, { s: r.s }), badge && TH("small", { className: "trk-availability-note" }, badge)),
@@ -10099,12 +10100,12 @@ var TIP_TRACKER = (function() {
                 r.verification === "unverified" ? "Unverified · " : "",
               r.verifiedAt ? "Last verified " + new Date(r.verifiedAt).toLocaleDateString("en-GB", { timeZone: "UTC" }) : "Archived entry",
               r.source ? TH("a", { href: r.source, target: "_blank", rel: "noopener noreferrer" }, " · Official source") : null)),
-          TH("span", { className: "trk-d" }, TH("em", null, "Opens"), date(r.opens)),
+          TH("span", { className: "trk-d" }, TH("em", null, "Opens"), date(r.opens || r.postedOn, "Not announced")),
           TH("span", { className: "trk-d" }, TH("em", null, "Closes"), windows.length ?
             TH("span", null, windows.map(w => TH("small", { key:w.region, className:"trk-availability-note" },
               w.region + " · " + date(w.closes) + (w.deadlineTime ? " " + w.deadlineTime : ""),
               w.programmeDates?.length ? " (" + w.programmeDates.map(fmt).join(" / ") + ")" : ""))) :
-            TH("span", null, r.deadlineKind === "rolling" ? "Rolling" : date(r.closes) + (r.deadlineEstimated ? " (estimated)" : ""))));
+            TH("span", null, r.deadlineKind === "rolling" ? "Rolling" : date(r.closes) + (r.closes && r.deadlineEstimated ? " (estimated)" : ""))));
       }));
   }
   function TypeAcc({ list }) {
