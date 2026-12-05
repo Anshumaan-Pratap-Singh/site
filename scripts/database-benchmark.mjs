@@ -102,12 +102,16 @@ async function fixture(){
   scenarios["source scheduling"]=scenarios["source scheduling"].filter(x=>/WITH due AS|SELECT source,external FROM observation/.test(x.sql));
   assert.ok(scenarios["source scheduling"].some(x=>x.sql.includes("WITH due AS")));
   scenarios["point read"]=[{sql:"SELECT * FROM opportunity WHERE id=?",args:["bench-00001"],expected:checksum(db.prepare("SELECT * FROM opportunity WHERE id=?").all("bench-00001")),rowCount:1}];
-  db.exec("CREATE TABLE benchmark_probe(id TEXT PRIMARY KEY,value INTEGER NOT NULL)");
-  return {db,setup,fingerprint,scenarios,counts:{firms:new Set(sources.map(s=>s.firm)).size,sources:sources.length,opportunities:800,observations:1200,history:4800}};
+  // Scheduling intentionally mutates its fixture. Benchmark all providers on
+  // a fresh reconstruction of the pre-scheduling snapshot.
+  db.close();
+  const baseline=new DatabaseSync(":memory:");
+  for(const q of setup)baseline.prepare(q.sql).run(...q.args);
+  return {db:baseline,setup,fingerprint,scenarios,counts:{firms:new Set(sources.map(s=>s.firm)).size,sources:sources.length,opportunities:800,observations:1200,history:4800}};
 }
 const percentile=(values,q)=>[...values].sort((a,b)=>a-b)[Math.max(0,Math.ceil(q*values.length)-1)];
 const stats=values=>({n:values.length,p50:+percentile(values,.5).toFixed(2),p95:+percentile(values,.95).toFixed(2),max:+Math.max(...values).toFixed(2)});
-const safeCode=e=>typeof e?.code==="string"&&/^[A-Z0-9_]{1,80}$/.test(e.code)?e.code:e?.name==="AssertionError"?"CORRECTNESS_MISMATCH":"ERROR";
+const safeCode=e=>e?.benchmarkCode||(e?.name==="AssertionError"?"CORRECTNESS_MISMATCH":typeof e?.code==="string"&&/^[A-Z0-9_]{1,80}$/.test(e.code)?e.code:"ERROR");
 function localClient(db){
   return {async execute(q){const stmt=db.prepare(q.sql);return {rows:stmt.all(...q.args),rowsAffected:db.prepare("SELECT changes() AS n").get().n};},
     async batch(queries){db.exec("BEGIN");try{const out=[];for(const q of queries)out.push(await this.execute(q));db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},close(){}};
@@ -115,9 +119,16 @@ function localClient(db){
 async function remoteClient(provider){
   const url=process.env[provider+"_DATABASE_URL"],token=process.env[provider+"_AUTH_TOKEN"];
   if(!url||!token)throw Object.assign(Error("Missing benchmark secret"),{code:"MISSING_SECRET"});
-  const parsed=new URL(url.replace(/^libsql:/,"https:"));
-  const suffix=provider==="TURSO"?".turso.io":".cloud.layerbase.dev";
-  if(parsed.protocol!=="https:"||!parsed.hostname.endsWith(suffix)||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")
+  // Accept a pasted dotenv value or a bare hostname; never infer a token or
+  // allow credential-bearing URLs. Restrict destinations to provider domains.
+  let value=url.trim().replace(/^(?:LIBSQL_URL|LIBSQL_DATABASE_URL|TURSO_DATABASE_URL|LAYERBASE_DATABASE_URL)\s*=\s*/,"").trim();
+  if((value.startsWith('"')&&value.endsWith('"'))||(value.startsWith("'")&&value.endsWith("'")))value=value.slice(1,-1).trim();
+  if(!value.includes("://")&&/^[\w.-]+(?::\d+)?\/?$/.test(value))value="https://"+value;
+  let parsed;
+  try{parsed=new URL(value.replace(/^libsql:/i,"https:"));}catch{throw Object.assign(Error("Invalid URL syntax"),{code:"INVALID_URL_SYNTAX"});}
+  const host=parsed.hostname;
+  const allowed=provider==="TURSO"?host.endsWith(".turso.io"):host==="cloud.layerbase.dev"||host.endsWith(".cloud.layerbase.dev");
+  if(parsed.protocol!=="https:"||!allowed||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")
     throw Object.assign(Error("Unexpected database endpoint"),{code:"INVALID_BENCHMARK_URL"});
   const {createClient}=await import("@libsql/client/web");
   return createClient({url:parsed.href,authToken:token,intMode:"number"});
@@ -155,8 +166,10 @@ async function measured(client,f,connectMs){
     return stats(samples);
   }
   for(const [name,queries] of Object.entries(f.scenarios)){
-    await replay(queries); // Untimed warm-up and correctness gate.
-    results.scenarios[name]=await timed(()=>replay(queries),name.includes("pagination")?3:12);
+    try{
+      await replay(queries); // Untimed warm-up and correctness gate.
+      results.scenarios[name]=await timed(()=>replay(queries),name.includes("pagination")?3:12);
+    }catch(e){e.benchmarkCode=safeCode(e)+"_"+name.toUpperCase().replace(/[^A-Z0-9]+/g,"_");throw e;}
   }
   for(const n of [1,5,10]){
     const queries=f.scenarios["recent listings"],samples=[];
