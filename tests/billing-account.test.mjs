@@ -7,7 +7,7 @@ import {deleteAccountRecords} from "../worker/billing.mjs";
 // Minimal D1 shim over node:sqlite: prepare().bind().run()/first() and batch().
 function d1(){
   const db=new DatabaseSync(":memory:");
-  for(const f of ["0001_billing","0002_contract_confirmations","0003_rankings","0004_trial_cards","0005_trial_reminders"])db.exec(readFileSync(new URL("../migrations/"+f+".sql",import.meta.url),"utf8"));
+  for(const f of ["0001_billing","0002_contract_confirmations","0003_rankings","0004_trial_cards","0005_trial_reminders","0006_subscription_notices"])db.exec(readFileSync(new URL("../migrations/"+f+".sql",import.meta.url),"utf8"));
   const prep=q=>({bind:(...a)=>({run:async()=>db.prepare(q).run(...a),first:async()=>db.prepare(q).get(...a)??null,all:async()=>({results:db.prepare(q).all(...a)})})});
   return {db,BILLING_DB:{prepare:prep,batch:async list=>{for(const s of list)await s.run();}}};
 }

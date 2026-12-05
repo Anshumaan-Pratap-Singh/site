@@ -104,3 +104,10 @@ html[data-theme="light"] .pw-billing-dialog::backdrop{background:#24334966}
 
 /* Managed Payments embedded checkout (4 Dec 2026) */
 .pw-embedded-checkout{margin:14px 0;border-radius:14px;overflow:hidden;min-height:420px}
+
+.pw-key-info{border:1px solid var(--orbi-dark-line);background:var(--orbi-dark-surface-2);border-radius:14px;padding:12px 14px;margin:0 0 16px;color:var(--orbi-dark-text-2);font-size:13px;line-height:1.45}
+.pw-key-info h2{margin:0 0 8px;font-size:14px;color:var(--orbi-dark-text)}
+.pw-key-info ul{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.pw-key-info strong{color:var(--orbi-dark-text)}
+html[data-theme="light"] .pw-key-info{border-color:#d6dbe6;background:#f4f7fc;color:#3b4252}
+html[data-theme="light"] .pw-key-info h2,html[data-theme="light"] .pw-key-info strong{color:#1d1e26}

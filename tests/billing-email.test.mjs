@@ -8,7 +8,7 @@ import {deliverContractConfirmation,recordTrialReminder,runNotifications,trialRe
 const KEY="re_test_fake";
 function database(){
   const db=new DatabaseSync(":memory:");
-  for(const f of ["0001_billing.sql","0002_contract_confirmations.sql","0003_rankings.sql","0004_trial_cards.sql","0005_trial_reminders.sql"])db.exec(readFileSync(new URL("../migrations/"+f,import.meta.url),"utf8"));
+  for(const f of ["0001_billing.sql","0002_contract_confirmations.sql","0003_rankings.sql","0004_trial_cards.sql","0005_trial_reminders.sql","0006_subscription_notices.sql"])db.exec(readFileSync(new URL("../migrations/"+f,import.meta.url),"utf8"));
   const bound=(sql,args)=>{const q=db.prepare(sql);return {first:async()=>q.get(...args),run:async()=>q.run(...args),all:async()=>({results:q.all(...args)})};};
   return {db,BILLING_DB:{prepare(sql){return {...bound(sql,[]),bind:(...args)=>bound(sql,args)};},batch:async list=>{for(const s of list)await s.run();}}};
 }

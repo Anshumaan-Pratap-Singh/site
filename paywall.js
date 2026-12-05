@@ -30,7 +30,25 @@
  function signout(){return C().signOut();}
  const artwork="<svg viewBox=\"0 0 680 720\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" class=\"pw-art-svg\" aria-hidden=\"true\">\n<defs><radialGradient id=\"pw-halo\"><stop stop-color=\"#72a2ea\" stop-opacity=\".31\"/><stop offset=\"1\" stop-color=\"#72a2ea\" stop-opacity=\"0\"/></radialGradient><linearGradient id=\"pw-chart\" x1=\"0\" y1=\"1\" x2=\"1\" y2=\"0\"><stop stop-color=\"#537bb6\" stop-opacity=\".1\"/><stop offset=\".8\" stop-color=\"#93b7ed\" stop-opacity=\".85\"/></linearGradient><linearGradient id=\"pw-volume\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop stop-color=\"#84a8dd\" stop-opacity=\".28\"/><stop offset=\"1\" stop-color=\"#84a8dd\" stop-opacity=\"0\"/></linearGradient></defs>\n<ellipse cx=\"303\" cy=\"300\" rx=\"300\" ry=\"270\" fill=\"url(#pw-halo)\"/>\n<g stroke=\"#9abbec\" stroke-opacity=\".13\"><ellipse cx=\"340\" cy=\"325\" rx=\"314\" ry=\"301\" transform=\"rotate(-27 340 325)\"/><ellipse cx=\"340\" cy=\"325\" rx=\"258\" ry=\"244\" transform=\"rotate(-27 340 325)\"/><ellipse cx=\"340\" cy=\"325\" rx=\"197\" ry=\"180\" transform=\"rotate(-27 340 325)\"/></g>\n<image href=\"icons/icon-wordmark.svg\" x=\"95\" y=\"65\" width=\"450\" height=\"450\" preserveAspectRatio=\"xMidYMid meet\"/>\n<g class=\"pw-candles\" stroke=\"#8cb1e8\" stroke-opacity=\".32\" fill=\"#7499d1\" fill-opacity=\".27\"><path d=\"M30 554v37\" stroke-width=\"1.3\"/><rect x=\"25.5\" y=\"566\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M57 565v50\" stroke-width=\"1.3\"/><rect x=\"52.5\" y=\"577\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M84 535v37\" stroke-width=\"1.3\"/><rect x=\"79.5\" y=\"547\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M111 507v50\" stroke-width=\"1.3\"/><rect x=\"106.5\" y=\"519\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M138 520v37\" stroke-width=\"1.3\"/><rect x=\"133.5\" y=\"532\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M165 529v50\" stroke-width=\"1.3\"/><rect x=\"160.5\" y=\"541\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M192 497v37\" stroke-width=\"1.3\"/><rect x=\"187.5\" y=\"509\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M219 471v50\" stroke-width=\"1.3\"/><rect x=\"214.5\" y=\"483\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M246 487v37\" stroke-width=\"1.3\"/><rect x=\"241.5\" y=\"499\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M273 492v50\" stroke-width=\"1.3\"/><rect x=\"268.5\" y=\"504\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M300 458v37\" stroke-width=\"1.3\"/><rect x=\"295.5\" y=\"470\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M327 436v50\" stroke-width=\"1.3\"/><rect x=\"322.5\" y=\"448\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M354 453v37\" stroke-width=\"1.3\"/><rect x=\"349.5\" y=\"465\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M381 456v50\" stroke-width=\"1.3\"/><rect x=\"376.5\" y=\"468\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M408 420v37\" stroke-width=\"1.3\"/><rect x=\"403.5\" y=\"432\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M435 401v50\" stroke-width=\"1.3\"/><rect x=\"430.5\" y=\"413\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M462 419v37\" stroke-width=\"1.3\"/><rect x=\"457.5\" y=\"431\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M489 419v50\" stroke-width=\"1.3\"/><rect x=\"484.5\" y=\"431\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M516 382v37\" stroke-width=\"1.3\"/><rect x=\"511.5\" y=\"394\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M543 366v50\" stroke-width=\"1.3\"/><rect x=\"538.5\" y=\"378\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M570 385v37\" stroke-width=\"1.3\"/><rect x=\"565.5\" y=\"397\" width=\"9\" height=\"13\" rx=\"1\"/><path d=\"M597 381v50\" stroke-width=\"1.3\"/><rect x=\"592.5\" y=\"393\" width=\"9\" height=\"26\" rx=\"1\"/><path d=\"M624 344v37\" stroke-width=\"1.3\"/><rect x=\"619.5\" y=\"356\" width=\"9\" height=\"13\" rx=\"1\"/></g>\n<g fill=\"url(#pw-volume)\"><rect x=\"21\" y=\"678\" width=\"16\" height=\"25\" rx=\"1\"/><rect x=\"47\" y=\"655\" width=\"16\" height=\"48\" rx=\"1\"/><rect x=\"73\" y=\"632\" width=\"16\" height=\"71\" rx=\"1\"/><rect x=\"99\" y=\"660\" width=\"16\" height=\"43\" rx=\"1\"/><rect x=\"125\" y=\"637\" width=\"16\" height=\"66\" rx=\"1\"/><rect x=\"151\" y=\"614\" width=\"16\" height=\"89\" rx=\"1\"/><rect x=\"177\" y=\"642\" width=\"16\" height=\"61\" rx=\"1\"/><rect x=\"203\" y=\"619\" width=\"16\" height=\"84\" rx=\"1\"/><rect x=\"229\" y=\"596\" width=\"16\" height=\"107\" rx=\"1\"/><rect x=\"255\" y=\"624\" width=\"16\" height=\"79\" rx=\"1\"/><rect x=\"281\" y=\"601\" width=\"16\" height=\"102\" rx=\"1\"/><rect x=\"307\" y=\"629\" width=\"16\" height=\"74\" rx=\"1\"/><rect x=\"333\" y=\"606\" width=\"16\" height=\"97\" rx=\"1\"/><rect x=\"359\" y=\"583\" width=\"16\" height=\"120\" rx=\"1\"/><rect x=\"385\" y=\"611\" width=\"16\" height=\"92\" rx=\"1\"/><rect x=\"411\" y=\"588\" width=\"16\" height=\"115\" rx=\"1\"/><rect x=\"437\" y=\"565\" width=\"16\" height=\"138\" rx=\"1\"/><rect x=\"463\" y=\"593\" width=\"16\" height=\"110\" rx=\"1\"/><rect x=\"489\" y=\"570\" width=\"16\" height=\"133\" rx=\"1\"/><rect x=\"515\" y=\"598\" width=\"16\" height=\"105\" rx=\"1\"/><rect x=\"541\" y=\"575\" width=\"16\" height=\"128\" rx=\"1\"/><rect x=\"567\" y=\"552\" width=\"16\" height=\"151\" rx=\"1\"/><rect x=\"593\" y=\"580\" width=\"16\" height=\"123\" rx=\"1\"/><rect x=\"619\" y=\"557\" width=\"16\" height=\"146\" rx=\"1\"/><rect x=\"645\" y=\"534\" width=\"16\" height=\"169\" rx=\"1\"/></g>\n<path d=\"M0 665 C86 597 128 611 190 573 S256 497 320 521 S404 528 459 475 S559 440 680 357\" stroke=\"url(#pw-chart)\" stroke-width=\"2.1\" stroke-linecap=\"round\"/><path d=\"M0 688 C108 592 175 646 253 574 S366 559 423 521 S510 454 680 434\" stroke=\"#799fd7\" stroke-opacity=\".17\" stroke-width=\"1.4\"/>\n<g fill=\"#a1c3f7\"><circle cx=\"190\" cy=\"573\" r=\"3.6\"/><circle cx=\"320\" cy=\"521\" r=\"3.6\"/><circle cx=\"459\" cy=\"475\" r=\"3.6\"/></g></svg>";
  const mark='<img src="icons/icon-wordmark.svg" alt="" aria-hidden="true" width="52" height="52">';
- function panel(state,error){
+ // Key pre-contract information, shown prominently before the customer can start checkout.
+function keyInformation(state,monthly){
+   const box=el("section","","pw-key-info");box.setAttribute("aria-labelledby","pw-key-info-title");
+   const h=el("h2","Key information before you subscribe");h.id="pw-key-info-title";box.append(h);
+   const trial=state.trialDays>0&&!state.existing,list=el("ul");
+   const first=trial?new Date(Date.now()+state.trialDays*86400000).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/London"}):"";
+   const items=[
+     ["Price",(monthly||"The price shown")+". This is the total price, including any tax. Customers outside the UK see the price in local currency, including any local tax, at checkout."],
+     ...(trial?[["Free trial",state.trialDays+" days. A card is needed to start it. Nothing is charged during the trial. Unless you cancel, the first payment is taken when the trial ends, on "+first+"."]]:[["First payment","Taken today when you subscribe."]]),
+     ["Renewal","Renews automatically every month until you cancel. No minimum term."],
+     ["Reminders",(trial?"We email you about 24 hours before the trial ends, and ":"We email you ")+"before a payment at least every 6 months."],
+     ["Cancelling","Any time: profile menu > Manage subscription > Cancel subscription. Access continues to the end of the period you have paid for."],
+     ["Cooling-off","By requesting immediate access you give up the first 14-day cancellation right."+(trial?" After the trial turns into a paid subscription, you have 14 days to cancel and get a refund for the unused days.":"")],
+     ["Price changes","Explained in advance, with the chance to cancel before they apply."]
+   ];
+   for(const [k,v] of items){const li=el("li");li.append(el("strong",k+": "),el("span",v));list.append(li);}
+   box.append(list);return box;
+}
+function panel(state,error){
    checkoutThemeObserver?.disconnect();checkoutThemeObserver=null;paymentElement?.destroy();paymentElement=null;expressElement?.destroy();expressElement=null;paymentOpen=false;confirming=false;
    root.replaceChildren();
    const wrap=el("div","","pw-screen"),art=el("div","","pw-art"),main=el("main","","pw-main"),card=el("section","","pw-card");
@@ -39,7 +57,8 @@
    const brand=el("div","","pw-brand"),logo=el("span","","pw-logo");logo.innerHTML=mark;brand.append(logo,el("span","OrbiTrading"));if(window.OrbiTheme)brand.append(window.OrbiTheme.button());card.append(brand);
    const title=el("h1","OrbiTrading ","pw-title");title.id="pw-title";title.append(el("span","Premium"));card.append(title,el("p","Unlock the question banks, lessons, trainers and market games.","pw-sub"));
    if(state?.mode==="test")card.append(el("p","Test mode — no real payments.","pw-test"));
-   if(state?.price?.amount!=null){const p=state.price;const amount=new Intl.NumberFormat("en-GB",{style:"currency",currency:p.currency.toUpperCase()}).format(p.amount/100);
+   let monthly="";
+   if(state?.price?.amount!=null){const p=state.price;const amount=new Intl.NumberFormat("en-GB",{style:"currency",currency:p.currency.toUpperCase()}).format(p.amount/100);monthly=amount+(p.interval==="month"&&p.intervalCount===1?"/month":" every "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval+(p.intervalCount>1?"s":""));
      const price=el("p","","pw-price");price.append(el("strong",amount),el("span"," / "+(p.intervalCount>1?p.intervalCount+" ":"")+p.interval+(p.intervalCount>1?"s":"")));card.append(price);
      if(state.trialDays>0&&!state.existing)card.append(el("p",state.trialDays+" days free, then "+amount+" each "+p.interval+". Cancel before the trial ends and you won't be charged. One free trial per person and card.","pw-status"));}
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
@@ -49,14 +68,15 @@
    if(state?.launchPending)card.append(el("p","Premium access is gated. New subscriptions are not yet available.","pw-status"));
    if(state&&!state.existing&&!state.launchPending&&state.region===null)card.append(el("p","OrbiTrading subscriptions aren't available in your country yet.","pw-status"));
    if(state&&!state.existing&&!state.launchPending&&state.region!==null){
+     card.append(keyInformation(state,monthly));
      const checks=el("div","","pw-consent");
      const checkbox=(labelText,name)=>{const label=el("label","","pw-consent-row"),input=el("input");input.type="checkbox";input.name=name;label.append(input,el("span",labelText));checks.append(label);return input;};
      const adult=checkbox("I confirm I am 18 or older and ordinarily resident in the United Kingdom or another country where OrbiTrading is available.","adultUk");
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
-     const consent=()=>({policyVersion:state.policyVersion||"2026-12-05-v7",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked,theme:document.documentElement.getAttribute("data-theme")==="light"?"light":"dark",...(state.mode==="test"&&new URLSearchParams(location.search).get("mp")==="1"?{region:"managed"}:{})});
-     const subscribe=button(state.trialDays>0?"Start "+state.trialDays+"-day free trial":"Subscribe now",()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
+     const consent=()=>({policyVersion:state.policyVersion||"2026-12-05-v8",adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked,theme:document.documentElement.getAttribute("data-theme")==="light"?"light":"dark",...(state.mode==="test"&&new URLSearchParams(location.search).get("mp")==="1"?{region:"managed"}:{})});
+     const subscribe=button(state.trialDays>0?"Start free trial – then "+monthly:"Subscribe – pay "+monthly,()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
      checks.addEventListener("change",update);
@@ -119,10 +139,11 @@
      const error=card.querySelector("[data-billing-message]");error.hidden=true;
      const form=el("form","","pw-payment-form"),mount=el("div","","pw-payment-element");
      const baseAmount=card.querySelector(".pw-price strong")?.textContent||"";const amount=session.total?.total?.amount||baseAmount;
-     const trialDays=Number(data.trialDays)||0,trialLabel="Start "+trialDays+"-day free trial";
+     const trialDays=Number(data.trialDays)||0,trialLabel="Start free trial – then "+baseAmount+"/month";
+     const payLabel=due=>due&&due!==baseAmount?"Subscribe – pay "+due+" now":"Subscribe – pay "+baseAmount+"/month";
      const renewalText=trialDays>0?"Free for "+trialDays+" days, then "+baseAmount+" each month until you cancel. Cancel from your account menu before the trial ends and you won't be charged. If this card has already had an OrbiTrading trial, the trial ends at once and the first payment is taken now.":"Your subscription renews automatically. You can cancel from your account menu.";
      const renewal=el("p",renewalText,"pw-renewal");
-     const submit=el("button",trialDays>0?trialLabel:amount?"Subscribe · "+amount:"Confirm subscription","pw-button pw-primary");submit.type="submit";submit.disabled=true;
+     const submit=el("button",trialDays>0?trialLabel:payLabel(amount),"pw-button pw-primary");submit.type="submit";submit.disabled=true;
      const back=el("button","Back to plan","pw-button pw-secondary");back.type="button";back.onclick=()=>{if(!confirming&&!promoBusy)panel(state);};
      const note=el("p","Secure payments powered by Stripe. Card details are handled by Stripe.","pw-secure-note");
      const express=el("div","","pw-express"),walletMount=el("div","","pw-wallet-mount"),separator=el("p","or pay with card","pw-wallet-separator");express.hidden=false;separator.hidden=true;express.append(walletMount,separator);const promo=el("section","","pw-promo"),promoLabel=el("label","Promo code"),promoRow=el("div","","pw-promo-row"),promoInput=el("input"),apply=el("button","Apply","pw-button pw-secondary"),remove=el("button","Remove","pw-button pw-secondary"),promoStatus=el("p","","pw-promo-status"),summary=el("p","","pw-promo-summary");
@@ -131,7 +152,7 @@
      const canPromo=typeof actions.applyPromotionCode==="function"&&typeof actions.removePromotionCode==="function";promo.hidden=!canPromo;
      const syncControls=()=>{submit.disabled=!paymentReady||confirming||promoBusy;back.disabled=confirming||promoBusy;apply.disabled=confirming||promoBusy||!promoInput.value.trim();remove.disabled=confirming||promoBusy;promoInput.disabled=confirming||promoBusy;walletMount.inert=promoBusy||confirming;};
      const updatePrice=s=>{const due=s.total?.total?.amount||baseAmount,discount=s.discountAmounts?.find(d=>d.promotionCode),next=s.recurring?.dueNext?.total?.amount;
-       submit.textContent=trialDays>0?trialLabel:due?"Subscribe · "+due:"Confirm subscription";
+       submit.textContent=trialDays>0?trialLabel:payLabel(due);
        remove.hidden=!discount;apply.hidden=!!discount;if(discount)promoInput.value=discount.promotionCode;
        summary.hidden=!discount;summary.textContent=discount?"Discount: "+(discount.percentOff!=null?discount.percentOff+"%":discount.amount)+" · Due today: "+due:"";
        const duration=discount?.recurring?.type==="forever"?"Discount applies to recurring payments.":discount?.recurring?.type==="repeating"?"Discount applies for "+discount.recurring.durationInMonths+" months.":"Discount applies to the first payment.";
@@ -196,6 +217,13 @@
      const statusLabel=data.cancelAtPeriodEnd?"Cancels at period end":String(data.status||"none").replaceAll("_"," ").replace(/^./,c=>c.toUpperCase());
      row(plan,"Status",statusLabel);row(plan,data.cancelAtPeriodEnd?"Access ends":"Current period ends",date(data.periodEnd));
      if(data.ambiguous)plan.append(el("p","Multiple subscriptions detected. Contact support@orbitrading.org before changing billing.","pw-billing-note"));
+     if(data.coolingOff){
+       const money=new Intl.NumberFormat("en-GB",{style:"currency",currency:(data.coolingOff.currency||"gbp").toUpperCase()}).format(data.coolingOff.refund/100);
+       const box=el("div","","pw-billing-actions");plan.append(el("p","Cooling-off: until "+date(data.coolingOff.until)+" you can cancel and get "+money+" back for the unused days of this month.","pw-billing-note"),box);
+       box.append(action("Cancel and refund",async()=>{
+         box.replaceChildren(el("p","Cancel now and get "+money+" back? Premium access ends immediately and no further payments will be taken.","pw-billing-note"),action("Yes, cancel and refund",async()=>{await call("cooling-off-cancel");await reload("Subscription cancelled. Your refund is on its way and we have emailed you the details.");},"primary"),action("Keep subscription",()=>render(data)));
+       }));
+     }
      if(data.canCancel||data.canResume){
        const controls=el("div","","pw-billing-actions");plan.append(controls);
        if(data.canResume)controls.append(action("Resume subscription",async()=>{await call("resume");await reload("Subscription will renew automatically.");},"primary"));
