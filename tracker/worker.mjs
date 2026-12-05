@@ -375,6 +375,7 @@ export default {
           if(!budget.headroom)return measured(json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"}),"guarded");
           return measured(await cachedPage(request,env,true),"d1");
         }
+        if(env.TRACKER_BACKEND==="turso")return measured(await cachedPage(request,env,true),"turso");
         return measured(await listings(request,env.TRACKER_DB),"d1");
       }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);

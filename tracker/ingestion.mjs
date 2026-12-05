@@ -453,9 +453,11 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
   JSON.stringify(result.partial ? [...new Map([...JSON.parse(job.review || "[]"), ...review].map(item => [item.url,item])).values()].slice(-30) : review),
   result.cursor ?? null, result.metadata ?? null, now, Number(!!result.partial), candidates.length, now, source.id, token));
   const writes = await db.batch(statements);
-  const metrics = [matches, ...writes].reduce((total, entry) => ({
-    read: total.read + (entry.meta.rows_read || 0), written: total.written + (entry.meta.rows_written || 0),
-  }), { read: 0, written: 0 });
+  // libSQL does not expose D1's billed row counters; unknown is not zero.
+  const entries=[matches,...writes];
+  const metrics=entries.every(entry=>Number.isFinite(entry.meta.rows_read)&&Number.isFinite(entry.meta.rows_written))?
+    entries.reduce((total,entry)=>({read:total.read+entry.meta.rows_read,written:total.written+entry.meta.rows_written}),{read:0,written:0}):
+    {read:null,written:null};
   const health = await q(`UPDATE source_health SET rows_read=?,rows_written=? WHERE id=? AND succeeded=?
     RETURNING new_count,validations`,metrics.read,metrics.written,source.id,now).first();
   if (health?.validations === 2) await verified(db, source, now);

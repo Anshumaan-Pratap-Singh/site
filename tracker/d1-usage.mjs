@@ -3,7 +3,7 @@
 export const D1_SOFT_READS=3500000,D1_SOFT_WRITES=70000;
 export const D1_FREE_READS=5000000,D1_FREE_WRITES=100000;
 const day=86400000, raw=Symbol("raw db"), statement=Symbol("raw statement");
-export const rawDatabase=db=>db[raw]||db;
+export const rawDatabase=db=>db[raw]||db.cacheIdentity||db;
 export function budgetStage(reads=0,writes=0) {
   const fraction=Math.max(reads/D1_FREE_READS,writes/D1_FREE_WRITES);
   return fraction>=0.85?"emergency":fraction>=0.70?"protection":fraction>=0.60?"conservation":"normal";

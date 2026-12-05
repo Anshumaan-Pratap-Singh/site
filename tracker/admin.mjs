@@ -13,7 +13,7 @@ const effectiveState = `CASE WHEN review_required=1 THEN 'unknown' WHEN state='o
 const enabled = "registry_state='enabled' AND enabled=1";
 const deferred = `(error IN ('host_cooldown','crawl_delay') OR substr(error,-7)='_budget')`;
 
-async function overview(db, now, feed) {
+async function overview(db, now, feed, backend) {
   const q = (sql, ...params) => bind(db, sql, ...params);
   const midnight = Math.floor(now/dayMs)*dayMs;
   const queries=await db.batch([
@@ -97,7 +97,8 @@ async function overview(db, now, feed) {
     audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>row),
       comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
     usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
-      trackerD1:{reads:trackerReads,writes:trackerWrites,readSoftLimit:D1_SOFT_READS,writeSoftLimit:D1_SOFT_WRITES,
+      databaseBackend:backend||"d1",
+      trackerD1:backend==="turso"?null:{reads:trackerReads,writes:trackerWrites,readSoftLimit:D1_SOFT_READS,writeSoftLimit:D1_SOFT_WRITES,
         readFreeLimit:D1_FREE_READS,writeFreeLimit:D1_FREE_WRITES,guarded:(trackerReads??0)>=D1_SOFT_READS||(trackerWrites??0)>=D1_SOFT_WRITES,
         stage:budgetStage(trackerReads??0,trackerWrites??0),trend,
         projectedReads:trackerReads==null||now-midnight<3600000?null:Math.round(trackerReads*dayMs/(now-midnight)),
@@ -196,7 +197,7 @@ export async function admin(request, env) {
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const data = await overview(db,now,env.FEED);
+    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND);
     recent.set(cacheKey,{at:now,data});
     return json(data);
   }

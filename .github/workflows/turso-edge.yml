@@ -1,0 +1,68 @@
+name: Validate Turso on Cloudflare Workers
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tracker/turso-db.mjs'
+      - 'tracker/database.mjs'
+      - 'tracker/turso-probe.mjs'
+      - 'tests/tracker-turso.test.mjs'
+      - 'wrangler.turso-probe.jsonc'
+      - '.github/workflows/turso-edge.yml'
+permissions:
+  contents: read
+concurrency:
+  group: tracker-turso-edge
+  cancel-in-progress: false
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER: npx --yes wrangler@4.170.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned libSQL HTTP client
+        run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
+      - name: Tracker and compatibility tests
+        run: node --test tests/tracker.test.mjs tests/tracker-autonomy.test.mjs tests/tracker-turso.test.mjs
+      - name: Bundle the production tracker without deploying
+        run: $WRANGLER deploy --dry-run -c wrangler.tracker.jsonc --outdir "$RUNNER_TEMP/tracker-dry-run"
+      - name: Execute authenticated edge probes on synthetic database only
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="orbitrading-turso-probe-$GITHUB_RUN_ID"
+          secretfile="$RUNNER_TEMP/turso-probe-secrets.json"
+          trap 'rm -f "$secretfile"; $WRANGLER delete --name "$name" --force -c wrangler.turso-probe.jsonc >/dev/null 2>&1 || true' EXIT
+          export PROBE_KEY="$(openssl rand -hex 32)"
+          echo "::add-mask::$PROBE_KEY"
+          umask 077
+          node -e 'const fs=require("node:fs");const {TURSO_DATABASE_URL,TURSO_AUTH_TOKEN,PROBE_KEY}=process.env;if(!TURSO_DATABASE_URL||!TURSO_AUTH_TOKEN)process.exit(1);fs.writeFileSync(process.argv[1],JSON.stringify({TURSO_DATABASE_URL,TURSO_AUTH_TOKEN,PROBE_KEY}));' "$secretfile"
+          $WRANGLER deploy --name "$name" --secrets-file "$secretfile" -c wrangler.turso-probe.jsonc | tee "$RUNNER_TEMP/probe-deploy.log"
+          rm -f "$secretfile"
+          url=$(grep -oE "https://$name\.[A-Za-z0-9-]+\.workers\.dev" "$RUNNER_TEMP/probe-deploy.log" | head -1)
+          test -n "$url"
+          echo '| Scenario | Rows | Worker-side ms | DB HTTP calls | Statements |' >> "$GITHUB_STEP_SUMMARY"
+          echo '|---|---:|---:|---:|---:|' >> "$GITHUB_STEP_SUMMARY"
+          for round in 1 2 3 4 5; do
+            for scenario in recent archive filtered saved; do
+              result=$(curl --fail --silent --show-error --retry 2 --retry-all-errors --max-time 30 -H "Authorization: Bearer $PROBE_KEY" "$url/?case=$scenario")
+              jq -e '.rows>0 and .calls>0 and .calls<40 and .elapsedMs>=0' <<< "$result" >/dev/null
+              jq -r --arg round "$round" '"| "+$round+" / "+.case+" | "+(.rows|tostring)+" | "+(.elapsedMs|tostring)+" | "+(.calls|tostring)+" | "+(.statements|tostring)+" |"' <<< "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+            done
+          done
+      - name: Remove temporary probe Worker
+        if: always()
+        run: $WRANGLER delete --name "orbitrading-turso-probe-$GITHUB_RUN_ID" --force -c wrangler.turso-probe.jsonc || true
