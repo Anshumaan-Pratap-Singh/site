@@ -136,6 +136,14 @@ function dashboard() {
       const panelEl=panel(root,"D1 usage by database",[]);
       for(const db of account.databases)stats(panelEl,[[db.name+" reads",fmt(db.reads)],[db.name+" writes",fmt(db.writes)]]);
     }
+    if(data.delivery){
+      const delivery=panel(root,"Tracker delivery efficiency (sampled)",[
+        ["Estimated listing requests",fmt(data.delivery.requests)],
+        ["Cache-served share",data.delivery.cacheHitRate==null?null:(100*data.delivery.cacheHitRate).toFixed(1)+"%"]
+      ]);
+      for(const row of data.delivery.rows)stats(delivery,[[row.source+" requests",fmt(row.requests)],[row.source+" mean latency (ms)",fmt(row.averageMs)]]);
+      node("p","Estimated from sampled service requests, excluding user identities and search terms.",delivery);
+    }
     if(data.queries?.length){
       const queryPanel=panel(root,"Most expensive tracker SQL today (estimated)",[]);
       for(const q of data.queries){

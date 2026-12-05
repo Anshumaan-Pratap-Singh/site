@@ -2,6 +2,7 @@ import { processCheck, schedule } from "./ingestion.mjs";
 import { firmById, sourceById } from "./registry.mjs";
 import { ensureRoutes } from "./routes.mjs";
 import { d1Budget, rawDatabase } from "./d1-usage.mjs";
+import { trackDelivery } from "./performance.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
@@ -356,26 +357,31 @@ async function cachedPage(request,env,allowBuild){
 }
 export default {
   async fetch(request, env) {
+    const started=performance.now();
+    const path=new URL(request.url).pathname;
+    const measured=(response,source)=>{
+      if(path==="/listings"&&request.method==="GET")trackDelivery(env,source,response.status,performance.now()-started);
+      return response;
+    };
     try {
-      const path = new URL(request.url).pathname;
       if (path === "/listings" && request.method === "GET") {
         let cached = null;
         try { cached = await servedFeed(request, env); } catch { cached = null; }
-        if(cached) return cached;
+        if(cached) return measured(cached,"r2");
         if(env.D1_METERED){
           const hit=await cachedPage(request,env,false);
-          if(hit)return hit;
+          if(hit)return measured(hit,"memory");
           const budget=await d1Budget(env.TRACKER_DB);
-          if(!budget.headroom)return json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"});
-          return await cachedPage(request,env,true);
+          if(!budget.headroom)return measured(json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"}),"guarded");
+          return measured(await cachedPage(request,env,true),"d1");
         }
-        return await listings(request,env.TRACKER_DB);
+        return measured(await listings(request,env.TRACKER_DB),"d1");
       }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
     } catch {
       console.error(JSON.stringify({ event: "tracker_delivery_failure" }));
-      return json({ error: "Tracker temporarily unavailable" }, 503);
+      return measured(json({ error: "Tracker temporarily unavailable" }, 503),"error");
     }
   },
   scheduled(controller, env, ctx) {

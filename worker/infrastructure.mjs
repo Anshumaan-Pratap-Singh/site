@@ -33,6 +33,24 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
     if(!Array.isArray(rows))throw Error("invalid analytics");
     return rows;
   };
+  const delivery=async()=>{
+    const from=since.slice(0,19).replace("T"," "),to=until.slice(0,19).replace("T"," ");
+    const sql=`SELECT blob1 AS source, SUM(_sample_interval * double2) AS requests,
+      SUM(_sample_interval * double2 * double1) / SUM(_sample_interval * double2) AS average_ms
+      FROM orbitrading_tracker_delivery_v1
+      WHERE timestamp >= toDateTime('${from}') AND timestamp < toDateTime('${to}')
+      GROUP BY source FORMAT JSON`;
+    const response=await fetcher("https://api.cloudflare.com/client/v4/accounts/"+account+"/analytics_engine/sql",{
+      method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"text/plain"},body:sql,signal:AbortSignal.timeout(8000)
+    });
+    if(!response.ok)throw Error("delivery analytics unavailable");
+    const data=await response.json();
+    if(!Array.isArray(data.data))throw Error("invalid delivery analytics");
+    const rows=data.data.filter(x=>["r2","memory","d1","guarded","error"].includes(x.source)).map(x=>({source:x.source,requests:number(Number(x.requests)),averageMs:number(Number(x.average_ms))}));
+    const requests=rows.reduce((n,x)=>n+x.requests,0);
+    const cached=rows.filter(x=>x.source==="r2"||x.source==="memory").reduce((n,x)=>n+x.requests,0);
+    return {requests,cacheHitRate:requests?cached/requests:null,rows,sampled:true};
+  };
   const load=(async()=>{
     const out={at,windowStart,configured:true,unavailable:[]};
     const jobs=[
@@ -51,7 +69,8 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
       }],
       ["workers",async()=>{const rows=await graphql("workersInvocationsAdaptive","requests errors cpuTimeUs");return {requests:total(rows,"requests"),errors:total(rows,"errors"),cpuMs:total(rows,"cpuTimeUs")/1000};}],
       ["r2",async()=>{const rows=await graphql("r2OperationsAdaptiveGroups","requests");return {requests:total(rows,"requests")};}],
-      ["queues",async()=>{const rows=await graphql("queueMessageOperationsAdaptiveGroups","billableOperations");return {operations:total(rows,"billableOperations")};}]
+      ["queues",async()=>{const rows=await graphql("queueMessageOperationsAdaptiveGroups","billableOperations");return {operations:total(rows,"billableOperations")};}],
+      ["delivery",delivery]
     ];
     await Promise.all(jobs.map(async([key,run])=>{try{out[key]=await run();}catch{out[key]=null;out.unavailable.push(key);}}));
     if(cache.size>=4)cache.delete(cache.keys().next().value);

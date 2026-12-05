@@ -1212,12 +1212,14 @@ test("account infrastructure analytics are optional and do not require D1",async
     calls++;
     if(url.includes("/databases?"))return Response.json({success:true,result:[{database_name:"tracker",rows_read:200,rows_written:40}]});
     if(url.includes("/queries?"))return Response.json({success:true,result:[]});
+    if(url.endsWith("/analytics_engine/sql"))return Response.json({data:[{source:"r2",requests:80,average_ms:3},{source:"d1",requests:20,average_ms:10}]});
     return new Response(null,{status:403});
   };
   const data=await infrastructure(env,fetcher,now);
   assert.equal(data.d1.reads,200);assert.equal(data.d1.remainingReads,4999800);
-  assert.equal(data.workers,null);assert.equal(calls,5);
-  await infrastructure(env,fetcher,now+1000);assert.equal(calls,5);
+  assert.equal(data.workers,null);assert.equal(calls,6);
+  assert.equal(data.delivery.cacheHitRate,0.8);
+  await infrastructure(env,fetcher,now+1000);assert.equal(calls,6);
 });
 
 
@@ -1263,4 +1265,14 @@ test("snapshot URL counts computed in one pass match correlated duplicate checks
  const plan=db.prepare(`EXPLAIN QUERY PLAN WITH incoming AS (SELECT key,value AS row,COUNT(*) OVER(PARTITION BY value->>'url') AS url_count FROM json_each(?))
  SELECT key,url_count FROM incoming`).all(candidates);
  assert.equal(plan.filter(row=>/SCAN .* VIRTUAL TABLE/i.test(row.detail)).length,1);
+});
+
+test("delivery metrics are sampled, anonymous and fail open",async()=>{
+ const {trackDelivery}=await import("../tracker/performance.mjs");
+ const events=[],env={TRACKER_PERFORMANCE:{writeDataPoint:x=>events.push(x)}};
+ trackDelivery(env,"r2",304,2,()=>0.5);
+ trackDelivery(env,"memory",200,5,()=>0.05);
+ trackDelivery(env,"arbitrary-user-input",200,2,()=>0);
+ assert.deepEqual(events,[{indexes:["listing"],blobs:["memory","200"],doubles:[5,10]}]);
+ assert.doesNotThrow(()=>trackDelivery({TRACKER_PERFORMANCE:{writeDataPoint(){throw Error("telemetry");}}},"r2",200,1,()=>0));
 });

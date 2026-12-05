@@ -28,6 +28,9 @@
       "retry_delay": 60
     }]
   },
+  "analytics_engine_datasets": [
+    { "binding": "TRACKER_PERFORMANCE", "dataset": "orbitrading_tracker_delivery_v1" }
+  ],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "invocation_logs": false },
