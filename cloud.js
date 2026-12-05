@@ -1176,8 +1176,12 @@ firebase/app/dist/esm/index.esm.js:
         const remoteApps = JSON.parse(s.data().json).apps;
         if (remoteApps) out = { ...data, apps: window.__tipMergeApplications(data.apps, remoteApps) };
       }
+      const json = JSON.stringify(out);
+      // Still read and merge the remote document, but do not write an identical
+      // value or advance its timestamp on a no-op visibility/online resync.
+      if (s.exists() && s.data().json === json) return {ts:Number(s.data().ts)||0,merged:out!==data,apps:out.apps};
       const ts = Math.max(Date.now(), (s.exists() ? Number(s.data().ts) || 0 : 0) + 1);
-      tx.set(target, {json: JSON.stringify(out), ts});
+      tx.set(target, {json, ts});
       return {ts, merged: out !== data, apps: out.apps};
     });
     // A background write cannot change the application's in-memory progress.
@@ -1308,7 +1312,8 @@ firebase/app/dist/esm/index.esm.js:
         else if (!r) out[k] = mine[k];
         else { const j = joinVal(mine[k].v, r.v); out[k] = j != null ? { v: j, t: Math.max(mine[k].t, r.t) } : (mine[k].t >= r.t ? mine[k] : r); }
       }
-      tx.set(target, { json: JSON.stringify(out), ts: Date.now() });
+      const json = JSON.stringify(out);
+      if (!s.exists() || s.data().json !== json) tx.set(target, { json, ts: Date.now() });
       return out[STARS_KEY];
     });
     if (committed && current(owner)) applyStars(mergeStars(localStars(), committed));

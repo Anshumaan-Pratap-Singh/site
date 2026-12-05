@@ -1219,3 +1219,36 @@ test("account infrastructure analytics are optional and do not require D1",async
   assert.equal(data.workers,null);assert.equal(calls,5);
   await infrastructure(env,fetcher,now+1000);assert.equal(calls,5);
 });
+
+
+test("R2 conditional feed retrieval avoids transferring unchanged bodies",async()=>{
+  let condition;
+  const etag="1234abcd";
+  const FEED={async get(key,options){condition=options;return {etag};}};
+  const res=await worker.fetch(new Request("https://tracker.internal/listings?view=recent&scope=all",{headers:{"if-none-match":'W/"tracker-feed-'+etag+'"'}}),{FEED,TRACKER_DB:{prepare(){throw Error("D1");}}});
+  assert.equal(res.status,304);
+  assert.deepEqual(condition,{onlyIf:{etagDoesNotMatch:etag}});
+});
+test("reopen history summary matches nested EXISTS including equal-time boundaries",()=>{
+  const {db}=local();
+  db.exec("INSERT INTO opportunity VALUES('history-test','imc',0)");
+  const insert=db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES('history-test','fixture','x',?,?,'fixture')");
+  const old=db.prepare("SELECT MAX(reopen.at) AS at FROM opportunity_history reopen WHERE opportunity='history-test' AND state='open' AND EXISTS(SELECT 1 FROM opportunity_history prior WHERE prior.opportunity=reopen.opportunity AND prior.state='closed' AND prior.at<reopen.at)");
+  const next=db.prepare("SELECT MAX(reopen.at) AS at FROM opportunity_history reopen WHERE opportunity='history-test' AND state='open' AND reopen.at>(SELECT MIN(prior.at) FROM opportunity_history prior WHERE prior.opportunity=reopen.opportunity AND prior.state='closed')");
+  for(const [at,state] of [[10,"open"],[10,"closed"],[9,"open"],[11,"open"],[20,"closed"],[30,"open"]]){
+    insert.run(at,state);assert.deepEqual(next.get(),old.get());
+  }
+});
+test("source health flag changes invalidate cached feed even without new opportunity history",async()=>{
+  const {db,sql}=local(true),FEED=memoryBucket(),env={TRACKER_DB:sql,FEED};
+  await configure(sql,at);
+  const clock=Date.parse("2026-12-05T08:00:00Z");
+  await publishFeed(env,clock);
+  const initial=FEED.store.get("feed/recent-all.json").meta;
+  db.prepare("UPDATE source_health SET error='fixture-error' WHERE id='greenhouse:imc'").run();
+  await publishFeed(env,clock+900000);
+  const updated=FEED.store.get("feed/recent-all.json").meta;
+  assert.equal(initial.revision,updated.revision);
+  assert.notEqual(initial.health,updated.health);
+  assert.equal(updated.mode,"incremental");
+});

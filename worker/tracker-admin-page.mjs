@@ -370,7 +370,7 @@ function dashboard() {
         status.replaceChildren(document.createTextNode(error.status===403?"This account has no tracker administration access. ":"Sign in with your administrator account."));
         if(error.status===403){const button=node("button","Switch account",status);button.onclick=()=>auth.signOut();}
       }else if(error.timeout)status.textContent=error.message+". Reload to try again.";
-      else if(target==="overview"&&error.status===503){
+      else if(target==="overview"&&error.status===503&&!authenticated){
         // The independent analytics route remains available after D1 quota exhaustion.
         nav.find(x=>x.dataset.section==="infrastructure").click();
       }else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable (HTTP "+(error.status||"error")+").";

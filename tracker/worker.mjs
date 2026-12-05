@@ -102,7 +102,7 @@ async function listings(request, db, internal = null) {
       (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND state='open'
         AND reason<>'first_observation') AS opened_at,
       (SELECT MAX(reopen.at) FROM opportunity_history reopen WHERE reopen.opportunity=p.id AND reopen.state='open'
-        AND EXISTS (SELECT 1 FROM opportunity_history prior WHERE prior.opportunity=p.id AND prior.state='closed' AND prior.at<reopen.at)) AS reopened_at,
+        AND reopen.at>(SELECT MIN(prior.at) FROM opportunity_history prior WHERE prior.opportunity=p.id AND prior.state='closed')) AS reopened_at,
       (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND reason='field_change') AS fields_changed_at
     FROM page p JOIN observation ob ON ob.rowid=(
       SELECT candidate.rowid FROM observation candidate
@@ -238,7 +238,17 @@ export async function publishFeed(env, now = Date.now(), force = false) {
   let meta=(await env.FEED.head(FEED_KEY))?.customMetadata;
   if(!force&&meta&&now>=Number(meta.builtAt||0)&&now-Number(meta.builtAt||0)<FEED_MIN_GAP)return null;
   const revision=(await bind(db,"SELECT MAX(seq) AS revision FROM opportunity_history").first())?.revision||0;
-  if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period)return null;
+  // Health changes can affect verification even without an opportunity history row.
+  // Hash only health flags here; successful timestamp refreshes are handled by the
+  // regular two-hour rebuild, avoiding a full feed refresh after every normal scan.
+  const versions=await sourceVersions(db);
+  const flags=JSON.stringify(Object.entries(versions).map(([id,value])=>{
+    const {snapshot_at,succeeded,...state}=JSON.parse(value);
+    return [id,state.error,state.enabled,state.registry_state,state.paused_until,
+      (state.validations??0)>=2,state.quarantined_at];
+  }));
+  const health=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(flags))),b=>b.toString(16).padStart(2,"0")).join("");
+  if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period&&meta.health===health)return null;
   // The lease is shared across isolates. A crashed invocation expires automatically.
   const lease=Date.now()+10*60_000;
   const claimed=await bind(db,`INSERT INTO scheduler(key,value) VALUES('feed-lease',?)
@@ -246,15 +256,14 @@ export async function publishFeed(env, now = Date.now(), force = false) {
   if(!claimed.meta.changes)return null;
   try {
     meta=(await env.FEED.head(FEED_KEY))?.customMetadata;
-    if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period)return null;
+    if(!force&&meta&&Number(meta.revision)===revision&&Number(meta.period)===period&&meta.health===health)return null;
     const buildNow=Date.now();
     await ensureRoutes(db,buildNow,false,true);
-    const versions=await sourceVersions(db);
     let rows=[],mode="full",changedCount=null;
     const oldRevision=Number(meta?.revision);
     // Only incremental within the same time period; full rebuilds account for
     // date-driven status changes, deletes and migration/registry changes.
-    if(!force&&meta&&Number(meta.period)===period&&Number.isSafeInteger(oldRevision)&&oldRevision<revision&&meta.version==="1"){
+    if(!force&&meta&&Number(meta.period)===period&&Number.isSafeInteger(oldRevision)&&oldRevision<=revision&&meta.version==="1"&&!!meta.health){
       const side=await readObject(env.FEED,FEED_STATE_KEY);
       if(side?.data?.builtAt===meta.builtAt&&side.data.revision===oldRevision&&side.data.versions){
         const before=side.data.versions;
@@ -293,7 +302,7 @@ export async function publishFeed(env, now = Date.now(), force = false) {
     const builtAt=String(now),payload=JSON.stringify({rows,after:null});
     // Write sidecar first; if public write fails, mismatched sidecar forces a full rebuild.
     await env.FEED.put(FEED_STATE_KEY,JSON.stringify({builtAt,revision,versions}),{httpMetadata:{contentType:"application/json"},customMetadata:{builtAt}});
-    await env.FEED.put(FEED_KEY,payload,{httpMetadata:{contentType:"application/json"},customMetadata:{version:"1",revision:String(revision),period:String(period),builtAt,count:String(rows.length),mode,changed:String(changedCount??rows.length),bytes:String(new TextEncoder().encode(payload).length)}});
+    await env.FEED.put(FEED_KEY,payload,{httpMetadata:{contentType:"application/json"},customMetadata:{version:"1",health,revision:String(revision),period:String(period),builtAt,count:String(rows.length),mode,changed:String(changedCount??rows.length),bytes:String(new TextEncoder().encode(payload).length)}});
     return rows.length;
   }finally{
     await bind(db,"DELETE FROM scheduler WHERE key='feed-lease' AND value=?",lease).run();
@@ -302,10 +311,18 @@ export async function publishFeed(env, now = Date.now(), force = false) {
 async function servedFeed(request, env) {
   const params = new URL(request.url).searchParams;
   if (!env.FEED || params.get("view") !== "recent" || params.get("scope") !== "all" || params.get("after") || params.get("kind") || params.get("q") || params.get("ids")) return null;
-  const object = await env.FEED.get(FEED_KEY);
+  const incoming=request.headers.get("if-none-match");
+  // Pass our own ETag back to R2 as a conditional read, avoiding retrieval of the
+  // entire body when unchanged. Restrict to our known format, not arbitrary headers.
+  const match=incoming?.match(/^W\/"tracker-feed-([A-Za-z0-9-]{1,128})"$/);
+  const object = await env.FEED.get(FEED_KEY,match?{onlyIf:{etagDoesNotMatch:match[1]}}:undefined);
   if (!object) return null;
   const etag = `W/"tracker-feed-${object.etag}"`;
-  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
+  if (incoming === etag) {
+    if(object.body?.cancel)await object.body.cancel().catch(()=>{});
+    return new Response(null, { status: 304, headers: { etag } });
+  }
+  if(!object.body)return null;
   return new Response(object.body, { status: 200, headers: {
     "content-type": "application/json", "cache-control": "private, no-store", "x-content-type-options": "nosniff", etag,
   } });

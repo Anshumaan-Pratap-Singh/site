@@ -241,12 +241,12 @@ export async function schedule(env, at = Date.now(), policy = {}) {
         SELECT *,ROW_NUMBER() OVER (PARTITION BY firm ORDER BY manual IS NULL,priority,id) AS rank FROM eligible
       ) SELECT id,manual FROM ranked WHERE rank=1 ORDER BY manual IS NULL,priority,COALESCE(succeeded,0),id LIMIT ?`,
     at, at, at - 3 * day, active, at, at, at, at, at, sourceBudget),
-    bind(db, `SELECT source,external FROM observation ob WHERE next_link<=? AND pending_until<=? AND state<>'closed'
+    policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external WHERE 0"):bind(db, `SELECT source,external FROM observation ob WHERE next_link<=? AND pending_until<=? AND state<>'closed'
       AND EXISTS (SELECT 1 FROM source_health h WHERE h.id=ob.source AND h.enabled=1
         AND h.registry_state='enabled' AND h.paused_until<=?)
       AND source IN (SELECT value->>'id' FROM json_each(?))
       ORDER BY next_link LIMIT ?`, at, at, at, active, linkMax),
-    bind(db,auditKeys),
+    policy.conservation?bind(db,"SELECT NULL AS key,NULL AS value WHERE 0"):bind(db,auditKeys),
   ]);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
   const needsAudit = !policy.conservation && !currentAudit(result[2].results,at) &&
