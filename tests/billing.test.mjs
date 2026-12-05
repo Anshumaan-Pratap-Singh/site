@@ -90,7 +90,7 @@ test("native billing endpoints require verified identity and same origin",async(
 
 test("staged live preflight fails closed when credentials are absent, without enabling checkout",async()=>{
  const e={...env,PAYWALL_MODE:"off",STRIPE_MODE:"live",STRIPE_SECRET_KEY:undefined};
- const r=await worker.fetch(request("/api/billing/preflight"),e);assert.equal(r.status,503);assert.deepEqual(await r.json(),{ready:false,paymentsEnabled:false});
+ const r=await worker.fetch(request("/api/billing/preflight"),e);assert.equal(r.status,503);assert.deepEqual(await r.json(),{ready:false,paymentsEnabled:false,reason:"configuration_missing"});
  assert.equal((await worker.fetch(request("/api/billing/checkout",{method:"POST",headers:{origin:"https://example.com"}}),e)).status,503);
 });
 
