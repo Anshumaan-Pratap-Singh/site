@@ -116,6 +116,36 @@ function localClient(db){
   return {async execute(q){const stmt=db.prepare(q.sql);return {rows:stmt.all(...q.args),rowsAffected:db.prepare("SELECT changes() AS n").get().n};},
     async batch(queries){db.exec("BEGIN");try{const out=[];for(const q of queries)out.push(await this.execute(q));db.exec("COMMIT");return out;}catch(e){db.exec("ROLLBACK");throw e;}},close(){}};
 }
+const connectionInfo=new WeakMap();
+function cleanToken(raw){
+  let token=raw.trim().replace(/^(?:LIBSQL_AUTH_TOKEN|TURSO_AUTH_TOKEN|LAYERBASE_AUTH_TOKEN)\s*=\s*/,"").trim();
+  if((token.startsWith('"')&&token.endsWith('"'))||(token.startsWith("'")&&token.endsWith("'")))token=token.slice(1,-1).trim();
+  return token.replace(/^Bearer\s+/i,"");
+}
+async function diagnoseConnection(client){
+  const config=connectionInfo.get(client);
+  if(!config)return "NO_CONNECTION_METADATA";
+  const {url,token}=config;
+  const type=url.hostname==="cloud.layerbase.dev"&&!url.port?"SHARED_API_HOST_WITHOUT_PORT":"DATABASE_ENDPOINT";
+  try{
+    const response=await fetch(new URL("/v2/pipeline",url),{
+      method:"POST",redirect:"manual",signal:AbortSignal.timeout(15000),
+      headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},
+      body:JSON.stringify({requests:[{type:"execute",stmt:{sql:"SELECT 1 AS ok",args:[],want_rows:true}},{type:"close"}]})
+    });
+    const status=response.status;
+    // Never log the response, headers, URL, token, or exception message.
+    let category="NON_JSON";
+    if((response.headers.get("content-type")||"").includes("json")){
+      try{
+        const data=await response.json();
+        category=Array.isArray(data.results)?(data.results[0]?.type==="ok"?"SQL_OK":"SQL_ERROR"):
+          (data.error||data.message)?"API_ERROR":"OTHER_JSON";
+      }catch{category="INVALID_JSON";}
+    }else await response.body?.cancel();
+    return type+"_HTTP_"+status+"_"+category;
+  }catch(e){return type+"_NETWORK_"+(e?.name==="TimeoutError"?"TIMEOUT":"ERROR");}
+}
 async function remoteClient(provider){
   const url=process.env[provider+"_DATABASE_URL"],token=process.env[provider+"_AUTH_TOKEN"];
   if(!url||!token)throw Object.assign(Error("Missing benchmark secret"),{code:"MISSING_SECRET"});
@@ -131,11 +161,24 @@ async function remoteClient(provider){
   if(parsed.protocol!=="https:"||!allowed||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.pathname!=="/")
     throw Object.assign(Error("Unexpected database endpoint"),{code:"INVALID_BENCHMARK_URL"});
   const {createClient}=await import("@libsql/client/web");
-  return createClient({url:parsed.href,authToken:token,intMode:"number"});
+  const cleaned=cleanToken(token);
+  if(!cleaned||/\s/.test(cleaned))throw Object.assign(Error("Invalid token format"),{code:"INVALID_TOKEN_FORMAT"});
+  const client=createClient({url:parsed.href,authToken:cleaned,intMode:"number"});
+  connectionInfo.set(client,{url:parsed,token:cleaned});
+  return client;
 }
 async function prepareRemote(client,f){
   const start=performance.now();
-  const schema=await client.execute(read("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"));
+  let schema;
+  for(let attempt=0;attempt<3;attempt++){
+    try{schema=await client.execute(read("SELECT name FROM sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"));break;}
+    catch(e){
+      if(attempt===2||!["SERVER_ERROR","HTTP_SERVER_ERROR","HTTP_ERROR","FETCH_ERROR"].includes(e.code))throw e;
+      const diagnostic=await diagnoseConnection(client);
+      if(/_HTTP_(?:400|401|403|404|405|301|302|307|308)_/.test(diagnostic))throw e;
+      await new Promise(resolve=>setTimeout(resolve,attempt===0?2000:5000));
+    }
+  }
   const connectMs=+(performance.now()-start).toFixed(2);
   if(!schema.rows.length){
     // A single atomic batch creates the fixture. No DROP, DELETE, production data,
@@ -196,6 +239,7 @@ async function measured(client,f,connectMs){
 function markdown(report){
   const names=Object.keys(report.providers),out=["# OrbiTrading database benchmark","","Synthetic fixture: "+JSON.stringify(report.fixture),"","Runner: GitHub Actions Node.js (not Cloudflare edge). All latency values are milliseconds. Local SQLite is a correctness reference, not a hosted D1 latency comparison.","","| Provider | Status | Initial connection | Query checks | Rollback |","|---|---|---:|---:|---|"];
   for(const name of names){const p=report.providers[name];out.push("| "+name+" | "+p.status+(p.code?" ("+p.code+")":"")+" | "+(p.connectMs??"—")+" | "+(p.checks??"—")+" | "+(p.rollback??"—")+" |");}
+  for(const name of names)if(report.providers[name].diagnostic)out.push("",name+" diagnostic: "+report.providers[name].diagnostic);
   out.push("","| Scenario | "+names.map(n=>n+" p50 / p95").join(" | ")+" |","|---|"+names.map(()=> "---:").join("|")+"|");
   const format=s=>s?s.p50+" / "+s.p95:"—";
   for(const name of Object.keys(report.scenarios))out.push("| "+name+" | "+names.map(n=>format(report.providers[n].scenarios?.[name])).join(" | ")+" |");
@@ -214,7 +258,11 @@ async function main(){
       const connectMs=name==="SQLite local"?null:await prepareRemote(client,f);
       phase="workload";
       report.providers[name]={status:"passed",...await measured(client,f,connectMs)};
-    }catch(e){report.providers[name]={status:"failed",phase,code:safeCode(e)};}
+    }catch(e){
+      const diagnostic=phase==="connection"&&client&&name!=="SQLite local"?await diagnoseConnection(client):null;
+      report.providers[name]={status:"failed",phase,code:safeCode(e),...(diagnostic?{diagnostic}:{})};
+      if(diagnostic)console.log(name+" connection diagnostic: "+diagnostic);
+    }
     finally{try{client?.close();}catch{}}
     console.log(name+": "+report.providers[name].status+(report.providers[name].code?" ("+report.providers[name].code+")":""));
   }
