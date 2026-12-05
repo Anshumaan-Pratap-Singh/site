@@ -183,9 +183,16 @@ export async function configure(db, now, registry = allSources()) {
 export async function schedule(env, at = Date.now()) {
   const db = env.TRACKER_DB;
   const slot = Math.floor(at / slotLength);
+  // A marker more than one slot in the future can only come from a manual or faulty write. Left alone it
+  // blocks every cycle until that time (5 Dec 2026: scanning stopped for 7.5 h), so it is overwritten.
+  const prior = (await bind(db, "SELECT value FROM scheduler WHERE key='cron'").first())?.value;
   const gate = await bind(db, `INSERT INTO scheduler(key,value) VALUES('cron',?)
-    ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE excluded.value>value`, slot).run();
+    ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE excluded.value>value OR value>excluded.value+1`, slot).run();
   if (!changed(gate)) return 0;
+  if (Number(prior) > slot + 1) {
+    console.error(JSON.stringify({ event: "tracker_scheduler_gate_reset", stored: prior, slot }));
+    await event(db, "scheduler_gate_reset", "cron", "attention", { stored: prior, slot }, at);
+  }
   await record(db, "cron-attempted", at);
   await ensureRoutes(db, at);
   await configure(db, at);
