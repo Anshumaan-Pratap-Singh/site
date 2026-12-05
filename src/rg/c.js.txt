@@ -1,0 +1,356 @@
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const tapProps = (fn) => ({ onPointerDown: (e) => { e.preventDefault(); fn(); } });
+
+  /* ---------- Keypresses: Pymetrics ---------- */
+  function Keypress({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [round, setRound] = useState(0), [phase, setPhase] = useState("wait"), [count, setCount] = useState(0), [log, setLog] = useState([]), [early, setEarly] = useState(0), [late, setLate] = useState(0), [done, setDone] = useState(false), [pulse, setPulse] = useState(0);
+    const later = G.useTimers();
+    const cRef = useRef(0);
+    useEffect(() => {
+      if (done) return;
+      if (phase === "wait") {
+        const a = later(() => { cRef.current = 0; setCount(0); setPhase("go"); }, 1500 + rng.int(0, 2500));
+        return () => clearTimeout(a);
+      }
+      if (phase === "go") {
+        const b = later(() => { setLog((l) => [...l, cRef.current]); setPhase("stop"); }, s.secs * 1e3);
+        return () => clearTimeout(b);
+      }
+      if (phase === "stop") {
+        const c = later(() => { if (round + 1 >= s.rounds) setDone(true); else { setRound(round + 1); setPhase("wait"); } }, 1800);
+        return () => clearTimeout(c);
+      }
+    }, [phase, round, done]);
+    const hit = () => {
+      if (done) return;
+      if (phase === "go") { cRef.current++; setCount(cRef.current); setPulse((p) => p + 1); }
+      else if (phase === "wait") setEarly((x) => x + 1);
+      else setLate((x) => x + 1);
+    };
+    G.useKeys((e) => {
+      if (e.key === " " || e.code === "Space") { e.preventDefault(); if (!e.repeat) hit(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const tot = log.reduce((a, b) => a + b, 0), rate = tot / (s.secs * log.length);
+      const first = avg(log.slice(0, Math.ceil(log.length / 2))), second = avg(log.slice(Math.ceil(log.length / 2)));
+      return { score: tot, rate, first, second, early, late };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} presses`,
+      sub: `${res.rate.toFixed(1)} a second · ${res.early} before GO · ${res.late} after STOP`,
+      onRestart,
+      metrics: [{ label: "Presses per second", value: res.rate.toFixed(1), tone: "up" }, { label: "First half", value: res.first.toFixed(1), sub: "per round" }, { label: "Second half", value: res.second.toFixed(1), sub: "per round" }, { label: "Before GO / after STOP", value: `${res.early} / ${res.late}`, sub: "impulsive presses" }],
+      notes: "Pymetrics Keypresses looks at speed and whether you keep it up from round to round, and at presses outside the GO window, which read as impulsivity. Use one finger, wait for GO, and stop the moment STOP appears.",
+      review: log.map((n, k) => ({ ok: null, text: `Round ${k + 1}`, shown: `${n} presses`, answer: (n / s.secs).toFixed(1) + "/s" }))
+    });
+    return TH(K.Stage, { title: "Keypresses", sub: `Round ${round + 1} of ${s.rounds}`, stats: [{ label: "Presses", value: count, pop: true }], total: s.rounds, results: log.map(() => "done"), at: round, cls: "rg-kp " + phase },
+      TH("div", { className: "rg-kp-wrap" },
+        TH("div", { className: "rg-kp-sig " + phase }, phase === "go" ? "GO" : phase === "stop" ? "STOP" : "Wait…"),
+        TH("button", { type: "button", className: "rg-kp-key", ...tapProps(hit), "aria-label": "Press" }, TH("span", { key: pulse, className: pulse ? "hit" : "" }, "SPACE")),
+        TH("div", { className: "oa-lbl" }, phase === "go" ? `Press as fast as you can · ${s.secs}s` : phase === "stop" ? "Stop pressing" : "Don't press until GO")));
+  }
+  G.reg({
+    id: "keypress",
+    name: "Keypresses",
+    unit: "",
+    blurb: "The Pymetrics Keypresses game: wait for GO, press the space bar as many times as you can, and stop the moment STOP appears. Several rounds, so it measures whether you keep your speed up as well as how fast you are.",
+    fields: [
+      { key: "rounds", label: "Rounds", type: "num", min: 2, max: 12 },
+      { key: "secs", label: "GO window", type: "num", min: 3, max: 20, unit: "s" }
+    ],
+    presets: { "Real test": { rounds: 8, secs: 8 }, Easy: { rounds: 4, secs: 5 }, Medium: { rounds: 6, secs: 8 }, Hard: { rounds: 10, secs: 10 } },
+    note: "Space or tap the key. Presses before GO or after STOP are counted separately.",
+    component: Keypress
+  });
+
+  /* ---------- Easy or Hard: Pymetrics (EEfRT) ---------- */
+  const PROBS = [0.12, 0.5, 0.88];
+  function EasyHard({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const mkTrial = () => ({ p: rng.pick(PROBS), hard: Math.round((1.24 + rng.int(0, 7) * (3.06 / 7)) * 100) / 100 });
+    const [T, setT] = useState(mkTrial), [phase, setPhase] = useState("choose"), [pick, setPick] = useState(null), [n, setN] = useState(0), [won, setWon] = useState(0), [log, setLog] = useState([]), [done, setDone] = useState(false), [out, setOut] = useState(null);
+    const [t0] = useState(() => Date.now());
+    const [p0, setP0] = useState(() => Date.now());
+    const later = G.useTimers();
+    const now = K.useTick(!done, 100);
+    const left = Math.max(0, s.mins * 60 - (now - t0) / 1e3);
+    const need = pick === "hard" ? s.hardN : s.easyN, secs = pick === "hard" ? s.hardT : s.easyT;
+    const pLeft = Math.max(0, (phase === "choose" ? 5 : secs) - (now - p0) / 1e3);
+    useEffect(() => { if (left <= 0 && !done && phase !== "task") setDone(true); }, [left <= 0, phase]);
+    const choose = (c) => {
+      if (phase !== "choose" || done) return;
+      setPick(c); setN(0); setPhase("ready"); later(() => { setPhase("task"); setP0(Date.now()); }, 900);
+    };
+    useEffect(() => { if (phase === "choose" && pLeft <= 0) choose(rng() < 0.5 ? "easy" : "hard"); }, [phase === "choose" && pLeft <= 0]);
+    const finishTask = (completed) => {
+      const paid = completed && rng() < T.p, amt = pick === "hard" ? T.hard : 1;
+      if (paid) setWon((w) => Math.round((w + amt) * 100) / 100);
+      setLog((l) => [...l, { p: T.p, hard: T.hard, pick, completed, paid, forced: false }]);
+      setOut({ completed, paid, amt });
+      setPhase("out");
+      later(() => { setOut(null); setT(mkTrial()); setPick(null); setPhase("choose"); setP0(Date.now()); }, 1600);
+    };
+    useEffect(() => { if (phase === "task" && pLeft <= 0) finishTask(false); }, [phase === "task" && pLeft <= 0]);
+    const press = () => {
+      if (phase !== "task") return;
+      const k = n + 1;
+      setN(k);
+      if (k >= need) finishTask(true);
+    };
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (phase === "choose" && (k === "e" || e.key === "ArrowLeft")) choose("easy");
+      else if (phase === "choose" && (k === "h" || e.key === "ArrowRight")) choose("hard");
+      else if (phase === "task" && (e.key === " " || e.code === "Space")) { e.preventDefault(); if (!e.repeat) press(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const rate = (p) => { const L = log.filter((x) => x.p === p); return L.length ? L.filter((x) => x.pick === "hard").length / L.length : null; };
+      return { score: won, trials: log.length, hard: log.filter((x) => x.pick === "hard").length, by: PROBS.map((p) => [p, rate(p)]), fails: log.filter((x) => !x.completed).length };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score, 2) + " won",
+      sub: `${res.trials} rounds · hard chosen ${res.hard} times · ${res.fails} not completed`,
+      onRestart,
+      metrics: res.by.map(([p, r]) => ({ label: `Hard at ${Math.round(p * 100)}%`, value: r == null ? "—" : K.pct(r), sub: "share of rounds" })),
+      notes: "Easy or Hard measures how you trade effort for reward. Picking hard every time wastes the clock on low-probability rounds; the efficient pattern is hard when the chance is high and the reward is big, easy when the chance is 12%."
+    });
+    return TH(K.Stage, { title: "Easy or Hard", sub: `Round ${log.length + 1}`, clock: left, clockFrac: left / (s.mins * 60), stats: [{ label: "Earned", value: K.money(won, 2), tone: "up", pop: true }], cls: "rg-eh" },
+      TH("div", { className: "rg-eh-wrap" },
+        phase === "choose" ? TH(TF, null,
+          TH("div", { className: "rg-eh-p" }, "Chance this round pays: ", TH("b", { className: T.p > 0.6 ? "hi" : T.p < 0.3 ? "lo" : "" }, Math.round(T.p * 100) + "%"), TH("small", null, Math.ceil(pLeft) + "s to choose")),
+          TH("div", { className: "rg-eh-opts" },
+            TH("button", { type: "button", className: "rg-eh-opt", onClick: () => choose("easy") }, TH("span", null, "Easy"), TH("em", null, `${s.easyN} presses in ${s.easyT}s`), TH("b", null, K.money(1, 2)), TH("kbd", null, "E")),
+            TH("button", { type: "button", className: "rg-eh-opt hard", onClick: () => choose("hard") }, TH("span", null, "Hard"), TH("em", null, `${s.hardN} presses in ${s.hardT}s`), TH("b", null, K.money(T.hard, 2)), TH("kbd", null, "H")))) :
+        phase === "out" && out ? TH("div", { className: "rg-eh-out " + (out.paid ? "ok" : "bad") }, out.completed ? (out.paid ? "Completed. You won " + K.money(out.amt, 2) + "!" : "Completed, but this round did not pay.") : "Not completed in time.") :
+        TH(TF, null,
+          TH("div", { className: "oa-lbl" }, phase === "ready" ? "Get ready…" : `${pick === "hard" ? "Hard" : "Easy"}: ${need - n} presses left · ${pLeft.toFixed(1)}s`),
+          TH("div", { className: "rg-eh-bar" }, TH("i", { style: { height: Math.min(100, n / need * 100) + "%" } })),
+          TH("button", { type: "button", className: "rg-kp-key sm", disabled: phase !== "task", ...tapProps(press) }, "SPACE"))));
+  }
+  G.reg({
+    id: "easyhard",
+    name: "Easy or Hard",
+    fmtVal: (v) => "$" + Number(v).toFixed(2),
+    unit: "",
+    blurb: "The Pymetrics Hard or Easy game: each round shows the chance it pays (12%, 50% or 88%). Choose easy (30 presses in 7 s for $1) or hard (100 presses in 21 s for $1.24 to $4.30), then hammer the key. The clock runs for the whole game.",
+    fields: [
+      { key: "mins", label: "Game length", type: "num", min: 1, max: 10, unit: " min" },
+      { key: "easyN", label: "Easy presses", type: "num", min: 10, max: 60 },
+      { key: "easyT", label: "Easy time", type: "num", min: 3, max: 15, unit: "s" },
+      { key: "hardN", label: "Hard presses", type: "num", min: 30, max: 150 },
+      { key: "hardT", label: "Hard time", type: "num", min: 8, max: 40, unit: "s" }
+    ],
+    presets: { "Real test": { mins: 3, easyN: 30, easyT: 7, hardN: 100, hardT: 21 }, Easy: { mins: 2, easyN: 20, easyT: 7, hardN: 60, hardT: 21 }, Medium: { mins: 3, easyN: 30, easyT: 7, hardN: 100, hardT: 21 }, Hard: { mins: 5, easyN: 30, easyT: 6, hardN: 110, hardT: 20 } },
+    note: "E (or ←) picks easy, H (or →) picks hard, then press Space or tap. Five seconds to choose, or one is picked for you.",
+    component: EasyHard
+  });
+
+  /* ---------- Four Decks: Pymetrics Cards (Iowa gambling task) ---------- */
+  const DECK = {
+    A: { win: 100, losses: [150, 200, 250, 300, 350] },
+    B: { win: 100, losses: [1250] },
+    C: { win: 50, losses: [25, 50, 50, 75, 50] },
+    D: { win: 50, losses: [250] }
+  };
+  function block(r, d) {
+    const L = DECK[d].losses, slots = r.shuffle(Array.from({ length: 10 }, (_, k) => k)).slice(0, L.length);
+    return Array.from({ length: 10 }, (_, k) => slots.includes(k) ? L[slots.indexOf(k)] : 0);
+  }
+  function Decks({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [order] = useState(() => rng.shuffle(["A", "B", "C", "D"]));
+    const q = useRef({ A: [], B: [], C: [], D: [] });
+    const [money, setMoney] = useState(2000), [log, setLog] = useState([]), [last, setLast] = useState(null), [done, setDone] = useState(false);
+    const draw = (pos) => {
+      if (done || log.length >= s.draws) return;
+      const d = order[pos];
+      if (!q.current[d].length) q.current[d] = block(rng, d);
+      const loss = q.current[d].shift(), win = DECK[d].win, net = win - loss;
+      setMoney((m) => m + net);
+      setLog((l) => [...l, { d, pos, win, loss }]);
+      setLast({ pos, win, loss, k: log.length });
+      if (log.length + 1 >= s.draws) setTimeout(() => setDone(true), 900);
+    };
+    G.useKeys((e) => { const k = parseInt(e.key, 10); if (k >= 1 && k <= 4) draw(k - 1); });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const good = (L) => L.filter((x) => x.d === "C" || x.d === "D").length - L.filter((x) => x.d === "A" || x.d === "B").length;
+      const blocks = Array.from({ length: Math.ceil(log.length / 20) }, (_, b) => good(log.slice(b * 20, b * 20 + 20)));
+      return { score: money, net: good(log), blocks, picks: order.map((d) => log.filter((x) => x.d === d).length) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score) + " at the end",
+      sub: `Started with $2,000 · ${s.draws} cards`,
+      onRestart,
+      metrics: [...order.map((d, k) => ({ label: `Deck ${k + 1}`, value: `${res.picks[k]} cards`, sub: d === "A" || d === "B" ? `wins $100, loses more · net −$250 per 10` : `wins $50, loses less · net +$250 per 10` })), { label: "Learning by block", value: res.blocks.map((x) => (x > 0 ? "+" : "") + x).join(" · "), sub: "safe minus risky picks per 20 cards" }],
+      notes: "This is the Iowa gambling task. Two decks pay $100 a card but lose $250 net every ten cards; the other two pay $50 and gain $250 net. People who learn shift towards the $50 decks after a few dozen cards."
+    });
+    return TH(K.Stage, { title: "Cards", sub: `Card ${Math.min(log.length + 1, s.draws)} of ${s.draws}`, stats: [{ label: "Money", value: K.money(money), tone: money >= 2000 ? "up" : "", pop: true }], cls: "rg-dk" },
+      TH("div", { className: "rg-dk-wrap" },
+        TH("div", { className: "rg-dk-bar" }, TH("i", { style: { width: Math.max(0, Math.min(100, money / 5000 * 100)) + "%" } }), TH("u", { style: { left: "40%" } })),
+        TH("div", { className: "rg-dk-decks" }, order.map((d, pos) => TH("button", { key: d, type: "button", className: cx("rg-dk-deck", last && last.pos === pos && "hit"), onClick: () => draw(pos), disabled: done || log.length >= s.draws },
+          TH("span", { className: "rg-dk-back" }, TH("svg", { viewBox: "0 0 250 350" }, TH(K.CardBackArt))), TH("b", null, "Deck ", pos + 1), TH("kbd", null, pos + 1)))),
+        last ? TH("div", { key: last.k, className: "rg-dk-out" }, TH("span", { className: "ok" }, "You won ", K.money(last.win)), last.loss ? TH("span", { className: "bad" }, "You lost ", K.money(last.loss)) : TH("span", { className: "mut" }, "No loss")) : TH("div", { className: "oa-lbl" }, "Pick a card from any deck. Some decks are better than others.")));
+  }
+  G.reg({
+    id: "decks",
+    name: "Four Decks",
+    fmtVal: (v) => "$" + Number(v).toLocaleString("en-GB"),
+    unit: "",
+    blurb: "The Pymetrics Cards game (Iowa gambling task): start with $2,000 and draw 100 cards from four decks. Two pay $100 a card but lose more over time; two pay $50 and come out ahead. Learn which from the wins and losses alone.",
+    fields: [{ key: "draws", label: "Cards", type: "num", min: 20, max: 200 }],
+    presets: { "Real test": { draws: 100 }, Easy: { draws: 40 }, Medium: { draws: 80 }, Hard: { draws: 120 } },
+    note: "Keys 1–4 or tap a deck. Your score is the money you finish with.",
+    component: Decks
+  });
+
+  /* ---------- Lengths: Pymetrics (probabilistic reward task) ---------- */
+  function Face({ mouth, show }) {
+    return TH(K.Art, { w: 220, h: 220, cls: "rg-ln-face" },
+      TH("circle", { cx: 110, cy: 110, r: 92, className: "rg-ln-head" }),
+      TH("circle", { cx: 80, cy: 88, r: 9, className: "rg-ln-eye" }), TH("circle", { cx: 140, cy: 88, r: 9, className: "rg-ln-eye" }),
+      TH("path", { d: "M110,104V126", className: "rg-ln-nose" }),
+      show ? TH("path", { d: `M${110 - mouth / 2},152H${110 + mouth / 2}`, className: "rg-ln-mouth" }) : null);
+  }
+  function Lengths({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [rich] = useState(() => rng() < 0.5 ? "short" : "long");
+    const [seq] = useState(() => rng.shuffle(Array.from({ length: s.trials }, (_, k) => k % 2 ? "short" : "long")));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("fix"), [log, setLog] = useState([]), [money, setMoney] = useState(0), [fb, setFb] = useState(null), [done, setDone] = useState(false);
+    const later = G.useTimers();
+    const on = useRef(0);
+    const L = 100, SH = Math.round(L * s.ratio);
+    useEffect(() => {
+      if (phase !== "fix" || done) return;
+      const a = later(() => { setPhase("flash"); on.current = performance.now(); later(() => setPhase((p) => p === "flash" ? "resp" : p), s.flash * 1e3); }, 600 + rng.int(0, 400));
+      return () => clearTimeout(a);
+    }, [phase, i, done]);
+    const answer = (say) => {
+      if ((phase !== "flash" && phase !== "resp") || done) return;
+      const truth = seq[i], ok = say === truth;
+      const pay = ok && rng() < (truth === rich ? 0.6 : 0.2);
+      if (pay) setMoney((m) => m + 5);
+      setLog((l) => [...l, { truth, say, ok, ms: performance.now() - on.current }]);
+      setFb(pay ? "win" : ok ? "ok" : "no");
+      setPhase("fb");
+      later(() => { setFb(null); if (i + 1 >= seq.length) setDone(true); else { setI(i + 1); setPhase("fix"); } }, pay ? 1100 : 450);
+    };
+    G.useKeys((e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); answer("short"); }
+      if (e.key === "ArrowRight") { e.preventDefault(); answer("long"); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const rate = (t) => { const X = log.filter((x) => x.truth === t); return X.length ? X.filter((x) => x.ok).length / X.length : 0; };
+      return { score: log.filter((x) => x.ok).length, acc: log.filter((x) => x.ok).length / log.length, money, richAcc: rate(rich), leanAcc: rate(rich === "short" ? "long" : "short") };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.trials} correct`,
+      sub: `${K.money(res.money / 100, 2)} won`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: `Accuracy on ${rich} mouths`, value: K.pct(res.richAcc), sub: "paid 60% of the time when right" }, { label: `Accuracy on ${rich === "short" ? "long" : "short"} mouths`, value: K.pct(res.leanAcc), sub: "paid 20% of the time when right" }, { label: "Money", value: K.money(res.money / 100, 2) }],
+      notes: "Lengths is a reward-learning task: one mouth length is rewarded far more often when you answer it correctly, and most people drift towards calling that length. Pymetrics reads that drift; accuracy on both lengths is what keeps it honest."
+    });
+    return TH(K.Stage, { title: "Lengths", sub: `Face ${i + 1} of ${s.trials}`, stats: [{ label: "Won", value: K.money(money / 100, 2), tone: "up", pop: true }], total: s.trials, results: log.map(() => "done"), at: i, cls: "rg-ln" },
+      TH("div", { className: "rg-ln-wrap" },
+        phase === "fix" ? TH("div", { className: "rg-ln-cross" }, "+") : TH(Face, { mouth: seq[i] === "long" ? L : SH, show: phase === "flash" }),
+        fb ? TH("div", { className: "rg-flash " + (fb === "win" ? "ok" : "") }, fb === "win" ? "Correct! You won 5¢" : " ") : TH("div", { className: "oa-lbl" }, "Was the mouth short or long?"),
+        TH("div", { className: "rg-ln-keys" }, TH("button", { type: "button", className: "rg-big", ...tapProps(() => answer("short")) }, TH("kbd", null, "←"), "Short"), TH("button", { type: "button", className: "rg-big", ...tapProps(() => answer("long")) }, "Long", TH("kbd", null, "→")))));
+  }
+  G.reg({
+    id: "lengths",
+    name: "Lengths",
+    blurb: "The Pymetrics Lengths game: a face appears and its mouth flashes for a split second. Say whether it was the short or the long mouth; they differ by about 10%. Some correct answers win money, and one length pays far more often than the other.",
+    fields: [
+      { key: "trials", label: "Faces", type: "num", min: 20, max: 200 },
+      { key: "flash", label: "Mouth shown for", type: "num", min: 0.05, max: 1, step: 0.05, unit: "s" },
+      { key: "ratio", label: "Short mouth length", type: "sel", choices: [{ value: 0.9, label: "90% of long" }, { value: 0.85, label: "85% of long" }, { value: 0.8, label: "80% of long" }] }
+    ],
+    presets: { "Real test": { trials: 100, flash: 0.1, ratio: 0.9 }, Easy: { trials: 40, flash: 0.3, ratio: 0.8 }, Medium: { trials: 60, flash: 0.15, ratio: 0.85 }, Hard: { trials: 100, flash: 0.1, ratio: 0.9 } },
+    note: "← for short, → for long. Your score is the number of correct calls.",
+    component: Lengths
+  });
+
+  /* ---------- Hold Fire: Pymetrics Stop ---------- */
+  function Stop({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [t0] = useState(() => Date.now());
+    const [cur, setCur] = useState(null), [log, setLog] = useState([]), [done, setDone] = useState(false), [fb, setFb] = useState(null), [k, setK] = useState(0);
+    const later = G.useTimers();
+    const on = useRef(0), answered = useRef(true);
+    const now = K.useTick(!done, 200);
+    const left = Math.max(0, s.secs - (now - t0) / 1e3);
+    useEffect(() => {
+      if (done) return;
+      if (left <= 0) { setDone(true); return; }
+      const a = later(() => {
+        const go = rng() < s.goP;
+        answered.current = false;
+        on.current = performance.now();
+        setCur({ go, size: rng.int(0, 2) });
+        later(() => {
+          if (!answered.current) { answered.current = true; setLog((l) => [...l, { go, ok: !go, miss: go }]); setFb(go ? "miss" : null); }
+          setCur(null);
+          setK((x) => x + 1);
+        }, s.window * 1e3);
+      }, 350 + rng.int(0, 500));
+      return () => clearTimeout(a);
+    }, [k, done]);
+    const press = () => {
+      if (done) return;
+      if (!cur || answered.current) return setFb("early");
+      answered.current = true;
+      const row = { go: cur.go, ok: cur.go, ms: performance.now() - on.current };
+      setLog((l) => [...l, row]);
+      setFb(cur.go ? "hit" : "fa");
+    };
+    useEffect(() => { if (fb) { const t = later(() => setFb(null), 380); return () => clearTimeout(t); } }, [fb]);
+    G.useKeys((e) => { if (e.key === " " || e.code === "Space") { e.preventDefault(); if (!e.repeat) press(); } });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const go = log.filter((x) => x.go), ng = log.filter((x) => !x.go);
+      const hits = go.filter((x) => x.ok).length, fa = ng.filter((x) => !x.ok).length;
+      return { score: log.filter((x) => x.ok).length, hits, go: go.length, fa, ng: ng.length, rt: avg(go.filter((x) => x.ok).map((x) => x.ms)), acc: log.length ? log.filter((x) => x.ok).length / log.length : 0 };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${log.length} right`,
+      sub: `${res.hits} of ${res.go} red circles hit · ${res.fa} of ${res.ng} green circles pressed`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "Red hit", value: res.go ? K.pct(res.hits / res.go) : "—" }, { label: "Green pressed", value: res.ng ? K.pct(res.fa / res.ng) : "—", sub: "false alarms" }, { label: "Avg reaction", value: res.rt ? Math.round(res.rt) + " ms" : "—" }],
+      notes: "Stop is a go/no-go task: press for red, hold back for green. Red comes up far more often, so the habit to press builds; the skill is stopping cleanly on green without slowing down on red."
+    });
+    return TH(K.Stage, { title: "Stop", sub: "Press for red · do nothing for green", clock: left, clockFrac: left / s.secs, stats: [{ label: "Right", value: log.filter((x) => x.ok).length, pop: true }], cls: "rg-st" + (fb === "fa" || fb === "miss" || fb === "early" ? " rg-bad" : "") },
+      TH("div", { className: "rg-st-wrap" },
+        TH("div", { className: "rg-st-field", ...tapProps(press) }, cur ? TH("i", { key: k, className: "rg-st-c " + (cur.go ? "red" : "green") + " s" + cur.size }) : null),
+        TH("div", { className: "rg-flash " + (fb === "hit" ? "ok" : fb ? "bad" : "") }, fb === "hit" ? " " : fb === "fa" ? "That was green: don't press" : fb === "miss" ? "Too slow" : fb === "early" ? "Wait for the circle" : " "),
+        TH("div", { className: "oa-lbl" }, "Press ", TH("kbd", null, "Space"), " or tap when a red circle appears.")));
+  }
+  G.reg({
+    id: "holdfire",
+    name: "Hold Fire",
+    blurb: "The Pymetrics Stop game: circles flash up one at a time. Press the space bar for red and do nothing for green, for two minutes. Red comes far more often, so the urge to press builds.",
+    fields: [
+      { key: "secs", label: "Game length", type: "num", min: 30, max: 300, unit: "s" },
+      { key: "window", label: "Circle on screen", type: "num", min: 0.3, max: 2, step: 0.05, unit: "s" },
+      { key: "goP", label: "Share of red circles", type: "sel", choices: [{ value: 0.5, label: "50%" }, { value: 0.7, label: "70%" }, { value: 0.8, label: "80%" }] }
+    ],
+    presets: { "Real test": { secs: 120, window: 0.8, goP: 0.75 }, Easy: { secs: 60, window: 1.2, goP: 0.5 }, Medium: { secs: 90, window: 0.9, goP: 0.7 }, Hard: { secs: 150, window: 0.6, goP: 0.8 } },
+    note: "Space or tap the field. Score: correct responses (hits on red plus holds on green).",
+    component: Stop
+  });
+})();

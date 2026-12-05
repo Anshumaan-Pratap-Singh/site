@@ -863,8 +863,9 @@ var TIP = (function() {
       }
       return null;
     });
-    const [diff, setDiff] = useState(pend ? "Custom" : "Easy");
-    const [cfg, setCfg] = useState(() => ({ ...game.presets.Easy, ...pend || {} }));
+    const realFirst = !!game.presets["Real test"] && !/^\/demo/.test(location.pathname);
+    const [diff, setDiff] = useState(pend ? "Custom" : realFirst ? "Real test" : "Easy");
+    const [cfg, setCfg] = useState(() => ({ ...realFirst ? game.presets["Real test"] : game.presets.Easy, ...pend || {} }));
     const clean = useMemo(() => clampCfg(game, cfg, diff), [game, cfg, diff]);
     const part = game.splitBy ? clean[game.splitBy] : null;
     const metric = game.metricOf ? game.metricOf(clean) : game.metric || "score";
@@ -991,7 +992,7 @@ var TIP = (function() {
     const fields = game.fields.filter((f) => !f.hidden && (!f.showIf || f.showIf(clean)) && (!f.customOnly || editAll) && (!f.presetOnly || !editAll));
     const big = fields.filter((f) => f.wide);
     const small = fields.filter((f) => !f.wide);
-    return /* @__PURE__ */ TH("div", { className: "view game-view setup-view tip-setup" }, /* @__PURE__ */ TH("div", { className: "row tm-titlebar" }, /* @__PURE__ */ TH("button", { className: "ghost sm", onClick: () => go(back) }, TH(se, { name: "left" }), backLabel || "Back"), /* @__PURE__ */ TH("h2", { className: "tm-gname" }, game.name)), game.lessons ? /* @__PURE__ */ TH(Lessons, { id: game.id, lessons: game.lessons }) : null, /* @__PURE__ */ TH("div", { className: "tip-grid" }, /* @__PURE__ */ TH("section", { className: "card tip-panel" }, /* @__PURE__ */ TH("h3", { className: "tip-h" }, "Settings"), game.blurb ? /* @__PURE__ */ TH("p", { className: "lead" }, game.blurb) : null, game.fixed ? null : /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("div", { className: "tip-lbl" }, "Game difficulty"), /* @__PURE__ */ TH("div", { className: "tip-seg", role: "tablist" }, DIFFS.map((d) => /* @__PURE__ */ TH("button", { key: d, type: "button", role: "tab", "aria-selected": diff === d, className: diff === d ? "on" : "", onClick: () => choose(d) }, d)))), big.map((f) => /* @__PURE__ */ TH("div", { key: f.key, className: "tip-wide" }, /* @__PURE__ */ TH("div", { className: "tip-lbl" }, f.label), /* @__PURE__ */ TH(Tile, { f: { ...f, label: "" }, value: cfg[f.key], edit: true, onChange: (v) => setCfg((c) => ({ ...c, [f.key]: v })) }))), /* @__PURE__ */ TH("div", { className: "tip-tiles" }, small.map((f) => /* @__PURE__ */ TH(Tile, { key: f.key, f, value: f.type === "info" ? f.text(clean) : editAll ? cfg[f.key] : clean[f.key], edit: f.type !== "info" && (editAll || f.always), onChange: (v) => setCfg((c) => ({ ...c, [f.key]: v })) }))), game.note ? /* @__PURE__ */ TH("p", { className: "note" }, typeof game.note === "function" ? game.note(clean) : game.note) : null, err ? /* @__PURE__ */ TH("p", { className: "note tip-err" }, err) : null, gate && gate.note ? /* @__PURE__ */ TH("p", { className: "note" }, gate.note) : null, gate && gate.locked && !gate.review ? null : /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("button", { className: "start tip-go", disabled: !!err, onClick: start }, gate && gate.locked ? "See today's result" : gate && gate.resume ? "Resume" : "Start Game"), /* @__PURE__ */ TH("span", { className: "hint tip-enter" }, "or press ", /* @__PURE__ */ TH("kbd", null, "Enter")))), /* @__PURE__ */ TH("div", { className: "tip-side" }, /* @__PURE__ */ TH("section", { className: "card tip-panel" }, /* @__PURE__ */ TH("h3", { className: "tip-h" }, "Statistics"), /* @__PURE__ */ TH("div", { className: "tip-stats" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Sessions"), /* @__PURE__ */ TH("b", null, plays.length)), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best"), /* @__PURE__ */ TH("b", { className: metric === "pnl" ? Xe(best || 0) : "" }, fmtVal(best))), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Latest"), /* @__PURE__ */ TH("b", { className: metric === "pnl" ? Xe(latest || 0) : "" }, fmtVal(latest)))), /* @__PURE__ */ TH(
+    return /* @__PURE__ */ TH("div", { className: "view game-view setup-view tip-setup" }, /* @__PURE__ */ TH("div", { className: "row tm-titlebar" }, /* @__PURE__ */ TH("button", { className: "ghost sm", onClick: () => go(back) }, TH(se, { name: "left" }), backLabel || "Back"), /* @__PURE__ */ TH("h2", { className: "tm-gname" }, game.name)), game.lessons ? /* @__PURE__ */ TH(Lessons, { id: game.id, lessons: game.lessons }) : null, /* @__PURE__ */ TH("div", { className: "tip-grid" }, /* @__PURE__ */ TH("section", { className: "card tip-panel" }, /* @__PURE__ */ TH("h3", { className: "tip-h" }, "Settings"), game.blurb ? /* @__PURE__ */ TH("p", { className: "lead" }, game.blurb) : null, game.fixed ? null : /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("div", { className: "tip-lbl" }, "Game difficulty"), /* @__PURE__ */ TH("div", { className: "tip-seg", role: "tablist" }, (game.presets["Real test"] ? ["Real test", ...DIFFS] : DIFFS).map((d) => /* @__PURE__ */ TH("button", { key: d, type: "button", role: "tab", "aria-selected": diff === d, className: (diff === d ? "on" : "") + (d === "Real test" ? " tip-real" : ""), onClick: () => choose(d) }, d)))), big.map((f) => /* @__PURE__ */ TH("div", { key: f.key, className: "tip-wide" }, /* @__PURE__ */ TH("div", { className: "tip-lbl" }, f.label), /* @__PURE__ */ TH(Tile, { f: { ...f, label: "" }, value: cfg[f.key], edit: true, onChange: (v) => setCfg((c) => ({ ...c, [f.key]: v })) }))), /* @__PURE__ */ TH("div", { className: "tip-tiles" }, small.map((f) => /* @__PURE__ */ TH(Tile, { key: f.key, f, value: f.type === "info" ? f.text(clean) : editAll ? cfg[f.key] : clean[f.key], edit: f.type !== "info" && (editAll || f.always), onChange: (v) => setCfg((c) => ({ ...c, [f.key]: v })) }))), game.note ? /* @__PURE__ */ TH("p", { className: "note" }, typeof game.note === "function" ? game.note(clean) : game.note) : null, err ? /* @__PURE__ */ TH("p", { className: "note tip-err" }, err) : null, gate && gate.note ? /* @__PURE__ */ TH("p", { className: "note" }, gate.note) : null, gate && gate.locked && !gate.review ? null : /* @__PURE__ */ TH(TF, null, /* @__PURE__ */ TH("button", { className: "start tip-go", disabled: !!err, onClick: start }, gate && gate.locked ? "See today's result" : gate && gate.resume ? "Resume" : "Start Game"), /* @__PURE__ */ TH("span", { className: "hint tip-enter" }, "or press ", /* @__PURE__ */ TH("kbd", null, "Enter")))), /* @__PURE__ */ TH("div", { className: "tip-side" }, /* @__PURE__ */ TH("section", { className: "card tip-panel" }, /* @__PURE__ */ TH("h3", { className: "tip-h" }, "Statistics"), /* @__PURE__ */ TH("div", { className: "tip-stats" }, /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Sessions"), /* @__PURE__ */ TH("b", null, plays.length)), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Best"), /* @__PURE__ */ TH("b", { className: metric === "pnl" ? Xe(best || 0) : "" }, fmtVal(best))), /* @__PURE__ */ TH("div", { className: "tip-stat" }, /* @__PURE__ */ TH("span", null, "Latest"), /* @__PURE__ */ TH("b", { className: metric === "pnl" ? Xe(latest || 0) : "" }, fmtVal(latest)))), /* @__PURE__ */ TH(
       LineChart,
       {
         title: metric === "pnl" ? "P&L per session" : "Score progression",
@@ -1256,7 +1257,7 @@ var TIP_KIT = (function() {
   }
   const fmtClock = (s) => s >= 60 ? Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0") : s >= 10 ? Math.ceil(s) + "s" : s.toFixed(1) + "s";
   function Stat({ label, value, tone, pop }) {
-    return /* @__PURE__ */ TH("div", { className: cx("oa-stat", tone) }, /* @__PURE__ */ TH("span", null, label), /* @__PURE__ */ TH("b", { key: pop ? String(value) : void 0, className: pop ? "oa-pop" : "" }, value));
+    return /* @__PURE__ */ TH("div", { className: cx("oa-stat", tone) }, /* @__PURE__ */ TH("span", null, label), /* @__PURE__ */ TH("b", null, value));
   }
   function Rail({ total, results, at }) {
     if (!total) return null;
@@ -9693,6 +9694,1125 @@ var TIP_MMT = (function() {
     const i = _n.findIndex((g) => g.id === d.id);
     if (i >= 0) _n[i] = d;
     else _n.push(d);
+  });
+})();
+
+/* ---- TIP_RG real-assessment trainers (see docs/build-notes-real-games.md) ---- */
+var TIP_RG = (function() {
+  const { TH, TF, R, typing, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT;
+  const D = TIP_TRAINERS.DEFS;
+  const V3 = K.versioned(3);
+  // Keyboard listener that ignores typing in inputs and modifier shortcuts.
+  function useKeys(fn, deps) {
+    const ref = useRef(fn);
+    ref.current = fn;
+    useEffect(() => {
+      const f = (e) => {
+        if (typing(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+        ref.current(e);
+      };
+      window.addEventListener("keydown", f);
+      return () => window.removeEventListener("keydown", f);
+    }, deps || []);
+  }
+  // setTimeout that is cleared when the component unmounts.
+  function useTimers() {
+    const ts = useRef([]);
+    useEffect(() => () => ts.current.forEach(clearTimeout), []);
+    return (fn, ms) => {
+      const t = setTimeout(fn, ms);
+      ts.current.push(t);
+      return t;
+    };
+  }
+  // Animation-frame clock (ms since start) while on.
+  function useFrame(on) {
+    const [t, setT] = useState(0);
+    const t0 = useRef(null);
+    useEffect(() => {
+      if (!on) return;
+      let raf, last = performance.now();
+      if (t0.current == null) t0.current = last;
+      const step = (now) => {
+        setT(now - t0.current);
+        raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+      return () => cancelAnimationFrame(raf);
+    }, [on]);
+    return t;
+  }
+  const reg = (def) => TIP_TRAINERS.register({ metric: "score", unit: " pts", version: 3, playFilter: V3, ...def });
+  const Btn = ({ cls, onClick, disabled, children, k, label }) => TH("button", { type: "button", className: cls || "btn", onClick, disabled, "aria-label": label }, children, k ? TH("kbd", null, k) : null);
+
+  // Code Compare (Optiver Zap-N): a seven-character plate, four near-identical options, a clock that shrinks every round.
+  const LOOK = { O: "0", "0": "O", I: "1", "1": "I", S: "5", "5": "S", B: "8", "8": "B", Z: "2", "2": "Z", G: "6", "6": "G", Q: "O", D: "0", E: "F", F: "E", M: "N", N: "M", U: "V", V: "U", C: "G", P: "R", R: "P" };
+  const CH = "ABCDEFGHJKLMNPQRSTUVWXYZ0123456789".split("");
+  function plateDecoy(r, code) {
+    for (let t = 0; t < 40; t++) {
+      const a = code.split(""), kind = r.pick(["swap", "look", "look", "swap", "one"]), i = r.int(0, a.length - 1);
+      if (kind === "swap") {
+        if (i >= a.length - 1 || a[i] === a[i + 1]) continue;
+        [a[i], a[i + 1]] = [a[i + 1], a[i]];
+      } else if (kind === "look") {
+        const o = a.map((c, j) => j).filter((j) => LOOK[a[j]]);
+        if (!o.length) continue;
+        const j = r.pick(o);
+        a[j] = LOOK[a[j]];
+      } else a[i] = r.pick(CH);
+      const d = a.join("");
+      if (d !== code) return d;
+    }
+    return code.slice(0, -1) + (code.slice(-1) === "7" ? "1" : "7");
+  }
+  const plate = (c, cls) => TH("span", { className: "cc-plate " + (cls || "") }, c.split("").map((ch, i) => TH("span", { key: i }, ch)));
+  function genCode(r, s) {
+    if (!s.real) return D.codematch.__oldGen(r, s);
+    let code = Array.from({ length: s.length }, () => r.pick(CH)).join("");
+    if (!code.split("").some((ch) => LOOK[ch])) code = code.slice(0, 2) + r.pick(["O", "0", "8", "B", "5", "S"]) + code.slice(3);
+    const set = new Set([code]);
+    while (set.size < s.options) set.add(plateDecoy(r, code));
+    const opts = r.shuffle([...set]);
+    return {
+      text: "Find " + code,
+      answer: code,
+      explain: "Decoys swap two neighbours, swap in a lookalike (0/O, 1/I, 5/S, 8/B, 2/Z, 6/G) or change one character.",
+      prompt: TH("div", { className: "cc-top" }, TH("div", { className: "oa-lbl" }, "Code"), plate(code, "big")),
+      input: "choice",
+      cols: 2,
+      choiceCls: "cc-opts",
+      choices: opts.map((o) => ({ value: o, label: o, node: plate(o) })),
+      check: (v) => v === code
+    };
+  }
+  if (D.codematch) {
+    const d = D.codematch, old = d.spec.gen;
+    d.__oldGen = old;
+    const spec = { ...d.spec, gen: genCode, perQSecs: (s, i) => s.real ? Math.max(0.5, s.start * Math.pow(0.86, i)) : Math.max(1.5, s.start - s.shrink * i), __id: "codematch" };
+    TIP_TRAINERS.register({
+      ...d,
+      blurb: "Optiver's Code Compare (Zap-N): a seven-character code sits at the top and four near-identical copies below. Pick the exact match before the clock runs out; the clock gets shorter every round, down to half a second.",
+      fields: d.fields.concat([{ key: "real", label: "Layout", type: "sel", choices: [{ value: true, label: "Zap-N: 7-character plate, 2 × 2 options" }, { value: false, label: "Classic: split code, list" }] }]),
+      presets: { "Real test": { count: 25, options: 4, length: 7, start: 5, shrink: 0.2, real: true }, Easy: { ...d.presets.Easy, real: false }, Medium: { ...d.presets.Medium, real: false }, Hard: { ...d.presets.Hard, real: false } },
+      note: "Real test: 7 characters, 4 options, the clock shrinks by about 14% a round to a floor of 0.5 s. Read the code once as two chunks.",
+      spec,
+      component: (props) => TH(TIP_DRILL.Drill, { ...props, spec, title: d.name })
+    });
+  }
+  return { useKeys, useTimers, useFrame, reg, Btn, V3 };
+})();
+
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+
+  /* ---------- Pump: Pymetrics Balloon ---------- */
+  // Each colour has its own pop-point distribution (uniform on 1..max), as in the BART the game is built on.
+  const BCOL = { blue: { max: 64, tone: 1 }, yellow: { max: 32, tone: 2 }, orange: { max: 16, tone: 5 } };
+  function Balloon({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [seq] = useState(() => Array.from({ length: s.balloons }, () => {
+      const c = s.colours === "one" ? "blue" : rng.pick(Object.keys(BCOL));
+      return { c, pop: rng.int(1, BCOL[c].max) };
+    }));
+    const [i, setI] = useState(0), [p, setP] = useState(0), [bank, setBank] = useState(0), [state, setState] = useState("live"), [log, setLog] = useState([]), [done, setDone] = useState(false);
+    const [t0] = useState(() => Date.now());
+    const now = K.useTick(!done && s.secs > 0, 200);
+    const left = s.secs > 0 ? Math.max(0, s.secs - (now - t0) / 1e3) : null;
+    const later = G.useTimers();
+    const b = seq[i], pot = Math.round(p * s.value * 100) / 100;
+    useEffect(() => {
+      if (left != null && left <= 0 && !done) setDone(true);
+    }, [left != null && left <= 0]);
+    const next = () => {
+      if (i + 1 >= seq.length) return setDone(true);
+      setI((x) => x + 1);
+      setP(0);
+      setState("live");
+    };
+    function pump() {
+      if (state !== "live" || done) return;
+      const n = p + 1;
+      setP(n);
+      if (n >= b.pop) {
+        setState("pop");
+        setLog((l) => [...l, { c: b.c, pumps: n, popped: true, won: 0 }]);
+        later(next, 1100);
+      }
+    }
+    function collect() {
+      if (state !== "live" || done || !p) return;
+      setBank((x) => Math.round((x + pot) * 100) / 100);
+      setState("bank");
+      setLog((l) => [...l, { c: b.c, pumps: p, popped: false, won: pot }]);
+      later(next, 700);
+    }
+    G.useKeys((e) => {
+      if (e.key === " ") { e.preventDefault(); pump(); }
+      if (e.key === "Enter") { e.preventDefault(); collect(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const kept = log.filter((x) => !x.popped);
+      const by = (c) => {
+        const L = log.filter((x) => x.c === c);
+        return L.length ? { n: L.length, pumps: L.reduce((a, x) => a + x.pumps, 0) / L.length, pops: L.filter((x) => x.popped).length } : null;
+      };
+      return { score: Math.round(bank * 100) / 100, balloons: log.length, popped: log.filter((x) => x.popped).length, adj: kept.length ? Math.round(kept.reduce((a, x) => a + x.pumps, 0) / kept.length * 10) / 10 : 0, by: Object.keys(BCOL).map((c) => [c, by(c)]).filter((x) => x[1]) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score, 2) + " collected",
+      sub: `${res.balloons} balloons, ${res.popped} popped`,
+      onRestart,
+      metrics: [{ label: "Total earned", value: K.money(res.score, 2), tone: "up" }, { label: "Avg pumps (collected)", value: String(res.adj), sub: "your risk level" }, ...res.by.map(([c, v]) => ({ label: c[0].toUpperCase() + c.slice(1), value: v.pumps.toFixed(1) + " pumps", sub: `${v.pops} of ${v.n} popped` }))],
+      notes: "Pymetrics scores how you take risk and whether you adjust after a pop, not just the money. Each colour has its own limit: learn it and size your pumping to it, rather than stopping at the same count every time."
+    });
+    const r = 30 + Math.min(1, p / 48) * 62, tone = BCOL[b.c].tone, cy = 150 - r * 0.25;
+    return TH(K.Stage, { title: "Pump", sub: `Balloon ${i + 1}${s.secs > 0 ? "" : " of " + s.balloons}`, clock: left, clockFrac: left != null ? left / s.secs : null, stats: [{ label: "Total earned", value: K.money(bank, 2), tone: "up", pop: true }], cls: "rg-bal" },
+      TH("div", { className: "rg-bal-wrap" },
+        TH("div", { className: "rg-bal-pot" }, TH("span", null, "This balloon"), TH("b", null, K.money(pot, 2))),
+        TH(K.Art, { w: 300, h: 290, cls: "pm-art rg-bal-art " + state },
+          state === "pop" ? TH("g", { className: "pm-burst" }, Array.from({ length: 14 }, (_, k) => {
+            const a = k * Math.PI / 7, r0 = r * 0.4, r1 = r * 1.05;
+            return TH("path", { key: k, d: `M${(150 + r0 * Math.cos(a)).toFixed(1)},${(cy + r0 * Math.sin(a)).toFixed(1)}L${(150 + r1 * Math.cos(a)).toFixed(1)},${(cy + r1 * Math.sin(a)).toFixed(1)}`, className: "s" + tone });
+          })) : TH("g", { key: "b" + i, className: "pm-ball " + state },
+            TH("path", { d: `M150,${cy + r + 8}C140,${cy + r + 40} 160,${cy + r + 70} 150,284`, className: "pm-line" }),
+            TH("g", { key: "p" + p, className: p ? "pm-grow" : "" },
+              TH("ellipse", { cx: 150, cy, rx: r * 0.88, ry: r, className: "rg-bal-b c-" + b.c }),
+              TH("path", { d: `M143,${cy + r - 1}L150,${cy + r + 9}L157,${cy + r - 1}Z`, className: "rg-bal-b c-" + b.c }),
+              TH("path", { d: `M${150 - r * 0.5},${cy - r * 0.35}Q${150 - r * 0.45},${cy - r * 0.72} ${150 - r * 0.12},${cy - r * 0.82}`, className: "pm-hl" })))),
+        state === "pop" ? TH("div", { className: "rg-flash bad" }, "Popped! You lose this balloon's money.") : state === "bank" ? TH("div", { className: "rg-flash ok" }, "Collected " + K.money(pot, 2)) : TH("div", { className: "rg-flash" }, "Each pump adds " + K.money(s.value, 2)),
+        TH("div", { className: "rg-bal-keys" },
+          TH("button", { type: "button", className: "start", disabled: state !== "live", onClick: pump }, "Pump up balloon ", TH("kbd", null, "Space")),
+          TH("button", { type: "button", className: "btn", disabled: state !== "live" || !p, onClick: collect }, "Collect ", K.money(pot, 2), " ", TH("kbd", null, "Enter")))));
+  }
+  G.reg({
+    id: "pump",
+    name: "Pump",
+    fmtVal: (v) => "$" + Number(v).toFixed(2),
+    unit: "",
+    blurb: "The Pymetrics Balloon game: pump each balloon for 5¢ a pump and collect before it pops. Blue, yellow and orange balloons pop at different, unknown limits, and you have about three minutes.",
+    fields: [
+      { key: "secs", label: "Time limit (0 = none)", type: "num", min: 0, max: 600, unit: "s" },
+      { key: "balloons", label: "Balloons", type: "num", min: 5, max: 80 },
+      { key: "value", label: "Money per pump", type: "sel", choices: [{ value: 0.05, label: "$0.05" }, { value: 0.1, label: "$0.10" }, { value: 0.25, label: "$0.25" }] },
+      { key: "colours", label: "Balloon colours", type: "sel", choices: [{ value: "one", label: "Blue only" }, { value: "three", label: "Blue, yellow and orange" }] }
+    ],
+    presets: { "Real test": { secs: 180, balloons: 80, value: 0.05, colours: "three" }, Easy: { secs: 0, balloons: 15, value: 0.1, colours: "one" }, Medium: { secs: 0, balloons: 24, value: 0.1, colours: "three" }, Hard: { secs: 0, balloons: 36, value: 0.05, colours: "three" } },
+    note: "Space pumps, Enter collects. The real game runs on a timer, so balloons you never reach earn nothing.",
+    component: Balloon
+  });
+
+  /* ---------- Dial Lock: Arctic Shores Security ---------- */
+  const SPEEDS = [1, 1.3, 1.6, 1.9, 2.2, 2.5, 2.8, 3.1, 3.4, 3.7];
+  function Security({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [codes] = useState(() => Array.from({ length: s.locks }, () => Array.from({ length: s.digits }, () => rng.int(0, 9))));
+    const [lock, setLock] = useState(0), [got, setGot] = useState(0), [miss, setMiss] = useState(0), [flash, setFlash] = useState(null), [log, setLog] = useState([]), [done, setDone] = useState(false);
+    const t = G.useFrame(!done);
+    const later = G.useTimers();
+    const base = useRef({ t: 0, a: 0 });
+    // Sweep angle in degrees: lock 1 clockwise, lock 2 anticlockwise, lock 3 reverses every lap, lock 4+ swings back and forth.
+    const speed = s.speed * SPEEDS[Math.min(lock, SPEEDS.length - 1)];
+    const kind = lock === 0 ? "cw" : lock === 1 ? "ccw" : lock === 2 ? "rev" : "swing";
+    const el = (t - base.current.t) / 1e3;
+    let ang;
+    if (kind === "cw") ang = base.current.a + speed * el;
+    else if (kind === "ccw") ang = base.current.a - speed * el;
+    else if (kind === "rev") { const lap = 360 / speed, k = Math.floor(el / lap), f = el - k * lap; ang = base.current.a + (k % 2 ? -1 : 1) * speed * f; }
+    else ang = base.current.a + 150 * Math.sin(el * speed / 150);
+    ang = (ang % 360 + 360) % 360;
+    const width = Math.max(18, s.arc - lock * 4);
+    const target = codes[lock] ? codes[lock][got] : 0;
+    const tAng = target * 36;
+    const finishLock = (opened, skipped) => {
+      setLog((l) => [...l, { lock, opened, skipped }]);
+      if (lock + 1 >= s.locks) return setDone(true);
+      base.current = { t, a: 0 };
+      setLock((x) => x + 1);
+      setGot(0);
+    };
+    function stop() {
+      if (done || flash) return;
+      let d = Math.abs(ang - tAng) % 360;
+      d = Math.min(d, 360 - d);
+      if (d <= width / 2) {
+        setFlash("ok");
+        later(() => setFlash(null), 220);
+        if (got + 1 >= s.digits) finishLock(true, false);
+        else setGot((g) => g + 1);
+      } else {
+        setMiss((m) => m + 1);
+        setFlash("bad");
+        later(() => setFlash(null), 450);
+        setGot(0);
+      }
+    }
+    G.useKeys((e) => {
+      if (e.key === " " && !e.repeat) { e.preventDefault(); stop(); }
+    });
+    const opened = log.filter((x) => x.opened).length;
+    const res = useMemo(() => done ? { score: opened * 100 - miss * 5, opened, miss, skipped: log.filter((x) => x.skipped).length } : null, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.opened} of ${s.locks} locks opened`,
+      sub: `${res.miss} missed stops · ${res.skipped} skipped`,
+      onRestart,
+      metrics: [{ label: "Locks opened", value: `${res.opened} of ${s.locks}`, tone: "up" }, { label: "Misses", value: String(res.miss) }, { label: "Skipped", value: String(res.skipped) }, { label: "Score", value: String(res.score), sub: "100 a lock, −5 a miss" }],
+      notes: "Security measures precise timing and how you persist when a miss wipes the code. Later locks are faster, turn the other way and swing back and forth; the last ones are built to be very hard, and skipping is allowed."
+    });
+    const R0 = 118, C = 150;
+    const pt = (a, r) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
+    const sector = (() => {
+      const [x1, y1] = pt(ang - width / 2, 96), [x2, y2] = pt(ang + width / 2, 96), [x3, y3] = pt(ang + width / 2, 140), [x4, y4] = pt(ang - width / 2, 140);
+      return `M${x1},${y1}A96,96 0 0 1 ${x2},${y2}L${x3},${y3}A140,140 0 0 0 ${x4},${y4}Z`;
+    })();
+    return TH(K.Stage, { title: "Security", sub: `Lock ${lock + 1} of ${s.locks}`, stats: [{ label: "Opened", value: opened, tone: "up", pop: true }, { label: "Misses", value: miss, pop: true }], total: s.locks, results: log.map((x) => x.opened ? true : null), at: lock, cls: "rg-sec " + (flash ? "rg-" + flash : "") },
+      TH("div", { className: "rg-sec-wrap" },
+        TH("div", { className: "rg-sec-code" }, Array.from({ length: s.digits }, (_, k) => TH("i", { key: k, className: k < got ? "on" : k === got ? "cur" : "" }, k < got ? codes[lock][k] : "_")), TH("span", null, "LOCKED")),
+        TH(K.Art, { w: 300, h: 300, cls: "rg-sec-dial", label: "Dial" },
+          TH("circle", { cx: C, cy: C, r: 140, className: "rg-sec-rim" }),
+          TH("circle", { cx: C, cy: C, r: 92, className: "rg-sec-hub" }),
+          TH("path", { d: sector, className: "rg-sec-sweep" }),
+          Array.from({ length: 10 }, (_, k) => {
+            const [x, y] = pt(k * 36, R0);
+            return TH("g", { key: k, className: k === target ? "rg-sec-t" : "" }, k === target ? TH("circle", { cx: x, cy: y, r: 19 }) : null, TH("text", { x, y: y + 7, textAnchor: "middle" }, k));
+          }),
+          TH("text", { x: C, y: C - 8, textAnchor: "middle", className: "rg-sec-big" }, target),
+          TH("text", { x: C, y: C + 22, textAnchor: "middle", className: "mut rg-sec-sm" }, "next digit")),
+        TH("div", { className: "rg-sec-keys" },
+          TH("button", { type: "button", className: "start rg-big-stop", onPointerDown: (e) => { e.preventDefault(); stop(); } }, "Stop ", TH("kbd", null, "Space")),
+          TH("button", { type: "button", className: "ghost sm", onClick: () => finishLock(false, true) }, "Skip lock"))));
+  }
+  G.reg({
+    id: "dial",
+    name: "Dial Lock",
+    blurb: "Arctic Shores Security: a shaded sector sweeps round a dial of digits 0 to 9. Stop it on the highlighted digit to enter each digit of a five-digit code; a miss wipes the lock. Four locks, each faster, turning the other way, then swinging.",
+    fields: [
+      { key: "locks", label: "Locks", type: "num", min: 1, max: 10 },
+      { key: "digits", label: "Digits per lock", type: "num", min: 2, max: 8 },
+      { key: "arc", label: "Sector width", type: "num", min: 18, max: 60, unit: "°" },
+      { key: "speed", label: "Starting speed", type: "num", min: 60, max: 400, unit: "°/s" }
+    ],
+    presets: { "Real test": { locks: 4, digits: 5, arc: 34, speed: 120 }, Easy: { locks: 2, digits: 3, arc: 44, speed: 90 }, Medium: { locks: 3, digits: 4, arc: 36, speed: 120 }, Hard: { locks: 5, digits: 5, arc: 30, speed: 150 } },
+    note: "Space or Stop enters the highlighted digit when the shaded sector covers it. Skip lock moves on. Score: 100 per lock opened, −5 per miss.",
+    component: Security
+  });
+
+})();
+
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+  /* ---------- Response Conflict: Arctic Shores Direction ---------- */
+  function Direction({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [seq] = useState(() => Array.from({ length: s.count }, (_, k) => {
+      const left = rng() < 0.5, nogo = k > 4 && rng() < s.nogo;
+      return { left, nogo, cong: rng() < 0.5, glyph: k < s.count / 3 ? "arrow" : rng.pick(["arrow", "chev", "tri"]) };
+    }));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("cross"), [log, setLog] = useState([]), [done, setDone] = useState(false), [fb, setFb] = useState(null);
+    const later = G.useTimers();
+    const on = useRef(0), answered = useRef(false);
+    const win = s.start - (s.start - s.end) * Math.min(1, i / Math.max(1, s.count - 1));
+    const T = seq[i];
+    const finish = (row) => {
+      setLog((l) => [...l, row]);
+      setFb(row.ok);
+      setPhase("gap");
+      later(() => {
+        if (i + 1 >= seq.length) return setDone(true);
+        setI((x) => x + 1);
+        setPhase("cross");
+        setFb(null);
+      }, 350);
+    };
+    useEffect(() => {
+      if (phase !== "cross" || done) return;
+      answered.current = false;
+      const a = later(() => { setPhase("go"); on.current = performance.now(); }, 450 + rng.int(0, 250));
+      return () => clearTimeout(a);
+    }, [phase, i, done]);
+    useEffect(() => {
+      if (phase !== "go") return;
+      const b = later(() => {
+        if (answered.current) return;
+        answered.current = true;
+        finish(T.nogo ? { ok: true, nogo: true, held: true } : { ok: false, miss: true, cong: T.cong });
+      }, win * 1e3);
+      return () => clearTimeout(b);
+    }, [phase, i]);
+    function press(left) {
+      if (done || answered.current) return;
+      if (phase === "cross") { answered.current = true; return finish({ ok: false, early: true }); }
+      if (phase !== "go") return;
+      answered.current = true;
+      if (T.nogo) return finish({ ok: false, nogo: true });
+      finish({ ok: left === T.left, ms: performance.now() - on.current, cong: T.cong });
+    }
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (k === "q" || e.key === "ArrowLeft") press(true);
+      if (k === "p" || e.key === "ArrowRight") press(false);
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const go = log.filter((x) => !x.nogo && !x.early), c = log.filter((x) => x.ok).length;
+      const ci = avg(go.filter((x) => x.ok && x.cong).map((x) => x.ms)), ii = avg(go.filter((x) => x.ok && !x.cong).map((x) => x.ms));
+      return { score: c, acc: c / log.length, miss: log.filter((x) => x.miss).length, early: log.filter((x) => x.early).length, fa: log.filter((x) => x.nogo && !x.ok).length, cost: ci != null && ii != null ? ii - ci : null, rt: avg(go.filter((x) => x.ok).map((x) => x.ms)) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.count} rounds right`,
+      sub: `${res.miss} missed · ${res.early} early · ${res.fa} pressed on an X round`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "Accuracy", value: K.pct(res.acc) }, { label: "Avg response", value: res.rt ? Math.round(res.rt) + " ms" : "—" }, { label: "Interference cost", value: res.cost != null ? Math.round(res.cost) + " ms" : "—", sub: "mismatched minus matching flankers" }, { label: "X-round presses", value: String(res.fa) }],
+      notes: "Direction is a flanker task: answer the centre arrow of the middle row and ignore the arrows around it. When X marks surround the centre, press nothing. The response window shrinks from 2 s to 0.75 s."
+    });
+    const glyph = (left, kind, key, cls) => TH("svg", { key, viewBox: "0 0 40 40", className: "rg-dir-g " + (cls || ""), "aria-hidden": "true" },
+      kind === "x" ? TH("path", { d: "M11,11L29,29M29,11L11,29" }) : kind === "chev" ? TH("path", { d: left ? "M26,8L12,20L26,32" : "M14,8L28,20L14,32" }) : kind === "tri" ? TH("path", { d: left ? "M30,8V32L9,20Z" : "M10,8V32L31,20Z", className: "fill" }) : TH("path", { d: left ? "M33,20H9M18,10L8,20L18,30" : "M7,20H31M22,10L32,20L22,30" }));
+    const rows = T && phase === "go" ? [0, 1, 2].map((r) => TH("div", { key: r, className: "rg-dir-row" }, [0, 1, 2, 3, 4].map((c) => {
+      const centre = r === 1 && c === 2;
+      if (centre) return glyph(T.left, "arrow", c, "centre");
+      if (T.nogo && r === 1) return glyph(false, "x", c, "x");
+      const l = T.cong ? T.left : !T.left;
+      return glyph(l, T.glyph, c);
+    }))) : null;
+    return TH(K.Stage, { title: "Direction", sub: `Round ${Math.min(i + 1, s.count)} of ${s.count}`, stats: [{ label: "Window", value: win.toFixed(2) + "s" }], total: s.count, results: log.map((x) => x.ok), at: i, cls: "rg-dir" + (fb === false ? " rg-bad" : "") },
+      TH("div", { className: "rg-dir-wrap" },
+        TH("div", { className: "rg-dir-field" }, phase === "cross" ? TH("div", { className: "rg-dir-x" }, "+") : rows),
+        TH("div", { className: "rg-dir-keys" }, TH("button", { type: "button", className: "rg-big", onPointerDown: (e) => { e.preventDefault(); press(true); } }, TH("kbd", null, "Q"), "◀ Left"), TH("button", { type: "button", className: "rg-big", onPointerDown: (e) => { e.preventDefault(); press(false); } }, "Right ▶", TH("kbd", null, "P"))),
+        TH("div", { className: "oa-lbl" }, "Answer the centre arrow of the middle row. If X marks surround it, press nothing.")));
+  }
+  G.reg({
+    id: "conflict",
+    name: "Response Conflict",
+    blurb: "Arctic Shores Direction: three rows of arrows flash up after a fixation cross. Answer the centre arrow of the middle row with Q or P and ignore the rest; when X marks surround it, hold back. 80 rounds, with the window shrinking from 2 s to 0.75 s.",
+    fields: [
+      { key: "count", label: "Rounds", type: "num", min: 20, max: 160 },
+      { key: "start", label: "Starting window", type: "num", min: 0.6, max: 4, step: 0.05, unit: "s" },
+      { key: "end", label: "Final window", type: "num", min: 0.3, max: 3, step: 0.05, unit: "s" },
+      { key: "nogo", label: "X rounds", type: "sel", choices: [{ value: 0, label: "None" }, { value: 0.12, label: "Some (12%)" }, { value: 0.2, label: "More (20%)" }] }
+    ],
+    presets: { "Real test": { count: 80, start: 2, end: 0.75, nogo: 0.12 }, Easy: { count: 40, start: 2.5, end: 1.5, nogo: 0 }, Medium: { count: 60, start: 2, end: 1, nogo: 0.12 }, Hard: { count: 100, start: 1.5, end: 0.6, nogo: 0.2 } },
+    note: "Q or ← for left, P or → for right. Pressing during the cross counts as early.",
+    component: Direction
+  });
+
+  /* ---------- Signal Odds: Arctic Shores Predict ---------- */
+  const P_SYM = [["star", 2], ["circle", 1], ["triangle", 3], ["diamond", 5]];
+  function Predict({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [pairs] = useState(() => {
+      const ps = [];
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) ps.push([a, b]);
+      const pr = rng.shuffle([0.9, 0.8, 0.65, 0.35, 0.2, 0.1]);
+      return ps.map((p, k) => ({ p, day: pr[k] }));
+    });
+    const [seq] = useState(() => Array.from({ length: s.count }, () => {
+      const P = rng.pick(pairs), day = rng() < P.day;
+      return { P, day, flip: rng() < 0.5 };
+    }));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("ask"), [log, setLog] = useState([]), [done, setDone] = useState(false), [est, setEst] = useState(null), [guess, setGuess] = useState(60);
+    const later = G.useTimers();
+    const [q0, setQ0] = useState(() => Date.now());
+    const now = K.useTick(phase === "ask" && !done, 100);
+    const left = Math.max(0, s.time - (now - q0) / 1e3);
+    const T = seq[i];
+    const pick = (day) => {
+      if (phase !== "ask") return;
+      const best = T.P.day >= 0.5;
+      setLog((l) => [...l, { pick: day, opt: day == null ? null : day === best, hit: day == null ? null : day === T.day, late: i >= s.count / 2 }]);
+      setPhase("out");
+      later(() => {
+        if (i + 1 >= seq.length) return setDone(true);
+        setI(i + 1);
+        setPhase("ask");
+        setQ0(Date.now());
+      }, s.out * 1e3);
+    };
+    useEffect(() => {
+      if (phase === "ask" && left <= 0) pick(null);
+    }, [left <= 0]);
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (k === "q" || e.key === "ArrowLeft") pick(true);
+      if (k === "p" || e.key === "ArrowRight") pick(false);
+    });
+    const res = useMemo(() => {
+      if (!done || est == null) return null;
+      const a = log.filter((x) => x.opt != null), opt = a.filter((x) => x.opt).length;
+      const half = (late) => { const L = log.filter((x) => x.late === late && x.opt != null); return L.length ? L.filter((x) => x.opt).length / L.length : 0; };
+      return { score: opt, acc: a.length ? opt / s.count : 0, hits: log.filter((x) => x.hit).length, early: half(false), late: half(true), est, missed: log.filter((x) => x.opt == null).length };
+    }, [done, est]);
+    Jt(done && est != null, res, onFinish);
+    if (done && est == null) return TH("div", { className: "oa-stage rg-pr-est" }, TH("h3", null, "Before you see your results"), TH("p", null, "What percentage of your forecasts do you think were correct?"), TH("div", { className: "rg-pr-slider" }, TH("input", { type: "range", min: 0, max: 100, value: guess, onChange: (e) => setGuess(+e.target.value), "aria-label": "Your estimate" }), TH("b", null, guess + "%")), TH("button", { type: "button", className: "start", onClick: () => setEst(guess) }, "See results"));
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.count} best forecasts`,
+      sub: `${res.hits} came true · you estimated ${res.est}%, actual ${Math.round(res.hits / s.count * 100)}%`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "First half", value: K.pct(res.early), sub: "best-forecast rate" }, { label: "Second half", value: K.pct(res.late), sub: "learning shows as a rise" }, { label: "Too slow", value: String(res.missed) }],
+      notes: "Each pair of signals has a fixed chance of Day. Always forecast the more likely outcome once you have learned it, even though you will still be wrong sometimes; matching your forecasts to the odds scores worse.",
+      review: pairs.map((P) => ({ ok: null, text: P.p.map((k) => P_SYM[k][0]).join(" + "), shown: Math.round(P.day * 100) + "% Day", answer: P.day >= 0.5 ? "Day" : "Night" }))
+    });
+    const sig = (k, key) => TH("div", { key, className: "rg-pr-card" }, TH(K.Art, { w: 70, h: 70 }, TH(K.Shape, { kind: P_SYM[k][0], x: 35, y: 35, r: 24, fill: "solid", tone: P_SYM[k][1] })));
+    const shown = T.flip ? [T.P.p[1], T.P.p[0]] : T.P.p;
+    const lastLog = log[log.length - 1];
+    return TH(K.Stage, { title: "Predict", sub: `Forecast ${i + 1} of ${s.count}`, clock: phase === "ask" ? left : null, clockFrac: phase === "ask" ? left / s.time : null, total: s.count, results: log.map((x) => x.hit), at: i, cls: "rg-pr" },
+      TH("div", { className: "rg-pr-wrap" },
+        TH("div", { className: "rg-pr-cards" }, shown.map((k, j) => sig(k, j))),
+        phase === "out" ? TH("div", { className: "rg-pr-out " + (T.day ? "day" : "night") }, T.day ? "☀ Day" : "☾ Night", lastLog && lastLog.pick == null ? TH("small", null, "Too slow") : null) : TH("div", { className: "oa-lbl" }, "Day or night?"),
+        TH("div", { className: "rg-pr-keys" }, TH("button", { type: "button", className: "rg-big day", disabled: phase !== "ask", onClick: () => pick(true) }, TH("kbd", null, "Q"), "☀ Day"), TH("button", { type: "button", className: "rg-big night", disabled: phase !== "ask", onClick: () => pick(false) }, "☾ Night", TH("kbd", null, "P")))));
+  }
+  G.reg({
+    id: "signal",
+    name: "Signal Odds",
+    blurb: "Arctic Shores Predict: two signal cards appear and you forecast Day or Night within five seconds. Each pair has a fixed hidden chance of Day; the outcome shows for two seconds so you can learn it. 60 forecasts, then you estimate how well you did.",
+    fields: [
+      { key: "count", label: "Forecasts", type: "num", min: 20, max: 120 },
+      { key: "time", label: "Time per forecast", type: "num", min: 2, max: 15, unit: "s" },
+      { key: "out", label: "Outcome shown for", type: "num", min: 0.5, max: 4, step: 0.5, unit: "s" }
+    ],
+    presets: { "Real test": { count: 60, time: 5, out: 2 }, Easy: { count: 40, time: 8, out: 2 }, Medium: { count: 60, time: 5, out: 1.5 }, Hard: { count: 90, time: 3, out: 1 } },
+    note: "Q or ← for Day, P or → for Night. Scored on picking the more likely outcome, not on luck.",
+    component: Predict
+  });
+
+})();
+
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const tapProps = (fn) => ({ onPointerDown: (e) => { e.preventDefault(); fn(); } });
+
+  /* ---------- Keypresses: Pymetrics ---------- */
+  function Keypress({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [round, setRound] = useState(0), [phase, setPhase] = useState("wait"), [count, setCount] = useState(0), [log, setLog] = useState([]), [early, setEarly] = useState(0), [late, setLate] = useState(0), [done, setDone] = useState(false), [pulse, setPulse] = useState(0);
+    const later = G.useTimers();
+    const cRef = useRef(0);
+    useEffect(() => {
+      if (done) return;
+      if (phase === "wait") {
+        const a = later(() => { cRef.current = 0; setCount(0); setPhase("go"); }, 1500 + rng.int(0, 2500));
+        return () => clearTimeout(a);
+      }
+      if (phase === "go") {
+        const b = later(() => { setLog((l) => [...l, cRef.current]); setPhase("stop"); }, s.secs * 1e3);
+        return () => clearTimeout(b);
+      }
+      if (phase === "stop") {
+        const c = later(() => { if (round + 1 >= s.rounds) setDone(true); else { setRound(round + 1); setPhase("wait"); } }, 1800);
+        return () => clearTimeout(c);
+      }
+    }, [phase, round, done]);
+    const hit = () => {
+      if (done) return;
+      if (phase === "go") { cRef.current++; setCount(cRef.current); setPulse((p) => p + 1); }
+      else if (phase === "wait") setEarly((x) => x + 1);
+      else setLate((x) => x + 1);
+    };
+    G.useKeys((e) => {
+      if (e.key === " " || e.code === "Space") { e.preventDefault(); if (!e.repeat) hit(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const tot = log.reduce((a, b) => a + b, 0), rate = tot / (s.secs * log.length);
+      const first = avg(log.slice(0, Math.ceil(log.length / 2))), second = avg(log.slice(Math.ceil(log.length / 2)));
+      return { score: tot, rate, first, second, early, late };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} presses`,
+      sub: `${res.rate.toFixed(1)} a second · ${res.early} before GO · ${res.late} after STOP`,
+      onRestart,
+      metrics: [{ label: "Presses per second", value: res.rate.toFixed(1), tone: "up" }, { label: "First half", value: res.first.toFixed(1), sub: "per round" }, { label: "Second half", value: res.second.toFixed(1), sub: "per round" }, { label: "Before GO / after STOP", value: `${res.early} / ${res.late}`, sub: "impulsive presses" }],
+      notes: "Pymetrics Keypresses looks at speed and whether you keep it up from round to round, and at presses outside the GO window, which read as impulsivity. Use one finger, wait for GO, and stop the moment STOP appears.",
+      review: log.map((n, k) => ({ ok: null, text: `Round ${k + 1}`, shown: `${n} presses`, answer: (n / s.secs).toFixed(1) + "/s" }))
+    });
+    return TH(K.Stage, { title: "Keypresses", sub: `Round ${round + 1} of ${s.rounds}`, stats: [{ label: "Presses", value: count, pop: true }], total: s.rounds, results: log.map(() => "done"), at: round, cls: "rg-kp " + phase },
+      TH("div", { className: "rg-kp-wrap" },
+        TH("div", { className: "rg-kp-sig " + phase }, phase === "go" ? "GO" : phase === "stop" ? "STOP" : "Wait…"),
+        TH("button", { type: "button", className: "rg-kp-key", ...tapProps(hit), "aria-label": "Press" }, TH("span", { key: pulse, className: pulse ? "hit" : "" }, "SPACE")),
+        TH("div", { className: "oa-lbl" }, phase === "go" ? `Press as fast as you can · ${s.secs}s` : phase === "stop" ? "Stop pressing" : "Don't press until GO")));
+  }
+  G.reg({
+    id: "keypress",
+    name: "Keypresses",
+    unit: "",
+    blurb: "The Pymetrics Keypresses game: wait for GO, press the space bar as many times as you can, and stop the moment STOP appears. Several rounds, so it measures whether you keep your speed up as well as how fast you are.",
+    fields: [
+      { key: "rounds", label: "Rounds", type: "num", min: 2, max: 12 },
+      { key: "secs", label: "GO window", type: "num", min: 3, max: 20, unit: "s" }
+    ],
+    presets: { "Real test": { rounds: 8, secs: 8 }, Easy: { rounds: 4, secs: 5 }, Medium: { rounds: 6, secs: 8 }, Hard: { rounds: 10, secs: 10 } },
+    note: "Space or tap the key. Presses before GO or after STOP are counted separately.",
+    component: Keypress
+  });
+
+  /* ---------- Easy or Hard: Pymetrics (EEfRT) ---------- */
+  const PROBS = [0.12, 0.5, 0.88];
+  function EasyHard({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const mkTrial = () => ({ p: rng.pick(PROBS), hard: Math.round((1.24 + rng.int(0, 7) * (3.06 / 7)) * 100) / 100 });
+    const [T, setT] = useState(mkTrial), [phase, setPhase] = useState("choose"), [pick, setPick] = useState(null), [n, setN] = useState(0), [won, setWon] = useState(0), [log, setLog] = useState([]), [done, setDone] = useState(false), [out, setOut] = useState(null);
+    const [t0] = useState(() => Date.now());
+    const [p0, setP0] = useState(() => Date.now());
+    const later = G.useTimers();
+    const now = K.useTick(!done, 100);
+    const left = Math.max(0, s.mins * 60 - (now - t0) / 1e3);
+    const need = pick === "hard" ? s.hardN : s.easyN, secs = pick === "hard" ? s.hardT : s.easyT;
+    const pLeft = Math.max(0, (phase === "choose" ? 5 : secs) - (now - p0) / 1e3);
+    useEffect(() => { if (left <= 0 && !done && phase !== "task") setDone(true); }, [left <= 0, phase]);
+    const choose = (c) => {
+      if (phase !== "choose" || done) return;
+      setPick(c); setN(0); setPhase("ready"); later(() => { setPhase("task"); setP0(Date.now()); }, 900);
+    };
+    useEffect(() => { if (phase === "choose" && pLeft <= 0) choose(rng() < 0.5 ? "easy" : "hard"); }, [phase === "choose" && pLeft <= 0]);
+    const finishTask = (completed) => {
+      const paid = completed && rng() < T.p, amt = pick === "hard" ? T.hard : 1;
+      if (paid) setWon((w) => Math.round((w + amt) * 100) / 100);
+      setLog((l) => [...l, { p: T.p, hard: T.hard, pick, completed, paid, forced: false }]);
+      setOut({ completed, paid, amt });
+      setPhase("out");
+      later(() => { setOut(null); setT(mkTrial()); setPick(null); setPhase("choose"); setP0(Date.now()); }, 1600);
+    };
+    useEffect(() => { if (phase === "task" && pLeft <= 0) finishTask(false); }, [phase === "task" && pLeft <= 0]);
+    const press = () => {
+      if (phase !== "task") return;
+      const k = n + 1;
+      setN(k);
+      if (k >= need) finishTask(true);
+    };
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (phase === "choose" && (k === "e" || e.key === "ArrowLeft")) choose("easy");
+      else if (phase === "choose" && (k === "h" || e.key === "ArrowRight")) choose("hard");
+      else if (phase === "task" && (e.key === " " || e.code === "Space")) { e.preventDefault(); if (!e.repeat) press(); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const rate = (p) => { const L = log.filter((x) => x.p === p); return L.length ? L.filter((x) => x.pick === "hard").length / L.length : null; };
+      return { score: won, trials: log.length, hard: log.filter((x) => x.pick === "hard").length, by: PROBS.map((p) => [p, rate(p)]), fails: log.filter((x) => !x.completed).length };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score, 2) + " won",
+      sub: `${res.trials} rounds · hard chosen ${res.hard} times · ${res.fails} not completed`,
+      onRestart,
+      metrics: res.by.map(([p, r]) => ({ label: `Hard at ${Math.round(p * 100)}%`, value: r == null ? "—" : K.pct(r), sub: "share of rounds" })),
+      notes: "Easy or Hard measures how you trade effort for reward. Picking hard every time wastes the clock on low-probability rounds; the efficient pattern is hard when the chance is high and the reward is big, easy when the chance is 12%."
+    });
+    return TH(K.Stage, { title: "Easy or Hard", sub: `Round ${log.length + 1}`, clock: left, clockFrac: left / (s.mins * 60), stats: [{ label: "Earned", value: K.money(won, 2), tone: "up", pop: true }], cls: "rg-eh" },
+      TH("div", { className: "rg-eh-wrap" },
+        phase === "choose" ? TH(TF, null,
+          TH("div", { className: "rg-eh-p" }, "Chance this round pays: ", TH("b", { className: T.p > 0.6 ? "hi" : T.p < 0.3 ? "lo" : "" }, Math.round(T.p * 100) + "%"), TH("small", null, Math.ceil(pLeft) + "s to choose")),
+          TH("div", { className: "rg-eh-opts" },
+            TH("button", { type: "button", className: "rg-eh-opt", onClick: () => choose("easy") }, TH("span", null, "Easy"), TH("em", null, `${s.easyN} presses in ${s.easyT}s`), TH("b", null, K.money(1, 2)), TH("kbd", null, "E")),
+            TH("button", { type: "button", className: "rg-eh-opt hard", onClick: () => choose("hard") }, TH("span", null, "Hard"), TH("em", null, `${s.hardN} presses in ${s.hardT}s`), TH("b", null, K.money(T.hard, 2)), TH("kbd", null, "H")))) :
+        phase === "out" && out ? TH("div", { className: "rg-eh-out " + (out.paid ? "ok" : "bad") }, out.completed ? (out.paid ? "Completed. You won " + K.money(out.amt, 2) + "!" : "Completed, but this round did not pay.") : "Not completed in time.") :
+        TH(TF, null,
+          TH("div", { className: "oa-lbl" }, phase === "ready" ? "Get ready…" : `${pick === "hard" ? "Hard" : "Easy"}: ${need - n} presses left · ${pLeft.toFixed(1)}s`),
+          TH("div", { className: "rg-eh-bar" }, TH("i", { style: { height: Math.min(100, n / need * 100) + "%" } })),
+          TH("button", { type: "button", className: "rg-kp-key sm", disabled: phase !== "task", ...tapProps(press) }, "SPACE"))));
+  }
+  G.reg({
+    id: "easyhard",
+    name: "Easy or Hard",
+    fmtVal: (v) => "$" + Number(v).toFixed(2),
+    unit: "",
+    blurb: "The Pymetrics Hard or Easy game: each round shows the chance it pays (12%, 50% or 88%). Choose easy (30 presses in 7 s for $1) or hard (100 presses in 21 s for $1.24 to $4.30), then hammer the key. The clock runs for the whole game.",
+    fields: [
+      { key: "mins", label: "Game length", type: "num", min: 1, max: 10, unit: " min" },
+      { key: "easyN", label: "Easy presses", type: "num", min: 10, max: 60 },
+      { key: "easyT", label: "Easy time", type: "num", min: 3, max: 15, unit: "s" },
+      { key: "hardN", label: "Hard presses", type: "num", min: 30, max: 150 },
+      { key: "hardT", label: "Hard time", type: "num", min: 8, max: 40, unit: "s" }
+    ],
+    presets: { "Real test": { mins: 3, easyN: 30, easyT: 7, hardN: 100, hardT: 21 }, Easy: { mins: 2, easyN: 20, easyT: 7, hardN: 60, hardT: 21 }, Medium: { mins: 3, easyN: 30, easyT: 7, hardN: 100, hardT: 21 }, Hard: { mins: 5, easyN: 30, easyT: 6, hardN: 110, hardT: 20 } },
+    note: "E (or ←) picks easy, H (or →) picks hard, then press Space or tap. Five seconds to choose, or one is picked for you.",
+    component: EasyHard
+  });
+
+  /* ---------- Four Decks: Pymetrics Cards (Iowa gambling task) ---------- */
+  const DECK = {
+    A: { win: 100, losses: [150, 200, 250, 300, 350] },
+    B: { win: 100, losses: [1250] },
+    C: { win: 50, losses: [25, 50, 50, 75, 50] },
+    D: { win: 50, losses: [250] }
+  };
+  function block(r, d) {
+    const L = DECK[d].losses, slots = r.shuffle(Array.from({ length: 10 }, (_, k) => k)).slice(0, L.length);
+    return Array.from({ length: 10 }, (_, k) => slots.includes(k) ? L[slots.indexOf(k)] : 0);
+  }
+  function Decks({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [order] = useState(() => rng.shuffle(["A", "B", "C", "D"]));
+    const q = useRef({ A: [], B: [], C: [], D: [] });
+    const [money, setMoney] = useState(2000), [log, setLog] = useState([]), [last, setLast] = useState(null), [done, setDone] = useState(false);
+    const draw = (pos) => {
+      if (done || log.length >= s.draws) return;
+      const d = order[pos];
+      if (!q.current[d].length) q.current[d] = block(rng, d);
+      const loss = q.current[d].shift(), win = DECK[d].win, net = win - loss;
+      setMoney((m) => m + net);
+      setLog((l) => [...l, { d, pos, win, loss }]);
+      setLast({ pos, win, loss, k: log.length });
+      if (log.length + 1 >= s.draws) setTimeout(() => setDone(true), 900);
+    };
+    G.useKeys((e) => { const k = parseInt(e.key, 10); if (k >= 1 && k <= 4) draw(k - 1); });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const good = (L) => L.filter((x) => x.d === "C" || x.d === "D").length - L.filter((x) => x.d === "A" || x.d === "B").length;
+      const blocks = Array.from({ length: Math.ceil(log.length / 20) }, (_, b) => good(log.slice(b * 20, b * 20 + 20)));
+      return { score: money, net: good(log), blocks, picks: order.map((d) => log.filter((x) => x.d === d).length) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: K.money(res.score) + " at the end",
+      sub: `Started with $2,000 · ${s.draws} cards`,
+      onRestart,
+      metrics: [...order.map((d, k) => ({ label: `Deck ${k + 1}`, value: `${res.picks[k]} cards`, sub: d === "A" || d === "B" ? `wins $100, loses more · net −$250 per 10` : `wins $50, loses less · net +$250 per 10` })), { label: "Learning by block", value: res.blocks.map((x) => (x > 0 ? "+" : "") + x).join(" · "), sub: "safe minus risky picks per 20 cards" }],
+      notes: "This is the Iowa gambling task. Two decks pay $100 a card but lose $250 net every ten cards; the other two pay $50 and gain $250 net. People who learn shift towards the $50 decks after a few dozen cards."
+    });
+    return TH(K.Stage, { title: "Cards", sub: `Card ${Math.min(log.length + 1, s.draws)} of ${s.draws}`, stats: [{ label: "Money", value: K.money(money), tone: money >= 2000 ? "up" : "", pop: true }], cls: "rg-dk" },
+      TH("div", { className: "rg-dk-wrap" },
+        TH("div", { className: "rg-dk-bar" }, TH("i", { style: { width: Math.max(0, Math.min(100, money / 5000 * 100)) + "%" } }), TH("u", { style: { left: "40%" } })),
+        TH("div", { className: "rg-dk-decks" }, order.map((d, pos) => TH("button", { key: d, type: "button", className: cx("rg-dk-deck", last && last.pos === pos && "hit"), onClick: () => draw(pos), disabled: done || log.length >= s.draws },
+          TH("span", { className: "rg-dk-back" }, TH("svg", { viewBox: "0 0 250 350" }, TH(K.CardBackArt))), TH("b", null, "Deck ", pos + 1), TH("kbd", null, pos + 1)))),
+        last ? TH("div", { key: last.k, className: "rg-dk-out" }, TH("span", { className: "ok" }, "You won ", K.money(last.win)), last.loss ? TH("span", { className: "bad" }, "You lost ", K.money(last.loss)) : TH("span", { className: "mut" }, "No loss")) : TH("div", { className: "oa-lbl" }, "Pick a card from any deck. Some decks are better than others.")));
+  }
+  G.reg({
+    id: "decks",
+    name: "Four Decks",
+    fmtVal: (v) => "$" + Number(v).toLocaleString("en-GB"),
+    unit: "",
+    blurb: "The Pymetrics Cards game (Iowa gambling task): start with $2,000 and draw 100 cards from four decks. Two pay $100 a card but lose more over time; two pay $50 and come out ahead. Learn which from the wins and losses alone.",
+    fields: [{ key: "draws", label: "Cards", type: "num", min: 20, max: 200 }],
+    presets: { "Real test": { draws: 100 }, Easy: { draws: 40 }, Medium: { draws: 80 }, Hard: { draws: 120 } },
+    note: "Keys 1–4 or tap a deck. Your score is the money you finish with.",
+    component: Decks
+  });
+
+  /* ---------- Lengths: Pymetrics (probabilistic reward task) ---------- */
+  function Face({ mouth, show }) {
+    return TH(K.Art, { w: 220, h: 220, cls: "rg-ln-face" },
+      TH("circle", { cx: 110, cy: 110, r: 92, className: "rg-ln-head" }),
+      TH("circle", { cx: 80, cy: 88, r: 9, className: "rg-ln-eye" }), TH("circle", { cx: 140, cy: 88, r: 9, className: "rg-ln-eye" }),
+      TH("path", { d: "M110,104V126", className: "rg-ln-nose" }),
+      show ? TH("path", { d: `M${110 - mouth / 2},152H${110 + mouth / 2}`, className: "rg-ln-mouth" }) : null);
+  }
+  function Lengths({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [rich] = useState(() => rng() < 0.5 ? "short" : "long");
+    const [seq] = useState(() => rng.shuffle(Array.from({ length: s.trials }, (_, k) => k % 2 ? "short" : "long")));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("fix"), [log, setLog] = useState([]), [money, setMoney] = useState(0), [fb, setFb] = useState(null), [done, setDone] = useState(false);
+    const later = G.useTimers();
+    const on = useRef(0);
+    const L = 100, SH = Math.round(L * s.ratio);
+    useEffect(() => {
+      if (phase !== "fix" || done) return;
+      const a = later(() => { setPhase("flash"); on.current = performance.now(); later(() => setPhase((p) => p === "flash" ? "resp" : p), s.flash * 1e3); }, 600 + rng.int(0, 400));
+      return () => clearTimeout(a);
+    }, [phase, i, done]);
+    const answer = (say) => {
+      if ((phase !== "flash" && phase !== "resp") || done) return;
+      const truth = seq[i], ok = say === truth;
+      const pay = ok && rng() < (truth === rich ? 0.6 : 0.2);
+      if (pay) setMoney((m) => m + 5);
+      setLog((l) => [...l, { truth, say, ok, ms: performance.now() - on.current }]);
+      setFb(pay ? "win" : ok ? "ok" : "no");
+      setPhase("fb");
+      later(() => { setFb(null); if (i + 1 >= seq.length) setDone(true); else { setI(i + 1); setPhase("fix"); } }, pay ? 1100 : 450);
+    };
+    G.useKeys((e) => {
+      if (e.key === "ArrowLeft") { e.preventDefault(); answer("short"); }
+      if (e.key === "ArrowRight") { e.preventDefault(); answer("long"); }
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const rate = (t) => { const X = log.filter((x) => x.truth === t); return X.length ? X.filter((x) => x.ok).length / X.length : 0; };
+      return { score: log.filter((x) => x.ok).length, acc: log.filter((x) => x.ok).length / log.length, money, richAcc: rate(rich), leanAcc: rate(rich === "short" ? "long" : "short") };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.trials} correct`,
+      sub: `${K.money(res.money / 100, 2)} won`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: `Accuracy on ${rich} mouths`, value: K.pct(res.richAcc), sub: "paid 60% of the time when right" }, { label: `Accuracy on ${rich === "short" ? "long" : "short"} mouths`, value: K.pct(res.leanAcc), sub: "paid 20% of the time when right" }, { label: "Money", value: K.money(res.money / 100, 2) }],
+      notes: "Lengths is a reward-learning task: one mouth length is rewarded far more often when you answer it correctly, and most people drift towards calling that length. Pymetrics reads that drift; accuracy on both lengths is what keeps it honest."
+    });
+    return TH(K.Stage, { title: "Lengths", sub: `Face ${i + 1} of ${s.trials}`, stats: [{ label: "Won", value: K.money(money / 100, 2), tone: "up", pop: true }], total: s.trials, results: log.map(() => "done"), at: i, cls: "rg-ln" },
+      TH("div", { className: "rg-ln-wrap" },
+        phase === "fix" ? TH("div", { className: "rg-ln-cross" }, "+") : TH(Face, { mouth: seq[i] === "long" ? L : SH, show: phase === "flash" }),
+        fb ? TH("div", { className: "rg-flash " + (fb === "win" ? "ok" : "") }, fb === "win" ? "Correct! You won 5¢" : " ") : TH("div", { className: "oa-lbl" }, "Was the mouth short or long?"),
+        TH("div", { className: "rg-ln-keys" }, TH("button", { type: "button", className: "rg-big", ...tapProps(() => answer("short")) }, TH("kbd", null, "←"), "Short"), TH("button", { type: "button", className: "rg-big", ...tapProps(() => answer("long")) }, "Long", TH("kbd", null, "→")))));
+  }
+  G.reg({
+    id: "lengths",
+    name: "Lengths",
+    blurb: "The Pymetrics Lengths game: a face appears and its mouth flashes for a split second. Say whether it was the short or the long mouth; they differ by about 10%. Some correct answers win money, and one length pays far more often than the other.",
+    fields: [
+      { key: "trials", label: "Faces", type: "num", min: 20, max: 200 },
+      { key: "flash", label: "Mouth shown for", type: "num", min: 0.05, max: 1, step: 0.05, unit: "s" },
+      { key: "ratio", label: "Short mouth length", type: "sel", choices: [{ value: 0.9, label: "90% of long" }, { value: 0.85, label: "85% of long" }, { value: 0.8, label: "80% of long" }] }
+    ],
+    presets: { "Real test": { trials: 100, flash: 0.1, ratio: 0.9 }, Easy: { trials: 40, flash: 0.3, ratio: 0.8 }, Medium: { trials: 60, flash: 0.15, ratio: 0.85 }, Hard: { trials: 100, flash: 0.1, ratio: 0.9 } },
+    note: "← for short, → for long. Your score is the number of correct calls.",
+    component: Lengths
+  });
+
+  /* ---------- Hold Fire: Pymetrics Stop ---------- */
+  function Stop({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [t0] = useState(() => Date.now());
+    const [cur, setCur] = useState(null), [log, setLog] = useState([]), [done, setDone] = useState(false), [fb, setFb] = useState(null), [k, setK] = useState(0);
+    const later = G.useTimers();
+    const on = useRef(0), answered = useRef(true);
+    const now = K.useTick(!done, 200);
+    const left = Math.max(0, s.secs - (now - t0) / 1e3);
+    useEffect(() => {
+      if (done) return;
+      if (left <= 0) { setDone(true); return; }
+      const a = later(() => {
+        const go = rng() < s.goP;
+        answered.current = false;
+        on.current = performance.now();
+        setCur({ go, size: rng.int(0, 2) });
+        later(() => {
+          if (!answered.current) { answered.current = true; setLog((l) => [...l, { go, ok: !go, miss: go }]); setFb(go ? "miss" : null); }
+          setCur(null);
+          setK((x) => x + 1);
+        }, s.window * 1e3);
+      }, 350 + rng.int(0, 500));
+      return () => clearTimeout(a);
+    }, [k, done]);
+    const press = () => {
+      if (done) return;
+      if (!cur || answered.current) return setFb("early");
+      answered.current = true;
+      const row = { go: cur.go, ok: cur.go, ms: performance.now() - on.current };
+      setLog((l) => [...l, row]);
+      setFb(cur.go ? "hit" : "fa");
+    };
+    useEffect(() => { if (fb) { const t = later(() => setFb(null), 380); return () => clearTimeout(t); } }, [fb]);
+    G.useKeys((e) => { if (e.key === " " || e.code === "Space") { e.preventDefault(); if (!e.repeat) press(); } });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const go = log.filter((x) => x.go), ng = log.filter((x) => !x.go);
+      const hits = go.filter((x) => x.ok).length, fa = ng.filter((x) => !x.ok).length;
+      return { score: log.filter((x) => x.ok).length, hits, go: go.length, fa, ng: ng.length, rt: avg(go.filter((x) => x.ok).map((x) => x.ms)), acc: log.length ? log.filter((x) => x.ok).length / log.length : 0 };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${log.length} right`,
+      sub: `${res.hits} of ${res.go} red circles hit · ${res.fa} of ${res.ng} green circles pressed`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "Red hit", value: res.go ? K.pct(res.hits / res.go) : "—" }, { label: "Green pressed", value: res.ng ? K.pct(res.fa / res.ng) : "—", sub: "false alarms" }, { label: "Avg reaction", value: res.rt ? Math.round(res.rt) + " ms" : "—" }],
+      notes: "Stop is a go/no-go task: press for red, hold back for green. Red comes up far more often, so the habit to press builds; the skill is stopping cleanly on green without slowing down on red."
+    });
+    return TH(K.Stage, { title: "Stop", sub: "Press for red · do nothing for green", clock: left, clockFrac: left / s.secs, stats: [{ label: "Right", value: log.filter((x) => x.ok).length, pop: true }], cls: "rg-st" + (fb === "fa" || fb === "miss" || fb === "early" ? " rg-bad" : "") },
+      TH("div", { className: "rg-st-wrap" },
+        TH("div", { className: "rg-st-field", ...tapProps(press) }, cur ? TH("i", { key: k, className: "rg-st-c " + (cur.go ? "red" : "green") + " s" + cur.size }) : null),
+        TH("div", { className: "rg-flash " + (fb === "hit" ? "ok" : fb ? "bad" : "") }, fb === "hit" ? " " : fb === "fa" ? "That was green: don't press" : fb === "miss" ? "Too slow" : fb === "early" ? "Wait for the circle" : " "),
+        TH("div", { className: "oa-lbl" }, "Press ", TH("kbd", null, "Space"), " or tap when a red circle appears.")));
+  }
+  G.reg({
+    id: "holdfire",
+    name: "Hold Fire",
+    blurb: "The Pymetrics Stop game: circles flash up one at a time. Press the space bar for red and do nothing for green, for two minutes. Red comes far more often, so the urge to press builds.",
+    fields: [
+      { key: "secs", label: "Game length", type: "num", min: 30, max: 300, unit: "s" },
+      { key: "window", label: "Circle on screen", type: "num", min: 0.3, max: 2, step: 0.05, unit: "s" },
+      { key: "goP", label: "Share of red circles", type: "sel", choices: [{ value: 0.5, label: "50%" }, { value: 0.7, label: "70%" }, { value: 0.8, label: "80%" }] }
+    ],
+    presets: { "Real test": { secs: 120, window: 0.8, goP: 0.75 }, Easy: { secs: 60, window: 1.2, goP: 0.5 }, Medium: { secs: 90, window: 0.9, goP: 0.7 }, Hard: { secs: 150, window: 0.6, goP: 0.8 } },
+    note: "Space or tap the field. Score: correct responses (hits on red plus holds on green).",
+    component: Stop
+  });
+})();
+
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+  const tapProps = (fn) => ({ onPointerDown: (e) => { e.preventDefault(); fn(); } });
+
+  /* ---------- Mystery Figure: Optiver Zap-N Figure It Out ---------- */
+  const PROPS = [
+    { k: "shape", n: "Shape", v: ["circle", "square", "triangle", "star"] },
+    { k: "colour", n: "Colour", v: ["Blue", "Amber", "Green", "Red"] },
+    { k: "pattern", n: "Pattern", v: ["Solid", "Striped", "Outline"] },
+    { k: "size", n: "Size", v: ["Small", "Medium", "Large"] },
+    { k: "count", n: "Count", v: ["1", "2", "3"] },
+    { k: "border", n: "Card border", v: ["None", "Thin", "Thick"] },
+    { k: "bg", n: "Background", v: ["Plain", "Light", "Dark"] }
+  ];
+  const TONE = [1, 2, 3, 4];
+  function Figure({ f, n, hidden, flip }) {
+    const id = "rgfx" + R.useId().replace(/[^a-zA-Z0-9]/g, "");
+    if (hidden) return TH("div", { className: "rg-fi-card back" + (flip ? " flip" : "") }, TH("span", null, "?"));
+    const P = (k) => f[k] == null ? 0 : f[k];
+    const tone = TONE[P("colour")], sz = [0.65, 0.85, 1.05][n > 3 ? P("size") : 1], cnt = n > 4 ? P("count") + 1 : 1;
+    const pat = P("pattern"), r = 26 * sz * (cnt > 1 ? 0.8 : 1);
+    const xs = cnt === 1 ? [[80, 100]] : cnt === 2 ? [[80, 68], [80, 132]] : [[80, 52], [80, 100], [80, 148]];
+    const fill = pat === 0 ? "solid" : pat === 2 ? "empty" : "half";
+    return TH("div", { className: cx("rg-fi-card", n > 6 && "bg" + P("bg"), n > 5 && "bd" + P("border")) },
+      TH("svg", { viewBox: "0 0 160 200", "aria-label": "figure", className: "oa-art" },
+        TH("defs", null, TH("pattern", { id, width: 6, height: 6, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, TH("rect", { width: 3, height: 6, className: "f" + tone }))),
+        xs.map(([x, y], j) => TH("g", { key: j, style: pat === 1 ? { fill: `url(#${id})` } : null, className: pat === 1 ? "rg-fi-str k" + tone : "" }, TH(K.Shape, { kind: PROPS[0].v[P("shape")], x, y, r, fill: pat === 1 ? "empty" : fill, tone, stroke: true })))));
+  }
+  function FigureIt({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const nProps = (round) => Math.min(PROPS.length, s.first + round);
+    const mk = (round) => Object.fromEntries(PROPS.slice(0, nProps(round)).map((p) => [p.k, rng.int(0, p.v.length - 1)]));
+    const [round, setRound] = useState(0), [secret, setSecret] = useState(() => mk(0)), [cur, setCur] = useState(() => Object.fromEntries(PROPS.map((p) => [p.k, 0]))), [checks, setChecks] = useState([]), [log, setLog] = useState([]), [reveal, setReveal] = useState(false), [done, setDone] = useState(false);
+    const n = nProps(round), props = PROPS.slice(0, n);
+    const check = () => {
+      if (reveal) return;
+      const right = props.filter((p) => cur[p.k] === secret[p.k]).length;
+      const row = { right, wrong: n - right, f: { ...cur } };
+      setChecks((c) => [...c, row]);
+      if (right === n) {
+        setReveal(true);
+        setLog((l) => [...l, { n, guesses: checks.length + 1 }]);
+      }
+    };
+    const nextRound = () => {
+      if (round + 1 >= s.rounds) return setDone(true);
+      setRound(round + 1);
+      setSecret(mk(round + 1));
+      setChecks([]);
+      setReveal(false);
+    };
+    G.useKeys((e) => { if (e.key === "Enter") { e.preventDefault(); reveal ? nextRound() : check(); } });
+    const res = useMemo(() => done ? { score: log.reduce((a, x) => a + Math.max(1, 3 * x.n - x.guesses), 0), guesses: log.reduce((a, x) => a + x.guesses, 0) } : null, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.guesses} checks over ${s.rounds} rounds`,
+      sub: `Score ${res.score} · fewer checks score more`,
+      onRestart,
+      metrics: log.map((x, k) => ({ label: `Round ${k + 1}`, value: `${x.guesses} checks`, sub: `${x.n} properties` })),
+      notes: "Figure It Out rewards planning: change one property at a time from a known baseline and the count of right properties tells you exactly whether that change helped. Random rebuilding needs far more checks."
+    });
+    return TH(K.Stage, { title: "Figure It Out", sub: `Round ${round + 1} of ${s.rounds} · ${n} properties`, stats: [{ label: "Checks", value: checks.length, pop: true }], total: s.rounds, results: log.map(() => "done"), at: round, cls: "rg-fi" },
+      TH("div", { className: "rg-fi-wrap" },
+        TH("div", { className: "rg-fi-left" },
+          TH("div", { className: "rg-fi-cards" },
+            TH("div", { className: "rg-fi-col" }, TH("span", { className: "oa-lbl" }, "Hidden figure"), reveal ? TH(Figure, { f: secret, n }) : TH(Figure, { hidden: true })),
+            TH("div", { className: "rg-fi-col" }, TH("span", { className: "oa-lbl" }, "Your figure"), TH(Figure, { f: cur, n }))),
+          reveal ? TH("div", { className: "rg-en-out ok" }, `Found in ${checks.length} check${checks.length === 1 ? "" : "s"}.`, TH("button", { type: "button", className: "start", onClick: nextRound }, round + 1 >= s.rounds ? "See results " : "Next round ", TH("kbd", null, "Enter"))) :
+            TH("button", { type: "button", className: "start rg-fi-go", onClick: check }, "Check ", TH("kbd", null, "Enter")),
+          TH("div", { className: "rg-fi-log" }, checks.slice().reverse().slice(0, 4).map((c, k) => TH("div", { key: checks.length - k }, TH("b", null, "#" + (checks.length - k)), TH("span", { className: "ok" }, c.right + " right"), TH("span", { className: "bad" }, c.wrong + " wrong"))))),
+        TH("div", { className: "rg-fi-ctls" }, props.map((p) => TH("div", { key: p.k, className: "rg-or-ctl" }, TH("span", null, p.n), TH("div", { className: "tip-seg" }, p.v.map((v, j) => TH("button", { key: j, type: "button", disabled: reveal, className: cur[p.k] === j ? "on" : "", onClick: () => setCur((c) => ({ ...c, [p.k]: j })) }, v[0].toUpperCase() + v.slice(1)))))))));
+  }
+  G.reg({
+    id: "mystery",
+    name: "Mystery Figure",
+    blurb: "Optiver's Figure It Out (Zap-N): a hidden figure sits face down. Build a copy by choosing its properties and press Check to learn how many are right and how many are wrong. Five rounds, with more properties each round. Fewer checks is better.",
+    fields: [
+      { key: "rounds", label: "Rounds", type: "num", min: 1, max: 8 },
+      { key: "first", label: "Properties in round 1", type: "num", min: 2, max: 5 }
+    ],
+    presets: { "Real test": { rounds: 5, first: 3 }, Easy: { rounds: 3, first: 2 }, Medium: { rounds: 5, first: 3 }, Hard: { rounds: 5, first: 4 } },
+    note: "Enter checks your figure. Score: three points per property in each round, minus one per check.",
+    component: FigureIt
+  });
+
+  /* ---------- Skyline: Optiver Zap-N Skyscrapers ---------- */
+  const FLOOR_TONE = [1, 2, 3, 4, 5];
+  const key = (st) => st.map((t) => t.join("")).join("|");
+  function moves(st, cap) {
+    const out = [];
+    for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+      if (a === b || !st[a].length || st[b].length >= cap) continue;
+      const n = st.map((t) => t.slice());
+      n[b].push(n[a].pop());
+      out.push(n);
+    }
+    return out;
+  }
+  function bfs(start, cap) {
+    const d = new Map([[key(start), 0]]), q = [start], states = [start];
+    while (q.length) {
+      const s0 = q.shift(), k0 = d.get(key(s0));
+      for (const n of moves(s0, cap)) { const k = key(n); if (!d.has(k)) { d.set(k, k0 + 1); q.push(n); states.push(n); } }
+    }
+    return { d, states };
+  }
+  function genSky(r, floors, cap, dist) {
+    for (let t = 0; t < 40; t++) {
+      const target = [[], [], []];
+      r.shuffle(Array.from({ length: floors }, (_, k) => k)).forEach((f) => { let b; do b = r.int(0, 2); while (target[b].length >= cap); target[b].push(f); });
+      const { d, states } = bfs(target, cap);
+      const at = states.filter((s0) => d.get(key(s0)) === dist);
+      if (at.length) return { target, start: r.pick(at), min: dist };
+    }
+    return null;
+  }
+  const LEVELS = [[3, 2], [3, 3], [3, 4], [4, 4], [4, 5], [4, 6], [5, 6], [5, 7], [5, 8], [5, 9]];
+  function Towers({ st, onPick, sel, small }) {
+    const fh = small ? 16 : 30, fw = small ? 40 : 74, gap = small ? 14 : 26, cap = 5;
+    const W = 3 * fw + 4 * gap, H = cap * fh + 14;
+    return TH(K.Art, { w: W, h: H, cls: "rg-sk" + (small ? " small" : "") },
+      TH("path", { d: `M0,${H - 4}H${W}`, className: "ax" }),
+      st.map((t, b) => {
+        const x = gap + b * (fw + gap);
+        return TH("g", { key: b, onClick: onPick ? () => onPick(b) : void 0, className: onPick ? "rg-sk-col" + (sel === b ? " sel" : "") : "" },
+          onPick ? TH("rect", { x: x - gap / 2, y: 0, width: fw + gap, height: H, className: "rg-sk-hit" }) : null,
+          TH("path", { d: `M${x + fw / 2},${H - 4}V${H - 4 - cap * fh}`, className: "rg-sk-pole" }),
+          t.map((f, j) => TH("rect", { key: f, x, y: H - 4 - (j + 1) * fh + 1, width: fw, height: fh - 2, rx: small ? 2 : 4, className: "f" + FLOOR_TONE[f] + (sel === b && j === t.length - 1 ? " rg-sk-lift" : "") })));
+      }));
+  }
+  function Skyscrapers({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const lv = LEVELS.slice(0, s.levels);
+    const [puzzles] = useState(() => lv.map(([f, d]) => genSky(rng, f, f, d)).filter(Boolean));
+    const [li, setLi] = useState(0), [st, setSt] = useState(() => puzzles[0].start.map((t) => t.slice())), [sel, setSel] = useState(null), [mv, setMv] = useState(0), [first, setFirst] = useState(null), [log, setLog] = useState([]), [done, setDone] = useState(false), [solved, setSolved] = useState(false);
+    const [l0, setL0] = useState(() => Date.now());
+    const later = G.useTimers();
+    const now = K.useTick(!done && !solved, 200);
+    const left = Math.max(0, s.secs - (now - l0) / 1e3);
+    const P = puzzles[li];
+    const next = (row) => {
+      setLog((l) => [...l, row]);
+      if (li + 1 >= puzzles.length) return setDone(true);
+      setLi(li + 1);
+      setSt(puzzles[li + 1].start.map((t) => t.slice()));
+      setSel(null); setMv(0); setFirst(null); setSolved(false); setL0(Date.now());
+    };
+    useEffect(() => { if (left <= 0 && !done && !solved) next({ ok: false, moves: mv, min: P.min, plan: first }); }, [left <= 0]);
+    const pick = (b) => {
+      if (solved || done) return;
+      if (sel == null) { if (st[b].length) setSel(b); return; }
+      if (b === sel) return setSel(null);
+      if (st[b].length >= P.target.flat().length) return setSel(null);
+      const n = st.map((t) => t.slice());
+      n[b].push(n[sel].pop());
+      setSt(n); setSel(null);
+      const m = mv + 1;
+      setMv(m);
+      const plan = first == null ? (Date.now() - l0) / 1e3 : first;
+      if (first == null) setFirst(plan);
+      if (key(n) === key(P.target)) { setSolved(true); later(() => next({ ok: true, moves: m, min: P.min, plan }), 900); }
+    };
+    G.useKeys((e) => { const k = parseInt(e.key, 10); if (k >= 1 && k <= 3) pick(k - 1); if (e.key === "Escape") setSel(null); });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const ok = log.filter((x) => x.ok);
+      return { score: Math.round(ok.reduce((a, x) => a + 100 * x.min / x.moves, 0)), solved: ok.length, perfect: ok.filter((x) => x.moves === x.min).length, plan: ok.length ? ok.reduce((a, x) => a + (x.plan || 0), 0) / ok.length : null };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.solved} of ${puzzles.length} levels rebuilt`,
+      sub: `${res.perfect} in the fewest moves`,
+      onRestart,
+      metrics: [{ label: "Score", value: String(res.score), sub: "100 × fewest ÷ your moves, per level" }, { label: "Perfect levels", value: `${res.perfect} of ${puzzles.length}` }, { label: "Avg planning time", value: res.plan != null ? res.plan.toFixed(1) + "s" : "—", sub: "before your first move" }],
+      notes: "Skyscrapers is the Tower of London: you can only move a top floor onto another tower. Plan the whole sequence before the first move; the fewest-moves count and your planning time are both recorded.",
+      review: log.map((x, k) => ({ ok: x.ok ? x.moves === x.min : false, text: `Level ${k + 1}`, shown: x.ok ? `${x.moves} moves` : "timed out", answer: `${x.min} fewest` }))
+    });
+    return TH(K.Stage, { title: "Skyscrapers", sub: `Level ${li + 1} of ${puzzles.length} · fewest ${P.min} moves`, clock: left, clockFrac: left / s.secs, stats: [{ label: "Moves", value: mv, pop: true }], total: puzzles.length, results: log.map((x) => x.ok ? x.moves === x.min ? true : null : false), at: li, cls: "rg-sky" + (solved ? " rg-good" : "") },
+      TH("div", { className: "rg-sky-wrap" },
+        TH("div", { className: "rg-sky-ex" }, TH("span", { className: "oa-lbl" }, "Example"), TH(Towers, { st: P.target, small: true })),
+        TH(Towers, { st, onPick: pick, sel }),
+        TH("div", { className: "oa-lbl" }, solved ? "Rebuilt!" : sel == null ? "Tap a tower to lift its top floor (or press 1–3)" : "Tap the tower to drop it on")));
+  }
+  G.reg({
+    id: "skyline",
+    name: "Skyline",
+    blurb: "Optiver's Skyscrapers (Zap-N): rebuild the example towers by moving one top floor at a time onto another tower. Ten levels, from two moves to nine, each on its own clock; your moves are compared with the fewest possible.",
+    fields: [
+      { key: "levels", label: "Levels", type: "num", min: 3, max: 10 },
+      { key: "secs", label: "Time per level", type: "num", min: 20, max: 300, unit: "s" }
+    ],
+    presets: { "Real test": { levels: 10, secs: 60 }, Easy: { levels: 5, secs: 120 }, Medium: { levels: 8, secs: 90 }, Hard: { levels: 10, secs: 45 } },
+    note: "Tap a tower, then the tower to drop on (or 1–3 on the keyboard). Score: 100 × fewest ÷ your moves for every level you rebuild.",
+    component: Skyscrapers
+  });
+
+  /* ---------- Pincode: Optiver Zap-N Digit ---------- */
+  function Digit({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const mk = (n) => Array.from({ length: n }, () => rng.int(0, 9));
+    const [part, setPart] = useState(0), [len, setLen] = useState(s.start), [seq, setSeq] = useState(() => mk(s.start)), [phase, setPhase] = useState("show"), [k, setK] = useState(-1), [inp, setInp] = useState(""), [fails, setFails] = useState(0), [best, setBest] = useState([0, 0]), [log, setLog] = useState([]), [done, setDone] = useState(false), [fb, setFb] = useState(null), [intro, setIntro] = useState(false);
+    const later = G.useTimers();
+    const ms = s.speed * 1e3;
+    useEffect(() => {
+      if (phase !== "show") return;
+      const ids = seq.map((_, j) => later(() => setK(j), 600 + j * ms));
+      ids.push(later(() => { setK(-1); setPhase("type"); setInp(""); }, 600 + seq.length * ms));
+      return () => ids.forEach(clearTimeout);
+    }, [phase, seq]);
+    const endPart = () => {
+      if (part + 1 >= s.parts) return setDone(true);
+      setPart(part + 1); setLen(s.start); setFails(0); setIntro(true);
+    };
+    const submit = () => {
+      if (phase !== "type" || !inp.length) return;
+      const want = (part === 1 ? seq.slice().reverse() : seq).join(""), ok = inp === want;
+      setLog((l) => [...l, { part, len, ok }]);
+      setFb(ok); setPhase("fb");
+      later(() => {
+        setFb(null);
+        if (ok) { setBest((b) => b.map((x, j) => j === part ? Math.max(x, len) : x)); setFails(0); setLen(len + 1); setSeq(mk(len + 1)); setPhase("show"); }
+        else if (fails + 1 >= 2) { endPart(); }
+        else { setFails(fails + 1); setSeq(mk(len)); setPhase("show"); }
+      }, 900);
+    };
+    const startPart = () => { setIntro(false); setSeq(mk(s.start)); setPhase("show"); };
+    const key = (c) => { if (phase !== "type") return; if (c === "back") setInp((x) => x.slice(0, -1)); else if (c === "enter") submit(); else if (inp.length < 14) setInp((x) => x + c); };
+    G.useKeys((e) => {
+      if (intro && e.key === "Enter") { e.preventDefault(); return startPart(); }
+      if (/^[0-9]$/.test(e.key)) key(e.key);
+      if (e.key === "Backspace") { e.preventDefault(); key("back"); }
+      if (e.key === "Enter") { e.preventDefault(); key("enter"); }
+    });
+    const res = useMemo(() => done ? { score: best[0] + best[1], fwd: best[0], bwd: best[1] } : null, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `Span ${res.fwd} forwards${s.parts > 1 ? `, ${res.bwd} backwards` : ""}`,
+      sub: `Score ${res.score}`,
+      onRestart,
+      metrics: [{ label: "Forwards", value: String(res.fwd), tone: "up" }, ...s.parts > 1 ? [{ label: "Backwards", value: String(res.bwd) }] : []],
+      notes: "Digit is a digit-span task. Group the digits in threes and say them to yourself; for the backward round, build the group in your head then read it from the end.",
+      review: log.map((x, j) => ({ ok: x.ok, text: `${x.part ? "Backwards" : "Forwards"} · ${x.len} digits`, shown: x.ok ? "recalled" : "missed", answer: "" }))
+    });
+    if (intro) return TH(K.Stage, { title: "Digit", sub: "Round 2" }, TH("div", { className: "rg-dg-intro" }, TH("h3", null, "Now enter them in reverse"), TH("p", null, "The digits flash in the same way. Type them back from last to first."), TH("button", { type: "button", className: "start", onClick: startPart }, "Start round 2 ", TH("kbd", null, "Enter"))));
+    return TH(K.Stage, { title: "Digit", sub: `Round ${part + 1}: ${part ? "reverse order" : "same order"} · ${len} digits`, stats: [{ label: "Best", value: best[part], tone: "up", pop: true }, { label: "Misses in a row", value: fails }], cls: "rg-dg" + (fb === false ? " rg-bad" : fb ? " rg-good" : "") },
+      TH("div", { className: "rg-dg-wrap" },
+        TH("div", { className: "rg-dg-show" }, phase === "show" ? (k >= 0 ? TH("b", { key: k }, seq[k]) : TH("span", { className: "mut" }, "Watch")) : phase === "fb" ? TH("span", { className: fb ? "ok" : "bad" }, fb ? "Correct" : "Not quite") : TH("div", { className: "rg-dg-inp" }, inp.split("").map((c, j) => TH("i", { key: j }, c)), TH("i", { className: "cur" }))),
+        TH("div", { className: "rg-dg-pad" }, ["1", "2", "3", "4", "5", "6", "7", "8", "9", "back", "0", "enter"].map((c) => TH("button", { key: c, type: "button", className: c === "enter" ? "go" : "", disabled: phase !== "type", ...tapProps(() => key(c)) }, c === "back" ? "⌫" : c === "enter" ? "Enter" : c)))));
+  }
+  G.reg({
+    id: "pincode",
+    name: "Pincode Game",
+    unit: "",
+    blurb: "Optiver's Digit (Zap-N): digits flash one at a time and you type them back. The sequence grows after every success. In round two you enter them in reverse. Two misses in a row end a round.",
+    fields: [
+      { key: "parts", label: "Rounds", type: "sel", choices: [{ value: 2, label: "Same order, then reverse" }, { value: 1, label: "Same order only" }] },
+      { key: "start", label: "Starting length", type: "num", min: 2, max: 8 },
+      { key: "speed", label: "Each digit shown for", type: "num", min: 0.3, max: 2, step: 0.05, unit: "s" }
+    ],
+    presets: { "Real test": { parts: 2, start: 3, speed: 1 }, Easy: { parts: 1, start: 3, speed: 1.2 }, Medium: { parts: 2, start: 4, speed: 0.9 }, Hard: { parts: 2, start: 5, speed: 0.6 } },
+    note: "Type with the number keys or the keypad, Enter to submit. Score: longest forward span plus longest reverse span.",
+    component: Digit
   });
 })();
 

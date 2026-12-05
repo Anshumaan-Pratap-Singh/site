@@ -1,0 +1,184 @@
+(function() {
+  const { TH, TF, R, still } = TIP;
+  const { useState, useEffect, useRef, useMemo } = R;
+  const K = TIP_KIT, G = TIP_RG;
+  const cx = K.cx;
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+  /* ---------- Response Conflict: Arctic Shores Direction ---------- */
+  function Direction({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [seq] = useState(() => Array.from({ length: s.count }, (_, k) => {
+      const left = rng() < 0.5, nogo = k > 4 && rng() < s.nogo;
+      return { left, nogo, cong: rng() < 0.5, glyph: k < s.count / 3 ? "arrow" : rng.pick(["arrow", "chev", "tri"]) };
+    }));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("cross"), [log, setLog] = useState([]), [done, setDone] = useState(false), [fb, setFb] = useState(null);
+    const later = G.useTimers();
+    const on = useRef(0), answered = useRef(false);
+    const win = s.start - (s.start - s.end) * Math.min(1, i / Math.max(1, s.count - 1));
+    const T = seq[i];
+    const finish = (row) => {
+      setLog((l) => [...l, row]);
+      setFb(row.ok);
+      setPhase("gap");
+      later(() => {
+        if (i + 1 >= seq.length) return setDone(true);
+        setI((x) => x + 1);
+        setPhase("cross");
+        setFb(null);
+      }, 350);
+    };
+    useEffect(() => {
+      if (phase !== "cross" || done) return;
+      answered.current = false;
+      const a = later(() => { setPhase("go"); on.current = performance.now(); }, 450 + rng.int(0, 250));
+      return () => clearTimeout(a);
+    }, [phase, i, done]);
+    useEffect(() => {
+      if (phase !== "go") return;
+      const b = later(() => {
+        if (answered.current) return;
+        answered.current = true;
+        finish(T.nogo ? { ok: true, nogo: true, held: true } : { ok: false, miss: true, cong: T.cong });
+      }, win * 1e3);
+      return () => clearTimeout(b);
+    }, [phase, i]);
+    function press(left) {
+      if (done || answered.current) return;
+      if (phase === "cross") { answered.current = true; return finish({ ok: false, early: true }); }
+      if (phase !== "go") return;
+      answered.current = true;
+      if (T.nogo) return finish({ ok: false, nogo: true });
+      finish({ ok: left === T.left, ms: performance.now() - on.current, cong: T.cong });
+    }
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (k === "q" || e.key === "ArrowLeft") press(true);
+      if (k === "p" || e.key === "ArrowRight") press(false);
+    });
+    const res = useMemo(() => {
+      if (!done) return null;
+      const go = log.filter((x) => !x.nogo && !x.early), c = log.filter((x) => x.ok).length;
+      const ci = avg(go.filter((x) => x.ok && x.cong).map((x) => x.ms)), ii = avg(go.filter((x) => x.ok && !x.cong).map((x) => x.ms));
+      return { score: c, acc: c / log.length, miss: log.filter((x) => x.miss).length, early: log.filter((x) => x.early).length, fa: log.filter((x) => x.nogo && !x.ok).length, cost: ci != null && ii != null ? ii - ci : null, rt: avg(go.filter((x) => x.ok).map((x) => x.ms)) };
+    }, [done]);
+    Jt(done, res, onFinish);
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.count} rounds right`,
+      sub: `${res.miss} missed · ${res.early} early · ${res.fa} pressed on an X round`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "Accuracy", value: K.pct(res.acc) }, { label: "Avg response", value: res.rt ? Math.round(res.rt) + " ms" : "—" }, { label: "Interference cost", value: res.cost != null ? Math.round(res.cost) + " ms" : "—", sub: "mismatched minus matching flankers" }, { label: "X-round presses", value: String(res.fa) }],
+      notes: "Direction is a flanker task: answer the centre arrow of the middle row and ignore the arrows around it. When X marks surround the centre, press nothing. The response window shrinks from 2 s to 0.75 s."
+    });
+    const glyph = (left, kind, key, cls) => TH("svg", { key, viewBox: "0 0 40 40", className: "rg-dir-g " + (cls || ""), "aria-hidden": "true" },
+      kind === "x" ? TH("path", { d: "M11,11L29,29M29,11L11,29" }) : kind === "chev" ? TH("path", { d: left ? "M26,8L12,20L26,32" : "M14,8L28,20L14,32" }) : kind === "tri" ? TH("path", { d: left ? "M30,8V32L9,20Z" : "M10,8V32L31,20Z", className: "fill" }) : TH("path", { d: left ? "M33,20H9M18,10L8,20L18,30" : "M7,20H31M22,10L32,20L22,30" }));
+    const rows = T && phase === "go" ? [0, 1, 2].map((r) => TH("div", { key: r, className: "rg-dir-row" }, [0, 1, 2, 3, 4].map((c) => {
+      const centre = r === 1 && c === 2;
+      if (centre) return glyph(T.left, "arrow", c, "centre");
+      if (T.nogo && r === 1) return glyph(false, "x", c, "x");
+      const l = T.cong ? T.left : !T.left;
+      return glyph(l, T.glyph, c);
+    }))) : null;
+    return TH(K.Stage, { title: "Direction", sub: `Round ${Math.min(i + 1, s.count)} of ${s.count}`, stats: [{ label: "Window", value: win.toFixed(2) + "s" }], total: s.count, results: log.map((x) => x.ok), at: i, cls: "rg-dir" + (fb === false ? " rg-bad" : "") },
+      TH("div", { className: "rg-dir-wrap" },
+        TH("div", { className: "rg-dir-field" }, phase === "cross" ? TH("div", { className: "rg-dir-x" }, "+") : rows),
+        TH("div", { className: "rg-dir-keys" }, TH("button", { type: "button", className: "rg-big", onPointerDown: (e) => { e.preventDefault(); press(true); } }, TH("kbd", null, "Q"), "◀ Left"), TH("button", { type: "button", className: "rg-big", onPointerDown: (e) => { e.preventDefault(); press(false); } }, "Right ▶", TH("kbd", null, "P"))),
+        TH("div", { className: "oa-lbl" }, "Answer the centre arrow of the middle row. If X marks surround it, press nothing.")));
+  }
+  G.reg({
+    id: "conflict",
+    name: "Response Conflict",
+    blurb: "Arctic Shores Direction: three rows of arrows flash up after a fixation cross. Answer the centre arrow of the middle row with Q or P and ignore the rest; when X marks surround it, hold back. 80 rounds, with the window shrinking from 2 s to 0.75 s.",
+    fields: [
+      { key: "count", label: "Rounds", type: "num", min: 20, max: 160 },
+      { key: "start", label: "Starting window", type: "num", min: 0.6, max: 4, step: 0.05, unit: "s" },
+      { key: "end", label: "Final window", type: "num", min: 0.3, max: 3, step: 0.05, unit: "s" },
+      { key: "nogo", label: "X rounds", type: "sel", choices: [{ value: 0, label: "None" }, { value: 0.12, label: "Some (12%)" }, { value: 0.2, label: "More (20%)" }] }
+    ],
+    presets: { "Real test": { count: 80, start: 2, end: 0.75, nogo: 0.12 }, Easy: { count: 40, start: 2.5, end: 1.5, nogo: 0 }, Medium: { count: 60, start: 2, end: 1, nogo: 0.12 }, Hard: { count: 100, start: 1.5, end: 0.6, nogo: 0.2 } },
+    note: "Q or ← for left, P or → for right. Pressing during the cross counts as early.",
+    component: Direction
+  });
+
+  /* ---------- Signal Odds: Arctic Shores Predict ---------- */
+  const P_SYM = [["star", 2], ["circle", 1], ["triangle", 3], ["diamond", 5]];
+  function Predict({ settings: s, onFinish, onRestart }) {
+    const [rng] = useState(() => jt());
+    const [pairs] = useState(() => {
+      const ps = [];
+      for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) ps.push([a, b]);
+      const pr = rng.shuffle([0.9, 0.8, 0.65, 0.35, 0.2, 0.1]);
+      return ps.map((p, k) => ({ p, day: pr[k] }));
+    });
+    const [seq] = useState(() => Array.from({ length: s.count }, () => {
+      const P = rng.pick(pairs), day = rng() < P.day;
+      return { P, day, flip: rng() < 0.5 };
+    }));
+    const [i, setI] = useState(0), [phase, setPhase] = useState("ask"), [log, setLog] = useState([]), [done, setDone] = useState(false), [est, setEst] = useState(null), [guess, setGuess] = useState(60);
+    const later = G.useTimers();
+    const [q0, setQ0] = useState(() => Date.now());
+    const now = K.useTick(phase === "ask" && !done, 100);
+    const left = Math.max(0, s.time - (now - q0) / 1e3);
+    const T = seq[i];
+    const pick = (day) => {
+      if (phase !== "ask") return;
+      const best = T.P.day >= 0.5;
+      setLog((l) => [...l, { pick: day, opt: day == null ? null : day === best, hit: day == null ? null : day === T.day, late: i >= s.count / 2 }]);
+      setPhase("out");
+      later(() => {
+        if (i + 1 >= seq.length) return setDone(true);
+        setI(i + 1);
+        setPhase("ask");
+        setQ0(Date.now());
+      }, s.out * 1e3);
+    };
+    useEffect(() => {
+      if (phase === "ask" && left <= 0) pick(null);
+    }, [left <= 0]);
+    G.useKeys((e) => {
+      const k = e.key.toLowerCase();
+      if (k === "q" || e.key === "ArrowLeft") pick(true);
+      if (k === "p" || e.key === "ArrowRight") pick(false);
+    });
+    const res = useMemo(() => {
+      if (!done || est == null) return null;
+      const a = log.filter((x) => x.opt != null), opt = a.filter((x) => x.opt).length;
+      const half = (late) => { const L = log.filter((x) => x.late === late && x.opt != null); return L.length ? L.filter((x) => x.opt).length / L.length : 0; };
+      return { score: opt, acc: a.length ? opt / s.count : 0, hits: log.filter((x) => x.hit).length, early: half(false), late: half(true), est, missed: log.filter((x) => x.opt == null).length };
+    }, [done, est]);
+    Jt(done && est != null, res, onFinish);
+    if (done && est == null) return TH("div", { className: "oa-stage rg-pr-est" }, TH("h3", null, "Before you see your results"), TH("p", null, "What percentage of your forecasts do you think were correct?"), TH("div", { className: "rg-pr-slider" }, TH("input", { type: "range", min: 0, max: 100, value: guess, onChange: (e) => setGuess(+e.target.value), "aria-label": "Your estimate" }), TH("b", null, guess + "%")), TH("button", { type: "button", className: "start", onClick: () => setEst(guess) }, "See results"));
+    if (done && res) return TH(K.Result, {
+      headline: `${res.score} of ${s.count} best forecasts`,
+      sub: `${res.hits} came true · you estimated ${res.est}%, actual ${Math.round(res.hits / s.count * 100)}%`,
+      ring: res.acc,
+      onRestart,
+      metrics: [{ label: "First half", value: K.pct(res.early), sub: "best-forecast rate" }, { label: "Second half", value: K.pct(res.late), sub: "learning shows as a rise" }, { label: "Too slow", value: String(res.missed) }],
+      notes: "Each pair of signals has a fixed chance of Day. Always forecast the more likely outcome once you have learned it, even though you will still be wrong sometimes; matching your forecasts to the odds scores worse.",
+      review: pairs.map((P) => ({ ok: null, text: P.p.map((k) => P_SYM[k][0]).join(" + "), shown: Math.round(P.day * 100) + "% Day", answer: P.day >= 0.5 ? "Day" : "Night" }))
+    });
+    const sig = (k, key) => TH("div", { key, className: "rg-pr-card" }, TH(K.Art, { w: 70, h: 70 }, TH(K.Shape, { kind: P_SYM[k][0], x: 35, y: 35, r: 24, fill: "solid", tone: P_SYM[k][1] })));
+    const shown = T.flip ? [T.P.p[1], T.P.p[0]] : T.P.p;
+    const lastLog = log[log.length - 1];
+    return TH(K.Stage, { title: "Predict", sub: `Forecast ${i + 1} of ${s.count}`, clock: phase === "ask" ? left : null, clockFrac: phase === "ask" ? left / s.time : null, total: s.count, results: log.map((x) => x.hit), at: i, cls: "rg-pr" },
+      TH("div", { className: "rg-pr-wrap" },
+        TH("div", { className: "rg-pr-cards" }, shown.map((k, j) => sig(k, j))),
+        phase === "out" ? TH("div", { className: "rg-pr-out " + (T.day ? "day" : "night") }, T.day ? "☀ Day" : "☾ Night", lastLog && lastLog.pick == null ? TH("small", null, "Too slow") : null) : TH("div", { className: "oa-lbl" }, "Day or night?"),
+        TH("div", { className: "rg-pr-keys" }, TH("button", { type: "button", className: "rg-big day", disabled: phase !== "ask", onClick: () => pick(true) }, TH("kbd", null, "Q"), "☀ Day"), TH("button", { type: "button", className: "rg-big night", disabled: phase !== "ask", onClick: () => pick(false) }, "☾ Night", TH("kbd", null, "P")))));
+  }
+  G.reg({
+    id: "signal",
+    name: "Signal Odds",
+    blurb: "Arctic Shores Predict: two signal cards appear and you forecast Day or Night within five seconds. Each pair has a fixed hidden chance of Day; the outcome shows for two seconds so you can learn it. 60 forecasts, then you estimate how well you did.",
+    fields: [
+      { key: "count", label: "Forecasts", type: "num", min: 20, max: 120 },
+      { key: "time", label: "Time per forecast", type: "num", min: 2, max: 15, unit: "s" },
+      { key: "out", label: "Outcome shown for", type: "num", min: 0.5, max: 4, step: 0.5, unit: "s" }
+    ],
+    presets: { "Real test": { count: 60, time: 5, out: 2 }, Easy: { count: 40, time: 8, out: 2 }, Medium: { count: 60, time: 5, out: 1.5 }, Hard: { count: 90, time: 3, out: 1 } },
+    note: "Q or ← for Day, P or → for Night. Scored on picking the more likely outcome, not on luck.",
+    component: Predict
+  });
+
+})();

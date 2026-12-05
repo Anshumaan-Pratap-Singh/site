@@ -194,7 +194,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
      }
    }
    if(id==="dial"){
-     const needle=p.locator(".dl-needle");const a=await needle.getAttribute("d");await needle.evaluate((el,initial)=>new Promise((resolve,reject)=>{const deadline=performance.now()+2000;const check=()=>{if(el.getAttribute("d")!==initial)resolve();else if(performance.now()>=deadline)reject(Error("Dial needle stopped moving"));else requestAnimationFrame(check);};check();}),a);
+     const needle=p.locator(".rg-sec-sweep");const a=await needle.getAttribute("d");await needle.evaluate((el,initial)=>new Promise((resolve,reject)=>{const deadline=performance.now()+2000;const check=()=>{if(el.getAttribute("d")!==initial)resolve();else if(performance.now()>=deadline)reject(Error("Dial sweep stopped moving"));else requestAnimationFrame(check);};check();}),a);
    }
    await p.locator(".playing-view .hud-l button").first().click();
    await p.locator(".tip-setup").waitFor();

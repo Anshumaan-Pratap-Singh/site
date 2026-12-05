@@ -74,6 +74,7 @@
 
   /* ---------- metrics ---------- */
   function metricChanged(b, oldText) {
+    return; // values change in place, without ticks, flashes or arrows
     var node = onlyText(b);
     if (!node) return;
     var now = node.nodeValue;

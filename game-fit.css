@@ -225,8 +225,8 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  body.orbi-public[data-public-view="demo"] #demo-root:has(.playing-view){width:calc(100% - 16px);min-height:0;padding:6px 0}
  body.orbi-public[data-public-view="demo"] #demo-root .playing-view{min-height:0;display:flex;flex-direction:column;gap:6px!important}
  .playing-view>.oa-stage{zoom:1!important;transform:none!important;margin-bottom:0!important;min-height:0!important}
- .playing-view>.oa-stage>.oa-body{flex:1 0 auto;justify-content:flex-start}
- .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){justify-content:flex-start}
+ .playing-view>.oa-stage>.oa-body{flex:1 0 auto;justify-content:center}
+ .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){justify-content:center}
  .playing-view>.oa-stage .oa-hud-r{display:flex;flex-wrap:wrap;justify-content:stretch}
  .playing-view>.oa-stage .oa-hud-r>.oa-stat{flex:1 1 60px}
  .playing-view>.hud{flex-wrap:wrap;gap:6px;align-items:center}
