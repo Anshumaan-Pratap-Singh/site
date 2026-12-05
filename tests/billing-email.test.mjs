@@ -3,7 +3,7 @@ import {DatabaseSync} from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {sendEmail,textToHtml,base64,EMAIL_FROM,EMAIL_REPLY_TO} from "../worker/email.mjs";
-import {deliverContractConfirmation,recordTrialReminder,runNotifications,trialReminderText,deleteAccountRecords,accountDeletedText} from "../worker/billing.mjs";
+import {deliverContractConfirmation,recordTrialReminder,runNotifications,trialReminderText,deleteAccountRecords,accountDeletedText,ADULT_TEXT,TERMS_TEXT,CONSENT_TEXT} from "../worker/billing.mjs";
 
 const KEY="re_test_fake";
 function database(){
@@ -147,4 +147,9 @@ test("account deletion email explains cancellation, what was deleted and what is
   assert.match(none,/no active subscription/);
   assert.match(none,/held no payment records/);
   assert.match(accountDeletedText({test:true}),/TEST MODE/);
+});
+
+test("confirmation repeats the checkout checkbox statements word for word",()=>{
+  const paywall=readFileSync(new URL("../paywall.js",import.meta.url),"utf8");
+  for(const text of [ADULT_TEXT,TERMS_TEXT,CONSENT_TEXT])assert.ok(paywall.includes(JSON.stringify(text)),text.slice(0,40));
 });
