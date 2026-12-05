@@ -56,6 +56,9 @@ async function deploy(){
    try{
      await Promise.all([probe(production,fetch,uploaded.version),probe(liveWorker,fetch,uploaded.version)]);
      console.log("Production version, live billing and protected content checks passed");
+     // `versions upload/deploy` never changes cron triggers; apply the ones in wrangler.json
+     // (hourly customer-email run). A failure here leaves the verified version serving.
+     try{run(["triggers","deploy"]);}catch(e){console.error("Cron trigger update failed; customer emails will not be retried hourly until it succeeds");process.exitCode=1;}
      return;
    }catch(e){failure=e;}
  }
