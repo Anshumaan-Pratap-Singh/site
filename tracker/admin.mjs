@@ -1,7 +1,7 @@
 import { firmById, sourceById } from "./registry.mjs";
 import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.mjs";
 import { ensureRoutes } from "./routes.mjs";
-import { rawDatabase,D1_SOFT_READS,D1_SOFT_WRITES,D1_FREE_READS,D1_FREE_WRITES,budgetStage } from "./d1-usage.mjs";
+import { rawDatabase,d1Policy,budgetStage } from "./d1-usage.mjs";
 import { event, requestRediscovery } from "./firm-discovery.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
@@ -13,7 +13,7 @@ const effectiveState = `CASE WHEN review_required=1 THEN 'unknown' WHEN state='o
 const enabled = "registry_state='enabled' AND enabled=1";
 const deferred = `(error IN ('host_cooldown','crawl_delay') OR substr(error,-7)='_budget')`;
 
-async function overview(db, now, feed, backend) {
+async function overview(db, now, feed, backend, policy=d1Policy("free")) {
   const q = (sql, ...params) => bind(db, sql, ...params);
   const midnight = Math.floor(now/dayMs)*dayMs;
   const queries=await db.batch([
@@ -98,9 +98,9 @@ async function overview(db, now, feed, backend) {
       comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
     usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
       databaseBackend:backend||"d1",
-      trackerD1:backend==="turso"?null:{reads:trackerReads,writes:trackerWrites,readSoftLimit:D1_SOFT_READS,writeSoftLimit:D1_SOFT_WRITES,
-        readFreeLimit:D1_FREE_READS,writeFreeLimit:D1_FREE_WRITES,guarded:(trackerReads??0)>=D1_SOFT_READS||(trackerWrites??0)>=D1_SOFT_WRITES,
-        stage:budgetStage(trackerReads??0,trackerWrites??0),trend,
+      trackerD1:backend==="turso"?null:{plan:policy.plan,reads:trackerReads,writes:trackerWrites,readSoftLimit:policy.softReads,writeSoftLimit:policy.softWrites,
+        readFreeLimit:policy.reads,writeFreeLimit:policy.writes,guarded:(trackerReads??0)>=policy.softReads||(trackerWrites??0)>=policy.softWrites,
+        stage:budgetStage(trackerReads??0,trackerWrites??0,policy),trend,
         projectedReads:trackerReads==null||now-midnight<3600000?null:Math.round(trackerReads*dayMs/(now-midnight)),
         projectedWrites:trackerWrites==null||now-midnight<3600000?null:Math.round(trackerWrites*dayMs/(now-midnight)),
         scope:"Tracker Worker successful-query metadata; not account-wide or exact billing totals"},
@@ -197,7 +197,7 @@ export async function admin(request, env) {
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND);
+    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND,env.D1_POLICY);
     recent.set(cacheKey,{at:now,data});
     return json(data);
   }

@@ -76,7 +76,7 @@ async function verifyCopy(client,snapshot){
   const fk=await client.execute("PRAGMA foreign_key_check");
   assert.equal(fk.rows.length,0,"destination foreign keys");
 }
-export async function transfer(db,client){
+export async function transfer(db,client,{refresh=false}={}){
   const snapshot=sourceSnapshot(db);
   const state=await client.execute("SELECT state FROM "+marker+" WHERE id=1");
   assert.equal(state.rows.length,1,"missing destination reservation");
@@ -85,9 +85,29 @@ export async function transfer(db,client){
   if(schema.some(s=>s.name===journal)){
     const prior=await client.execute("SELECT fingerprint,state FROM "+journal+" WHERE id=1");
     assert.equal(prior.rows[0]?.state,"copied","previous import interrupted; refusing to overwrite");
-    // A completed staging copy is retained even if the source later changes.
-    console.log("A staging copy already exists; no writes made. Final frozen refresh is required before cutover.");
-    return {alreadyCopied:true};
+    if(!refresh||prior.rows[0].fingerprint===snapshot.fingerprint){
+      console.log("A verified recovery snapshot already exists; no writes made.");
+      return {alreadyCopied:true};
+    }
+    // Refresh the passive backup atomically. No D1 or live Worker mutations.
+    // If any operation fails (including verification), the old snapshot survives.
+    const tx=await client.transaction("write");
+    try{
+      const old=(await remoteSchema(tx)).filter(x=>![marker,journal].includes(x.name));
+      assert.deepEqual(old.map(x=>[x.type,x.name,x.tbl_name,x.sql]),snapshot.schema.map(x=>[x.type,x.name,x.tbl_name,x.sql]),"schema changed: manual backup schema migration required");
+      const triggers=snapshot.schema.filter(x=>x.type==="trigger");
+      for(const t of triggers)await tx.execute("DROP TRIGGER "+q(t.name));
+      // Reverse dependency order prevents FK cascades from destroying retained rows.
+      for(const t of [...snapshot.descriptors].reverse())await tx.execute("DELETE FROM "+q(t.name));
+      for(const t of snapshot.descriptors)for(const batch of insertBatches(t))await tx.batch(batch);
+      for(const t of triggers)await tx.execute(t.sql);
+      await verifyCopy(tx,snapshot);
+      await tx.execute(stmt("UPDATE "+journal+" SET fingerprint=?,state='copied' WHERE id=1",[snapshot.fingerprint]));
+      await tx.commit();
+      console.log("PASS: recovery snapshot refreshed atomically; D1 remains primary.");
+      return {refreshed:true};
+    }catch(e){await tx.rollback().catch(()=>{});throw e;}finally{tx.close();}
+
   }
   assert.deepEqual(schema.map(s=>s.name),[marker],"destination contains unexpected objects");
   // Commit schema and journal before chunks; incomplete copies never become active.
@@ -118,7 +138,7 @@ async function main(){
     // Avoid exporting again if the destination was already successfully staged.
     db=new DatabaseSync(":memory:",{enableForeignKeyConstraints:false});
     db.exec(readFileSync(file,"utf8"));
-    await transfer(db,client);
+    await transfer(db,client,{refresh:process.argv.includes("--refresh")});
   }catch(e){
     // Assertion text and database errors can contain row values. Never log them.
     console.error("Snapshot transfer failed: "+(typeof e?.code==="string"&&/^[A-Z0-9_]{1,80}$/.test(e.code)?e.code:"VALIDATION_FAILED"));

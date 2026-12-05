@@ -6,7 +6,7 @@ import test from "node:test";
 import gateway from "../worker/billing.mjs";
 import worker from "../tracker/worker.mjs";
 import { publishFeed } from "../tracker/worker.mjs";
-import { meterDatabase,hasD1Headroom,D1_SOFT_READS,budgetStage } from "../tracker/d1-usage.mjs";
+import { meterDatabase,hasD1Headroom,D1_SOFT_READS,budgetStage,d1Policy,d1Budget } from "../tracker/d1-usage.mjs";
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
@@ -1276,3 +1276,5 @@ test("delivery metrics are sampled, anonymous and fail open",async()=>{
  assert.deepEqual(events,[{indexes:["listing"],blobs:["memory","200"],doubles:[5,10]}]);
  assert.doesNotThrow(()=>trackDelivery({TRACKER_PERFORMANCE:{writeDataPoint(){throw Error("telemetry");}}},"r2",200,1,()=>0));
 });
+
+ test("Paid D1 guard does not enforce the obsolete free-tier cutoff",async()=>{const {db,sql}=local();try{db.prepare("INSERT INTO tracker_usage(day,kind,used) VALUES(?,?,?)").run(Math.floor(at/day),"d1-read",6_000_000);assert.equal((await d1Budget(sql,at)).headroom,false);const paid=d1Policy("paid");assert.equal(paid.softReads,35_000_000);assert.equal(paid.softWrites,175_000);assert.equal((await d1Budget(sql,at,paid)).headroom,true);assert.equal(budgetStage(35_000_000,0,paid),"protection");}finally{db.close();}});

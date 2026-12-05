@@ -371,7 +371,7 @@ export default {
         if(env.D1_METERED){
           const hit=await cachedPage(request,env,false);
           if(hit)return measured(hit,"memory");
-          const budget=await d1Budget(env.TRACKER_DB);
+          const budget=await d1Budget(env.TRACKER_DB,Date.now(),env.D1_POLICY);
           if(!budget.headroom)return measured(json({error:"Tracker database budget temporarily reserved"},503,{"retry-after":"900"}),"guarded");
           return measured(await cachedPage(request,env,true),"d1");
         }
@@ -387,7 +387,7 @@ export default {
   },
   scheduled(controller, env, ctx) {
     ctx.waitUntil((async()=>{
-      const budget=env.D1_METERED?await d1Budget(env.TRACKER_DB):{headroom:true,stage:"normal"};
+      const budget=env.D1_METERED?await d1Budget(env.TRACKER_DB,Date.now(),env.D1_POLICY):{headroom:true,stage:"normal"};
       if(!budget.headroom){
         console.warn(JSON.stringify({event:"tracker_d1_soft_budget",at:controller.scheduledTime,stage:budget.stage}));
         return;

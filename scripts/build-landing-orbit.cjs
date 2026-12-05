@@ -26,7 +26,7 @@ module.exports=function(root,out){
  const links=[...new Set([...finalDemo.matchAll(/<link rel="stylesheet" href="([^"]+)">/g)].map(m=>m[1]).filter(p=>!["/landing-orbit.css","/demo-games.css","/public-site.css"].includes(p)))];
  links.push("/public-site.css","/demo-games.css","/landing-orbit.css","/demo-shared.css");
  const sheetMarkup=links.map(href=>'<link rel="stylesheet" href="'+href+'">').join("");
- const scripts='<script defer src="/public-site.js"></script><script defer src="/landing-orbit.js"></script><script defer src="/game-fit.js"></script>';
+ const scripts='<script defer src="/public-site.js"></script><script defer src="/landing-orbit.js"></script><script defer src="/game-fit.js"></script><script defer src="/cloud.js"></script><script defer src="/auth.js"></script>';
  function workspace(page,active){
   const head=page.slice(0,page.indexOf("</head>")).replace("<head>","<head>"+bootstrap)
    .replace(/<link rel="stylesheet" href="[^"]+">/g,"")
@@ -46,7 +46,7 @@ module.exports=function(root,out){
   const file=path.join(out,"legal",slug,"index.html");
   let page=fs.readFileSync(file,"utf8");
   if(!page.includes('<body class="legal-page">')||!page.includes('<footer>OrbiTrading · Legal information</footer>'))throw Error("Legal shell changed: "+slug);
-  page=page.replace('</head>',bootstrap+'<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/legal/legal.css"><script defer src="/theme-control.js"></script></head>')
+  page=page.replace('</head>',bootstrap+'<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/legal/legal.css"><script defer src="/theme-control.js"></script><script defer src="/cloud.js"></script><script defer src="/auth.js"></script></head>')
    .replace('<body class="legal-page">','<body class="legal-page orbi-public">'+landingHeader)
    .replace(/<div class="legal-brand">[\s\S]*?<\/div>/,'')
    .replace('<footer>OrbiTrading · Legal information</footer></main>','</main>'+sharedFooter);

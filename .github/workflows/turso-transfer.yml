@@ -1,4 +1,4 @@
-name: Stage and verify tracker data in Turso
+name: Refresh verified Turso recovery snapshot
 on:
   workflow_dispatch:
   push:
@@ -54,7 +54,7 @@ jobs:
             else if(tables.includes("tracker_migration_copy")){
               const result=await c.execute("SELECT state FROM tracker_migration_copy WHERE id=1");
               if(result.rows[0]?.state!=="copied")throw Error();
-              console.log("Verified staging copy already exists.");
+              console.log("Verified staging copy exists; refresh from current D1 snapshot.");needed=true;
             }else if(tables.length===1&&tables[0]==="tracker_migration_manifest")needed=true;
             else throw Error();
             appendFileSync(process.env.GITHUB_OUTPUT,"needed="+needed+"\n");
@@ -81,4 +81,4 @@ jobs:
             fi
             exit 1
           fi
-          node scripts/tracker-snapshot-transfer.mjs "$tmp/snapshot.sql" | tee -a "$GITHUB_STEP_SUMMARY"
+          node scripts/tracker-snapshot-transfer.mjs "$tmp/snapshot.sql" --refresh | tee -a "$GITHUB_STEP_SUMMARY"

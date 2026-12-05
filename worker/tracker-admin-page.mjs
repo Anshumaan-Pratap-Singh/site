@@ -160,6 +160,7 @@ function dashboard() {
     if(d1){
       const progress=(value,limit)=>value==null?"Awaiting telemetry":value.toLocaleString("en-GB")+" / "+limit.toLocaleString("en-GB")+" ("+(100*value/limit).toFixed(1)+"%)";
       panel(root,"D1 database consumption (UTC today)",[
+        ["D1 plan",d1.plan==="paid"?"Workers Paid · daily application guard (not provider quota)":"Workers Free"],
         ["Tracker rows read",progress(d1.reads,d1.readFreeLimit)],
         ["Tracker rows written",progress(d1.writes,d1.writeFreeLimit)],
         ["Read safeguard",progress(d1.reads,d1.readSoftLimit)],
