@@ -51,7 +51,7 @@ Checkout uses custom UI mode on the Clover API for Checkout Sessions, with Strip
 
 ## Free trial (3 days, one per account and card)
 
-New accounts get a 3-day, card-required trial (`TRIAL_DAYS` in `worker/billing.mjs`). An account that has ever had a subscription gets no trial. On `customer.subscription.created/updated` the Worker hashes the card's Stripe fingerprint (PayPal: payer ID) into D1 `trial_cards` (`migrations/0004_trial_cards.sql`); if another subscription already used that card, or the card cannot be identified, the trial is ended at once (`trial_end=now`) so the first payment is taken immediately. Trial checkouts (`payment_status=no_payment_required`) still queue a contract confirmation. Changing the trial wording means updating the legal pages and `CONTRACT_SNAPSHOT` together and bumping `POLICY_VERSION`. Tests: `tests/billing-trial.test.mjs`.
+New accounts get a 3-day, card-required trial (`TRIAL_DAYS` in `worker/billing.mjs`). An account that has ever had a subscription gets no trial. On `customer.subscription.created/updated` the Worker hashes the card's Stripe fingerprint (PayPal: payer ID) into D1 `trial_cards` (`migrations/0004_trial_cards.sql`); if another subscription already used that card, or the card cannot be identified, the trial is ended at once (`trial_end=now`) so the first payment is taken immediately. Trial checkouts (`payment_status=no_payment_required`) still queue a contract confirmation. Changing the terms or subscription policy means regenerating `CONTRACT_SNAPSHOT` with `node scripts/contract-snapshot.mjs` and bumping `POLICY_VERSION` (`tests/legal-snapshot.test.mjs` enforces this). Tests: `tests/billing-trial.test.mjs`.
 
 ## UI design standard — shared dark palette
 
@@ -219,3 +219,16 @@ The production Cloudflare build command must execute the billing, game-engine, r
 
 
 Production Workers Builds is configured to follow `production-release` only. GitHub advances that branch by fast-forward only after both unit/build and browser suites succeed on the current main commit. A main push alone no longer authorises production deployment. The checked deploy still performs public health and premium isolation verification and explicit version rollback. Do not push unvalidated commits directly to the production-release branch.
+
+## Customer emails (Resend)
+
+`worker/email.mjs` sends through Resend from `noreply@orbitrading.org` (replies to support@). The Worker secret `RESEND_API_KEY` must be set on both Workers. Emails:
+
+- Contract confirmation with PDF (checkout webhook; retried by the cron for 30 days).
+- Free-trial reminder about 24-25 hours before a trial ends (`trial_reminders`).
+- Cooling-off notice on the first payment after a trial; **Cancel and refund** in Manage subscription refunds the unused days pro rata for 14 days (UK direct subscriptions; Onelink handles non-UK refunds).
+- Cancellation confirmation and end-of-contract notice (subscription webhooks; skipped after account deletion or a cooling-off refund).
+- Renewal reminder about 3 days before a payment, at least every 6 months (`renewal_reminders`).
+- Account deletion confirmation.
+
+Notices go through the `email_outbox` table (sent rows deleted after 30 days). The hourly cron (`7 * * * *`) retries unsent mail and sends due reminders. Apply `migrations/0005_*` and `0006_*` to each billing D1 database before deploying a Worker that needs them. Stripe webhooks must include `customer.subscription.*` and `invoice.paid`.

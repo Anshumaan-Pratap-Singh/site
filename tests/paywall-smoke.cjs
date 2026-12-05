@@ -17,7 +17,8 @@ const fs=require("node:fs");
  const page=await context.newPage();
  for(const [width,height] of [[1440,900],[1180,820],[768,1024],[390,844],[320,568],[1024,600]]){
    await page.setViewportSize({width,height});await page.goto(origin+"/");
-   await page.getByRole("button",{name:"Subscribe now",exact:true}).waitFor();
+   await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).waitFor();
+   await page.getByRole("region",{name:"Key information before you subscribe"}).waitFor();
    await page.waitForFunction(()=>{const logo=document.querySelector(".pw-logo img");return logo?.complete&&logo.naturalWidth>0&&new URL(logo.src).pathname==="/icons/icon-wordmark.svg"});
    assert.equal(await page.locator(".pw-art-svg image").getAttribute("href"),"icons/icon-wordmark.svg");
    assert.equal(await page.locator(".pw-logo svg").count(),0,"Subscription brand must use the canonical logo");
@@ -28,10 +29,10 @@ const fs=require("node:fs");
    await page.screenshot({path:"smoke-paywall-"+width+"x"+height+".png"});
  }
  assert.equal(await page.getByRole("button",{name:"Contract confirmations",exact:true}).count(),0,"Contract confirmations belong in the account menu only");
- assert.equal(await page.getByRole("button",{name:"Subscribe now",exact:true}).isDisabled(),true);await accept(page);
- await page.getByRole("button",{name:"Subscribe now",exact:true}).click();await page.getByRole("alert").filter({hasText:"Test checkout message"}).waitFor({state:"visible"});
+ assert.equal(await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).isDisabled(),true);await accept(page);
+ await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).click();await page.getByRole("alert").filter({hasText:"Test checkout message"}).waitFor({state:"visible"});
  await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.locator("[data-billing-message]").waitFor({state:"hidden"});
- checkoutSuccess=true;await accept(page);await page.getByRole("button",{name:"Subscribe now",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
+ checkoutSuccess=true;await accept(page);await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).click();await page.getByText("Secure Stripe fields").waitFor();assert.equal(page.url(),origin+"/");
  assert.equal(await page.locator(".pw-features").count(),1,"Plan summary must stay visible beside the UK payment form");assert.equal(await page.evaluate(()=>{const f=document.querySelector(".pw-payment-form"),l=document.querySelector(".orbi-legal-links");return !!(f.compareDocumentPosition(l)&Node.DOCUMENT_POSITION_FOLLOWING);}),true);
  if((await page.viewportSize()).width>800){const artTop=()=>page.evaluate(()=>Math.round(document.querySelector(".pw-art").getBoundingClientRect().top));const before=await artTop();await page.evaluate(()=>{const s=document.querySelector(".pw-screen");s.scrollTop=s.scrollHeight;});await page.waitForTimeout(50);assert.equal(await artTop(),before,"Side artwork must stay fixed while the checkout scrolls");await page.evaluate(()=>{document.querySelector(".pw-screen").scrollTop=0;});}
  const colors=await page.evaluate(()=>({border:window.fixtureAppearance.rules[".Input"].border,field:window.fixtureAppearance.variables.colorBackground,accent:window.fixtureAppearance.variables.colorPrimary,standard:getComputedStyle(document.documentElement).getPropertyValue("--orbi-dark-field-line").trim()}));assert.equal(colors.border,"1px solid "+colors.standard);assert.equal(colors.field,"#20212c");assert.equal(colors.accent,"#6aa5ff");
@@ -40,13 +41,13 @@ const fs=require("node:fs");
  assert.equal(await page.evaluate(()=>window.fixtureWalletOptions.buttonType.googlePay),"subscribe");
  assert.equal(await page.getByRole("button",{name:/wallet checkout|use wallet in browser|manage subscription/i}).count(),0);
  assert.equal(await page.evaluate(()=>{const w=document.querySelector(".pw-wallet-mount").getBoundingClientRect(),s=document.querySelector(".pw-wallet-separator").getBoundingClientRect(),c=document.querySelector(".pw-payment-element").getBoundingClientRect();return w.bottom<=s.top+1&&s.bottom<=c.top+1;}),true);
- const promo=page.getByLabel("Promo code");await promo.fill("INVALID");await page.getByRole("button",{name:"Apply",exact:true}).click();await page.getByText("Invalid promo code",{exact:true}).waitFor();await promo.fill("HALF50");await page.getByRole("button",{name:"Apply",exact:true}).click();await page.getByRole("button",{name:"Subscribe · £5.00",exact:true}).waitFor();await page.getByText("Discount applies to the first payment.",{exact:false}).waitFor();await page.getByRole("button",{name:"Remove",exact:true}).click();await page.getByRole("button",{name:"Subscribe · £9.99",exact:true}).waitFor();
+ const promo=page.getByLabel("Promo code");await promo.fill("INVALID");await page.getByRole("button",{name:"Apply",exact:true}).click();await page.getByText("Invalid promo code",{exact:true}).waitFor();await promo.fill("HALF50");await page.getByRole("button",{name:"Apply",exact:true}).click();await page.getByRole("button",{name:"Subscribe – pay £5.00 now",exact:true}).waitFor();await page.getByText("Discount applies to the first payment.",{exact:false}).waitFor();await page.getByRole("button",{name:"Remove",exact:true}).click();await page.getByRole("button",{name:"Subscribe · £9.99",exact:true}).waitFor();
  await page.getByRole("button",{name:"Fixture Apple Pay"}).click();await page.getByRole("alert").filter({hasText:"Fixture card declined"}).waitFor();assert.equal(await page.evaluate(()=>window.fixtureWalletEvent),"apple_pay");
- await page.getByRole("button",{name:/Subscribe ·/}).click();await page.getByRole("alert").filter({hasText:"Fixture card declined"}).waitFor();
+ await page.getByRole("button",{name:/Subscribe – pay/}).click();await page.getByRole("alert").filter({hasText:"Fixture card declined"}).waitFor();
  assert.equal(await page.evaluate(()=>window.fixtureConfirmCalled),true);assert.equal(await page.evaluate(()=>window.fixtureConfirmEmailSupplied),false);assert.equal(await page.evaluate(()=>window.fixtureStripeOptions.developerTools.assistant.enabled),false);
- await page.getByRole("button",{name:"Back to plan"}).click();await page.getByRole("button",{name:"Subscribe now",exact:true}).waitFor();
+ await page.getByRole("button",{name:"Back to plan"}).click();await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).waitFor();
  fail=true;await page.getByRole("button",{name:"Refresh access",exact:true}).click();await page.getByRole("alert").filter({hasText:"Billing temporarily unavailable"}).waitFor({state:"visible"});
- assert.equal(await page.getByRole("button",{name:"Subscribe now",exact:true}).count(),0);
+ assert.equal(await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).count(),0);
  await page.getByRole("button",{name:"Sign out",exact:true}).click();await page.waitForFunction(()=>window.signedOut===true);
  console.log("Paywall responsive layouts and checkout/refresh/error/sign-out controls passed at six viewports");
  }finally{await browser.close()}
