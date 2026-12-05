@@ -6,14 +6,19 @@ const { chromium } = require("playwright");
 
 (async () => {
   const { adminPage } = await import("../worker/tracker-admin-page.mjs");
+  const { adminDashboardPage } = await import("../worker/admin-dashboard.mjs");
   const server = createServer(async (req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
+    if (path.startsWith("/admin/")) {
+      const page=adminDashboardPage(path,req.method);
+      res.writeHead(page.status,Object.fromEntries(page.headers));return res.end(await page.text());
+    }
     if (path.startsWith("/tracker-admin/")) {
       const page = adminPage(path, req.method);
       res.writeHead(page.status, Object.fromEntries(page.headers));
       return res.end(await page.text());
     }
-    if (["/auth.css","/branding.css","/orbital-v21.css"].includes(path)) {
+    if (["/auth.css","/branding.css","/orbital-v21.css","/public-site.css","/landing-orbit.css"].includes(path)) {
       res.setHeader("content-type","text/css");
       return res.end(fs.readFileSync("_site"+path));
     }
@@ -109,6 +114,20 @@ const { chromium } = require("playwright");
       await page.getByRole("button",{name:"Sign out"}).click();
       await page.getByRole("heading",{name:"Administrator sign-in"}).waitFor();
       assert.equal(await page.getByText("London Insight Programme 2027",{exact:false}).count(),0);
+
+      assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),true);
+      let allowed=true;
+      await context.route("**/api/admin/summary",route=>route.fulfill({status:allowed?200:403,json:allowed?{at:Date.now(),billing:{customers:2,active:1,entitlements:2,sessions:1,statuses:[]},practice:{participants:1,completed:2,correct:5},tracker:{firms:3,sources:2,enabled:2,stored:4,failed:0,stale:0},system:{environment:"test",mode:"test",paywall:"enforced",billingConfiguration:true,version:"test"}}:{error:"Administrator access required"}}));
+      await context.route("**/api/admin/accounts",route=>route.fulfill({json:{rows:[{uid:"example-uid",status:"active",active:1,checkedAt:Date.now()}],after:null}}));
+      await page.goto(origin+"/admin/");
+      await page.getByRole("navigation",{name:"Admin navigation"}).waitFor();
+      await page.getByRole("link",{name:"Users",exact:true}).click();
+      await page.getByText("example-uid",{exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
+      allowed=false;await page.getByRole("button",{name:"Refresh",exact:true}).click();
+      await page.getByText("Administrator access is required.",{exact:true}).waitFor();
+      assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),false);
+      assert.equal(await page.getByText("example-uid",{exact:true}).count(),0);
       assert.deepEqual(errors,[]);
       await context.close();
       console.log("Tracker admin",width,height,scheme,"passed");

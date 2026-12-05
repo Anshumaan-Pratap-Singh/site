@@ -1,5 +1,6 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
+import {adminDashboardPage,readAdminSummary,readAdminAccounts} from "./admin-dashboard.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
 import {DAY,formatLondon,money,cancellationText,endedText,coolingOffText,refundText,renewalReminderText,proRataRefund} from "./notices.mjs";
@@ -656,15 +657,44 @@ function adminUids(env) {
   }catch{}
   return [];
 }
+async function requireAdmin(req,env) {
+  const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
+  if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
+  const user=await identity(req);
+  if(!adminUids(env).includes(user.uid))deny(403,"Administrator access required");
+  return user;
+}
+async function platformAdmin(req,env,view) {
+  if(!["access","summary","accounts"].includes(view))deny(404,"Not found");
+  if(req.method!==(view==="accounts"?"POST":"GET"))deny(405,"Method not allowed");
+  if(view==="accounts")originCheck(req);
+  await requireAdmin(req,env);
+  const headers={"vary":"Authorization"};
+  if(view==="access")return json({admin:true},200,headers);
+  if(view==="accounts"){
+    if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
+    const input=await readJson(req,1024,"Invalid account search");
+    if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["after","uid"].includes(k)))deny(400,"Invalid account search");
+    const after=input.after??"",uid=input.uid??"";
+    if([after,uid].some(v=>typeof v!=="string"||v.length>128||/[\x00-\x1f\x7f]/.test(v))||after&&uid)deny(400,"Invalid account search");
+    if(!env.BILLING_DB)deny(503,"Billing account records unavailable");
+    return json(await readAdminAccounts(env.BILLING_DB,{after,uid}),200,headers);
+  }
+  const data=await readAdminSummary(env);
+  data.system={
+    environment:env.ORBI_ENVIRONMENT||"unknown",mode:env.STRIPE_MODE||"unknown",
+    paywall:paywallEnabled(env)?"enforced":paywallDisabled(env)?"disabled":"unconfigured",
+    billingConfiguration:billingConfigIssues(env).length===0,
+    version:env.ORBI_VERSION?.id||null,release:env.ORBI_VERSION?.tag||null
+  };
+  return json(data,200,headers);
+}
 async function trackerAdmin(req,env,view) {
   if (!adminViews.has(view)) deny(404,"Not found");
   // Every view is read only except "action", which accepts a small JSON POST.
   if (view==="action" ? req.method!=="POST" : req.method!=="GET") deny(405,view==="action"?"POST required":"Read only");
-  const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
-  if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
-  if (view==="action" && origin!==new URL(req.url).origin) deny(403,"Same-origin request required");
-  const user=await identity(req);
-  if(!adminUids(env).includes(user.uid))deny(403,"Tracker administrator access required");
+  if (view==="action" && req.headers.get("origin")!==new URL(req.url).origin) deny(403,"Same-origin request required");
+  const user=await requireAdmin(req,env);
   if(!env.TRACKER_ADMIN)
     deny(503,"Tracker administration unavailable");
   if (view==="action") {
@@ -835,6 +865,18 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotificatio
     if((env.STRIPE_MODE==="test"||env.STRIPE_MODE==="live") && (/^\/__\/auth\/[a-zA-Z0-9_.-]+$/.test(p)||p==="/__/firebase/init.json"))return await authHelper(req,p);
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
+    }
+    if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
+    if(p==="/admin"||p==="/admin/"){
+      if(!adminUids(env).length)deny(404,"Not found");
+      if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
+      if(p==="/admin")return Response.redirect(new URL("/admin/",req.url),308);
+      return adminDashboardPage(p,req.method);
+    }
+    if(["/admin/style.css","/admin/view.js","/admin/theme.js"].includes(p)){
+      if(!adminUids(env).length)deny(404,"Not found");
+      if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
+      return adminDashboardPage(p,req.method);
     }
     if(p.startsWith("/api/tracker-admin/"))return await trackerAdmin(req,env,p.slice("/api/tracker-admin/".length));
     if(["/tracker-admin/","/tracker-admin/style.css","/tracker-admin/view.js"].includes(p)){

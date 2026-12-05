@@ -1,10 +1,11 @@
+import {adminNav} from "./admin-dashboard.mjs";
 const base = "/tracker-admin/";
 const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recruitment tracker · OrbiTrading</title><link rel="icon" href="/icons/icon-192.png">
-<link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
-<link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
-<script defer src="/tracker-admin/view.js"></script></head><body><main>
+<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
+<link rel="stylesheet" href="/landing-orbit.css"><link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
+<script defer src="/tracker-admin/view.js"></script></head><body class="orbi-public orbi-admin tracker-admin"><main class="landing-main">
 <header><a class="brand" href="/dashboard/"><img src="/icons/icon-wordmark.svg" alt="">OrbiTrading</a>
 <label>Theme <select id="theme"><option value="system">System</option><option>Light</option><option>Dark</option></select></label></header>
 <h1>Recruitment tracker</h1>
@@ -13,7 +14,7 @@ const html = `<!doctype html>
 <label>Email <input type="email" name="email" autocomplete="username" required></label>
 <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
 <div class="controls"><button type="submit">Sign in</button><button type="button" id="google">Continue with Google</button></div></form>
-<div id="dashboard" hidden><nav aria-label="Tracker administration">
+<div id="dashboard" hidden>${adminNav("tracker")}<nav aria-label="Tracker administration">
 <button data-section="overview" aria-pressed="true">Overview</button><button data-section="sources" aria-pressed="false">Sources</button>
 <button data-section="opportunities" aria-pressed="false">Opportunities</button><button data-section="audit" aria-pressed="false">Coverage audit</button>
 <button data-section="discovery" aria-pressed="false">Source discovery</button>
@@ -55,6 +56,10 @@ table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;bord
 .detail{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
 .source-state{color:var(--text-2);font-weight:450;display:block}
 [hidden]{display:none!important}
+.orbi-admin.tracker-admin main{min-width:0;overflow-wrap:anywhere}
+.orbi-admin.tracker-admin #dashboard>.landing-orbit{margin:0}
+.orbi-admin.tracker-admin nav[aria-label="Tracker administration"] button{border-radius:999px}
+@media(max-width:999px){.orbi-admin.tracker-admin main{width:100%;margin:0;padding-bottom:18px}}
 @media(max-width:520px){.controls label{flex:1 1 135px}.controls label input,.controls label select{width:100%}td,th{padding:5px}}
 @media(prefers-reduced-motion:no-preference){.panel{animation:orb-open .16s ease-out}}
 `;
@@ -361,6 +366,6 @@ export function adminPage(path, method) {
   return new Response(method === "HEAD" ? null : asset[0],{headers:{
     "content-type":asset[1]+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",
     "x-robots-tag":"noindex, nofollow","referrer-policy":"no-referrer",
-    "content-security-policy":"default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "content-security-policy":"default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   }});
 }
