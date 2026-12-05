@@ -126,6 +126,11 @@ const competition = {
           internalOverflow: Math.max(0, ...boxes.map(box => box.scrollWidth - box.clientWidth)) };
       });
       assert.ok(layout.overflow <= 2 && layout.internalOverflow <= 2, JSON.stringify({ width, height, layout }));
+      const inset = await tracker.locator(".trk-head").evaluate(head => {
+        const title = head.querySelector("h2");
+        return title.getBoundingClientRect().left - head.getBoundingClientRect().left;
+      });
+      assert.ok(inset >= 11 && inset <= 18, `Tracker banner left inset at ${width}×${height}: ${inset}px`);
       console.log(`Tracker interaction passed at ${width}×${height} in ${colorScheme} mode`);
       await context.close();
     }

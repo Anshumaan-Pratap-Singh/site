@@ -1354,6 +1354,10 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  border:1px solid color-mix(in srgb,var(--orb-purple) 32%,var(--line))!important;border-radius:20px!important;
  background:radial-gradient(ellipse at 95% 130%,color-mix(in srgb,var(--orb-purple) 16%,var(--surface)),transparent 58%),var(--surface)!important;
 }
+/* Tracker banner: match the tighter inset of the opportunity lists. */
+#root .app>.view.rd-view>.rd-head.trk-head{
+ padding-inline:clamp(12px,1.2vw,16px)!important;
+}
 #root .app>.view.rd-view>.rd-head>div:first-child{flex:1;min-width:0}
 #root .app>.view.rd-view>.rd-head h2{font-size:clamp(22px,2.45vw,34px);line-height:1.15;letter-spacing:-.035em}
 #root .app>.view.rd-view>.rd-head p{font-size:clamp(12px,1.12vw,15px);line-height:1.4;margin:5px 0 0!important;color:var(--text-2)}
