@@ -5,7 +5,7 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
 <link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
 <script defer src="/tracker-admin/view.js"></script></head><body><main>
-<header><a class="brand" href="/dashboard/"><img src="/icons/icon-wordmark.svg" alt="">OrbiTrading</a>
+<header><a class="brand" href="/dashboard/"><img src="/icons/icon-wordmark.svg" alt="">OrbiTrading</a><a class="admin-back" href="/admin/">Admin dashboard</a>
 <label>Theme <select id="theme"><option value="system">System</option><option>Light</option><option>Dark</option></select></label></header>
 <h1>Recruitment tracker</h1>
 <p id="status" role="status">Checking administrator access…</p>
@@ -56,6 +56,13 @@ table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;bord
 .source-state{color:var(--text-2);font-weight:450;display:block}
 [hidden]{display:none!important}
 @media(max-width:520px){.controls label{flex:1 1 135px}.controls label input,.controls label select{width:100%}td,th{padding:5px}}
+#dashboard nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:9px;align-items:start;isolation:isolate;position:relative;padding:8px 0}
+#dashboard nav button{background:transparent;border:0;padding:3px 1px;font-size:11px;line-height:1.25;display:flex;flex-direction:column;align-items:center;gap:5px;min-width:0;text-align:center}
+#dashboard nav button::before{content:"";width:35px;height:35px;border:1px solid var(--line);border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 12%,var(--surface)),var(--surface));transition:border-color .18s,box-shadow .18s}
+#dashboard nav button[aria-pressed=true]{color:var(--accent);font-weight:650}
+#dashboard nav button[aria-pressed=true]::before,#dashboard nav button:hover::before{border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 25%,transparent)}
+.admin-back{display:inline-flex;align-items:center;padding:7px 14px;border:1px solid var(--line);border-radius:999px;text-decoration:none;font-size:13px}
+.admin-back:hover{border-color:var(--accent)}
 @media(prefers-reduced-motion:no-preference){.panel{animation:orb-open .16s ease-out}}
 `;
 

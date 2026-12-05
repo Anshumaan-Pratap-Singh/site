@@ -8,6 +8,8 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  for(const file of ["dice3d.js","anim.js","motion-orbital-v21.js","frac.js"])await context.route("**/"+file,r=>r.fulfill({contentType:"application/javascript",body:""}));
  await context.route("**/app-orbital-v21.js",r=>r.fulfill({contentType:"application/javascript",body:'document.getElementById("root").innerHTML=\'<div class="app"><header class="top" style="display:flex;justify-content:flex-end;padding:12px"><div class="theme-dd"><button>Theme</button></div></header></div>\';'}));
  await context.route(origin+"/api/billing/session",r=>r.fulfill({json:{active:true,existing:true,hasCustomer:true,mode:"test"}}));
+ let admin=false;
+ await context.route(origin+"/api/admin/access",r=>r.fulfill({status:admin?200:403,json:admin?{admin:true}:{error:"Administrator access required"}}));
  let overviewCalls=0,cancelled=false;
  await context.route(origin+"/api/billing/overview",r=>{overviewCalls++;return r.fulfill({json:{mode:"test",price:{amount:999,currency:"gbp",interval:"month",intervalCount:1},status:"active",periodEnd:1800000000,cancelAtPeriodEnd:cancelled,canCancel:!cancelled,canResume:cancelled,canUpdate:false,card:{brand:"visa",last4:"4242",expMonth:12,expYear:2029},invoices:[]}});});
  await context.route(origin+"/api/billing/cancel",r=>{cancelled=true;return r.fulfill({json:{ok:true}});});
@@ -19,6 +21,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    const menu=page.getByRole("menu",{name:"Account options"});await menu.waitFor();
    assert.equal(await page.getByText("Manage subscription",{exact:true}).count(),1);
    assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
+   assert.equal(await menu.getByRole("menuitem",{name:"Admin dashboard"}).count(),0);
    assert.equal(await menu.locator(".au-minfo").isVisible(),false);
    const bounds=await menu.boundingBox();assert.ok(bounds.x>=-1&&bounds.x+bounds.width<=width+1,JSON.stringify(bounds));
    await menu.getByRole("menuitem",{name:"Manage subscription"}).click();const dialog=page.getByRole("dialog",{name:"Manage subscription"});await dialog.getByText("Current plan").waitFor();await dialog.getByText("December 2029",{exact:true}).waitFor();
@@ -38,6 +41,10 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await page.evaluate(()=>document.querySelector("dialog.au-delete").remove());
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
+ admin=true;await page.reload();await page.locator(".au-acc .au-av").click();
+ const adminItem=page.getByRole("menuitem",{name:"Admin dashboard",exact:true});await adminItem.waitFor();
+ await page.route(origin+"/admin/",r=>r.fulfill({contentType:"text/html",body:"<h1>Admin dashboard</h1>"}));
+ await adminItem.click();await page.waitForURL(origin+"/admin/");
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.
  for(const native of [false,true]){
    const authPage=await context.newPage();

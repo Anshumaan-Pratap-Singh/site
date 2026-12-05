@@ -245,6 +245,23 @@
           action("Sign out",exitIcon,()=>{close();return C().signOut();}),
           typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();deleteAccountDialog();}) : null,inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
+        // The UID allowlist lives exclusively on the gateway. Never infer
+        // administrator access from local storage, billing state or email.
+        const openedMenu=menu, controller=new AbortController();
+        const timeout=setTimeout(()=>controller.abort(),8000);
+        void (async()=>{
+          try {
+            const token=await u.getIdToken();
+            if(!token||controller.signal.aborted||menu!==openedMenu||C()?.user?.uid!==u.uid)return;
+            const response=await fetch("/api/admin/access",{headers:{authorization:"Bearer "+token},cache:"no-store",signal:controller.signal});
+            if(!response.ok)return;
+            const permission=await response.json();
+            if(permission.admin!==true||menu!==openedMenu||!openedMenu.isConnected||C()?.user?.uid!==u.uid)return;
+            const shield='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4 3.5 7 8 9 4.5-2 8-5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg>';
+            const item=action("Admin dashboard",shield,()=>{close();location.assign("/admin/");});
+            openedMenu.insertBefore(item,openedMenu.querySelector(".au-menu-action")||inf);
+          }catch{}finally{clearTimeout(timeout);}
+        })();
       };
       doc.addEventListener("pointerdown", e => { if (!(e.target.closest && e.target.closest(".au-acc"))) close(); });
       doc.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
