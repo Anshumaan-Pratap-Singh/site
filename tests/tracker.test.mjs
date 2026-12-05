@@ -1187,3 +1187,35 @@ test("conservation retains source scheduling but skips discovery and links",asyn
   await schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>messages.push(...batch.map(x=>x.body))}},at,{conservation:true});
   assert.ok(messages.length>0);assert.ok(messages.every(x=>x.kind==="source"));
 });
+
+
+test("bounded archive cache avoids repeat database calls without caching saved-list membership",async()=>{
+  const {sql}=local(true);
+  let count=0;
+  const raw={prepare(q){count++;return sql.prepare(q);},batch(stmts){count++;return sql.batch(stmts);}};
+  const env={TRACKER_DB:raw,D1_METERED:true};
+  const get=path=>worker.fetch(new Request("https://tracker.internal/listings?"+path),env);
+  const first=await get("view=archive&scope=all&q=intern");
+  assert.equal(first.status,200);const before=count;
+  assert.equal((await get("view=archive&scope=all&q=intern")).status,200);
+  assert.equal(count,before,"repeat query must hit cache without D1");
+  await get("view=saved&scope=all&ids=example");
+  assert.ok(count>before,"saved queries are not cached");
+});
+test("account infrastructure analytics are optional and do not require D1",async()=>{
+  const {infrastructure}=await import("../worker/infrastructure.mjs");
+  const now=Date.parse("2026-12-05T12:00:00Z");
+  assert.equal((await infrastructure({},()=>{throw Error("no fetch");},now)).configured,false);
+  const env={CF_ANALYTICS_ACCOUNT_ID:"a".repeat(32),CF_ANALYTICS_TOKEN:"test-only"};
+  let calls=0;
+  const fetcher=async url=>{
+    calls++;
+    if(url.includes("/databases?"))return Response.json({success:true,result:[{database_name:"tracker",rows_read:200,rows_written:40}]});
+    if(url.includes("/queries?"))return Response.json({success:true,result:[]});
+    return new Response(null,{status:403});
+  };
+  const data=await infrastructure(env,fetcher,now);
+  assert.equal(data.d1.reads,200);assert.equal(data.d1.remainingReads,4999800);
+  assert.equal(data.workers,null);assert.equal(calls,5);
+  await infrastructure(env,fetcher,now+1000);assert.equal(calls,5);
+});

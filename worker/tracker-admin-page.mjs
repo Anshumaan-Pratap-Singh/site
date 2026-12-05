@@ -14,7 +14,7 @@ const html = `<!doctype html>
 <label>Password <input type="password" name="password" autocomplete="current-password" required></label>
 <div class="controls"><button type="submit">Sign in</button><button type="button" id="google">Continue with Google</button></div></form>
 <div id="dashboard" hidden><nav aria-label="Tracker administration">
-<button data-section="overview" aria-pressed="true">Overview</button><button data-section="sources" aria-pressed="false">Sources</button>
+<button data-section="overview" aria-pressed="true">Overview</button><button data-section="infrastructure" aria-pressed="false">Infrastructure</button><button data-section="sources" aria-pressed="false">Sources</button>
 <button data-section="opportunities" aria-pressed="false">Opportunities</button><button data-section="audit" aria-pressed="false">Coverage audit</button>
 <button data-section="discovery" aria-pressed="false">Source discovery</button>
 <button data-section="firms" aria-pressed="false">Firms</button><button data-section="routes" aria-pressed="false">Discovered routes</button>
@@ -116,6 +116,36 @@ function dashboard() {
     theme();
     try { if(select.value==="system")localStorage.removeItem(preference);else localStorage.setItem(preference,select.value.toLowerCase()); } catch {}
   };
+  function renderInfrastructure(root,data){
+    const fmt=n=>n==null?null:Math.round(n).toLocaleString("en-GB");
+    const account=data.d1;
+    const main=panel(root,"Cloudflare account infrastructure",[
+      ["Telemetry",data.configured?"Account analytics (may be delayed)":"Read-only analytics token not configured"],
+      ["Retrieved",time(data.at)],["UTC window starts",time(data.windowStart)],
+      ["Account D1 reads",fmt(account?.reads)],["Account D1 writes",fmt(account?.writes)],
+      ["Free daily reads remaining (estimated)",fmt(account?.remainingReads)],["Free daily writes remaining (estimated)",fmt(account?.remainingWrites)],
+      ["Projected reads at current average rate",fmt(account?.projectedReads)],["Projected writes at current average rate",fmt(account?.projectedWrites)],
+      ["Workers requests today",fmt(data.workers?.requests)],["Worker errors",fmt(data.workers?.errors)],
+      ["Worker CPU (milliseconds, aggregate)",fmt(data.workers?.cpuMs)],["R2 operations today",fmt(data.r2?.requests)],
+      ["Queue billable operations today",fmt(data.queues?.operations)]
+    ]);
+    node("p","Account analytics are independent of the tracker database. No database query is needed to display this view.",main);
+    if(!data.configured)node("p","Configure CF_ANALYTICS_ACCOUNT_ID and CF_ANALYTICS_TOKEN as server-side Worker secrets. Use read-only Account Analytics and D1 permissions.",main);
+    if(data.unavailable?.length)node("p","Unavailable datasets: "+data.unavailable.join(", "),main);
+    if(account?.databases?.length){
+      const panelEl=panel(root,"D1 usage by database",[]);
+      for(const db of account.databases)stats(panelEl,[[db.name+" reads",fmt(db.reads)],[db.name+" writes",fmt(db.writes)]]);
+    }
+    if(data.queries?.length){
+      const queryPanel=panel(root,"Most expensive tracker SQL today (estimated)",[]);
+      for(const q of data.queries){
+        const details=node("details",null,queryPanel);
+        node("summary",fmt(q.reads)+" reads · "+fmt(q.executions)+" executions",details);
+        node("p",q.sql,details);
+      }
+    }
+    link("https://dash.cloudflare.com/","Cloudflare analytics and billing",main);
+  }
   function renderOverview(root,data) {
     const cron=data.cron, usage=data.usage;
     const d1=usage.trackerD1;
@@ -328,7 +358,7 @@ function dashboard() {
       const data=await api(target,{...applied,after},request.signal);
       if(request.signal.aborted||current!==request) return;
       const layer=document.createDocumentFragment();
-      if(target==="overview")renderOverview(layer,data);else renderList(layer,data);
+      if(target==="overview")renderOverview(layer,data);else if(target==="infrastructure")renderInfrastructure(layer,data);else renderList(layer,data);
       result.replaceChildren(layer); result.dataset.view=target;
       next=data.after;by("prev").hidden=!cursors.length;by("next").hidden=!next;
       authenticated=true;by("dashboard").hidden=false;by("signin").hidden=true;
@@ -340,14 +370,17 @@ function dashboard() {
         status.replaceChildren(document.createTextNode(error.status===403?"This account has no tracker administration access. ":"Sign in with your administrator account."));
         if(error.status===403){const button=node("button","Switch account",status);button.onclick=()=>auth.signOut();}
       }else if(error.timeout)status.textContent=error.message+". Reload to try again.";
-      else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable (HTTP "+(error.status||"error")+").";
+      else if(target==="overview"&&error.status===503){
+        // The independent analytics route remains available after D1 quota exhaustion.
+        nav.find(x=>x.dataset.section==="infrastructure").click();
+      }else status.textContent=authenticated?"Refresh failed. The last available view is still shown.":"Tracker administration is temporarily unavailable (HTTP "+(error.status||"error")+").";
     }finally{if(current===request)current=null;}
   }
   function resetPage() { after="";cursors=[];next=null;by("prev").hidden=true;by("next").hidden=true; }
   for(const button of nav)button.onclick=()=>{
     section=button.dataset.section;resetPage();applied={};form.reset();
     for(const item of nav)item.setAttribute("aria-pressed",String(item===button));
-    form.hidden=["overview","discovery","candidates"].includes(section);
+    form.hidden=["overview","infrastructure","discovery","candidates"].includes(section);
     form.elements.filter.replaceChildren(new Option("Any status",""),...Object.entries(filters[section]||{}).map(([key,title])=>new Option(title,key)));
     by("platform").hidden=by("error").hidden=section!=="sources";by("firm").hidden=!["sources","opportunities","routes"].includes(section);by("sort").hidden=section!=="opportunities";
     refresh(true);
@@ -371,7 +404,7 @@ function dashboard() {
     if(user){section="overview";nav[0].click();}
   }
   withTimeout(auth.ready(),12000,"Sign-in service did not load").then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(error=>{status.textContent=(error?.timeout?error.message:"Sign-in is temporarily unavailable")+". Reload to try again.";by("signin").hidden=false;});
-  setInterval(()=>{if(section==="overview"&&authenticated)refresh();},120000);
+  setInterval(()=>{if(["overview","infrastructure"].includes(section)&&authenticated)refresh();},120000);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){current?.abort();current=null;}
     else if(account&&Date.now()-last>120000)refresh();

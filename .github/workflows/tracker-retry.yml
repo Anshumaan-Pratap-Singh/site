@@ -1,0 +1,40 @@
+name: Retry quota-blocked tracker deployment
+on:
+  schedule:
+    - cron: '20 0 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: tracker-deploy-retry
+  cancel-in-progress: false
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Retry only the current failed candidate after the UTC reset
+        shell: bash
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GH_REPO/branches/deploy%2Ftracker" --jq '.commit.sha')
+          run=$(gh api "repos/$GH_REPO/actions/workflows/tracker-deploy.yml/runs?branch=deploy%2Ftracker&head_sha=$sha&per_page=1" --jq '.workflow_runs[0] // empty')
+          if [ -z "$run" ] || [ "$(jq -r .conclusion <<< "$run")" != failure ]; then
+            echo 'No failed current tracker candidate.'
+            exit 0
+          fi
+          id=$(jq -r .id <<< "$run")
+          if ! gh run view "$id" --log-failed > "$RUNNER_TEMP/tracker-failure.log"; then
+            echo 'Could not read previous failure; not retrying blindly.'
+            exit 1
+          fi
+          if ! grep -qiE 'exceeded D1.s free tier daily row read limit|code: 7500' "$RUNNER_TEMP/tracker-failure.log"; then
+            echo 'Failure is not a D1 quota failure; manual review required.'
+            exit 0
+          fi
+          # Dispatch the current branch using the ordinary test/backup/migration workflow.
+          gh workflow run tracker-deploy.yml --ref deploy/tracker

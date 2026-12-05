@@ -7,3 +7,7 @@ D1 telemetry is approximate and tracker-only. Stages use the larger fraction of 
 Archive/recent query responses can use a bounded isolate-local cache (60 seconds; 24 entries); saved lists are excluded. Cache data never includes identity or authorisation. R2 cached recent feed reads do not require D1. No paid service is enabled.
 
 Production validation: compare same-length UTC windows and similar workload in Cloudflare D1 insights, verify billing and tracker health, monitor feed freshness, queue retries, CPU, R2 operations and account-wide usage. Do not treat local SQLite instruction counts as actual billed D1 rows. Do not drop indexes or archive/delete operational records until production plans and recovery tests justify it.
+
+## Account analytics and deployment recovery
+The administrator-only Infrastructure view is independent of D1. To enable account metrics, configure server-side Worker secrets CF_ANALYTICS_ACCOUNT_ID and CF_ANALYTICS_TOKEN on the main OrbiTrading gateway. The token must have only Account Analytics Read and read-only D1 access for this account; never use a deployment token. The view uses short-lived caching and displays unavailable datasets explicitly. D1 insights and GraphQL metrics are analytics estimates, not invoices. No credentials are committed.
+A scheduled GitHub Actions workflow at 00:20 UTC retries only the current deploy/tracker candidate if its previous run failed with the specific D1 quota error. The existing deployment workflow still runs its tests, backup and migrations. Other failures need manual review.
