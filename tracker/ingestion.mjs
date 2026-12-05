@@ -199,6 +199,8 @@ export async function schedule(env, at = Date.now()) {
   const active = JSON.stringify(allSources().filter(source => registryPolicy(source) === "enabled")
     .map(source => ({ id: source.id, weight: observationPriority(source), adapter: source.adapter })));
   const result = await db.batch([
+    // Drive the join from the configured IDs, not the due-time index. Otherwise
+    // SQLite may scan the entire JSON registry for every eligible health row.
     bind(db, `WITH due AS (
       SELECT h.id,h.firm,h.next_at,h.succeeded,
         (SELECT m.id FROM tracker_manual m WHERE m.created<=? AND m.expires>? AND
@@ -209,7 +211,8 @@ export async function schedule(env, at = Date.now()) {
           AND (SELECT COUNT(*) FROM tracker_manual_dispatch d WHERE d.request=m.id)<m.max_sources
           ORDER BY m.created LIMIT 1) AS manual,
         next_at - 450000*(configured.value->>'weight') - CASE WHEN last_change>=? THEN 900000 ELSE 0 END AS priority
-      FROM source_health h JOIN json_each(?) configured ON h.id=configured.value->>'id'
+      FROM json_each(?) configured CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1
+        ON h.id=configured.value->>'id'
       WHERE h.registry_state='enabled' AND h.enabled=1 AND (h.quarantined_at IS NULL OR h.quarantined_at<?-1209600000
         AND h.quarantine_reason NOT IN ('robots_disallowed','authentication_required','restricted')) AND h.next_at<=? AND h.lease_until<=? AND h.paused_until<=? AND h.pending_until<=?
       ), requested AS (
