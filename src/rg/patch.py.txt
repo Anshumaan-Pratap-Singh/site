@@ -1,0 +1,42 @@
+"""Apply the real-game trainer changes to the live bundle and tip.css (idempotent from originals)."""
+import pathlib, sys
+SITE = pathlib.Path("/home/claude/anshumaan-pratap-singh/site")
+ORIG = pathlib.Path("/home/claude/work/orig")
+RG = pathlib.Path("/home/claude/work/rg")
+
+js = (ORIG / "app-orbital-v21.js").read_text(encoding="utf8")
+css = (ORIG / "tip.css").read_text(encoding="utf8")
+
+def rep(src, old, new, count=1):
+    n = src.count(old)
+    if n != count:
+        sys.exit(f"patch mismatch ({n}x): {old[:90]!r}")
+    return src.replace(old, new)
+
+# --- Setup: a "Real test" preset, default when a trainer defines one.
+js = rep(js, 'const [diff, setDiff] = useState(pend ? "Custom" : "Easy");\n    const [cfg, setCfg] = useState(() => ({ ...game.presets.Easy, ...pend || {} }));',
+         'const realFirst = !!game.presets["Real test"] && !/^\\/demo/.test(location.pathname);\n    const [diff, setDiff] = useState(pend ? "Custom" : realFirst ? "Real test" : "Easy");\n    const [cfg, setCfg] = useState(() => ({ ...realFirst ? game.presets["Real test"] : game.presets.Easy, ...pend || {} }));')
+js = rep(js, 'DIFFS.map((d) => /* @__PURE__ */ TH("button", { key: d, type: "button", role: "tab", "aria-selected": diff === d, className: diff === d ? "on" : "", onClick: () => choose(d) }, d))',
+         '(game.presets["Real test"] ? ["Real test", ...DIFFS] : DIFFS).map((d) => /* @__PURE__ */ TH("button", { key: d, type: "button", role: "tab", "aria-selected": diff === d, className: (diff === d ? "on" : "") + (d === "Real test" ? " tip-real" : ""), onClick: () => choose(d) }, d))')
+
+# --- Stat values change in place: no keyed remount (the old value was briefly kept as an exiting copy).
+js = rep(js, 'TH("b", { key: pop ? String(value) : void 0, className: pop ? "oa-pop" : "" }, value)', 'TH("b", null, value)')
+
+# --- New trainer modules, after every original registration.
+mods = "".join((RG / f).read_text(encoding="utf8") + "\n" for f in ["core.js", "a.js", "b.js", "c.js", "d.js"] if (RG / f).exists())
+anchor = "var TIP_TRACKER = (function() {"
+js = rep(js, anchor, "/* ---- TIP_RG real-assessment trainers (see docs/build-notes-real-games.md) ---- */\n" + mods + anchor)
+
+css = css.rstrip("\n") + "\n/* ---- RG real-assessment trainers ---- */\n" + (RG / "rg.css").read_text(encoding="utf8")
+
+# --- Score readouts: no tick, flash or arrow when a game metric changes.
+anim = (ORIG / "anim.js").read_text(encoding="utf8")
+anim = rep(anim, "  function metricChanged(b, oldText) {\n    var node = onlyText(b);", "  function metricChanged(b, oldText) {\n    return; // values change in place, without ticks, flashes or arrows\n    var node = onlyText(b);")
+# --- Phones: centre game content vertically in the space below the header.
+fit = (ORIG / "game-fit.css").read_text(encoding="utf8")
+fit = rep(fit, " .playing-view>.oa-stage>.oa-body{flex:1 0 auto;justify-content:flex-start}\n .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){justify-content:flex-start}", " .playing-view>.oa-stage>.oa-body{flex:1 0 auto;justify-content:center}\n .playing-view>.oa-stage>.oa-body>:is(.oa-q,.g2-focus){justify-content:center}")
+(SITE / "anim.js").write_text(anim, encoding="utf8")
+(SITE / "game-fit.css").write_text(fit, encoding="utf8")
+(SITE / "app-orbital-v21.js").write_text(js, encoding="utf8")
+(SITE / "tip.css").write_text(css, encoding="utf8")
+print("patched", len(js), len(css))
