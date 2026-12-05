@@ -32,7 +32,21 @@ const { chromium } = require("playwright");
   const origin = "http://127.0.0.1:"+server.address().port;
   const browser = await chromium.launch({ headless: true, executablePath: process.env.ORBI_CHROMIUM_PATH });
   try {
-    for (const [width,height,scheme] of [[1440,960,"dark"],[820,1180,"light"],[1180,820,"dark"],[360,780,"dark"],[390,844,"light"]]) {
+    async function assertCompact(page,width,height,tracker=false){
+      const layout=await page.evaluate(({tracker})=>{
+        const rect=el=>el.getBoundingClientRect();
+        const main=document.querySelector(".admin-main"),header=document.querySelector(".site-header"),nav=document.querySelector(".admin-orbit"),title=main.querySelector("h1");
+        const panel=main.querySelector(tracker?".panel":".admin-panel"),metric=main.querySelector(tracker?".metrics dd":".admin-metric strong");
+        return {viewport:innerHeight,mainBottom:rect(main).bottom,navTop:rect(nav).top,headerHeight:rect(header).height,titleSize:parseFloat(getComputedStyle(title).fontSize),panelPad:parseFloat(getComputedStyle(panel).paddingTop),metricSize:metric?parseFloat(getComputedStyle(metric).fontSize):0,scrollMode:getComputedStyle(main).overflowY,scrollWidth:document.documentElement.scrollWidth,clientWidth:innerWidth,core:main.querySelector(".admin-core")?rect(main.querySelector(".admin-core")).width:0};
+      },{tracker});
+      assert.ok(layout.headerHeight<=55,JSON.stringify(layout));
+      assert.ok(layout.titleSize<=24&&layout.panelPad<=10&&layout.metricSize<=15,JSON.stringify(layout));
+      assert.ok(layout.scrollWidth<=layout.clientWidth&&layout.mainBottom<=height+1,JSON.stringify(layout));
+      assert.equal(layout.scrollMode,"auto");
+      if(width<1000)assert.ok(layout.mainBottom<=layout.navTop+1,JSON.stringify(layout));
+      if(!tracker)assert.ok(layout.core>0&&layout.core<=137,JSON.stringify(layout));
+    }
+    for (const [width,height,scheme] of [[1440,960,"dark"],[1024,660,"light"],[820,1180,"light"],[1180,820,"dark"],[360,640,"dark"],[390,844,"light"],[844,390,"dark"]]) {
       const context = await browser.newContext({viewport:{width,height},colorScheme:scheme,serviceWorkers:"block",hasTouch:width<=1180});
       await context.route("**/cloud.js",route=>route.fulfill({contentType:"application/javascript",body:`
         let callback;
@@ -80,6 +94,7 @@ const { chromium } = require("playwright");
       page.on("pageerror",error=>errors.push(error.message));
       await page.goto(origin+"/tracker-admin/");
       await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
+      await assertCompact(page,width,height,true);
       assert.equal(await page.locator("html").getAttribute("data-theme"),scheme);
       assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).backgroundColor),
         scheme==="dark" ? "rgb(23, 24, 32)" : "rgb(245, 248, 255)");
@@ -132,6 +147,11 @@ const { chromium } = require("playwright");
       await page.goto(origin+"/admin/");
       await page.getByRole("navigation",{name:"Admin navigation"}).waitFor();
       await page.getByRole("button",{name:"Theme",exact:true}).waitFor();
+      await assertCompact(page,width,height);
+      if(width>=1000){
+        assert.ok(await page.locator(".admin-main").evaluate(el=>el.scrollHeight<=el.clientHeight+2),"Overview should fit desktop viewport");
+      }
+      if(process.env.ORBI_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"admin-overview-"+width+"-"+scheme+".png")});
       await page.getByRole("link",{name:"Users",exact:true}).click();
       await page.getByText("example-uid",{exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);

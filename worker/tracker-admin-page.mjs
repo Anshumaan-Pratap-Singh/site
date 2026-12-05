@@ -32,37 +32,7 @@ const html = `<!doctype html>
 <div class="controls"><button id="prev" hidden>Previous page</button><button id="next" hidden>Next page</button></div>
 </div></main></body></html>`;
 
-const css = `
-*{box-sizing:border-box}html{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
-body{margin:0;font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
-main{max-width:1140px;margin:auto;padding:24px clamp(14px,4vw,40px) 48px}
-header,nav,.controls{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 14px}
-header{justify-content:space-between}
-.brand{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--text);text-decoration:none}
-.brand img{width:var(--orbi-mark-width,52px);height:var(--orbi-mark-height,52px);object-fit:contain}
-h1{font-size:clamp(24px,4vw,36px);letter-spacing:-.035em;margin:18px 0 5px}
-h2{font-size:18px;margin:0 0 6px}p{margin:8px 0 14px;color:var(--text-2)}
-.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px;margin-block:10px}
-#signin{max-width:440px}#signin label{margin:10px 0}
-button,input,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:14px;min-height:42px;padding:8px 12px;max-width:100%}
-button{cursor:pointer}button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
-a{color:var(--text);text-underline-offset:3px}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-label{display:grid;gap:3px;font-size:.85rem;color:var(--text-2)}.controls{align-items:end}
-.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:8px;margin:0}
-.metrics div{padding:7px 0;border-bottom:1px solid var(--line);min-width:0}.metrics dt{color:var(--text-2);font-size:.85rem}
-dd{margin:0;font-weight:650;overflow-wrap:anywhere}.value{min-width:0;overflow-wrap:anywhere}
-summary{cursor:pointer;font-weight:650;min-height:32px;overflow-wrap:anywhere}
-table{border-collapse:collapse;width:100%;text-align:left}td,th{padding:8px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.detail{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
-.source-state{color:var(--text-2);font-weight:450;display:block}
-[hidden]{display:none!important}
-.orbi-admin.tracker-admin main{min-width:0;overflow-wrap:anywhere}
-.orbi-admin.tracker-admin #dashboard>.landing-orbit{margin:0}
-.orbi-admin.tracker-admin nav[aria-label="Tracker administration"] button{border-radius:999px}
-@media(max-width:999px){.orbi-admin.tracker-admin main{width:100%;margin:0;padding-bottom:18px}}
-@media(max-width:520px){.controls label{flex:1 1 135px}.controls label input,.controls label select{width:100%}td,th{padding:5px}}
-@media(prefers-reduced-motion:no-preference){.panel{animation:orb-open .16s ease-out}}
-`;
+const css = "\n/* Tracker operations use the same scale and scrollport as the admin hub. */\n.orbi-admin.tracker-admin .admin-main h2{font-size:14px;line-height:1.25;margin:0 0 6px;letter-spacing:-.02em}\n.orbi-admin.tracker-admin .admin-main p{margin:5px 0 7px;line-height:1.4;font-size:11px;color:var(--text-2)}\n.orbi-admin.tracker-admin .admin-main #status{margin:2px 0 8px;color:var(--muted)}\n.orbi-admin.tracker-admin #dashboard>.landing-orbit{margin:0}\n.orbi-admin.tracker-admin #dashboard{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:7px}\n.orbi-admin.tracker-admin nav[aria-label=\"Tracker administration\"]{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0}\n.orbi-admin.tracker-admin .controls{display:flex;align-items:end;flex-wrap:wrap;gap:5px;margin:0}\n.orbi-admin.tracker-admin :is(#filters,#result,#dashboard>.controls:last-child){grid-column:1/-1;min-width:0}\n.orbi-admin.tracker-admin .admin-main .panel{border:1px solid var(--line);border-radius:var(--admin-radius);background:var(--surface);padding:var(--admin-pad);margin:0 0 var(--admin-gap);min-width:0}\n.orbi-admin.tracker-admin #signin{max-width:400px}\n.orbi-admin.tracker-admin #signin label{margin:6px 0}\n.orbi-admin.tracker-admin .admin-main button{font-family:inherit;font-size:11px;font-weight:600;line-height:1.3;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:9px;min-height:30px;padding:5px 9px;max-width:100%;cursor:pointer}\n.orbi-admin.tracker-admin .admin-main button:hover{background:var(--surface-2);border-color:var(--accent)}\n.orbi-admin.tracker-admin .admin-main button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);font-weight:650}\n.orbi-admin.tracker-admin nav[aria-label=\"Tracker administration\"] button{border-radius:999px;white-space:nowrap}\n.orbi-admin.tracker-admin .admin-main a:not(.tab){color:var(--accent);text-underline-offset:3px}\n.orbi-admin.tracker-admin .admin-main :is(button,input,select,a,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}\n.orbi-admin.tracker-admin .admin-main label{display:grid;gap:3px;font-size:11px;color:var(--text-2);min-width:0}\n.orbi-admin.tracker-admin #filters{padding:7px;border:1px solid var(--line);border-radius:var(--admin-radius);background:var(--surface)}\n.orbi-admin.tracker-admin #filters label{flex:1 1 112px}\n.orbi-admin.tracker-admin #filters :is(input,select){width:100%}\n.orbi-admin.tracker-admin #result:is([data-view=overview],[data-view=infrastructure]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--admin-gap);align-items:start}\n.orbi-admin.tracker-admin #result:is([data-view=overview],[data-view=infrastructure])>.panel{margin:0}\n.orbi-admin.tracker-admin #result:is([data-view=overview],[data-view=infrastructure])>.panel:has(.metrics>div:nth-child(13)){grid-column:1/-1}\n.orbi-admin.tracker-admin .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,116px),1fr));gap:4px 8px;margin:0}\n.orbi-admin.tracker-admin .metrics div{padding:4px 0;border-bottom:1px solid var(--line);min-width:0}\n.orbi-admin.tracker-admin .metrics dt{color:var(--text-2);font-size:11px;line-height:1.25}\n.orbi-admin.tracker-admin dd{margin:2px 0 0;font-weight:650;font-size:12px;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}\n.orbi-admin.tracker-admin .value{min-width:0;overflow-wrap:anywhere}\n.orbi-admin.tracker-admin summary{cursor:pointer;font-weight:650;min-height:28px;overflow-wrap:anywhere;padding:3px 0}\n.orbi-admin.tracker-admin table{border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}\n.orbi-admin.tracker-admin :is(td,th){padding:5px 4px;border-bottom:1px solid var(--line);overflow-wrap:anywhere;font-size:11px}\n.orbi-admin.tracker-admin .detail{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}\n.orbi-admin.tracker-admin .source-state{color:var(--text-2);font-weight:450;display:block}\n.orbi-admin.tracker-admin progress{max-width:100%;height:6px;accent-color:var(--accent)}\n@media(max-width:800px){\n .orbi-admin.tracker-admin #dashboard{grid-template-columns:minmax(0,1fr)}\n .orbi-admin.tracker-admin #dashboard>.controls:not(#filters){justify-content:flex-start}\n}\n@media(max-width:650px){\n .orbi-admin.tracker-admin #result:is([data-view=overview],[data-view=infrastructure]){grid-template-columns:minmax(0,1fr)}\n .orbi-admin.tracker-admin .admin-main button{min-height:36px}\n .orbi-admin.tracker-admin #filters label{flex-basis:125px}\n .orbi-admin.tracker-admin .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}\n}\n";
 
 // Serve literal browser code: no Worker bundler helpers may leak into it.
 const dashboardScript=`(function dashboard() {
