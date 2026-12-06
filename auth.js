@@ -231,6 +231,7 @@
       // from an email, subscription, local storage or a client-side claim.
       let roleCheck = null;
       function checkAdmin() {
+        if (window.OrbiTextAccess) return window.OrbiTextAccess.refresh();
         if (roleCheck) return roleCheck;
         roleCheck = (async () => {
           if (C()?.user?.uid !== u.uid || !u.uid || typeof u.getIdToken !== "function") return false;

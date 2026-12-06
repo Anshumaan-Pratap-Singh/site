@@ -27,3 +27,10 @@ test("changed native inputs, uncertain release metadata and tag mismatches requi
   assert.equal(canReuseRelease(invalid,head,()=>assert.fail("No commands expected for an unverified release")),false);
  }
 });
+
+test("Android enables secure-window capture protection before rendering any content",()=>{
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"../android/app/src/main/java/com/anshumaan/tradingpractice/MainActivity.java"),"utf8");
+ const start=source.indexOf("super.onCreate(state);"),flag=source.indexOf("getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);"),render=source.indexOf("setContentView(web);");
+ assert.ok(start>=0&&flag>start&&render>flag);
+ assert.doesNotMatch(source,/clearFlags\([^)]*FLAG_SECURE/);
+});

@@ -44,6 +44,12 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  adminAllowed=true;
  await context.route(origin+"/admin/",r=>r.fulfill({contentType:"text/html",body:"<h1>Admin dashboard</h1>"}));
  await page.goto(origin+"/");await page.waitForFunction(()=>!!document.querySelector(".au-acc"));
+ await page.waitForFunction(()=>document.getElementById("orbi-text-protection")?.media==="not all");
+ const clipboard=()=>page.evaluate(()=>{const el=document.createElement("p");el.textContent="Protected example";document.body.append(el);try{return {selection:getComputedStyle(el).userSelect,allowed:["copy","cut","paste","selectstart","contextmenu"].every(type=>el.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})))}}finally{el.remove()}});
+ const adminClipboard=await clipboard();assert.notEqual(adminClipboard.selection,"none");assert.equal(adminClipboard.allowed,true);
+ adminAllowed=false;assert.equal(await page.evaluate(()=>window.OrbiTextAccess.refresh()),false);
+ const regularClipboard=await clipboard();assert.equal(regularClipboard.selection,"none");assert.equal(regularClipboard.allowed,false);
+ adminAllowed=true;
  await page.locator(".au-acc .au-av").click();
  await page.getByRole("menuitem",{name:"Admin dashboard"}).click();
  await page.waitForURL(origin+"/admin/");

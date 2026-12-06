@@ -1,5 +1,6 @@
 /* OrbiTrading: discourage copying and selection of non-editable first-party content.
-   User-editable fields retain normal text editing. This is a UI restriction, not DRM.
+   User-editable fields and server-verified administrators retain normal text editing.
+   This is a UI restriction, not DRM.
    Never read or modify the system clipboard. */
 (()=>{
  "use strict";
@@ -22,7 +23,59 @@
   while(host.parentElement?.isContentEditable)host=host.parentElement;
   return host;
  }
- const editing=e=>!!editableHost(e.composedPath?.()[0]||e.target);
+ // The exemption is tied to the current Firebase identity and a short-lived
+ // response from the same server endpoint used for the administrator menu.
+ // No role is inferred from storage, email, URL, or client-side claims.
+ const currentUser=()=>window.tipCloud?.on?window.tipCloud.user:null;
+ let adminUser=null,expires=0,expiryTimer=null,pending=null,sequence=0;
+ const adminAllowed=()=>!!adminUser&&currentUser()===adminUser&&Date.now()<expires;
+ function setAdmin(user){
+  if(expiryTimer!==null)clearTimeout(expiryTimer);
+  expiryTimer=null;adminUser=user;expires=user?Date.now()+60000:0;
+  style.media=user?"not all":"all";
+  if(user)expiryTimer=setTimeout(()=>{
+   setAdmin(null);
+   if(document.visibilityState!=="hidden")refresh();
+  },60000);
+ }
+ function reset(){
+  sequence++;pending?.controller.abort();pending=null;setAdmin(null);
+ }
+ function refresh(){
+  const user=currentUser();
+  if(!user?.uid||typeof user.getIdToken!=="function"){reset();return Promise.resolve(false);}
+  if(pending?.user===user)return pending.promise;
+  if(pending||adminUser&&adminUser!==user)reset();
+  const version=++sequence,controller=new AbortController();
+  const timeout=setTimeout(()=>{controller.abort();if(version===sequence){reset();}},8000);
+  const promise=Promise.resolve().then(async()=>{
+   let allowed=false;
+   try{
+    const token=await user.getIdToken();
+    if(version!==sequence||currentUser()!==user||controller.signal.aborted||!token)throw Error("Identity changed");
+    const response=await fetch("/api/admin/access",{headers:{authorization:"Bearer "+token},cache:"no-store",signal:controller.signal});
+    allowed=response.ok&&(await response.json()).admin===true;
+   }catch{}
+   finally{clearTimeout(timeout);}
+   if(version!==sequence)return false;
+   pending=null;
+   const verified=allowed&&currentUser()===user&&!controller.signal.aborted;
+   setAdmin(verified?user:null);
+   return verified;
+  });
+  pending={user,controller,promise};return promise;
+ }
+ function start(){
+  const auth=window.tipCloud;
+  if(!auth)return;
+  auth.onChange?.(()=>{reset();refresh();});
+  Promise.resolve(auth.ready?.()).then(refresh).catch(reset);
+ }
+ window.OrbiTextAccess=Object.freeze({refresh});
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start,{once:true});else start();
+ window.addEventListener("focus",()=>{if(currentUser())refresh();else reset();});
+ document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){if(currentUser())refresh();else reset();}});
+ const editing=e=>adminAllowed()||!!editableHost(e.composedPath?.()[0]||e.target);
  const cancel=e=>{if(e.cancelable)e.preventDefault();};
  for(const type of ["copy","cut","paste","selectstart","contextmenu"])window.addEventListener(type,e=>{if(!editing(e))cancel(e);},{capture:true});
  window.addEventListener("beforeinput",e=>{
@@ -34,6 +87,7 @@
   if(((e.ctrlKey||e.metaKey)&&["a","c","x","v","insert"].includes(key))||(e.shiftKey&&["insert","delete"].includes(key))){cancel(e);e.stopImmediatePropagation();}
  },{capture:true});
  document.addEventListener("selectionchange",()=>{
+  if(adminAllowed())return;
   const selection=window.getSelection();
   if(!selection||selection.isCollapsed)return;
   const host=editableHost(selection.anchorNode);

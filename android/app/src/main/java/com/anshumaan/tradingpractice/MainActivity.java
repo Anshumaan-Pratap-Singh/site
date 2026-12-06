@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        // Prevent screenshots, screen recording, casting to non-secure displays,
+        // and recent-app snapshots of all OrbiTrading screens.
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
         web = new WebView(this);
         setContentView(web);
 
