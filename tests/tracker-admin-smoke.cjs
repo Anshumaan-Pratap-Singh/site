@@ -57,8 +57,10 @@ const { chromium } = require("playwright");
       }
       if(!tracker)assert.ok(layout.core>0&&layout.core<=137,JSON.stringify(layout));
     }
+    const failures=[];
     for (const [width,height,scheme] of [[1440,960,"dark"],[1024,660,"light"],[820,1180,"light"],[1180,820,"dark"],[360,640,"dark"],[390,844,"light"],[844,390,"dark"]]) {
       const context = await browser.newContext({viewport:{width,height},colorScheme:scheme,serviceWorkers:"block",hasTouch:width<=1180});
+      try {
       await context.route("**/cloud.js",route=>route.fulfill({contentType:"application/javascript",body:`
         let callback;
         const account={getIdToken:async()=> "test-browser-identity"};
@@ -259,8 +261,12 @@ const { chromium } = require("playwright");
       assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),false);
       assert.equal(await page.getByText("example-uid",{exact:true}).count(),0);
       assert.deepEqual(errors,[]);
-      await context.close();
       console.log("Tracker admin",width,height,scheme,"passed");
+      }catch(e){
+        failures.push(new Error("Admin "+width+"x"+height+" "+scheme+": "+e.message,{cause:e}));
+        console.error("Admin viewport failed",width,height,scheme,e);
+      }finally{await context.close();}
     }
+    if(failures.length)throw new AggregateError(failures,"Admin browser checks failed in "+failures.length+" viewport(s)");
   }finally{await browser.close();server.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});
