@@ -52,7 +52,7 @@ async function main(){
   };
   const registry=await Promise.all(versions.map(buildActive));
   const listing=async(v,db,params)=>{const r=await v.worker.fetch(new Request("https://tracker.internal/listings?"+params),{TRACKER_DB:db});if(r.status!==200)throw Error("LISTING_HTTP_"+r.status);return r.json();};
-  const admin=async(v,db,params)=>{const r=await v.admin(new Request("https://tracker.internal/admin/"+params),{TRACKER_DB:db,D1_POLICY:v.ops.d1Policy?.("paid")});if(r.status!==200)throw Error("ADMIN_HTTP_"+r.status);return r.json();};
+  const admin=async(v,db,params)=>{const r=await v.admin(new Request("https://tracker.internal/admin/"+params),{TRACKER_DB:db,D1_POLICY:v.ops.d1Policy?.("paid"),TRACKER_BENCHMARK_READ_ONLY:true});if(r.status!==200)throw Error("ADMIN_HTTP_"+r.status);return r.json();};
   const cases=[
     ["recent listings",(v,db)=>listing(v,db,"view=recent&scope=all")],
     ["archive search",(v,db)=>listing(v,db,"view=archive&scope=all&q=quant")],
@@ -70,7 +70,7 @@ async function main(){
     ["link scheduling",(v,db,i)=>query(extract(v.source,"SELECT source,external FROM observation ob"),[anchor,anchor,anchor,registry[i],6])],
     ["source scheduling",(v,db,i)=>{const sql=extract(v.source,"WITH due AS (");return query(sql,[anchor,anchor,anchor-3*86400000,registry[i],anchor,anchor,anchor,anchor,anchor,...(sql.includes("cooldown.expires")?[anchor+900000]:[]),14]);}]
   ];
-  const lines=["## Production D1 read-only benchmark — "+stage,"","Fixed request time: "+new Date(anchor).toISOString()+". Three alternating paired rounds; D1 metadata is actual, end-to-end latency is the GitHub runner via D1 HTTP API, NOT deployed Worker latency. No source fetching, writes, user authentication, R2 or queue traffic. Admin reservation is simulated. Production data can change between paired reads.","","| Scenario | Before rows | After rows | Before SQL ms | After SQL ms | Before p50 / p95 ms | After p50 / p95 ms | Equal results |","|---|---:|---:|---:|---:|---:|---:|---:|"];
+  const lines=["## Production D1 read-only benchmark — "+stage,"","Fixed request time: "+new Date(anchor).toISOString()+". Three alternating paired rounds; D1 metadata is actual, end-to-end latency is the GitHub runner via D1 HTTP API, NOT deployed Worker latency. No source fetching, writes, user authentication, R2 or queue traffic. Admin reservation is simulated; the incremental admin rollup refresh is deliberately bypassed by this read-only harness (tested separately in regression tests). Production data can change between paired reads.","","| Scenario | Before rows | After rows | Before SQL ms | After SQL ms | Before p50 / p95 ms | After p50 / p95 ms | Equal results |","|---|---:|---:|---:|---:|---:|---:|---:|"];
   for(const [name,run] of cases){
     const samples=[[],[]];let same=0;
     for(let round=0;round<rounds;round++){
@@ -85,6 +85,16 @@ async function main(){
     }
     const [a,b]=samples.map(stat),n=x=>x.toFixed(2);
     lines.push("| "+name+" | "+a.medianReads+" | "+b.medianReads+" | "+n(a.medianSqlMs)+" | "+n(b.medianSqlMs)+" | "+n(a.p50)+" / "+n(a.p95)+" | "+n(b.p50)+" / "+n(b.p95)+" | "+same+"/"+rounds+" |");
+  }
+  // Measure the persisted attempt histogram directly after migration, without
+  // mutating production or pretending the read-only harness measured refresh writes.
+  if(stage==="after-deploy"){
+    context="persisted attempt histogram";
+    const {attemptStatsSql}=await load(".","tracker/admin-rollups.mjs");
+    const midnight=Math.floor(anchor/86400000)*86400000;
+    const baselineSql=`WITH ranked AS (SELECT duration_ms,requests,detail,ROW_NUMBER() OVER(ORDER BY duration_ms) AS rank,COUNT(*) OVER() AS n FROM tracker_attempt WHERE attempted>=?) SELECT COUNT(*) AS attempts,ROUND(AVG(duration_ms)) AS averageMs,MIN(CASE WHEN rank*100>=n*95 THEN duration_ms END) AS p95Ms,SUM(requests) AS sourceRequests,SUM(json_extract(detail,'$.snapshotReads')) AS sourceSnapshotReads,SUM(json_extract(detail,'$.snapshotWrites')) AS sourceSnapshotWrites FROM ranked`;
+    const a=await query(baselineSql,[midnight]),b=await query(attemptStatsSql,[Math.floor(anchor/86400000)]);
+    lines.push("","Persisted scanner histogram: "+a.meta.rows_read+" → "+b.meta.rows_read+" rows read; equal results: "+isDeepStrictEqual(a.results,b.results)+".");
   }
   lines.push("","Different scheduler output is expected when cooldowns exclude blocked hosts. Other unequal pairs require investigation or a stable snapshot; they are not claimed as correctness passes.");
   const report=lines.join("\n")+"\n";console.log(report);if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,report);

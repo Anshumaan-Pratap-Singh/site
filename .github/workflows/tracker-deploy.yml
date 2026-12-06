@@ -57,10 +57,8 @@ jobs:
       - name: Apply migrations (additive)
         run: $WRANGLER d1 migrations apply orbitrading-tracker-db --remote -c wrangler.tracker.jsonc
 
-      - name: Paired production D1 benchmark before deployment
-        run: |
-          git worktree add --detach "$RUNNER_TEMP/tracker-benchmark-before" 416af74761cd1c4526f81c78a9a92acdf4db9e96
-          node scripts/tracker-production-benchmark.mjs "$RUNNER_TEMP/tracker-benchmark-before" before-deploy
+      - name: Prepare previous production baseline
+        run: git worktree add --detach "$RUNNER_TEMP/tracker-benchmark-before" 1bb91387b28e9e12f854d3b5aa2f02a05cbf37f1
 
       - name: Deploy tracker Worker
         run: $WRANGLER deploy -c wrangler.tracker.jsonc

@@ -52,6 +52,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0021_tracker_materialised_history.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0022_tracker_discovery_cache.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0023_tracker_listing_projection.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0024_tracker_incremental_admin.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -1217,18 +1218,18 @@ test("account infrastructure analytics are optional and do not require D1",async
   assert.equal((await infrastructure({},()=>{throw Error("no fetch");},now)).configured,false);
   const env={CF_ANALYTICS_ACCOUNT_ID:"a".repeat(32),CF_ANALYTICS_TOKEN:"test-only"};
   let calls=0;
-  const fetcher=async url=>{
+  const fetcher=async (url,opts)=>{
     calls++;
     if(url.includes("/databases?"))return Response.json({success:true,result:[{database_name:"tracker",rows_read:200,rows_written:40}]});
     if(url.includes("/queries?"))return Response.json({success:true,result:[]});
-    if(url.endsWith("/analytics_engine/sql"))return Response.json({data:[{source:"r2",requests:80,average_ms:3},{source:"d1",requests:20,average_ms:10}]});
+    if(url.endsWith("/analytics_engine/sql"))return Response.json({data:String(opts.body).includes("d1-usage")?[{category:"scheduler",reads:100,writes:10,statements:12}]:[{source:"r2",requests:80,average_ms:3},{source:"d1",requests:20,average_ms:10}]});
     return new Response(null,{status:403});
   };
   const data=await infrastructure(env,fetcher,now);
   assert.equal(data.d1.reads,200);assert.equal(data.d1.remainingReads,4999800);
-  assert.equal(data.workers,null);assert.equal(calls,6);
+  assert.equal(data.workers,null);assert.equal(calls,7);assert.deepEqual(data.usageByCategory,[{category:"scheduler",reads:100,writes:10,statements:12}]);
   assert.equal(data.delivery.cacheHitRate,0.8);
-  await infrastructure(env,fetcher,now+1000);assert.equal(calls,6);
+  await infrastructure(env,fetcher,now+1000);assert.equal(calls,7);
 });
 
 
@@ -1436,4 +1437,70 @@ test("shared administrator overview cache preserves freshness and avoids databas
   const {sql:thirdDb}=local();
   const third=await admin(new Request(url),{TRACKER_DB:thirdDb,FEED:feed});
   assert.equal(third.status,200);assert.ok((await third.json()).at>data.at-61_000);
+});
+
+test("incremental admin facts exactly match live ranking across expiry, changes and deletion",async()=>{
+  const {db,sql}=local(),{factRefresh,factQueries}=await import("../tracker/admin-rollups.mjs");
+  const now=Date.parse("2026-12-06T10:00:00Z");
+  const ins=db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)");
+  const ob=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,confirmed_at,link_status,initial_seed,evidence_seed,changed_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
+  for(let i=0;i<12;i++){
+    const id="fact-"+i;ins.run(id,"imc",now-i);
+    ob.run("test-a",id,id,2,"https://example.invalid/a",JSON.stringify({kind:"Summer",opens:"2026-12-06"}),i%2?"soon":"open",now,now-day,i%3?"working":null,i%2,0,now);
+    ob.run("test-b",id,id,1,"https://example.invalid/b",JSON.stringify({kind:"Spring"}),"closed",now,null,i%3?"broken":null,0,i%3===0?1:0,null);
+  }
+  const exact=t=>db.prepare(`WITH rows AS (SELECT payload->>'kind' AS kind,CASE WHEN review_required=1 THEN 'unknown' WHEN state='open' AND (confirmed_at IS NULL OR confirmed_at<? OR missing_since IS NOT NULL) THEN 'unknown' WHEN state='soon' AND payload->>'opens'<? THEN 'unknown' ELSE state END AS availability,link_status,ROW_NUMBER() OVER(PARTITION BY opportunity ORDER BY (missing_since IS NULL AND state IN ('open','soon') AND confirmed_at>=?) DESC,priority DESC,seen_at DESC,source) AS rank FROM observation) SELECT kind,availability,COUNT(*) AS total,SUM(link_status='broken') AS broken FROM rows WHERE rank=1 GROUP BY kind,availability`).all(t-3*day,new Date(t).toISOString().slice(0,10),t-3*day);
+  async function check(t){
+    const facts=factQueries(sql,t),r=await sql.batch([...factRefresh(sql,t),facts.availability,facts.ops,facts.provenance]);
+    assert.deepEqual(r.at(-3).results.map(x=>({...x})),exact(t).map(x=>({...x})));
+    assert.equal(r.at(-2).results[0].stored,db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n);
+    assert.deepEqual({...r.at(-1).results[0]},{...db.prepare("SELECT COUNT(DISTINCT CASE WHEN initial_seed=1 THEN opportunity END) AS initialSeeds,COUNT(DISTINCT CASE WHEN evidence_seed=1 THEN opportunity END) AS reviewedSeeds FROM observation").get()});
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_admin_dirty").get().n,0);
+  }
+  await check(now);await check(now+day);await check(now+3*day);await check(now);
+  db.exec("UPDATE observation SET state='unknown',review_required=1 WHERE external='fact-1' AND source='test-a'; DELETE FROM observation WHERE opportunity='fact-2'");
+  await check(now+day);
+});
+test("attempt histogram preserves exact percentile and null totals after edits and retention",async()=>{
+  const {db,sql}=local(),{factQueries}=await import("../tracker/admin-rollups.mjs"),now=Date.parse("2026-12-06T10:00:00Z");
+  const insert=db.prepare("INSERT INTO tracker_attempt VALUES(?,?,?,?,?,?)");
+  for(let i=0;i<51;i++)insert.run("test",now+i,"success",i%7,i%3,JSON.stringify(i%2?{snapshotReads:i}:{}));
+  const original=`WITH ranked AS (SELECT duration_ms,requests,detail,ROW_NUMBER() OVER(ORDER BY duration_ms) AS rank,COUNT(*) OVER() AS n FROM tracker_attempt WHERE attempted>=?) SELECT COUNT(*) AS attempts,ROUND(AVG(duration_ms)) AS averageMs,MIN(CASE WHEN rank*100>=n*95 THEN duration_ms END) AS p95Ms,SUM(requests) AS sourceRequests,SUM(json_extract(detail,'$.snapshotReads')) AS sourceSnapshotReads,SUM(json_extract(detail,'$.snapshotWrites')) AS sourceSnapshotWrites FROM ranked`;
+  for(const mutation of ["","UPDATE tracker_attempt SET duration_ms=9,detail='{}' WHERE duration_ms=3","DELETE FROM tracker_attempt WHERE duration_ms=4","DELETE FROM tracker_attempt"]){
+    if(mutation)db.exec(mutation);
+    assert.deepEqual({...((await factQueries(sql,now).performance.all()).results[0])},{...db.prepare(original).get(Math.floor(now/day)*day)});
+  }
+});
+test("archive candidate index keeps exact substring semantics, rejects stale revisions and bounds storage",async()=>{
+  const {db,sql}=local(),{archiveCandidates}=await import("../tracker/archive-search.mjs");
+  const now=Date.now(),objects=new Map(),bucket={get:async k=>objects.has(k)?{json:async()=>JSON.parse(objects.get(k))}:null,put:async(k,v)=>objects.set(k,v)};
+  const ins=db.prepare("INSERT INTO opportunity VALUES(?,?,?)"),ob=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES(?,?,?,?,?,?,?,?)");
+  for(const [id,p] of [["a","quantitative intern"],["b","quantitative research"],["c","intern"]]){ins.run(id,"imc",now);ob.run("s",id,id,1,"https://example.invalid/a",JSON.stringify({kind:"Summer",prog:p}),"closed",now);}
+  assert.equal(await archiveCandidates(sql,bucket,["quant","intern"],false,now),null);
+  const a=await archiveCandidates(sql,bucket,["quant","intern"],true,now);assert.deepEqual(a.ids,["a"]);
+  assert.deepEqual((await archiveCandidates(sql,bucket,["intern","quant"],false,now)).ids,["a"]);
+  db.exec("UPDATE observation SET payload=json_set(payload,'$.prog','quantitative intern') WHERE opportunity='b'");
+  assert.equal(await archiveCandidates(sql,bucket,["quant","intern"],false,now),null);
+  const b=await archiveCandidates(sql,bucket,["quant","intern"],true,now);assert.deepEqual([...b.ids].sort(),["a","b"]);
+  assert.equal(objects.size,1);
+});
+
+test("archive pagination uses the exact candidate cache and remains correct after revisions",async()=>{
+  const {db,sql}=local(),now=Date.now(),objects=new Map();
+  const bucket={get:async k=>objects.has(k)?{json:async()=>JSON.parse(objects.get(k))}:null,put:async(k,v)=>objects.set(k,v)};
+  const ins=db.prepare("INSERT INTO opportunity VALUES(?,?,?)"),ob=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES(?,?,?,?,?,?,?,?)");
+  for(let i=0;i<205;i++){
+    const id="archive-"+String(i).padStart(3,"0");ins.run(id,"imc",now-i);
+    ob.run("source",id,id,1,"https://example.invalid/a",JSON.stringify({kind:"Summer",prog:"Quantitative intern"}),"closed",now);
+  }
+  const read=async (after,feed)=>{
+    const query=new URLSearchParams({view:"archive",scope:"all",q:"quant intern",...(after?{after}:{})});
+    const r=await worker.fetch(new Request("https://tracker.internal/listings?"+query),{TRACKER_DB:sql,FEED:feed});
+    assert.equal(r.status,200);return r.json();
+  };
+  const first=await read("",bucket);assert.equal(first.rows.length,200);assert.ok(first.after);
+  const direct=await read(first.after,null),cached=await read(first.after,bucket);
+  assert.deepEqual(cached.rows.map(x=>x.id),direct.rows.map(x=>x.id));assert.equal(cached.rows.length,5);assert.equal(objects.size,1);
+  db.exec("UPDATE observation SET payload=json_set(payload,'$.prog','Other role') WHERE opportunity='archive-204'");
+  const revised=await read(first.after,bucket);assert.equal(revised.rows.length,4);
 });

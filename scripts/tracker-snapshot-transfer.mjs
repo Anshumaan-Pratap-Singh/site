@@ -19,7 +19,7 @@ function sourceSnapshot(db){
   const schema=db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY type,name").all();
   const tables=schema.filter(x=>x.type==="table");
   assert.ok(expected.every(n=>tables.some(t=>t.name===n)),"missing tracker tables");
-  assert.ok(tables.every(t=>expected.includes(t.name)||["d1_migrations","report_review","report_identity","tracker_history_summary","tracker_employer_page_cache","tracker_listing_projection"].includes(t.name)),"unexpected source tables");
+  assert.ok(tables.every(t=>expected.includes(t.name)||["d1_migrations","report_review","report_identity","tracker_history_summary","tracker_employer_page_cache","tracker_listing_projection","tracker_admin_dirty","tracker_admin_fact","tracker_admin_groups","tracker_attempt_rollup"].includes(t.name)),"unexpected source tables");
   assert.ok(schema.every(s=>["table","index","trigger","view"].includes(s.type)),"unexpected schema");
   const ordered=[],remaining=new Map(tables.map(t=>[t.name,t]));
   while(remaining.size){
@@ -155,7 +155,7 @@ export async function transfer(db,client,{refresh=false}={}){
       const current=new Set(old.map(signature)),next=new Set(snapshot.schema.map(signature));
       assert.ok([...current].every(x=>next.has(x)),"existing schema changed: reviewed backup migration required");
       const additions=snapshot.schema.filter(x=>!current.has(signature(x)));
-      assert.ok(additions.every(x=>x.type==="index"||(x.type==="table"&&["report_review","report_identity","tracker_history_summary","tracker_employer_page_cache","tracker_listing_projection"].includes(x.name))||(x.type==="trigger"&&["tracker_history_summary_insert","tracker_history_summary_delete","tracker_history_summary_update","tracker_route_revision_insert","tracker_route_revision_delete","tracker_route_revision_update","tracker_listing_projection_insert","tracker_listing_projection_delete","tracker_listing_projection_update"].includes(x.name))),"non-additive schema changed: reviewed backup migration required");
+      assert.ok(additions.every(x=>x.type==="index"||(x.type==="table"&&["report_review","report_identity","tracker_history_summary","tracker_employer_page_cache","tracker_listing_projection","tracker_admin_dirty","tracker_admin_fact","tracker_admin_groups","tracker_attempt_rollup"].includes(x.name))||(x.type==="trigger"&&["tracker_history_summary_insert","tracker_history_summary_delete","tracker_history_summary_update","tracker_route_revision_insert","tracker_route_revision_delete","tracker_route_revision_update","tracker_listing_projection_insert","tracker_listing_projection_delete","tracker_listing_projection_update","tracker_admin_observation_insert","tracker_admin_observation_delete","tracker_admin_observation_update","tracker_admin_fact_insert","tracker_admin_fact_delete","tracker_admin_fact_update","tracker_admin_opportunity_insert","tracker_admin_opportunity_delete","tracker_attempt_rollup_insert","tracker_attempt_rollup_delete","tracker_attempt_rollup_update","tracker_search_insert","tracker_search_delete","tracker_search_update"].includes(x.name))),"non-additive schema changed: reviewed backup migration required");
       for(const t of snapshot.descriptors.filter(t=>additions.some(a=>a.type==="table"&&a.name===t.name)))await tx.execute(t.sql);
       const triggers=snapshot.schema.filter(x=>x.type==="trigger");
       for(const t of old.filter(x=>x.type==="trigger"))await tx.execute("DROP TRIGGER "+q(t.name));

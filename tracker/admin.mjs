@@ -3,6 +3,7 @@ import { coverageRevision, cronMs, dayMs, limits, reserve } from "./operations.m
 import { ensureRoutes } from "./routes.mjs";
 import { rawDatabase,d1Policy,budgetStage } from "./d1-usage.mjs";
 import { event, requestRediscovery } from "./firm-discovery.mjs";
+import { factRefresh,factQueries } from "./admin-rollups.mjs";
 
 const bind = (db, sql, ...args) => db.prepare(sql).bind(...args);
 const json = (value, status = 200) => Response.json(value, { status, headers: {
@@ -13,10 +14,10 @@ const effectiveState = `CASE WHEN review_required=1 THEN 'unknown' WHEN state='o
 const enabled = "registry_state='enabled' AND enabled=1";
 const deferred = `(error IN ('host_cooldown','crawl_delay') OR substr(error,-7)='_budget')`;
 
-async function overview(db, now, feed, backend, policy=d1Policy("free")) {
+async function overview(db, now, feed, backend, policy=d1Policy("free"),readOnly=false) {
   const q = (sql, ...params) => bind(db, sql, ...params);
   const midnight = Math.floor(now/dayMs)*dayMs;
-  const queries=await db.batch([
+  const original=[
     q(`SELECT COUNT(*) AS sources, COUNT(DISTINCT CASE WHEN ${enabled} THEN firm END) AS enabledFirms,
       COUNT(DISTINCT CASE WHEN ${enabled} AND succeeded IS NOT NULL THEN firm END) AS successfulFirms,
       COUNT(DISTINCT CASE WHEN ${enabled} AND succeeded IS NOT NULL AND error IS NULL THEN firm END) AS currentSuccessfulFirms,
@@ -70,7 +71,20 @@ async function overview(db, now, feed, backend, policy=d1Policy("free")) {
       (SELECT COUNT(*) FROM tracker_event WHERE severity='action' AND at>=?) AS actionEvents7d,
       (SELECT COUNT(*) FROM tracker_event WHERE severity='attention' AND at>=?) AS attentionEvents7d,
       (SELECT COUNT(*) FROM opportunity_history WHERE reason='field_change' AND at>=?) AS fieldChangesToday`, now, now-7*dayMs, now-7*dayMs, midnight),
-  ]);
+  ];
+  let queries;
+  if(!readOnly){
+    try{
+      const refresh=factRefresh(db,now),facts=factQueries(db,now),optimized=[...original];
+      optimized[1]=facts.ops;optimized[2]=facts.availability;optimized[6]=facts.performance;optimized[7]=facts.provenance;
+      queries=(await db.batch([...refresh,...optimized])).slice(refresh.length);
+    }catch(error){
+      // Older verified Turso snapshots remain usable until the additive schema
+      // has been copied. Do not conceal other failures or serve stale totals.
+      if(!/no such table.*tracker_(admin_|attempt_rollup)/i.test(String(error?.message||error)))throw error;
+    }
+  }
+  if(!queries)queries=await db.batch(original);
   const [health,ops,state,audit,scheduler,usage,durations,provenance,autonomy] = queries.map(result=>result.results);
   const times = Object.fromEntries(scheduler.map(row => [row.key,row.value]));
   const running = times["cron-succeeded"] ?? null;
@@ -228,7 +242,7 @@ export async function admin(request, env) {
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
-    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND,env.D1_POLICY);
+    const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND,env.D1_POLICY,env.TRACKER_BENCHMARK_READ_ONLY===true);
     recent.set(cacheKey,{at:now,data});
     await saveOverview(env,data);
     return json(data);

@@ -695,8 +695,8 @@ export async function audit(db, now = Date.now()) {
         f.value->>'id', f.value->>'name', ?
       FROM json_each(?) f`, active, now, firms),
     candidate(`WITH enrolled AS MATERIALIZED (
-      SELECT h.* FROM source_health h WHERE h.registry_state='enabled' AND h.enabled=1
-        AND h.id IN (SELECT value FROM json_each(?))
+      SELECT h.* FROM json_each(?) a CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1 ON h.id=a.value
+      WHERE h.registry_state='enabled' AND h.enabled=1
     )
       INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'coverage_summary','registry',json_object(
@@ -718,14 +718,16 @@ export async function audit(db, now = Date.now()) {
         'investigatedFirms',(SELECT COUNT(*) FROM tracker_firm_state WHERE last_discovery IS NOT NULL),
         'comprehensiveFirms',0,'permissionPortals',SUM(value->>'permission'),'technicalPortals',SUM(value->>'technical')
       ),? FROM json_each(?)`, active, configured, now - day, now, firms),
-    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`WITH evidence AS MATERIALIZED (
+      SELECT o.firm,ob.payload->>'kind' AS kind FROM observation ob JOIN opportunity o ON o.id=ob.opportunity
+      WHERE ob.review_required=0 AND ob.payload->>'kind' IN ('Spring','Summer') AND MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?
+      GROUP BY o.firm,ob.payload->>'kind'
+    ) INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_category',f.value->>'id'||':'||k.value, 'No programme evidence recorded within the audit window',?
       FROM json_each(?) f CROSS JOIN json_each('["Spring","Summer"]') k
-      WHERE NOT EXISTS (SELECT 1 FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
-        WHERE o.firm=f.value->>'id' AND ob.payload->>'kind'=k.value AND ob.review_required=0 AND
-          MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?)`,now,firms,now-400*day),
-    candidate(`WITH enabled_firms AS (
-      SELECT DISTINCT firm FROM source_health WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
+      WHERE NOT EXISTS (SELECT 1 FROM evidence e WHERE e.firm=f.value->>'id' AND e.kind=k.value)`,now-400*day,now,firms),
+    candidate(`WITH enabled_firms AS MATERIALIZED (
+      SELECT DISTINCT h.firm FROM json_each(?) a CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1 ON h.id=a.value WHERE h.enabled=1 AND h.registry_state='enabled'
     ) INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_region',f.value->>'id'||':'||m.value,
         CASE WHEN f.value->>'id' IN (SELECT firm FROM enabled_firms)

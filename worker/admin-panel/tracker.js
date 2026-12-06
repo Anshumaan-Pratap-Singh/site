@@ -83,6 +83,11 @@
       for(const row of data.delivery.rows)stats(delivery,[[row.source+" requests",fmt(row.requests)],[row.source+" mean latency (ms)",fmt(row.averageMs)]]);
       node("p","Estimated from sampled service requests, excluding user identities and search terms.",delivery);
     }
+    if(data.usageByCategory?.length){
+      const attribution=panel(root,"Tracker D1 usage by operation (estimated)",[]);
+      for(const row of data.usageByCategory)stats(attribution,[[row.category+" reads",fmt(row.reads)],[row.category+" writes",fmt(row.writes)],[row.category+" statements",fmt(row.statements)]]);
+      node("p","Successful Worker-query metadata; excludes direct database access and may differ from Cloudflare billing analytics.",attribution);
+    }
     if(data.queries?.length){
       const queryPanel=panel(root,"Most expensive tracker SQL today (estimated)",[]);
       for(const q of data.queries){

@@ -3,6 +3,7 @@ import { firmById, sourceById } from "./registry.mjs";
 import { ensureRoutes } from "./routes.mjs";
 import { d1Budget, rawDatabase } from "./d1-usage.mjs";
 import { trackDelivery } from "./performance.mjs";
+import { archiveCandidates } from "./archive-search.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 const day = 86_400_000;
@@ -15,7 +16,7 @@ function json(value, status = 200, headers = {}) {
   } });
 }
 
-async function listings(request, db, internal = null) {
+async function listings(request, db, internal = null, searchBucket = null) {
   const pageSize = internal?.pageSize ?? PAGE;
   const params = new URL(request.url).searchParams;
   const cursor = params.get("after") || "";
@@ -69,10 +70,16 @@ async function listings(request, db, internal = null) {
     args.push(JSON.stringify(ids));
   }
   if (words.length && view === "archive") {
-    filter.push(`(firm IN (SELECT value FROM json_each(?)) OR EXISTS
-      (SELECT 1 FROM observation find WHERE find.opportunity=opportunity.id AND NOT EXISTS (
-        SELECT 1 FROM json_each(?) word WHERE instr(lower(find.payload),word.value)=0)))`);
-    args.push(JSON.stringify(matchingFirms), JSON.stringify(words));
+    const exact=`EXISTS (SELECT 1 FROM observation find WHERE find.opportunity=opportunity.id AND NOT EXISTS (
+        SELECT 1 FROM json_each(?) word WHERE instr(lower(find.payload),word.value)=0))`;
+    const candidate=await archiveCandidates(db,searchBucket,words,!!cursor,now);
+    if(candidate){
+      filter.push(`(firm IN (SELECT value FROM json_each(?)) OR CASE WHEN (SELECT value FROM scheduler WHERE key='archive-search-revision')=? THEN id IN (SELECT value FROM json_each(?)) ELSE ${exact} END)`);
+      args.push(JSON.stringify(matchingFirms),candidate.revision,JSON.stringify(candidate.ids),JSON.stringify(words));
+    }else{
+      filter.push(`(firm IN (SELECT value FROM json_each(?)) OR ${exact})`);
+      args.push(JSON.stringify(matchingFirms),JSON.stringify(words));
+    }
   }
   if (sorted && start) {
     filter.push("(created_at<=? AND (created_at<? OR id>?))");
@@ -338,7 +345,7 @@ async function servedFeed(request, env) {
 const pageCaches=new WeakMap(),pageFlights=new WeakMap();
 async function cachedPage(request,env,allowBuild){
   const db=rawDatabase(env.TRACKER_DB),url=new URL(request.url);
-  if(url.searchParams.get("view")==="saved"||url.searchParams.has("ids"))return allowBuild?listings(request,env.TRACKER_DB):null;
+  if(url.searchParams.get("view")==="saved"||url.searchParams.has("ids"))return allowBuild?listings(request,env.TRACKER_DB,null,env.FEED):null;
   const canonical=new URLSearchParams();
   for(const name of ["view","scope","after","kind","q"])if(url.searchParams.has(name))canonical.set(name,url.searchParams.get(name));
   const key=canonical.toString();
@@ -354,11 +361,11 @@ async function cachedPage(request,env,allowBuild){
   let flights=pageFlights.get(db);
   if(!flights){flights=new Map();pageFlights.set(db,flights);}
   let flight=flights.get(key);
-  if(!flight&&flights.size>=24)return listings(request,env.TRACKER_DB);
+  if(!flight&&flights.size>=24)return listings(request,env.TRACKER_DB,null,env.FEED);
   if(!flight){
     const headers=new Headers(request.headers);headers.delete("if-none-match");
     flight=(async()=>{
-      const response=await listings(new Request(request,{headers}),env.TRACKER_DB);
+      const response=await listings(new Request(request,{headers}),env.TRACKER_DB,null,env.FEED);
       const entry={at:Date.now(),body:await response.text(),etag:response.headers.get("etag"),headers:[...response.headers],status:response.status};
       if(entry.status===200&&entry.body.length<=250_000){
         if(cache.size>=24)cache.delete(cache.keys().next().value);
@@ -395,7 +402,7 @@ export default {
           return measured(await cachedPage(request,env,true),"d1");
         }
         if(env.TRACKER_BACKEND==="turso")return measured(await cachedPage(request,env,true),"turso");
-        return measured(await listings(request,env.TRACKER_DB),"d1");
+        return measured(await listings(request,env.TRACKER_DB,null,env.FEED),"d1");
       }
       if (path === "/report" && request.method === "POST") return await report(request, env.TRACKER_DB);
       return json({ error: "Not found" }, 404);
