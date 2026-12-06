@@ -2,6 +2,7 @@ import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
+import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
@@ -684,7 +685,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -704,6 +705,7 @@ async function platformAdmin(req,env,view) {
     }
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
+    if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
     if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}
@@ -732,6 +734,19 @@ async function platformAdmin(req,env,view) {
           await adminAudit(db,actor,body.action,target,"provider-confirmed");
         }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
         return json({ok:true},200,headers);
+      }
+      if(["promotion-create","promotion-disable"].includes(body.action)){
+        if(!validStripe)deny(503,"Stripe unavailable");
+        const creating=body.action==="promotion-create";
+        const input=creating?promotionInput(body):null;
+        if(!creating&&(typeof body.id!=="string"||!/^promo_[A-Za-z0-9]+$/.test(body.id)))deny(400,"Invalid promotion");
+        const target=creating?input.code:body.id;
+        await adminAudit(db,actor,body.action,target,"requested");
+        const opts={list,write:(path,fields,idem)=>stripe(env,path,fields,idem),price:env.STRIPE_PRICE_ID,mode:env.STRIPE_MODE};
+        try{
+          const out=creating?await createPromotion({...opts,body:input,key:"orbi-promo-"+await hash(JSON.stringify(input)+":"+crypto.randomUUID())}):await disablePromotion({...opts,id:body.id});
+          await adminAudit(db,actor,body.action,target,"provider-confirmed");return json({ok:true,promotion:out},200,headers);
+        }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
       }
       return json(await adminMutate(env,actor,body),200,headers);
     }

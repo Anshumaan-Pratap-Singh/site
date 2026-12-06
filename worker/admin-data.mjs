@@ -43,10 +43,10 @@ export async function financeSnapshot(list,price,days=30,at=Date.now()){
  const [subs,txs]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"balance_transactions",{"created[gte]":String(start*86400),"created[lte]":String(Math.floor(at/1000))})]);
  const currencies=new Map(),periodStart=start*86400;
  const get=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,gross:0,refunds:0,fees:0,net:0,mrr:0,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:0}))});return currencies.get(c);};
- let paid=0,trials=0,scheduled=0,ended=0,opening=0,newSubs=0;
+ let paid=0,trials=0,scheduled=0,ended=0,opening=0,newSubs=0,openingClosed=0;
  for(const s of subs.rows){
   const items=s.items?.data?.filter(i=>i.price?.id===price)||[];if(!items.length)continue;
-  if(s.start_date<periodStart&&(!s.ended_at||s.ended_at>=periodStart))opening++;
+  if(s.start_date<periodStart&&(!s.ended_at||s.ended_at>=periodStart)&&!["incomplete","incomplete_expired"].includes(s.status)){opening++;if(s.status==="canceled"&&s.ended_at>=periodStart)openingClosed++;}
   if(s.start_date>=periodStart)newSubs++;
   if(s.ended_at>=periodStart&&s.status==="canceled")ended++;
   if(s.pause_collection||!["active","trialing"].includes(s.status))continue;
@@ -58,7 +58,7 @@ export async function financeSnapshot(list,price,days=30,at=Date.now()){
   const r=get(tx.currency);if(tx.amount>0)r.gross+=tx.amount;else r.refunds-=tx.amount;r.fees+=tx.fee;r.net+=tx.net;
   const i=Math.floor(tx.created/86400)-start;if(i>=0&&i<days)r.days[i].value+=tx.net;
  }
- return {at,days,partial:subs.partial||txs.partial,paid,trials,scheduled,ended,opening,newSubs,currencies:[...currencies.values()]};
+ return {at,days,partial:subs.partial||txs.partial,paid,trials,scheduled,ended,opening,newSubs,openingClosed,closureRatio:!subs.partial&&opening?openingClosed/opening:null,currencies:[...currencies.values()]};
 }
 export async function rankedAnalytics(db,days,at=Date.now()){
  const end=Math.floor(at/DAY),start=end-days+1,w=" WHERE deleted=0 AND submitted_at IS NOT NULL AND day>=? AND day<=?";
