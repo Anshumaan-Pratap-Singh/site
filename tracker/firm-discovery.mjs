@@ -101,7 +101,7 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
         // Follow up to two redirects inside the employer's domain. A redirect straight
         // to an ATS is itself first-party evidence and is captured without fetching it.
         let atsRedirect = null;
-        const cached=await bind(db,"SELECT etag,modified,links FROM tracker_discovery_page WHERE firm=? AND url=? AND revision=1",firmId,page).first();
+        const cached=await bind(db,"SELECT etag,modified,links FROM tracker_employer_page_cache WHERE firm=? AND url=? AND revision=1",firmId,page).first();
         const validators=Object.fromEntries([["if-none-match",cached?.etag],["if-modified-since",cached?.modified]].filter(([,value])=>value));
         const { response,unchanged,target } = await read(new URL(page), validators, upstream, verify, "discovery", next => {
           if (registrable(next.hostname) === home) return true;
@@ -128,10 +128,10 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
           });
           const etag=response.headers.get("etag"),modified=response.headers.get("last-modified"),packed=JSON.stringify(relevant);
           if(target===new URL(page).href&&(etag||modified)&&packed.length<=80000){
-            try{await bind(db,`INSERT INTO tracker_discovery_page(firm,url,etag,modified,links,checked_at,revision) VALUES(?,?,?,?,?,?,1)
+            try{await bind(db,`INSERT INTO tracker_employer_page_cache(firm,url,etag,modified,links,checked_at,revision) VALUES(?,?,?,?,?,?,1)
               ON CONFLICT(firm,url) DO UPDATE SET etag=excluded.etag,modified=excluded.modified,links=excluded.links,checked_at=excluded.checked_at,revision=1`,
               firmId,page,etag?.slice(0,250)||null,modified?.slice(0,250)||null,packed,now).run();}catch{/* cache must not suppress discovery */}
-          }else if(cached)try{await bind(db,"DELETE FROM tracker_discovery_page WHERE firm=? AND url=?",firmId,page).run();}catch{}
+          }else if(cached)try{await bind(db,"DELETE FROM tracker_employer_page_cache WHERE firm=? AND url=?",firmId,page).run();}catch{}
         }
         for (const link of links) {
           consider(link, page);

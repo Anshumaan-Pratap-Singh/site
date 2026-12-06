@@ -771,7 +771,7 @@ export async function audit(db, now = Date.now()) {
       ON CONFLICT(code,subject) DO UPDATE SET detail=excluded.detail,detected_at=excluded.detected_at`,rows)),
     q(`UPDATE observation SET state='closed',changed_at=?,confirmed_at=?,next_link=NULL WHERE state<>'closed'
       AND payload->>'deadlineAt' <= ? AND payload->>'deadlinePrecision'='instant' AND payload->>'deadlineKind'='fixed' AND missing_since IS NULL`, now, now, now),
-    q("DELETE FROM tracker_discovery_page WHERE checked_at<?",now-120*day),
+    q("DELETE FROM tracker_employer_page_cache WHERE checked_at<?",now-120*day),
     q("DELETE FROM tracker_attempt WHERE attempted<?", now - 14 * day),
     q("DELETE FROM tracker_event WHERE at<? AND severity='info'", now - 30 * day),
     q("DELETE FROM tracker_event WHERE at<?", now - 120 * day),
