@@ -94,10 +94,10 @@ export async function checkCloudflare(env,fetcher=fetch){
 
 export async function checkGitHub(env,fetcher=fetch){
   const name="GitHub";
-  const x=await githubBuilds(fetcher,env.ORBI_GITHUB_TOKEN);
-  if(x.error)return (env.ORBI_GITHUB_TOKEN?failed:missing)(name,x.error+(env.ORBI_GITHUB_TOKEN?"":" Add a read-only ORBI_GITHUB_TOKEN to avoid shared rate limits."),env.ORBI_GITHUB_TOKEN?undefined:["ORBI_GITHUB_TOKEN"]);
-  const auth=env.ORBI_GITHUB_TOKEN?"Authenticated":"Unauthenticated (shared 60 requests/hour limit)";
-  return (env.ORBI_GITHUB_TOKEN?ok:partial)(name,auth+". Latest workflow run: "+(x.runs?.[0]?(x.runs[0].conclusion||x.runs[0].status):"none")+".");
+  const x=await githubBuilds(fetcher,env.GITHUB_TOKEN);
+  if(x.error)return (env.GITHUB_TOKEN?failed:missing)(name,x.error+(env.GITHUB_TOKEN?"":" Add a read-only GITHUB_TOKEN to avoid shared rate limits."),env.GITHUB_TOKEN?undefined:["GITHUB_TOKEN"]);
+  const auth=env.GITHUB_TOKEN?"Authenticated":"Unauthenticated (shared 60 requests/hour limit)";
+  return (env.GITHUB_TOKEN?ok:partial)(name,auth+". Latest workflow run: "+(x.runs?.[0]?(x.runs[0].conclusion||x.runs[0].status):"none")+".");
 }
 
 export async function checkResend(env,fetcher=fetch){

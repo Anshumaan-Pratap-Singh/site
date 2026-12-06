@@ -76,7 +76,7 @@ export async function readBank(assets,bank){
  const x=await r.json();if(!Array.isArray(x[banks[bank]]))throw Error("Invalid content");return x;
 }
 // GitHub build status. Unauthenticated requests share a 60/hour limit across
-// Cloudflare egress addresses, so an optional read-only ORBI_GITHUB_TOKEN is
+// Cloudflare egress addresses, so an optional read-only GITHUB_TOKEN is
 // used when present and successful results are cached for five minutes.
 let buildCache=null;
 export async function githubBuilds(fetcher=fetch,token,at=Date.now()){
@@ -85,7 +85,7 @@ export async function githubBuilds(fetcher=fetch,token,at=Date.now()){
  if(typeof token==="string"&&token)headers.Authorization="Bearer "+token;
  const get=async p=>{const r=await fetcher(base+p,{headers,signal:AbortSignal.timeout(6000)});if(!r.ok){const limited=(r.status===403||r.status===429)&&r.headers?.get?.("x-ratelimit-remaining")==="0";throw Object.assign(Error("GitHub HTTP "+r.status),{status:r.status,limited});}return r.json();};
  const [x,y]=await Promise.allSettled([get("/actions/runs?branch=main&per_page=8"),get("/releases/latest")]);
- const reason=e=>e?.limited?"GitHub API rate limit reached.":e?.status===401?"GitHub rejected ORBI_GITHUB_TOKEN.":e?.status===404?"Repository or workflow runs not visible to this token.":e?.status?"GitHub answered HTTP "+e.status+".":"GitHub did not respond.";
+ const reason=e=>e?.limited?"GitHub API rate limit reached.":e?.status===401?"GitHub rejected GITHUB_TOKEN.":e?.status===404?"Repository or workflow runs not visible to this token.":e?.status?"GitHub answered HTTP "+e.status+".":"GitHub did not respond.";
  const value={runs:x.status==="fulfilled"?(x.value.workflow_runs||[]).filter(v=>Number.isSafeInteger(v.id)).slice(0,8).map(({id,name,run_number,event,status,conclusion,created_at,updated_at,head_sha})=>({id,name,number:run_number,event,status,conclusion,created_at,updated_at,sha:typeof head_sha==="string"?head_sha.slice(0,7):null})):null,
   release:y.status==="fulfilled"?{tag:y.value.tag_name,at:y.value.published_at}:null,
   error:x.status==="rejected"?reason(x.reason):null,authenticated:!!headers.Authorization};

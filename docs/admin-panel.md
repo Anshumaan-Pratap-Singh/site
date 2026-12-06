@@ -23,7 +23,9 @@ The Admin Panel (formerly "admin dashboard") lives at `/admin/` and `/tracker-ad
 | `CF_ANALYTICS_TOKEN` | Cloudflare usage/error metrics (read-only token: Account Analytics Read, D1 Read) | `CF_ANALYTICS_TOKEN` |
 | `CF_ANALYTICS_ACCOUNT_ID` | Cloudflare metrics | `CLOUDFLARE_ACCOUNT_ID` |
 | `RESEND_API_KEY` | Contract, reminder and service emails | `RESEND_API_KEY` |
-| `ORBI_GITHUB_TOKEN` | Build status without shared rate limits (fine-grained, read-only Actions + Contents on `site`) | `ORBI_GITHUB_TOKEN` |
+| `GITHUB_TOKEN` | Build status without shared rate limits (fine-grained, read-only Actions + Contents on `site`) | `ORBI_GITHUB_TOKEN` |
+
+GitHub reserves the `GITHUB_` prefix for built-in Actions secrets; the optional repository secret `ORBI_GITHUB_TOKEN` must contain a persistent read-only personal access token, not the short-lived Actions token. The Worker uses `GITHUB_TOKEN`.
 
 The sync workflow only adds secrets the Worker does not already have and never overwrites or prints values. Turso secrets live on the `orbitrading-tracker` Worker and are copied by the tracker deploy workflow.
 

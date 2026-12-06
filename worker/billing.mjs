@@ -754,7 +754,7 @@ async function platformAdmin(req,env,view) {
       if(!x.d1&&!trackerD1&&storageData?.backend==="d1"){try{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/overview",{signal:AbortSignal.timeout(8000)}));if(r.ok)trackerD1=(await r.json()).usage?.trackerD1||null;}catch{}}
       return json({at:x.at,configured:x.configured,missingSecrets:x.missingSecrets||[],problems:x.problems||{},d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storageData,trackerD1,budgets:{reads:settings?.configured?settings.d1ReadBudget:null,writes:settings?.configured?settings.d1WriteBudget:null,cost:settings?.configured?settings.monthlyCostBudgetPence:null},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
     }
-    if(view==="builds")return json(await githubBuilds(fetch,env.ORBI_GITHUB_TOKEN),200,headers);
+    if(view==="builds")return json(await githubBuilds(fetch,env.GITHUB_TOKEN),200,headers);
     if(view==="connections"){
       let lastWebhook=null;try{lastWebhook=(await db.prepare("SELECT MAX(processed_at) AS latest FROM webhook_events").first())?.latest??null;}catch{}
       return json(await connectionReport(env,{issues:billingConfigIssues(env),list:path=>stripe(env,path),lastWebhook}),200,headers);

@@ -17,7 +17,7 @@ test("connection report names missing secrets instead of failing silently",async
   assert.equal(by["Cloudflare analytics"].state,"missing");assert.deepEqual(by["Cloudflare analytics"].secrets,["CF_ANALYTICS_TOKEN","CF_ANALYTICS_ACCOUNT_ID"]);
   assert.equal(by["Resend email"].state,"missing");
   assert.equal(by["Turso (tracker recovery database)"].state,"missing");assert.match(by["Turso (tracker recovery database)"].detail,/TURSO_AUTH_TOKEN/);
-  assert.equal(by["GitHub"].state,"missing");assert.match(by["GitHub"].detail,/rate limit/);
+  assert.equal(by["GitHub"].state,"missing");assert.match(by["GitHub"].detail,/rate limit/);assert.deepEqual(by["GitHub"].secrets,["GITHUB_TOKEN"]);
   assert.equal(by["Firebase sign-in"].state,"working");
   assert.equal(r.summary.total,9);
   assert.ok(!JSON.stringify(r).includes("rk_live_x")&&!JSON.stringify(r).includes("whsec_x"));
@@ -42,8 +42,10 @@ test("Resend, Cloudflare and GitHub checks interpret provider answers",async()=>
   const account="a".repeat(32);
   assert.equal((await checkCloudflare({CF_ANALYTICS_TOKEN:"t",CF_ANALYTICS_ACCOUNT_ID:account},async url=>String(url).includes("graphql")?response(200,{data:{}}):response(200,{success:true,result:{status:"active"}}))).state,"working");
   assert.equal((await checkCloudflare({CF_ANALYTICS_TOKEN:"t",CF_ANALYTICS_ACCOUNT_ID:account},async()=>response(401,{success:false}))).state,"error");
-  const seen=[];const gh=await checkGitHub({ORBI_GITHUB_TOKEN:"ghp_x"},async(url,opts)=>{seen.push(opts.headers.Authorization);return response(200,String(url).includes("runs")?{workflow_runs:[{id:1,name:"Build",run_number:7,status:"completed",conclusion:"success"}]}:{tag_name:"v1"});});
+  const seen=[];const gh=await checkGitHub({GITHUB_TOKEN:"ghp_x"},async(url,opts)=>{seen.push(opts.headers.Authorization);return response(200,String(url).includes("runs")?{workflow_runs:[{id:1,name:"Build",run_number:7,status:"completed",conclusion:"success"}]}:{tag_name:"v1"});});
   assert.equal(gh.state,"working");assert.equal(seen[0],"Bearer ghp_x");
+  const invalid=await checkGitHub({GITHUB_TOKEN:"invalid_fixture"},async()=>response(401,{}));
+  assert.equal(invalid.state,"error");assert.match(invalid.detail,/GitHub rejected GITHUB_TOKEN/);assert.ok(!JSON.stringify(invalid).includes("invalid_fixture"));
 });
 
 test("live Stripe reports page through lists and map records",async()=>{
