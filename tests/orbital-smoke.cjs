@@ -1,6 +1,6 @@
 // Browser smoke test uses a local, device-only copy. It never touches a real account.
 const browserType = require('playwright')[process.env.ORBI_BROWSER || 'chromium'];
-const { screenshot, onFailure, waitForWorkspace } = require('./browser-diagnostics.cjs');
+const { screenshot, onFailure, waitForWorkspace, waitForDock } = require('./browser-diagnostics.cjs');
 const dashboardOnly = process.env.ORBI_ORBITAL_SCOPE === 'dashboard';
 const {checkOrbit}=require('./dashboard-orbit-check.cjs');
 (async () => {
@@ -421,6 +421,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
         await btn.click();
         await page.locator('.top .tabs .tab.on[aria-label='+JSON.stringify(tab)+']').waitFor();
         await waitForWorkspace(page);
+        await waitForDock(page);
         const phone=await page.evaluate(()=>{const dock=document.querySelector('.top .tabs'),v=document.querySelector('.app>.view'),r=dock.getBoundingClientRect(),vr=v.getBoundingClientRect(),buttons=[...dock.querySelectorAll('.tab')],visible=buttons.filter(b=>getComputedStyle(b).display!=='none');return {dock:getComputedStyle(dock).position,buttonCount:buttons.length,visible:visible.length,icons:visible.every(b=>getComputedStyle(b,'::before').backgroundImage.includes('data:image/svg+xml')),allInView:visible.every(b=>{const q=b.getBoundingClientRect();return q.left>=-1&&q.right<=innerWidth+1&&q.top>=0&&q.bottom<=innerHeight+1}),contentFits:vr.bottom<=r.top+1&&vr.width<=innerWidth&&vr.height>30,bounds:visible.map(b=>{const q=b.getBoundingClientRect();return {label:b.getAttribute('aria-label'),left:q.left,right:q.right,top:q.top,bottom:q.bottom,width:q.width,height:q.height}}),viewport:{width:innerWidth,height:innerHeight},bodyFits:document.documentElement.scrollWidth<=innerWidth+1,active:buttons.find(b=>b.classList.contains('on'))?.getAttribute('aria-label'),moreOpen:dock.classList.contains('orb-more-open'),arc: getComputedStyle(dock,'::after').backgroundImage.includes('data:image/svg+xml'),curve:buttons[0].getBoundingClientRect().top-buttons[3].getBoundingClientRect().top,rail:(()=>{
           const style=getComputedStyle(dock,'::after'), image=style.backgroundImage;
           const match=image.match(/data:image\/svg\+xml,([^"]+)/);
@@ -501,6 +502,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
            await page.locator('.app>.view .orb-lesson-back').first().click();
            await page.locator('.app>.view.orb-lessons-home .orb-lesson-topics').waitFor();
            await page.waitForFunction(()=>{const n=document.querySelector('.top .tabs');return n&&!n.inert&&getComputedStyle(n).visibility==='visible'&&getComputedStyle(n).pointerEvents!=='none';});
+           await waitForDock(page);
         }
       }
       await context.close();
