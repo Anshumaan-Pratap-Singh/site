@@ -68,8 +68,9 @@ test("only server-verified administrators bypass all clipboard and selection res
 });
 test("sign-out, account changes and stale authorization responses cannot carry the exemption over",async()=>{
  const auth={on:true,user:owner(),ready:async()=>{},onChange(fn){this.changed=fn}};
- let finish;const s=setup(auth,()=>new Promise(resolve=>{finish=resolve}));
- const first=s.refresh();await Promise.resolve();await Promise.resolve();
+ let finish,started;const requestStarted=new Promise(resolve=>{started=resolve});
+ const s=setup(auth,()=>new Promise(resolve=>{finish=resolve;started()}));
+ const first=s.refresh();await requestStarted;
  auth.user={uid:"other",getIdToken:async()=>"other-token"};auth.on=false;
  assert.equal(await s.refresh(),false);
  finish({ok:true,json:async()=>({admin:true})});assert.equal(await first,false);
