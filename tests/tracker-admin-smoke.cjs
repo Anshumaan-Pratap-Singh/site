@@ -148,8 +148,27 @@ const { chromium } = require("playwright");
       await page.getByRole("navigation",{name:"Admin navigation"}).waitFor();
       await page.getByRole("button",{name:"Theme",exact:true}).waitFor();
       await assertCompact(page,width,height);
-      if(width>=1000){
-        assert.ok(await page.locator(".admin-main").evaluate(el=>el.scrollHeight<=el.clientHeight+2),"Overview should fit desktop viewport");
+      // Measure after the finite panel entrance, not its initial translated frame.
+      await page.locator("#admin-content").evaluate(async el=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));
+      });
+      const overviewLayout=await page.locator(".admin-main").evaluate(el=>({
+        clientHeight:el.clientHeight,scrollHeight:el.scrollHeight,
+        width:el.clientWidth,grid: getComputedStyle(el.querySelector("#admin-content")).gridTemplateColumns,
+        panels:[...el.querySelectorAll(".admin-panel")].map(p=>({name:p.querySelector("h2").textContent,width:p.offsetWidth,height:p.offsetHeight})),
+        core:el.querySelector(".admin-core").offsetWidth
+      }));
+      console.log("Admin overview geometry",width,height,JSON.stringify(overviewLayout));
+      if(width>=1000)assert.ok(overviewLayout.scrollHeight<=overviewLayout.clientHeight+2,"Overview should fit desktop viewport "+JSON.stringify(overviewLayout));
+      else{
+        const bottom=await page.locator(".admin-main").evaluate(el=>{
+          el.scrollTop=el.scrollHeight;
+          const last=el.querySelector("#admin-content>.admin-panel:last-child"),r=last.getBoundingClientRect(),v=el.getBoundingClientRect();
+          return {remaining:el.scrollHeight-el.clientHeight-el.scrollTop,lastBottom:r.bottom,viewportBottom:v.bottom};
+        });
+        assert.ok(bottom.remaining<=2&&bottom.lastBottom<=bottom.viewportBottom+1,JSON.stringify(bottom));
+        await page.locator(".admin-main").evaluate(el=>el.scrollTop=0);
       }
       if(process.env.ORBI_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"admin-overview-"+width+"-"+scheme+".png")});
       await page.getByRole("link",{name:"Users",exact:true}).click();
