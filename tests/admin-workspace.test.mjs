@@ -276,3 +276,13 @@ test("Firebase-only users can receive, use, suspend and clear complimentary acce
  let fields;await createMarketPrice(env,list,async(_,f)=>{fields=f;return next;},{currency:"inr",amount:25000},"fixture");assert.equal(fields.tax_behavior,"inclusive");assert.equal(fields.product,"orbitrading_premium");
  const delegate=await marketReport({...env,BILLING_MARKETS:disabled},defaults,list,false);assert.equal(delegate.owner,false);assert.equal(delegate.prices,undefined);
  });
+
+ test("a disabled market can save a replacement price without enabling checkout",async()=>{
+ const {readMarkets,saveMarket}=await import("../worker/admin-markets.mjs");
+ const {adapter}=database(),env={BILLING_DB:adapter,STRIPE_MODE:"live",STRIPE_PRICE_ID:"price_GBP",STRIPE_INDIA_PRICE_ID:"price_INR"},defaults=new Set(["IN"]);
+ const base={id:"price_GBP",product:"orbitrading_premium",active:true,livemode:true,type:"recurring",recurring:{interval:"month",interval_count:1,usage_type:"licensed"},billing_scheme:"per_unit",unit_amount:999,currency:"gbp",tax_behavior:"unspecified"};
+ const next={...base,id:"price_INRnew",currency:"inr",unit_amount:25000,tax_behavior:"inclusive"};
+ const list=async path=>path==="prices/price_GBP"?base:path==="prices/price_INRnew"?next:path.startsWith("products/")?{active:true,tax_code:"txcd_10103000"}:null;
+ const rule=await saveMarket(env,defaults,list,"owner",{country:"IN",mode:"managed",enabled:false,priceId:next.id,complianceConfirmed:true});assert.equal(rule.enabled,false);assert.equal(rule.priceId,next.id);
+ const state=await readMarkets(env,defaults);assert.equal(state.countries.IN.enabled,false);assert.ok(state.history.includes("price_INR"));assert.ok(state.history.includes(next.id));
+ });

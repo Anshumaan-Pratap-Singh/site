@@ -164,27 +164,47 @@
       const form=node("form",null,"admin-form",expensesPanel),day=control(form,"Date","date",new Date().toISOString().slice(0,10)),category=control(form,"Category","text","Infrastructure"),desc=control(form,"Description"),currency=control(form,"Currency","text","gbp",[["gbp","GBP"],["usd","USD"],["eur","EUR"],["inr","INR"]]),amount=control(form,"Amount","number");amount.min=".01";amount.step=".01";
       action(form,"Record expense",async()=>{if(await change({action:"expense-add",day:day.value,category:category.value,description:desc.value,currency:currency.value,amount:Math.round(Number(amount.value)*100)},signal,"Record this operating expense?")){desc.value="";amount.value="";load(days);}});
       const notes=section("Accounting and reconciliation");rows(notes,[["Provider",d.system.mode==="test"?"Stripe sandbox":"Stripe"],["Latest webhook",date(d.billing?.lastWebhook)],["Tax and payout reconciliation","Stripe reports"]]);link(notes,"Open Stripe reports","https://dashboard.stripe.com/reports",true);note(notes,"Exports are operational records, not a tax return. Use the provider's tax and payout reports for reconciliation.");
-      const markets=section("Country and regional price management");markets.classList.add("admin-full");const marketData=node("div",null,null,markets);
+      const markets=section("Country and regional price management");markets.classList.add("admin-full");const marketData=node("div",null,null,markets);let selectedMarket="GB";
       const countryName=c=>{try{return new Intl.DisplayNames(["en-GB"],{type:"region"}).of(c)+" ("+c+")";}catch{return c;}};
+      const digits=c=>new Intl.NumberFormat("en-GB",{style:"currency",currency:c.toUpperCase()}).resolvedOptions().maximumFractionDigits;
       function loadMarkets(){fetchInto(marketData,"markets",signal,x=>{
-        note(marketData,"New checkouts only. Existing subscribers keep their price and access. Country routing uses the visitor’s Cloudflare-detected country; Stripe determines the actual payment and tax eligibility.");
-        const priceLabel=id=>{const p=x.prices?.find(r=>r.id===id);return p?money(p.amount,p.currency)+" / month · "+p.currency.toUpperCase():id;};
-        table(marketData,["Country","New checkouts","Payment flow","Assigned monthly price",""],x.countries.map(r=>{const b=node("div",null,null);if(x.owner&&r.enabled)action(b,"Disable",async()=>{if(await change({action:"market-save",country:r.country,mode:r.mode,enabled:false},signal,"Disable new checkouts in "+countryName(r.country)+"? Existing subscriptions are unaffected.")){loadMarkets();loadPromotions();}});return [countryName(r.country),r.enabled?"Enabled":"Disabled",r.mode==="direct"?"Standard Stripe":"Managed Payments",priceLabel(r.priceId),b];}));
-        if(!x.owner){note(marketData,"Only the owner can change country routing or create Stripe prices.");return;}
-        if(x.priceError)note(marketData,x.priceError);
-        if(x.partial)note(marketData,"Price catalogue is partial. Check Stripe directly for additional prices.");
-        node("h3","Enable or edit country",null,marketData);
-        const f=node("div",null,"admin-form",marketData),country=control(f,"Country","text","GB",x.eligible.map(c=>[c,countryName(c)])),mode=control(f,"Payment flow","text","direct",[["direct","Standard Stripe"],["managed","Managed Payments"]]),price=control(f,"Existing Stripe monthly price","text","",[]),confirm=control(f,"I have verified local compliance and Stripe eligibility","checkbox");
-        mode.disabled=true;confirm.checked=false;
-        function selectCountry(){const c=country.value,r=x.countries.find(v=>v.country===c);mode.value=c==="GB"?"direct":"managed";price.replaceChildren();const choices=x.prices.filter(p=>c!=="GB"||(p.currency==="gbp"&&p.taxBehavior!=="exclusive"));for(const v of choices){const o=node("option",priceLabel(v.id)+" · "+v.id,null,price);o.value=v.id;}if(r&&choices.some(p=>p.id===r.priceId))price.value=r.priceId;confirm.checked=false;}
-        country.onchange=selectCountry;selectCountry();
-        action(f,"Save and enable",async()=>{if(!confirm.checked)throw Error("Confirm local compliance before enabling.");if(!price.value)throw Error("Select an available Stripe price.");if(await change({action:"market-save",country:country.value,mode:mode.value,enabled:true,priceId:price.value,complianceConfirmed:true},signal,"Enable "+countryName(country.value)+" at "+priceLabel(price.value)+" for new checkouts?")){loadMarkets();loadPromotions();}});
+        const countries=[...(x.eligible||x.countries.map(r=>r.country))].sort((a,b)=>countryName(a).localeCompare(countryName(b))),prices=x.prices||[];
+        const configured=c=>x.countries.find(r=>r.country===c),priceLabel=id=>{const p=prices.find(r=>r.id===id);return p?money(p.amount,p.currency)+" / month · "+p.currency.toUpperCase():id||"Not assigned";};
+        if(!countries.includes(selectedMarket))selectedMarket=countries[0]||"GB";
+        const picker=node("div",null,"admin-controls",marketData),country=control(picker,"Country","text",selectedMarket,countries.map(c=>[c,countryName(c)+(configured(c)?.enabled?" · Enabled":configured(c)?" · Disabled":" · Not enabled")]));
+        const summary=node("div",null,null,marketData),editor=node("div",null,"admin-form",marketData);
+        const status=control(editor,"New subscriptions","text","disabled",[["enabled","Enabled"],["disabled","Disabled"]]),mode=control(editor,"Payment flow","text","direct",[["direct","Standard Stripe"],["managed","Managed Payments"]]),price=control(editor,"Stripe price","text","",[]),currency=control(editor,"Currency (ISO code)","text",""),amount=control(editor,"Monthly price","number",""),confirm=control(editor,"I have verified local compliance and Stripe eligibility","checkbox");
+        currency.maxLength=3;amount.min="0";amount.step="any";mode.disabled=true;
+        const save=action(editor,"Save country settings",async()=>{
+          const c=country.value,r=configured(c),enabled=status.value==="enabled",selected=prices.find(v=>v.id===price.value),cur=currency.value.trim().toLowerCase(),raw=amount.value.trim(),flow=c==="GB"?"direct":"managed";
+          if(!enabled&&r&&(!raw||(!selected&&price.value===r.priceId))){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
+          if(!/^[a-z]{3}$/.test(cur)||!raw||!Number.isFinite(Number(raw))||Number(raw)<=0||(c==="GB"&&cur!=="gbp"))throw Error("Enter a valid currency and positive monthly price. UK requires GBP.");
+          const multiplier=10**digits(cur),minor=Math.round(Number(raw)*multiplier);
+          if(!Number.isSafeInteger(minor)||minor<1||minor>99999999||Math.abs(Number(raw)*multiplier-minor)>0.000001)throw Error("Enter a valid price with the correct number of currency decimal places.");
+          const priceChanged=!selected||selected.currency!==cur||selected.amount!==minor,assignmentChanged=priceChanged||r?.priceId!==price.value;
+          if(!enabled&&r&&!assignmentChanged){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
+          if(!confirm.checked)throw Error("Confirm local compliance and Stripe eligibility before saving.");
+          if(!window.confirm("Save "+countryName(c)+" as "+(enabled?"enabled":"disabled")+" at "+money(minor,cur)+" per month? Existing subscribers retain their agreed prices."))return;
+          let id=price.value;
+          if(priceChanged){id=prices.find(v=>v.currency===cur&&v.amount===minor&&v.taxBehavior==="inclusive")?.id;if(!id){const result=await api("manage",signal,{action:"market-price-create",currency:cur,amount:minor,confirm:"CONFIRM"});id=result.priceId;if(!id)throw Error("Stripe price was not returned.");}}
+          await api("manage",signal,{action:"market-save",country:c,mode:flow,enabled,priceId:id,complianceConfirmed:true,confirm:"CONFIRM"});
+          loadMarkets();loadPromotions();
+        });
+        function applyPrice(){const selected=prices.find(v=>v.id===price.value);currency.value=selected?.currency.toUpperCase()||(country.value==="GB"?"GBP":"");amount.value=selected?String(selected.amount/10**digits(selected.currency)):"";currency.readOnly=country.value==="GB";confirm.checked=false;}
+        function selectCountry(){
+          selectedMarket=country.value;const c=selectedMarket,r=configured(c);status.value=r?.enabled?"enabled":"disabled";mode.value=c==="GB"?"direct":"managed";price.replaceChildren();
+          const placeholder=node("option","Create new price",null,price);placeholder.value="";
+          for(const v of prices.filter(p=>c!=="GB"||(p.currency==="gbp"&&p.taxBehavior!=="exclusive"))){const o=node("option",priceLabel(v.id)+" · "+v.id,null,price);o.value=v.id;}
+          if(r?.priceId&&!Array.from(price.options).some(o=>o.value===r.priceId)){const o=node("option",priceLabel(r.priceId)+" (details unavailable)",null,price);o.value=r.priceId;}
+          price.value=r?.priceId||"";applyPrice();summary.replaceChildren();rows(summary,[["Current status",r?.enabled?"Enabled":r?"Disabled":"Not enabled",!!r?.enabled],["Current assigned price",priceLabel(r?.priceId)],["Payment flow",c==="GB"?"Standard Stripe":"Managed Payments"]]);
+          for(const field of [status,price,currency,amount,confirm,save])field.disabled=!x.owner;
+          if(x.priceError&&x.owner)note(summary,x.priceError+" You can still disable an existing country.");
+        }
+        country.onchange=selectCountry;price.onchange=applyPrice;selectCountry();
+        if(!x.owner)note(marketData,"Only the owner can edit country settings.");
+        if(x.partial)note(marketData,"Price catalogue is partial. Check Stripe for additional prices.");
+        note(marketData,"Choose a country, change its status or monthly price, then save. Enter prices in normal currency units (200 for ₹200, 9.99 for £9.99). A changed amount creates or reuses a separate Stripe price; existing subscriptions are unchanged. Open checkout sessions may remain payable until expiry.");
         link(marketData,"Stripe country tax coverage","https://docs.stripe.com/payments/managed-payments/tax-compliance",true);
-        note(marketData,"Only documented tax-covered markets are offered; UK remains direct. Additional local consumer, privacy and other obligations must be checked before enabling. Previously opened Stripe sessions may remain payable until expiry.");
-        node("h3","Create a new monthly Stripe price",null,marketData);
-        const cf=node("div",null,"admin-form",marketData),cur=control(cf,"Currency (ISO code)","text","inr"),amt=control(cf,"Price in minor units","number","");cur.maxLength=3;amt.min="1";amt.step="1";
-        action(cf,"Create tax-inclusive price",async()=>{const currency=cur.value.trim().toLowerCase(),amount=Number(amt.value);if(await change({action:"market-price-create",currency,amount},signal,"Create a real Stripe monthly price of "+money(amount,currency)+"? This does not charge anyone or assign the price to a country."))loadMarkets();});
-        note(cf,"For INR or GBP enter 20000 for ₹200 or 999 for £9.99. For zero-decimal currencies, enter whole units. After creation, select the new price above and save the country.");
       });}loadMarkets();
       const promo=section("Promotion codes and regional pricing");promo.classList.add("admin-full");const promotionData=node("div",null,null,promo);
       function loadPromotions(){fetchInto(promotionData,"promotions",signal,x=>{if(x.priceError)note(promotionData,x.priceError);if(!x.price){link(promotionData,"Open Stripe prices","https://dashboard.stripe.com/products",true);action(promotionData,"Retry pricing",loadPromotions);return;}if(x.codesError)note(promotionData,x.codesError);

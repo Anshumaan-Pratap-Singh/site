@@ -58,7 +58,7 @@ export async function saveMarket(env,defaults,list,actor,body){
  const mode=country==="GB"?"direct":"managed";
  if(body.mode!==mode)fail("UK uses direct payments; approved international markets use Managed Payments.");
  const state=await readMarkets(env,defaults),old=state.countries[country];
- if(!body.enabled){
+ if(!body.enabled&&(!body.priceId||body.priceId===old?.priceId)){
   if(!old)fail("Country is not configured.");
   const rule={...old,enabled:false};
   await env.BILLING_DB.batch([put(env.BILLING_DB,COUNTRY+country,rule),put(env.BILLING_DB,PRICE+old.priceId,true),auditStmt(env.BILLING_DB,actor,"market-disable",country+":"+old.priceId)]);
@@ -73,7 +73,7 @@ export async function saveMarket(env,defaults,list,actor,body){
   const product=await list("products/"+encodeURIComponent(base.product));
   if(!product?.active||product.tax_code!=="txcd_10103000")fail("Verify the configured OrbiTrading SaaS product and eligible tax code in Stripe.");
  }
- const rule={country,enabled:true,mode,priceId:p.id,updatedAt:Date.now()};
+ const rule={country,enabled:body.enabled,mode,priceId:p.id,updatedAt:Date.now()};
  // Preserve every previously sold price for entitlement checks, webhooks and reporting.
  await env.BILLING_DB.batch([put(env.BILLING_DB,COUNTRY+country,rule),put(env.BILLING_DB,PRICE+p.id,true),...(old?[put(env.BILLING_DB,PRICE+old.priceId,true)]:[]),auditStmt(env.BILLING_DB,actor,"market-save",country+":"+p.id)]);
  return rule;
