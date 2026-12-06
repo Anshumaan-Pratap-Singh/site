@@ -262,6 +262,7 @@
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
           publicShell?action("Open workspace",billingIcon,()=>{close();location.assign("/dashboard/");}):null,
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : publicShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/dashboard/?account=subscription");}):null,
+          !publicShell&&typeof window.OrbiBilling?.manage==="function"?action("Support and announcements",billingIcon,()=>{close();subscriberSupportDialog();}):null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,async()=>{close();if(publicShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
@@ -288,6 +289,26 @@
   }
 
   /* ---------- delete account (4 Dec 2026) ---------- */
+  function subscriberSupportDialog() {
+    const dialog=H("dialog",{class:"pw-billing-dialog","aria-label":"Support and announcements"});
+    const close=H("button",{type:"button",class:"pw-billing-close","aria-label":"Close"},"×");
+    const status=H("p",{class:"pw-billing-feedback",role:"status"},"Loading announcements…");
+    const subject=H("input",{type:"text",maxlength:"120",placeholder:"Subject","aria-label":"Subject"});
+    const message=H("textarea",{maxlength:"2000",rows:"5",placeholder:"Describe your issue. Do not include passwords or payment details.","aria-label":"Message"});
+    const form=H("form",{class:"au-delete"},H("p",null,"Contact OrbiTrading support"),subject,message);
+    const send=H("button",{type:"submit",class:"pw-billing-button primary"},"Send support ticket");
+    form.append(send);dialog.append(close,H("h2",null,"Support and announcements"),status,form);
+    close.onclick=()=>dialog.close();dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    doc.body.append(dialog);dialog.showModal();
+    fetch("/api/platform/announcement",{cache:"no-store",signal:AbortSignal.timeout(6000)}).then(r=>r.json()).then(x=>{if(dialog.isConnected)status.textContent=x.message||"No current announcements.";}).catch(()=>{if(dialog.isConnected)status.textContent="Announcements unavailable.";});
+    form.onsubmit=async e=>{e.preventDefault();send.disabled=true;try{
+      const user=C()?.user;if(!user)throw Error("Sign in first.");
+      if(!subject.value.trim()||!message.value.trim())throw Error("Enter a subject and message.");
+      const r=await fetch("/api/platform/support",{method:"POST",headers:{authorization:"Bearer "+await user.getIdToken(),"content-type":"application/json"},body:JSON.stringify({subject:subject.value,message:message.value}),signal:AbortSignal.timeout(10000)});
+      const x=await r.json();if(!r.ok)throw Error(x.error||"Could not send ticket.");
+      form.reset();status.textContent="Support ticket submitted.";
+    }catch(error){status.textContent=error.message||"Could not send ticket.";}finally{send.disabled=false;}};
+  }
   function deleteAccountDialog() {
     const dialog = H("dialog", { class: "pw-billing-dialog au-delete", "aria-labelledby": "au-delete-title" });
     const closeBtn = H("button", { type: "button", class: "pw-billing-close", "aria-label": "Close" }, "×");
