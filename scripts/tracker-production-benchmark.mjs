@@ -9,17 +9,17 @@ const endpoint="https://api.cloudflare.com/client/v4/accounts/"+account+"/d1/dat
 const baseline=resolve(process.argv[2]||""),stage=process.argv[3]||"before-deploy";
 const anchor=Date.now();
 const rounds=3;
-let queries=0,reads=0,sqlMs=0;
-function reset(){queries=reads=sqlMs=0;}
+let queries=0,reads=0,sqlMs=0,context="setup",lastQueryError=null;
+function reset(){queries=reads=sqlMs=0;lastQueryError=null;}
 async function query(sql,args=[]){
   // Administrator reads normally reserve a daily budget via a write. Suppress
   // exactly this write in the benchmark; never send any mutation to D1.
   if(/^\s*INSERT INTO tracker_usage\(day,kind,used\) VALUES/i.test(sql))return {results:[],meta:{changes:1,rows_read:0,rows_written:0}};
   if(!/^\s*(SELECT|WITH)\b/i.test(sql)||/\b(INSERT\s+INTO|DELETE\s+FROM|UPDATE\s+\w+\s+SET|CREATE\s+(TABLE|INDEX|TRIGGER)|DROP\s+(TABLE|INDEX|TRIGGER)|ALTER\s+TABLE|REPLACE\s+INTO)\b/i.test(sql))throw Error("WRITE_REFUSED");
   const response=await fetch(endpoint,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({sql,params:args}),signal:AbortSignal.timeout(20000)});
-  if(!response.ok)throw Error("D1_HTTP_"+response.status);
+  if(!response.ok){lastQueryError="D1_HTTP_"+response.status;throw Error(lastQueryError);}
   const json=await response.json(),r=json.result?.[0];
-  if(!json.success||!r?.success||!Number.isFinite(r.meta?.rows_read)||r.meta.rows_written!==0)throw Error("D1_QUERY_FAILED");
+  if(!json.success||!r?.success||!Number.isFinite(r.meta?.rows_read)||r.meta.rows_written!==0){lastQueryError="D1_QUERY_FAILED";throw Error(lastQueryError);}
   queries++;reads+=r.meta.rows_read;sqlMs+=Number(r.meta.duration||0);return r;
 }
 function adapter(){
@@ -51,8 +51,8 @@ async function main(){
     return JSON.stringify(v.routes.allSources().filter(s=>s.enabled!==false).map(s=>({id:s.id,weight:s.relevance||1,adapter:s.adapter,origin:new URL(s.url).origin,platform:v.ops.platformKey(s.url)})));
   };
   const registry=await Promise.all(versions.map(buildActive));
-  const listing=async(v,db,params)=>{const r=await v.worker.fetch(new Request("https://tracker.internal/listings?"+params),{TRACKER_DB:db});assert.equal(r.status,200);return r.json();};
-  const admin=async(v,db,params)=>{const r=await v.admin(new Request("https://tracker.internal/admin/"+params),{TRACKER_DB:db,D1_POLICY:v.ops.d1Policy?.("paid")});assert.equal(r.status,200);return r.json();};
+  const listing=async(v,db,params)=>{const r=await v.worker.fetch(new Request("https://tracker.internal/listings?"+params),{TRACKER_DB:db});if(r.status!==200)throw Error("LISTING_HTTP_"+r.status);return r.json();};
+  const admin=async(v,db,params)=>{const r=await v.admin(new Request("https://tracker.internal/admin/"+params),{TRACKER_DB:db,D1_POLICY:v.ops.d1Policy?.("paid")});if(r.status!==200)throw Error("ADMIN_HTTP_"+r.status);return r.json();};
   const cases=[
     ["recent listings",(v,db)=>listing(v,db,"view=recent&scope=all")],
     ["archive search",(v,db)=>listing(v,db,"view=archive&scope=all&q=quant")],
@@ -76,7 +76,7 @@ async function main(){
     for(let round=0;round<rounds;round++){
       const outputs=[];
       for(const i of round%2?[1,0]:[0,1]){
-        reset();const start=performance.now();outputs[i]=await run(versions[i],adapter(),i);
+        context=name+" / "+(i?"candidate":"baseline")+" / round "+(round+1);reset();const start=performance.now();outputs[i]=await run(versions[i],adapter(),i);
         samples[i].push({reads,queries,sqlMs,ms:performance.now()-start});
       }
       // SELECT results alone, not provider timings or metadata.
@@ -89,4 +89,4 @@ async function main(){
   lines.push("","Different scheduler output is expected when cooldowns exclude blocked hosts. Other unequal pairs require investigation or a stable snapshot; they are not claimed as correctness passes.");
   const report=lines.join("\n")+"\n";console.log(report);if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,report);
 }
-try{await main();}catch(e){console.error("Production benchmark failed: "+(/^[A-Z0-9_]{1,80}$/.test(e?.message||"")?e.message:"BENCHMARK_ERROR"));process.exitCode=1;}
+try{await main();}catch(e){console.error("Production benchmark failed ["+context+(lastQueryError?" / "+lastQueryError:"")+"]: "+(/^[A-Z0-9_]{1,80}$/.test(e?.message||"")?e.message:"BENCHMARK_ERROR"));process.exitCode=1;}

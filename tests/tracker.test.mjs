@@ -51,6 +51,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0020_report_identity.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0021_tracker_materialised_history.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0022_tracker_discovery_cache.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0023_tracker_listing_projection.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -634,7 +635,7 @@ test("new migration upgrades a populated database and preserves seed, prior hist
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
   db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("old-worker-new-row","imc",populated);
   // The current Worker requires migrations 0009 and 0011; rollout applies them before deployment.
-  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql","0021_tracker_materialised_history.sql" ,"0022_tracker_discovery_cache.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
+  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql","0021_tracker_materialised_history.sql" ,"0022_tracker_discovery_cache.sql","0023_tracker_listing_projection.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
   assert.equal((await worker.fetch(new Request("https://tracker.internal/listings"),{TRACKER_DB:sql})).status,200);
 });
 
@@ -1372,4 +1373,25 @@ test("normalised snapshot fingerprints ignore object key order but preserve arra
  const {canonicalSnapshot}=await import("../tracker/ingestion.mjs");
  assert.equal(canonicalSnapshot({a:1,b:{x:2,y:3}}),canonicalSnapshot({b:{y:3,x:2},a:1}));
  assert.notEqual(canonicalSnapshot({a:[1,2]}),canonicalSnapshot({a:[2,1]}));
+});
+
+test("materialised listing fields match live sibling and alias queries after changes",()=>{
+ const {db}=local();
+ try{
+  db.exec("INSERT INTO opportunity VALUES('projection-fixture','imc',1)");
+  const insert=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at) VALUES(?,?,?,?,?,?,?,?)");
+  insert.run("projection","a","projection-fixture",100,"https://example.invalid",JSON.stringify({legacyKeys:["a"],opens:"2026-12-01"}),"open",1);
+  insert.run("projection","b","projection-fixture",100,"https://example.invalid",JSON.stringify({legacyKeys:["b"],closes:"2027-01-01"}),"open",1);
+  const expected=()=>db.prepare(`SELECT ob.source,ob.external,ob.opportunity,(SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
+        'postedOn',MIN(sib.payload->>'postedOn'),'rolling',MAX(sib.payload->>'deadlineKind'='rolling'))
+        FROM observation sib WHERE sib.opportunity=ob.opportunity AND sib.rowid<>ob.rowid AND sib.review_required=0) AS sibling,(SELECT json_group_array(alias) FROM (
+        SELECT DISTINCT token.value AS alias FROM observation alias_source,
+          json_each(alias_source.payload,'$.legacyKeys') token
+        WHERE alias_source.opportunity=ob.opportunity AND token.type='text' LIMIT 30)) AS aliases FROM observation ob ORDER BY ob.source,ob.external`).all();
+  const actual=()=>db.prepare("SELECT source,external,opportunity,sibling,aliases FROM tracker_listing_projection ORDER BY source,external").all();
+  assert.deepEqual(actual(),expected());
+  db.exec("UPDATE observation SET review_required=1 WHERE external='b'");assert.deepEqual(actual(),expected());
+  db.prepare("UPDATE observation SET payload=? WHERE external='b'").run(JSON.stringify({legacyKeys:["c"],closes:"2027-02-01"}));assert.deepEqual(actual(),expected());
+  db.exec("DELETE FROM observation WHERE external='b'");assert.deepEqual(actual(),expected());
+ }finally{db.close();}
 });

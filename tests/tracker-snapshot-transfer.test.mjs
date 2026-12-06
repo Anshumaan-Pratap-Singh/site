@@ -53,6 +53,9 @@ test("transfer preserves data, explicit history IDs, schema, indexes and trigger
     source.exec(readFileSync(new URL("../tracker/migrations/0022_tracker_discovery_cache.sql",import.meta.url),"utf8"));
     assert.equal((await transfer(source,client,{refresh:true})).refreshed,true);
     assert.equal(target.prepare("SELECT COUNT(*) AS n FROM tracker_employer_page_cache").get().n,0);
+    source.exec(readFileSync(new URL("../tracker/migrations/0023_tracker_listing_projection.sql",import.meta.url),"utf8"));
+    assert.equal((await transfer(source,client,{refresh:true})).refreshed,true);
+    assert.deepEqual(target.prepare("SELECT * FROM tracker_listing_projection").all(),source.prepare("SELECT * FROM tracker_listing_projection").all());
     source.exec("ALTER TABLE opportunity ADD COLUMN incompatible TEXT");
     await assert.rejects(transfer(source,client,{refresh:true}));
     assert.equal(target.prepare("SELECT created_at FROM opportunity WHERE id='one'").get().created_at,456);

@@ -88,14 +88,14 @@ async function listings(request, db, internal = null) {
       ORDER BY ${order} LIMIT ${pageSize + 1}
     )
     SELECT p.*,ob.source,ob.url,ob.payload,ob.state,
-      (SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
+      COALESCE(lp.sibling,(SELECT json_object('opens',MIN(sib.payload->>'opens'),'closes',MAX(sib.payload->>'closes'),'deadlineAt',MAX(sib.payload->>'deadlineAt'),
         'postedOn',MIN(sib.payload->>'postedOn'),'rolling',MAX(sib.payload->>'deadlineKind'='rolling'))
-        FROM observation sib WHERE sib.opportunity=p.id AND sib.rowid<>ob.rowid AND sib.review_required=0) AS sibling,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,ob.evidence_seed,ob.initial_seed,h.snapshot_at,
+        FROM observation sib WHERE sib.opportunity=p.id AND sib.rowid<>ob.rowid AND sib.review_required=0)) AS sibling,ob.seen_at,ob.missing_since,ob.confirmed_at,ob.changed_at,ob.review_required,ob.evidence_seed,ob.initial_seed,h.snapshot_at,
       h.succeeded,h.error,h.enabled,h.registry_state,h.paused_until,h.validations,h.quarantined_at,
-      (SELECT json_group_array(alias) FROM (
+      COALESCE(lp.aliases,(SELECT json_group_array(alias) FROM (
         SELECT DISTINCT token.value AS alias FROM observation alias_source,
           json_each(alias_source.payload,'$.legacyKeys') token
-        WHERE alias_source.opportunity=p.id AND token.type='text' LIMIT 30)) AS aliases,
+        WHERE alias_source.opportunity=p.id AND token.type='text' LIMIT 30))) AS aliases,
       hs.opened_at,CASE WHEN hs.last_open_at>hs.first_closed_at THEN hs.last_open_at END AS reopened_at,
       hs.fields_changed_at
     FROM page p JOIN observation ob ON ob.rowid=(
@@ -109,6 +109,7 @@ async function listings(request, db, internal = null) {
     )
     LEFT JOIN source_health h ON h.id=ob.source
     LEFT JOIN tracker_history_summary hs ON hs.opportunity=p.id
+    LEFT JOIN tracker_listing_projection lp ON lp.source=ob.source AND lp.external=ob.external AND lp.opportunity=p.id
     ORDER BY ${sorted ? "p.created_at DESC,p.id" : "p.id"}`, ...args, now + day, now).all();
 
   const tail = page.results.length > pageSize ? page.results[pageSize - 1] : null;
