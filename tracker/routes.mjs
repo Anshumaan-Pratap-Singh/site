@@ -7,9 +7,10 @@
 // a fixed allow-list of ATS host patterns. A tampered row cannot point the
 // scanner at an arbitrary host.
 import { firmById, portalSource, sourceById, sources, staticSourceIds } from "./registry.mjs";
+import {rawDatabase} from "./d1-usage.mjs";
 
 const refreshMs = 5 * 60_000;
-let loadedAt = -Infinity, runtime = [], loading = null;
+let loadedAt = -Infinity, fullAt=-Infinity, runtime = [], loading = null, loadedDatabase=null, loadedRevision=null;
 
 export function allSources() { return runtime.length ? [...sources, ...runtime] : sources; }
 export function runtimeSources() { return runtime; }
@@ -25,8 +26,13 @@ export function buildRuntimeSource(row) {
 }
 
 export async function ensureRoutes(db, now = Date.now(), force = false, strict = false) {
-  if (!force && now - loadedAt < refreshMs) return runtime;
+  const identity=rawDatabase(db);
+  if (!force && identity===loadedDatabase && now>=loadedAt && now-loadedAt<refreshMs) return runtime;
   if (!loading) loading = (async () => {
+    const rev=(await db.prepare("SELECT value FROM scheduler WHERE key='runtime-route-revision'").bind().first())?.value;
+    if(rev!=null&&identity===loadedDatabase&&rev===loadedRevision&&now>=fullAt&&now-fullAt<6*60*60_000){
+      loadedAt=now;return runtime;
+    }
     const rows = (await db.prepare("SELECT id,firm,adapter,config,lifecycle FROM tracker_route WHERE lifecycle='active' ORDER BY id LIMIT 600").bind().all()).results;
     for (const source of runtime) if (!staticSourceIds.has(source.id)) sourceById.delete(source.id);
     const next = [];
@@ -37,7 +43,7 @@ export async function ensureRoutes(db, now = Date.now(), force = false, strict =
       sourceById.set(source.id, source);
     }
     runtime = next;
-    loadedAt = now;
+    loadedAt = fullAt = now;loadedDatabase=identity;loadedRevision=rev??null;
     return runtime;
   })();
   const pending=loading;
@@ -50,5 +56,5 @@ export async function ensureRoutes(db, now = Date.now(), force = false, strict =
 export function resetRoutes() {
   for (const source of runtime) if (!staticSourceIds.has(source.id)) sourceById.delete(source.id);
   runtime = [];
-  loadedAt = -Infinity;
+  loadedAt = fullAt = -Infinity;loadedDatabase=null;loadedRevision=null;
 }

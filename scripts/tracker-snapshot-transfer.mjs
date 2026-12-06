@@ -19,7 +19,7 @@ function sourceSnapshot(db){
   const schema=db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY type,name").all();
   const tables=schema.filter(x=>x.type==="table");
   assert.ok(expected.every(n=>tables.some(t=>t.name===n)),"missing tracker tables");
-  assert.ok(tables.every(t=>expected.includes(t.name)||["d1_migrations","report_review","report_identity"].includes(t.name)),"unexpected source tables");
+  assert.ok(tables.every(t=>expected.includes(t.name)||["d1_migrations","report_review","report_identity","tracker_history_summary"].includes(t.name)),"unexpected source tables");
   assert.ok(schema.every(s=>["table","index","trigger","view"].includes(s.type)),"unexpected schema");
   const ordered=[],remaining=new Map(tables.map(t=>[t.name,t]));
   while(remaining.size){
@@ -155,10 +155,10 @@ export async function transfer(db,client,{refresh=false}={}){
       const current=new Set(old.map(signature)),next=new Set(snapshot.schema.map(signature));
       assert.ok([...current].every(x=>next.has(x)),"existing schema changed: reviewed backup migration required");
       const additions=snapshot.schema.filter(x=>!current.has(signature(x)));
-      assert.ok(additions.every(x=>x.type==="index"||(x.type==="table"&&["report_review","report_identity"].includes(x.name))),"non-additive schema changed: reviewed backup migration required");
+      assert.ok(additions.every(x=>x.type==="index"||(x.type==="table"&&["report_review","report_identity","tracker_history_summary"].includes(x.name))||(x.type==="trigger"&&["tracker_history_summary_insert","tracker_history_summary_delete","tracker_history_summary_update","tracker_route_revision_insert","tracker_route_revision_delete","tracker_route_revision_update"].includes(x.name))),"non-additive schema changed: reviewed backup migration required");
       for(const t of snapshot.descriptors.filter(t=>additions.some(a=>a.type==="table"&&a.name===t.name)))await tx.execute(t.sql);
       const triggers=snapshot.schema.filter(x=>x.type==="trigger");
-      for(const t of triggers)await tx.execute("DROP TRIGGER "+q(t.name));
+      for(const t of old.filter(x=>x.type==="trigger"))await tx.execute("DROP TRIGGER "+q(t.name));
       const deltas=[];
       for(const t of snapshot.descriptors)deltas.push(await deltaFor(tx,t));
       // Insert/update parents first, then delete obsolete children before parents.

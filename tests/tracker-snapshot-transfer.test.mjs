@@ -38,6 +38,9 @@ test("transfer preserves data, explicit history IDs, schema, indexes and trigger
     source.exec("INSERT INTO report VALUES('report-one',123,'example'); INSERT INTO report_review VALUES('report-one','open',123,'actor');");
     const added=await transfer(source,client,{refresh:true});assert.equal(added.upserts,2);
     assert.equal(target.prepare("SELECT state FROM report_review").get().state,"open");
+    source.exec(readFileSync(new URL("../tracker/migrations/0021_tracker_materialised_history.sql",import.meta.url),"utf8"));
+    assert.equal((await transfer(source,client,{refresh:true})).refreshed,true);
+    assert.equal(target.prepare("SELECT fields_changed_at FROM tracker_history_summary WHERE opportunity='one'").get().fields_changed_at,123);
     source.exec("DELETE FROM report WHERE id='report-one'");
     const removed=await transfer(source,client,{refresh:true});assert.equal(removed.deletes,2);assert.equal(removed.upserts,0);
     assert.equal(target.prepare("SELECT COUNT(*) AS n FROM report_review").get().n,0);

@@ -96,11 +96,8 @@ async function listings(request, db, internal = null) {
         SELECT DISTINCT token.value AS alias FROM observation alias_source,
           json_each(alias_source.payload,'$.legacyKeys') token
         WHERE alias_source.opportunity=p.id AND token.type='text' LIMIT 30)) AS aliases,
-      (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND state='open'
-        AND reason<>'first_observation') AS opened_at,
-      (SELECT MAX(reopen.at) FROM opportunity_history reopen WHERE reopen.opportunity=p.id AND reopen.state='open'
-        AND reopen.at>(SELECT MIN(prior.at) FROM opportunity_history prior WHERE prior.opportunity=p.id AND prior.state='closed')) AS reopened_at,
-      (SELECT MAX(at) FROM opportunity_history WHERE opportunity=p.id AND reason='field_change') AS fields_changed_at
+      hs.opened_at,CASE WHEN hs.last_open_at>hs.first_closed_at THEN hs.last_open_at END AS reopened_at,
+      hs.fields_changed_at
     FROM page p JOIN observation ob ON ob.rowid=(
       SELECT candidate.rowid FROM observation candidate
       LEFT JOIN source_health health ON health.id=candidate.source
@@ -111,6 +108,7 @@ async function listings(request, db, internal = null) {
         candidate.priority DESC,candidate.seen_at DESC,candidate.source ASC LIMIT 1
     )
     LEFT JOIN source_health h ON h.id=ob.source
+    LEFT JOIN tracker_history_summary hs ON hs.opportunity=p.id
     ORDER BY ${sorted ? "p.created_at DESC,p.id" : "p.id"}`, ...args, now + day, now).all();
 
   const tail = page.results.length > pageSize ? page.results[pageSize - 1] : null;

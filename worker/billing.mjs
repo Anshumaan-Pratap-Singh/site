@@ -166,13 +166,13 @@ async function session(req,env,user,state){
   await env.BILLING_DB.batch(writes);
   return {header:cookieHeader(token,age),expiresAt};
 }
-async function verifiedSession(req,env,uid=null){
+async function verifiedSession(req,env,uid=null,tracker=false){
   const token=cookie(req);
   if(!env.BILLING_DB||!/^[a-f0-9]{64}$/.test(token))return null;
   const at=now();
   const digest=await hash(token);
   let row;
-  try{row=await subscriberSession(env.BILLING_DB,digest,at,MAX_CHECK_AGE);}
+  try{row=await subscriberSession(env.BILLING_DB,digest,at,MAX_CHECK_AGE,tracker);}
   catch(e){
     // Compatibility for an older schema without access overrides. Other database
     // errors must not grant access. Install the additive migration before rollout.
@@ -861,9 +861,9 @@ async function trackerApi(req,env,p){
   // Only listing reads are available there; production always requires entitlement.
   const sandboxFreeRead=!report&&env.ORBI_ENVIRONMENT==="sandbox"&&env.STRIPE_MODE==="test"&&paywallDisabled(env);
   if(!sandboxFreeRead&&(!paywallEnabled(env)||!env.BILLING_DB))deny(503,"Tracker unavailable");
-  const access=sandboxFreeRead?null:await verifiedSession(req,env);
+  const access=sandboxFreeRead?null:await verifiedSession(req,env,null,true);
   if(!sandboxFreeRead&&!access)deny(403,"Subscription required");
-  if(!env.TRACKER||(await adminSettings(env.BILLING_DB)).trackerPaused)deny(503,"Live tracker temporarily unavailable");
+  if(!env.TRACKER||(typeof access?.trackerPaused==="boolean"?access.trackerPaused:(await adminSettings(env.BILLING_DB)).trackerPaused))deny(503,"Live tracker temporarily unavailable");
   const headers=new Headers();
   if(report){
     headers.set("content-type",req.headers.get("content-type")||"");

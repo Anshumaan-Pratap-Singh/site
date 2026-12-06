@@ -22,7 +22,7 @@ export async function d1Budget(db,now=Date.now(),policy=d1Policy("free")) {
   return {reads,writes,stage:budgetStage(reads,writes,policy),headroom:reads<policy.softReads&&writes<policy.softWrites};
 }
 export async function hasD1Headroom(db,now=Date.now()){return (await d1Budget(db,now)).headroom;}
-export function meterDatabase(db,now=Date.now()) {
+export function meterDatabase(db,now=Date.now(),onUsage=null) {
   let reads=0,writes=0,statements=0;
   const count=result=>{
     statements++;reads+=Number(result?.meta?.rows_read||0);writes+=Number(result?.meta?.rows_written||0);return result;
@@ -44,14 +44,18 @@ export function meterDatabase(db,now=Date.now()) {
     async batch(stmts){return (await db.batch(stmts.map(s=>s[statement]))).map(count);}},
     async flush(){
       if(!statements)return;
-      const r=reads,w=writes;reads=0;writes=0;statements=0;
+      const r=reads,w=writes,n=statements;reads=0;writes=0;statements=0;
+      try{onUsage?.({reads:r,writes:w,statements:n});}catch{}
       await db.prepare(`INSERT INTO tracker_usage(day,kind,used) VALUES(?,'d1-read',?),(?,'d1-write',?)
         ON CONFLICT(day,kind) DO UPDATE SET used=used+excluded.used`).bind(Math.floor(now/day),r+2,Math.floor(now/day),w+2).run();
     }};
 }
-export async function meteredInvocation(env,callback,now=Date.now()){
+export async function meteredInvocation(env,callback,now=Date.now(),category="other"){
   if(!env.TRACKER_DB)return callback(env);
-  const meter=meterDatabase(env.TRACKER_DB,now);
+  const meter=meterDatabase(env.TRACKER_DB,now,usage=>{
+    if(!env.TRACKER_PERFORMANCE||!["listings","report","admin","health","scheduler","queue","other"].includes(category))return;
+    env.TRACKER_PERFORMANCE.writeDataPoint({indexes:["d1-usage"],blobs:[category],doubles:[usage.reads,usage.writes,usage.statements]});
+  });
   try{return await callback({...env,TRACKER_DB:meter.db,D1_METERED:true,D1_POLICY:d1Policy(env.TRACKER_D1_PLAN)});}
   finally{try{await meter.flush();}catch{console.warn(JSON.stringify({event:"tracker_d1_meter_flush_failed"}));}}
 }

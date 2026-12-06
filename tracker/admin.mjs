@@ -119,7 +119,7 @@ const sourceStates = {
   stale: `${enabled} AND succeeded<?1-86400000`, technical: "registry_state='technical'",
 };
 
-const recent = new WeakMap();
+const recent = new WeakMap(),sourceAggregates=new WeakMap();
 
 // Administrative actions. Each one is narrow, validated against the registry and
 // recorded in tracker_event with a hashed actor. No action accepts a URL.
@@ -174,7 +174,7 @@ async function action(request, db) {
     changes = (await bind(db, "UPDATE tracker_firm_candidate SET status=? WHERE candidate=? AND status='review'", decision, id).run()).meta.changes;
   }
   await event(db, "admin_" + name, id || firm || "all", "info", { actor: actor.slice(0, 16), changes, decision: decision || undefined }, now);
-  recent.delete(rawDatabase(db));
+  recent.delete(rawDatabase(db));sourceAggregates.delete(rawDatabase(db));
   return json({ ok: changes > 0, changes });
 }
 export async function admin(request, env) {
@@ -212,6 +212,8 @@ export async function admin(request, env) {
     if (filter && !Object.hasOwn(sourceStates,filter)) return json({ error: "Unknown source filter" }, 400);
     const sourceIds = [...sourceById.values()].filter(source => !platform || source.adapter===platform || source.id.split(":")[0]===platform).map(source => source.id);
     const group = `SELECT id,firm,registry_state,enabled,succeeded,error FROM source_health WHERE registry_state<>'removed'`;
+    const aggregate=sourceAggregates.get(cacheKey);
+    const freshAggregate=aggregate&&now-aggregate.at<60_000&&now>=aggregate.at;
     const responses = await db.batch([
       bind(db, `SELECT id,firm,interval_minutes,registry_state,enabled,attempted,succeeded,next_at,paused_until,lease_until,
         failures,error,duration_ms,requests,detected,accepted,new_count,rows_read,rows_written,diagnostics,pending_until
@@ -219,12 +221,13 @@ export async function admin(request, env) {
         AND (?5='' OR id IN (SELECT value FROM json_each(?6))) AND (?7='' OR firm=?7)
         AND (?8='' OR error=?8) AND registry_state<>'removed' AND (${sourceStates[filter] || '1'})
         ORDER BY id LIMIT 26`, now,after,query,JSON.stringify(matches),platform,JSON.stringify(sourceIds),firm,error),
-      bind(db, `SELECT substr(id,1,instr(id,':')-1) AS platform,COUNT(*) AS sources,
+      ...(!freshAggregate?[bind(db, `SELECT substr(id,1,instr(id,':')-1) AS platform,COUNT(*) AS sources,
         SUM(${enabled}) AS enabled,SUM(${enabled} AND succeeded IS NOT NULL AND error IS NULL) AS success
-        FROM (${group}) GROUP BY 1`),
+        FROM (${group}) GROUP BY 1`)]:[]),
     ]);
     [result] = responses;
-    platformCounts = responses[1].results;
+    platformCounts = freshAggregate?aggregate.rows:responses[1].results;
+    if(!freshAggregate)sourceAggregates.set(cacheKey,{at:now,rows:platformCounts});
     result.results = result.results.map(row => {
       const source = sourceById.get(row.id), employer = firmById.get(row.firm);
       return { ...row, firmName: employer?.name || row.firm, adapter: source?.adapter,

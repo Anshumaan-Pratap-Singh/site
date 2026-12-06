@@ -49,6 +49,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0018_report_review.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0019_tracker_query_indexes.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0020_report_identity.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0021_tracker_materialised_history.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -632,7 +633,7 @@ test("new migration upgrades a populated database and preserves seed, prior hist
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
   db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("old-worker-new-row","imc",populated);
   // The current Worker requires migrations 0009 and 0011; rollout applies them before deployment.
-  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
+  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql","0021_tracker_materialised_history.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
   assert.equal((await worker.fetch(new Request("https://tracker.internal/listings"),{TRACKER_DB:sql})).status,200);
 });
 
@@ -1342,4 +1343,19 @@ test("failed enqueue releases pending source leases for the following cron",asyn
   db.exec("UPDATE source_health SET next_at=0 WHERE registry_state='enabled'");
   await assert.rejects(schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async()=>{throw Error("queue unavailable");}}},at));
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM source_health WHERE pending_until>0").get().n,0);
+});
+
+test("materialised history tracks inserts, corrections, deletions and equal-time reopening",()=>{
+  const {db}=local();db.exec("INSERT INTO opportunity VALUES('material-history','imc',0)");
+  const add=db.prepare("INSERT INTO opportunity_history(opportunity,source,external,at,state,reason) VALUES('material-history','fixture','x',?,?,?)");
+  const check=()=>{
+    const row=db.prepare("SELECT opened_at,CASE WHEN last_open_at>first_closed_at THEN last_open_at END AS reopened_at,fields_changed_at FROM tracker_history_summary WHERE opportunity='material-history'").get();
+    const exact=db.prepare("SELECT MAX(CASE WHEN state='open' AND reason<>'first_observation' THEN at END) opened_at,CASE WHEN MAX(CASE WHEN state='open' THEN at END)>MIN(CASE WHEN state='closed' THEN at END) THEN MAX(CASE WHEN state='open' THEN at END) END reopened_at,MAX(CASE WHEN reason='field_change' THEN at END) fields_changed_at FROM opportunity_history WHERE opportunity='material-history'").get();
+    assert.deepEqual(row,exact);
+  };
+  add.run(10,"open","first_observation");check();
+  add.run(10,"closed","source_evidence");check();
+  add.run(20,"open","field_change");check();
+  db.exec("UPDATE opportunity_history SET at=9 WHERE opportunity='material-history' AND at=20");check();
+  db.exec("DELETE FROM opportunity_history WHERE opportunity='material-history' AND state='closed'");check();
 });

@@ -8,10 +8,14 @@ export async function accessPolicy(db,uid,at=Date.now()){
  try{return await stmt(db,"SELECT kind,expires_at,reason FROM admin_access_policy WHERE uid=? AND expires_at>?",uid,at).first()||null;}
  catch(e){if(/no such table/i.test(String(e?.message)))return null;throw e;}
 }
-export async function subscriberSession(db,tokenHash,at,maxAge){
- const row=await stmt(db,"SELECT s.uid,s.expires_at,e.checked_at,p.kind,p.expires_at AS policyExpiry FROM sessions s LEFT JOIN entitlements e ON s.uid=e.uid LEFT JOIN admin_access_policy p ON p.uid=s.uid AND p.expires_at>? WHERE s.token_hash=? AND s.expires_at>? AND (p.kind IS NULL OR p.kind!='suspended') AND ((e.active=1 AND e.checked_at>?) OR p.kind='complimentary')",at,tokenHash,at,at-maxAge).first();
+export async function subscriberSession(db,tokenHash,at,maxAge,tracker=false){
+ let row;
+ try{row=await stmt(db,"SELECT s.uid,s.expires_at,e.checked_at,p.kind,p.expires_at AS policyExpiry"+(tracker?",(SELECT value FROM admin_settings WHERE key='trackerPaused') AS trackerPaused":"")+" FROM sessions s LEFT JOIN entitlements e ON s.uid=e.uid LEFT JOIN admin_access_policy p ON p.uid=s.uid AND p.expires_at>? WHERE s.token_hash=? AND s.expires_at>? AND (p.kind IS NULL OR p.kind!='suspended') AND ((e.active=1 AND e.checked_at>?) OR p.kind='complimentary')",at,tokenHash,at,at-maxAge).first();}
+ catch(e){if(tracker&&/no such table.*admin_settings/i.test(String(e?.message)))return subscriberSession(db,tokenHash,at,maxAge);throw e;}
  if(!row)return null;
- return {uid:row.uid,expiresAt:Math.min(row.expires_at,row.kind==="complimentary"?row.policyExpiry:row.checked_at+maxAge)};
+ let paused=false;
+ if(tracker){try{paused=JSON.parse(row.trackerPaused)===true;}catch{}}
+ return {uid:row.uid,expiresAt:Math.min(row.expires_at,row.kind==="complimentary"?row.policyExpiry:row.checked_at+maxAge),...(tracker?{trackerPaused:paused}:{})};
 }
 export async function setPolicy(db,actor,b,at=Date.now()){
  if(!validUid(b.uid)||!["complimentary","suspended","clear"].includes(b.kind))fail("Invalid access policy");

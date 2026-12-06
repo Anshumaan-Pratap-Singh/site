@@ -1,9 +1,9 @@
 import {meteredInvocation} from "./d1-usage.mjs";
 import {tursoConfig,tursoDatabase} from "./turso-db.mjs";
 const tursoCacheIdentity={};
-export async function trackerInvocation(env,callback,now=Date.now()){
+export async function trackerInvocation(env,callback,now=Date.now(),category="other"){
   const backend=env.TRACKER_DB_BACKEND||"d1";
-  if(backend==="d1")return meteredInvocation(env,callback,now);
+  if(backend==="d1")return meteredInvocation(env,callback,now,category);
   if(backend!=="turso")throw Error("Unknown tracker database backend");
   // Reuse the original GitHub/Worker secret names. The verified migration
   // manifest, not a database name convention, gates production access.
