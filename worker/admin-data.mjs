@@ -107,3 +107,31 @@ export async function paidCohorts(list,price,days=30,at=Date.now()){
  const lost=[...opening].filter(uid=>!remaining.has(uid)).length,partial=s.partial||i.partial||p.partial;
  return {days,partial,cohortComplete:!s.partial&&!i.partial,opening:opening.size,lost,paidCustomers:allCustomers.size,churn:!s.partial&&!i.partial&&opening.size?lost/opening.size:null,currencies:[...currencies.values()].map(({customers,...c})=>({...c,customers:customers.size,observedGrossPerCustomer:!s.partial&&!i.partial&&customers.size?Math.round(c.lifetimeGross/customers.size):null})),countries:[...countries.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||b.amount-a.amount)};
 }
+
+export async function checkoutCohort(list,price,days=30,at=Date.now()){
+ if(![7,30,90].includes(days)||typeof price!=="string"||!price)throw Error("Invalid checkout report");
+ const start=Math.floor(at/DAY)-days+1,until=Math.floor(at/1000),from=start*86400;
+ const result=await pages(list,"checkout/sessions",{"created[gte]":String(from),"created[lte]":String(until)});
+ const sessions=new Map();
+ for(const s of result.rows){
+  if(s.mode!=="subscription"||s.metadata?.orbi_price!==price||typeof s.id!=="string"||!Number.isFinite(s.created)||s.created<from||s.created>until||!["open","complete","expired"].includes(s.status))continue;
+  sessions.set(s.id,s);
+ }
+ const customers=new Map(),daily=Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),created:0,completed:0,expired:0,open:0}));
+ let completed=0,expired=0,open=0,paidAtCheckout=0,noPaymentRequired=0,paymentPending=0,unknownPayment=0,unidentified=0;
+ for(const s of sessions.values()){
+  const day=daily[Math.floor(s.created/86400)-start];if(!day)continue;
+  day.created++;
+  if(s.status==="complete"){completed++;day.completed++;
+   if(s.payment_status==="paid"&&s.amount_total>0)paidAtCheckout++;
+   else if(s.payment_status==="no_payment_required"||s.payment_status==="paid"&&s.amount_total===0)noPaymentRequired++;
+   else if(s.payment_status==="unpaid")paymentPending++;
+   else unknownPayment++;
+  }else if(s.status==="expired"){expired++;day.expired++;}
+  else{open++;day.open++;}
+  if(typeof s.customer!=="string"||!/^cus_[A-Za-z0-9]+$/.test(s.customer)){unidentified++;continue;}
+  customers.set(s.customer,customers.get(s.customer)===true||s.status==="complete");
+ }
+ const completedCustomers=[...customers.values()].filter(Boolean).length,resolved=completed+expired,complete=!result.partial;
+ return {days,partial:result.partial,created:sessions.size,completed,expired,open,paidAtCheckout,noPaymentRequired,paymentPending,unknownPayment,customers:customers.size,completedCustomers,unidentifiedSessions:unidentified,resolvedConversion:complete&&resolved?completed/resolved:null,customerConversion:complete&&!unidentified&&customers.size?completedCustomers/customers.size:null,daily};
+}
