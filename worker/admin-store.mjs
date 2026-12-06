@@ -1,6 +1,6 @@
 import {banks,readBank} from "./admin-data.mjs";
 const now=()=>Date.now(),plain=(v,n)=>typeof v==="string"&&v.trim().length>0&&v.length<=n&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
-export const defaults={checkoutPaused:false,trackerPaused:false,rankedPaused:false,usagePaused:false,d1ReadBudget:0,d1WriteBudget:0,monthlyCostBudgetPence:0,announcement:""};
+export const defaults={checkoutPaused:false,trackerPaused:false,rankedPaused:false,usagePaused:false,d1ReadBudget:50000000,d1WriteBudget:250000,monthlyCostBudgetPence:2500,announcement:""};
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 export async function settings(db){

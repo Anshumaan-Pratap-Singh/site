@@ -8,7 +8,7 @@ export function promotionInput(body){
 }
 export async function priceDetails(list,id,mode){
  const p=await list("prices/"+encodeURIComponent(id));
- if(!p.active||p.livemode!==(mode==="live")||!p.recurring||typeof p.product!=="string"||!/^prod_[A-Za-z0-9]+$/.test(p.product))fail("Configured price unavailable",503);
+ if(!p.active||p.livemode!==(mode==="live")||!p.recurring||typeof p.product!=="string"||!p.product.trim()||p.product.length>500||/[\x00-\x1f\x7f]/.test(p.product))fail("Configured Stripe price is inactive, has the wrong mode, is not recurring, or has no valid product identifier.",503);
  return p;
 }
 const owned=(p,product)=>p?.metadata?.orbi_product===product&&p?.coupon?.metadata?.orbi_product===product&&!p.customer;

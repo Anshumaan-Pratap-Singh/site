@@ -726,7 +726,7 @@ async function platformAdmin(req,env,view) {
       if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["after","uid","q"].includes(k)))deny(400,"Invalid account search");
       const {after="",uid="",q=""}=body;
       if([after,uid,q].some(v=>typeof v!=="string"||v.length>128||/[\x00-\x1f\x7f]/.test(v))||[after,uid,q].filter(Boolean).length>1)deny(400,"Invalid account search");
-      return json(await subscriberAccounts(db,list,{after,uid,q:q.trim()}),200,headers);
+      return json(await subscriberAccounts(db,list,{after,uid,q:q.trim(),price:env.STRIPE_PRICE_ID}),200,headers);
     }
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
@@ -745,8 +745,12 @@ async function platformAdmin(req,env,view) {
     if(view==="operations")return json(await operations(db),200,headers);
     if(view==="infrastructure"){
       const [i,config,costs,storage]=await Promise.allSettled([infrastructure(env),adminSettings(db),expenses(db,30),Promise.resolve().then(async()=>{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/service-health?fallback=1",{signal:AbortSignal.timeout(8000)}));if(!r.ok)throw Error("Unavailable");return r.json();})]);
-      const x=i.status==="fulfilled"?i.value:{configured:false},settings=config.status==="fulfilled"?config.value:{},logged=costs.status==="fulfilled"?costs.value:null;
-      return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storage.status==="fulfilled"?storage.value:null,budgets:{reads:settings.d1ReadBudget||0,writes:settings.d1WriteBudget||0,cost:settings.monthlyCostBudgetPence||0},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
+      const x=i.status==="fulfilled"?i.value:{configured:false},settings=config.status==="fulfilled"?config.value:null,logged=costs.status==="fulfilled"?costs.value:null;
+      const storageData=storage.status==="fulfilled"?storage.value:null;let trackerD1=storageData?.trackerD1||null;
+      // Compatibility with the previous tracker release. Its overview is cached;
+      // never present tracker-only successful-query counts as account billing totals.
+      if(!x.d1&&!trackerD1&&storageData?.backend==="d1"){try{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/overview",{signal:AbortSignal.timeout(8000)}));if(r.ok)trackerD1=(await r.json()).usage?.trackerD1||null;}catch{}}
+      return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storageData,trackerD1,budgets:{reads:settings?.configured?settings.d1ReadBudget:null,writes:settings?.configured?settings.d1WriteBudget:null,cost:settings?.configured?settings.monthlyCostBudgetPence:null},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
     }
     if(view==="builds")return json(await githubBuilds(),200,headers);
     if(view==="manage"){

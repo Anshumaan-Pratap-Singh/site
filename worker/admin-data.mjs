@@ -1,8 +1,9 @@
 // Admin-only reads. Provider errors are never represented as zero revenue.
 const DAY=86400000;
 const base="SELECT c.uid,c.stripe_customer,e.active,e.status,e.checked_at AS checkedAt FROM customers c JOIN entitlements e ON e.uid=c.uid WHERE e.active=1 AND ";
-const clean=({stripe_customer,...r},c)=>({...r,name:String(c?.name||"").slice(0,256),email:String(c?.email||"").slice(0,256),country:c?.address?.country||null});
-export async function subscriberAccounts(db,list,{after="",uid="",q=""}={}){
+const countryCode=v=>typeof v==="string"&&/^[A-Z]{2}$/.test(v)?v:null;
+const clean=({stripe_customer,...r},c,country)=>({...r,name:String(c?.name||"").slice(0,256),email:String(c?.email||"").slice(0,256),country:countryCode(c?.address?.country)||country||null});
+export async function subscriberAccounts(db,list,{after="",uid="",q="",price=""}={}){
  let rows,partial=false,next=null,identities=new Map();
  if(uid||q){
   const local=await db.prepare(base+"c.uid=?").bind(uid||q).first();
@@ -25,7 +26,9 @@ export async function subscriberAccounts(db,list,{after="",uid="",q=""}={}){
  const result=await Promise.all(rows.map(async row=>{
   let c=identities.get(row.stripe_customer);
   if(!c)try{c=await list("customers/"+encodeURIComponent(row.stripe_customer));}catch{identityUnavailable=true;}
-  return clean(row,c);
+  let checkoutCountry=null;
+  if(price&&!countryCode(c?.address?.country)){try{const sessions=await pages(list,"checkout/sessions",{customer:row.stripe_customer,status:"complete"},1);checkoutCountry=sessions.rows.filter(s=>s.mode==="subscription"&&s.status==="complete"&&s.customer===row.stripe_customer&&s.metadata?.orbi_price===price&&countryCode(s.customer_details?.address?.country)).sort((a,b)=>(b.created||0)-(a.created||0))[0]?.customer_details?.address?.country||null;}catch{}}
+  return clean(row,c,checkoutCountry);
  }));
  return {rows:result,after:next,partial,identityUnavailable};
 }
@@ -85,6 +88,12 @@ export async function paidCohorts(list,price,days=30,at=Date.now()){
  const [s,i,p]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)}).catch(()=>({rows:[],partial:true,unavailable:true}))]);
  const plans=new Map(s.rows.filter(x=>x.items?.data?.some(v=>v.price?.id===price)&&typeof x.customer==="string").map(x=>[x.id,x]));
  const paidBefore=new Set(),currencies=new Map(),countries=new Map(),allCustomers=new Set();
+ // Invoice address is the primary historical evidence. A completed checkout for the
+ // same subscription/customer supplies its original recorded country if absent.
+ const missing=new Map();
+ for(const inv of i.rows){const id=inv.parent?.subscription_details?.subscription||inv.subscription,sub=plans.get(id),paidAt=inv.status_transitions?.paid_at;if(sub&&inv.customer===sub.customer&&paidAt>=since&&paidAt<=until&&!countryCode(inv.customer_address?.country))missing.set(id,sub.customer);}
+ const checkoutCountries=new Map(),lookups=[...missing].slice(0,50);let countryLookupPartial=missing.size>lookups.length;
+ for(let offset=0;offset<lookups.length;offset+=5)await Promise.all(lookups.slice(offset,offset+5).map(async([id,customer])=>{try{const found=await pages(list,"checkout/sessions",{subscription:id,status:"complete"},1);if(found.partial)countryLookupPartial=true;checkoutCountries.set(id,found.rows.filter(x=>x.mode==="subscription"&&x.status==="complete"&&x.subscription===id&&x.customer===customer&&countryCode(x.customer_details?.address?.country)&&Number.isFinite(x.created)).sort((a,b)=>b.created-a.created));}catch{countryLookupPartial=true;}}));
  const currency=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,lifetimeGross:0,customers:new Set(),periodGross:0,invoiceTax:0,paidPayouts:p.unavailable?null:0});return currencies.get(c);};
  for(const inv of i.rows){
   const id=inv.parent?.subscription_details?.subscription||inv.subscription,sub=plans.get(id),paidAt=inv.status_transitions?.paid_at;
@@ -94,8 +103,9 @@ export async function paidCohorts(list,price,days=30,at=Date.now()){
   if(paidAt>=since){
    c.periodGross+=inv.amount_paid;
    for(const tax of inv.total_taxes||[])if(Number.isFinite(tax.amount))c.invoiceTax+=tax.amount;
-   const country=/^[A-Z]{2}$/.test(inv.customer_address?.country||"")?inv.customer_address.country:"Unknown",key=country+":"+inv.currency;
-   let r=countries.get(key);if(!r){r={country,currency:inv.currency,amount:0};countries.set(key,r);}r.amount+=inv.amount_paid;
+   const invoiceCountry=countryCode(inv.customer_address?.country),checkoutCountry=checkoutCountries.get(id)?.find(s=>s.created<=paidAt)?.customer_details?.address?.country;
+   const country=invoiceCountry||checkoutCountry||"Unknown",source=invoiceCountry?"Invoice address":checkoutCountry?"Completed checkout":"Not recorded",key=country+":"+inv.currency+":"+source;
+   let r=countries.get(key);if(!r){r={country,currency:inv.currency,source,amount:0};countries.set(key,r);}r.amount+=inv.amount_paid;
   }
  }
  for(const payout of p.rows)if(/^[a-z]{3}$/.test(payout.currency||"")&&Number.isFinite(payout.amount)&&payout.status==="paid")currency(payout.currency).paidPayouts+=payout.amount;
@@ -105,7 +115,7 @@ export async function paidCohorts(list,price,days=30,at=Date.now()){
   if(["active","trialing","past_due","unpaid","paused"].includes(sub.status)&&(!sub.ended_at||sub.ended_at>until))remaining.add(sub.customer);
  }
  const lost=[...opening].filter(uid=>!remaining.has(uid)).length,partial=s.partial||i.partial||p.partial;
- return {days,partial,cohortComplete:!s.partial&&!i.partial,opening:opening.size,lost,paidCustomers:allCustomers.size,churn:!s.partial&&!i.partial&&opening.size?lost/opening.size:null,currencies:[...currencies.values()].map(({customers,...c})=>({...c,customers:customers.size,observedGrossPerCustomer:!s.partial&&!i.partial&&customers.size?Math.round(c.lifetimeGross/customers.size):null})),countries:[...countries.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||b.amount-a.amount)};
+ return {days,partial,countryLookupPartial,cohortComplete:!s.partial&&!i.partial,opening:opening.size,lost,paidCustomers:allCustomers.size,churn:!s.partial&&!i.partial&&opening.size?lost/opening.size:null,currencies:[...currencies.values()].map(({customers,...c})=>({...c,customers:customers.size,observedGrossPerCustomer:!s.partial&&!i.partial&&customers.size?Math.round(c.lifetimeGross/customers.size):null})),countries:[...countries.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||b.amount-a.amount)};
 }
 
 export async function checkoutCohort(list,price,days=30,at=Date.now()){

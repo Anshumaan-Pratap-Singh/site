@@ -110,7 +110,7 @@ test("custom questions are drafted, published, archived, restored and scheduled 
  assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Scheduled");
 });
 test("promotion creation is scoped to the configured product and disable rejects unrelated codes",async()=>{
- const product="prod_Fixture",price={id:"price_Fixture",product,active:true,livemode:false,currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}};
+ const product="orbitrading_premium",price={id:"price_Fixture",product,active:true,livemode:false,currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}};
  const promo={id:"promo_Fixture",code:"HALF",active:true,coupon:{percent_off:50,duration:"once",metadata:{orbi_product:product}},metadata:{orbi_product:product}};
  const calls=[],list=async path=>path.startsWith("prices/")?price:path==="promotion_codes/promo_Fixture"?promo:path.startsWith("promotion_codes?")?{data:[promo]}:{id:"promo_Other",coupon:{metadata:{orbi_product:"prod_Other"}}};
  const write=async(path,fields,key)=>{calls.push({path,fields,key});return path==="coupons"?{id:"coupon_fixture"}:{...promo,active:fields.active!=="false"};};
@@ -188,3 +188,14 @@ test("practice presets validate activity-specific ranges and preserve default mo
  await practiceMutation(adapter,"actor",{action:"practice-reset",id:"seq"});
  assert.equal(Object.hasOwn(await practicePresets(adapter),"seq"),false);
 });
+
+test("paid invoice country uses only a matching earlier completed checkout when address missing",async()=>{
+ const at=Date.UTC(2026,11,6),paid=at/1000-3600,price="price_Fixture",sub={id:"sub_Country",customer:"cus_Country",status:"active",start_date:paid-100,items:{data:[{price:{id:price}}]}};
+ const invoice={id:"in_Country",customer:sub.customer,parent:{subscription_details:{subscription:sub.id}},currency:"gbp",status_transitions:{paid_at:paid},amount_paid:999};
+ const session={mode:"subscription",status:"complete",subscription:sub.id,customer:sub.customer,created:paid-100,customer_details:{address:{country:"GB"}}};
+ const list=async path=>({data:path.startsWith("subscriptions?")?[sub]:path.startsWith("invoices?")?[invoice]:path.startsWith("checkout/sessions?")?[{...session,customer:"cus_Other",customer_details:{address:{country:"US"}}},session]:[]});
+ const result=await paidCohorts(list,price,30,at);assert.deepEqual(result.countries,[{country:"GB",currency:"gbp",source:"Completed checkout",amount:999}]);
+ const unknown=await paidCohorts(async path=>path.startsWith("checkout/sessions?")?{data:[{...session,created:paid+1}]}:list(path),price,30,at);assert.equal(unknown.countries[0].country,"Unknown");
+ invoice.customer_address={country:"FR"};const preferred=await paidCohorts(list,price,30,at);assert.equal(preferred.countries[0].country,"FR");assert.equal(preferred.countries[0].source,"Invoice address");
+});
+test("infrastructure budgets default to editable non-enforcing thresholds",async()=>{const {adapter}=database();const s=await settings(adapter);assert.equal(s.d1ReadBudget,50000000);assert.equal(s.d1WriteBudget,250000);assert.equal(s.monthlyCostBudgetPence,2500);});
