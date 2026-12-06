@@ -180,8 +180,8 @@ export async function dueFirm(db, now) {
     due AS (
       SELECT s.firm,s.next_discovery FROM tracker_firm_state s INDEXED BY tracker_firm_due
       WHERE s.next_discovery<=? AND s.firm IN (SELECT firm FROM registered)
-      UNION ALL SELECT r.firm,0 FROM registered r WHERE 0<=? AND NOT EXISTS
-        (SELECT 1 FROM tracker_firm_state s WHERE s.firm=r.firm)
+      UNION ALL SELECT r.firm,0 FROM registered r LEFT JOIN tracker_firm_state s ON s.firm=r.firm
+      WHERE 0<=? AND s.firm IS NULL
     )
     SELECT firm FROM due ORDER BY firm IN (SELECT h.firm FROM source_health h INDEXED BY source_verified_firm WHERE h.validations>=2 AND h.quarantined_at IS NULL
       AND h.registry_state='enabled' AND h.enabled=1),next_discovery,firm LIMIT 1`, firms, now, now).first();

@@ -491,7 +491,7 @@ test("firm discovery computes verified firms once and preserves priority", async
   let captured;
   const capture = { prepare(query) { captured = query; return sql.prepare(query); } };
   assert.equal((await dueFirm(capture, at)).firm, b);
-  const plan = db.prepare("EXPLAIN QUERY PLAN " + captured).all(JSON.stringify([...firmById.keys()]), at);
+  const plan = db.prepare("EXPLAIN QUERY PLAN " + captured).all(JSON.stringify([...firmById.keys()]), at, at);
   assert.ok(plan.some(row => /LIST SUBQUERY/i.test(row.detail)));
   assert.ok(!plan.some(row => /CORRELATED/i.test(row.detail)));
   db.prepare("UPDATE tracker_firm_state SET next_discovery=? WHERE firm=?").run(at + day, b);
