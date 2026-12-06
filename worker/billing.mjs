@@ -4,6 +4,7 @@ import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
+import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
@@ -167,9 +168,17 @@ async function verifiedSession(req,env,uid=null){
   const token=cookie(req);
   if(!env.BILLING_DB||!/^[a-f0-9]{64}$/.test(token))return null;
   const at=now();
-  const row=await stmt(env,"SELECT s.uid,s.expires_at,e.checked_at FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",await hash(token),at,at-MAX_CHECK_AGE).first();
-  if(!row||(uid&&row.uid!==uid))return null;
-  return {uid:row.uid,expiresAt:Math.min(row.expires_at,row.checked_at+MAX_CHECK_AGE)};
+  const digest=await hash(token);
+  let row;
+  try{row=await subscriberSession(env.BILLING_DB,digest,at,MAX_CHECK_AGE);}
+  catch(e){
+    // Compatibility for an older schema without access overrides. Other database
+    // errors must not grant access. Install the additive migration before rollout.
+    if(!/no such table/i.test(String(e?.message)))throw e;
+    const prior=await stmt(env,"SELECT s.uid,s.expires_at,e.checked_at FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",digest,at,at-MAX_CHECK_AGE).first();
+    row=prior?{uid:prior.uid,expiresAt:Math.min(prior.expires_at,prior.checked_at+MAX_CHECK_AGE)}:null;
+  }
+  return row&&(!uid||row.uid===uid)?row:null;
 }
 async function entitled(req,env,uid=null){return !!await verifiedSession(req,env,uid);}
 function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
@@ -256,6 +265,7 @@ export async function releaseCheckoutLease(env,uid,expires){
 }
 async function checkout(req,env,user){
   if(!checkoutEnabled(env)||(await adminSettings(env.BILLING_DB)).checkoutPaused)deny(503,"Subscriptions are not available yet.");
+  if(await accessPolicy(env.BILLING_DB,user.uid))deny(409,"An administrative access policy is active. Contact support before starting a new subscription.");
   const body=await readJson(req,2048,"Please confirm eligibility, terms and immediate access.");
   if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
   const region=checkoutRegion(env,req,body);
@@ -648,6 +658,12 @@ async function confirmationApi(req,env,user,p){
 }
 async function refreshBillingSession(req,env,user){
   try{
+    const policy=await accessPolicy(env.BILLING_DB,user.uid);
+    if(policy){
+      const active=policy.kind==="complimentary";
+      const issued=await session(req,env,user,{active});
+      return json({active,existing:!active,status:active?"complimentary":"suspended",hasCustomer:true,mode:env.STRIPE_MODE,sessionExpiresAt:active?Math.min(issued.expiresAt,policy.expires_at):0,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null,accessExpiresAt:policy.expires_at},200,{"set-cookie":issued.header});
+    }
     const issues=billingConfigIssues(env);
     if(issues.length){
       console.warn("Billing configuration checks failed",issues.join("; "));
@@ -680,12 +696,14 @@ async function requireAdmin(req,env,message="Administrator access required") {
   const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
   const user=await identity(req);
-  if(!adminUids(env).includes(user.uid))deny(403,message);
-  return user;
+  const owners=adminUids(env);
+  if(owners.includes(user.uid))return {...user,adminRole:"owner"};
+  if(owners.length&&await delegated(env.BILLING_DB,user.uid))return {...user,adminRole:"administrator"};
+  deny(403,message);
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -706,6 +724,8 @@ async function platformAdmin(req,env,view) {
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
     if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
+    if(view==="access-policies")return json(await listPolicies(db),200,headers);
+    if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
     if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}
@@ -734,6 +754,16 @@ async function platformAdmin(req,env,view) {
           await adminAudit(db,actor,body.action,target,"provider-confirmed");
         }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
         return json({ok:true},200,headers);
+      }
+      if(body.action==="access-policy"){
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        if(adminUids(env).includes(body.uid)||await delegated(db,body.uid))deny(400,"Administrator accounts cannot receive an access override");
+        return json(await setPolicy(db,actor,body),200,headers);
+      }
+      if(["grant-admin","revoke-admin"].includes(body.action)){
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        if(body.action==="grant-admin"&&typeof body.uid==="string"&&await accessPolicy(db,body.uid))deny(409,"Clear the access override before delegating administration");
+        return json(await changeDelegate(db,actor,adminUids(env),body),200,headers);
       }
       if(["promotion-create","promotion-disable"].includes(body.action)){
         if(!validStripe)deny(503,"Stripe unavailable");
@@ -857,7 +887,8 @@ async function api(req,env,p){
   const user=await identity(req);
   if(p.startsWith("/api/rankings/")){
     if(!paywallDisabled(env)&&!await entitled(req,env,user.uid))deny(403,"Subscription required");
-    return leaderboard(req,env,user,p.split("/").at(-1));
+    const action=p.split("/").at(-1);if(action==="start"&&(await adminSettings(env.BILLING_DB)).rankedPaused)deny(503,"New ranked attempts are temporarily paused");
+    return leaderboard(req,env,user,action);
   }
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
   if(p==="/api/billing/checkout")return checkout(req,env,user);
@@ -870,6 +901,8 @@ async function api(req,env,p){
 // records, contract confirmations and the one-way trial card codes are kept, as the privacy notice explains.
 // The browser then deletes the Firestore progress and the Firebase sign-in (cloud.js).
 export async function deleteAccountRecords(env,uid){
+  // Remove any access grants and delegated role on account deletion.
+  try{await removeAccessRecords(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Delete optional usage measurements and consent on account deletion.
   try{await removeAnalytics(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Remove subscriber support records on account deletion as well.
@@ -950,7 +983,7 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
           if(body.enabled===true&&!await entitled(req,env,user.uid))deny(403,"Subscription required");
           return json(await analyticsConsent(env.BILLING_DB,user.uid,body.enabled));
         }
-        if(body?.action==="sample"&&await entitled(req,env,user.uid))return json(await recordActivity(env.BILLING_DB,user.uid,body));
+        if(body?.action==="sample"&&await entitled(req,env,user.uid)){if((await adminSettings(env.BILLING_DB)).usagePaused)return json({ok:true});return json(await recordActivity(env.BILLING_DB,user.uid,body));}
         deny(403,"Subscription required");
       }catch(e){if(e instanceof HttpError)throw e;if(e.status===400)deny(400,e.message);deny(503,"Usage preferences temporarily unavailable");}
     }

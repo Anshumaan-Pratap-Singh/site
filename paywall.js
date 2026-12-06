@@ -64,7 +64,8 @@ function panel(state,error){
      if(state.trialDays>0&&!state.existing)card.append(el("p",state.trialDays+" days free, then "+amount+" each "+p.interval+". Cancel before the trial ends and you won't be charged. One free trial per person and card.","pw-status"));}
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
    const msg=el("p",error||"","pw-error");msg.dataset.billingMessage="";msg.setAttribute("role","alert");msg.hidden=!error;card.append(msg);
-   if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
+   if(state?.status==="suspended"){card.append(el("p","Workspace access is temporarily restricted. Your subscription and billing have not been changed. Contact support@orbitrading.org or use Manage subscription to review your billing.","pw-status"));}
+   else if(state?.existing&&!state.active&&!error){const note=el("p","Your subscription is not active. Manage your billing or refresh access to check again.","pw-status");card.append(note);}
    const actions=el("div","","pw-actions");
    if(state?.launchPending)card.append(el("p","Premium access is gated. New subscriptions are not yet available.","pw-status"));
    if(state&&!state.existing&&!state.launchPending&&state.region===null)card.append(el("p","OrbiTrading subscriptions aren't available in your country yet.","pw-status"));
