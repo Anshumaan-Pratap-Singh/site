@@ -32,7 +32,8 @@ function editable(bank,row){return Object.fromEntries(fields[bank].filter(k=>Obj
 export function validatePatch(bank,p){
  if(!Object.hasOwn(fields,bank)||!p||typeof p!=="object"||Array.isArray(p)||!Object.keys(p).length||Object.keys(p).some(k=>!fields[bank].includes(k)))fail("Invalid editable fields");
  if(bank==="lessons"){
-  const safe=(v,n=6000)=>plain(v,n)&&!/<\/?[a-z!]/i.test(v);
+  // Reject actual HTML markup while retaining ordinary LaTeX inequalities (i<j).
+  const safe=(v,n=6000)=>plain(v,n)&&!/<!--|<!doctype|<\?|<\/?[a-z][a-z0-9:-]*(?:\s[^<>]*)?\/?>/i.test(v);
   const list=(v,max=30)=>Array.isArray(v)&&v.length<=max&&v.every(x=>safe(x));
   const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
   for(const [k,v] of Object.entries(p)){

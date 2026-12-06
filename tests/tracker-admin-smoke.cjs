@@ -170,8 +170,10 @@ const { chromium } = require("playwright");
       await context.route("**/api/admin/cohorts?*",r=>r.fulfill({json:{cohortComplete:true,opening:30,lost:2,paidCustomers:40,churn:2/30,partial:false,currencies:[{currency:"gbp",observedGrossPerCustomer:1500,periodGross:34965,invoiceTax:5000,paidPayouts:30000}],countries:[{country:"GB",currency:"gbp",amount:30000}]}}));
       await context.route("**/api/admin/finance?*",r=>r.fulfill({json:{finance,expenses:expenseRows}}));
       await context.route("**/api/admin/analytics?*",r=>r.fulfill({json:{participants:48,completed:165,returning:36,accuracy:.74,averageMs:120000,days:points}}));
-      await context.route("**/api/admin/content?*",r=>r.fulfill({json:{total:326,rows:[{id:"question-fixture",title:"Probability challenge",topic:"Probability",difficulty:"Medium"},{id:"question-fixture-2",title:"Market-making puzzle",topic:"Expected Value",difficulty:"Hard"}],history}}));
-      await context.route("**/api/admin/question?*",r=>r.fulfill({json:{id:"question-fixture",fields:{title:"Probability challenge",topic:"Probability",difficulty:"Medium",prompt:"What is the expected value?",hints:["Use the distribution."],solution:["Sum the weighted outcomes."],answer:{value:1,tolerance:.001,display:"1"}},history}}));
+      let practiceValues={};
+      await context.route("**/api/admin/practice-presets",r=>r.fulfill({json:{catalogue:[{id:"seq",name:"Sequence Trainer",fields:{count:{label:"Questions",min:5,max:50},time:{label:"Seconds per question",min:5,max:90}}}],values:practiceValues}}));
+      await context.route("**/api/admin/content?*",r=>{const bank=new URL(r.request().url()).searchParams.get("bank");return r.fulfill({json:bank==="lessons"?{total:45,rows:[{id:"lesson-fixture",title:"Counting and combinations",topic:"prob",difficulty:"Lesson",state:"published"}],history:[]}:{total:326,rows:[{id:"question-fixture",title:"Probability challenge",topic:"Probability",difficulty:"Medium"},{id:"question-fixture-2",title:"Market-making puzzle",topic:"Expected Value",difficulty:"Hard"}],history}});});
+      await context.route("**/api/admin/question?*",r=>{const bank=new URL(r.request().url()).searchParams.get("bank");return r.fulfill({json:bank==="lessons"?{id:"lesson-fixture",fields:{title:"Counting and combinations",desc:"Counting outcomes",intro:"Count equally likely outcomes.",sections:[{h:"Rule",p:["Use combinations."]}],examples:[],tips:[],traps:[]},history:[]}:{id:"question-fixture",fields:{title:"Probability challenge",topic:"Probability",difficulty:"Medium",prompt:"What is the expected value?",hints:["Use the distribution."],solution:["Sum the weighted outcomes."],answer:{value:1,tolerance:.001,display:"1"}},history}});});
       await context.route("**/api/admin/infrastructure",r=>r.fulfill({json:{configured:true,d1:{reads:12452,writes:326,databases:[{name:"Billing",reads:452,writes:26},{name:"Tracker",reads:12000,writes:300}]},workers:{requests:3456,errors:2},delivery:{cacheHitRate:.94}}}));
       await context.route("**/api/admin/builds",r=>r.fulfill({json:{runs:[{id:123,name:"Web build",status:"completed",conclusion:"success"},{id:124,name:"Web build",status:"completed",conclusion:"success"}],release:{tag:"Fixture build"}}}));
       await context.route("**/api/admin/operations",r=>r.fulfill({json:{config,tickets,events}}));
@@ -180,6 +182,8 @@ const { chromium } = require("playwright");
         if(x.action==="cancel-renewal")renewal=true;
         if(x.action==="resume-renewal")renewal=false;
         if(x.action==="settings")config={...config,...x.value};
+        if(x.action==="practice-save")practiceValues={...practiceValues,[x.id]:x.values};
+        if(x.action==="practice-reset")delete practiceValues[x.id];
         if(x.action==="ticket-state")tickets=tickets.map(t=>t.id===x.id?{...t,state:x.state}:t);
         if(x.action==="draft")history.unshift({id:++revisionId,question_id:x.id,state:"draft",at:fixtureAt});
         if(x.action==="publish"||x.action==="rollback")history=history.map(h=>h.id===x.id?{...h,state:x.action==="publish"?"published":"retired"}:h);
@@ -246,10 +250,27 @@ const { chromium } = require("playwright");
         if(tab==="Systems")await page.getByText("Recorded hourly samples",{exact:true}).waitFor();
         if(tab==="Operations"){await page.getByRole("button",{name:"Grant administration"}).waitFor();await page.getByRole("button",{name:"Save campaign draft"}).waitFor();}
         if(tab==="Content"){
+          await page.getByRole("button",{name:"Save practice preset",exact:true}).waitFor();
           await page.getByRole("button",{name:"Edit",exact:true}).first().click();
           await page.getByRole("button",{name:"Save draft"}).waitFor();
           await page.getByRole("button",{name:"Preview"}).click();
           if(width===1440){const editor=page.getByLabel("Editable fields",{exact:true});const fields=JSON.parse(await editor.inputValue());fields.title="Revised probability challenge";await editor.fill(JSON.stringify(fields,null,2));await page.getByRole("button",{name:"Save draft"}).click();await page.getByRole("button",{name:"Publish",exact:true}).waitFor();await page.getByRole("button",{name:"Publish",exact:true}).click();await page.getByRole("button",{name:"Roll back",exact:true}).waitFor();}
+          if(width===1440){
+            await page.getByLabel("Bank",{exact:true}).selectOption("lessons");
+            await page.getByText("Counting and combinations",{exact:true}).waitFor();
+            await page.getByRole("button",{name:"Edit",exact:true}).first().click();
+            await page.getByLabel("Editable fields",{exact:true}).waitFor();
+            await page.getByRole("button",{name:"Preview",exact:true}).click();
+            await page.getByText("Count equally likely outcomes.",{exact:true}).waitFor();
+            await page.getByLabel("Questions (5–50)",{exact:true}).fill("15");
+            await page.getByRole("button",{name:"Save practice preset",exact:true}).click();
+            await page.getByRole("button",{name:"Reset practice preset",exact:true}).waitFor();
+            assert.equal(practiceValues.seq.count,15);
+            await page.getByRole("button",{name:"Reset practice preset",exact:true}).click();
+            await page.getByRole("button",{name:"Save practice preset",exact:true}).waitFor();
+            assert.equal(Object.hasOwn(practiceValues,"seq"),false);
+            await page.locator(".admin-main").evaluate(el=>el.scrollTop=0);
+          }
         }
         if(tab==="Operations"&&width===1440){await page.getByLabel("Pause new checkouts").check();await page.getByRole("button",{name:"Save settings"}).click();await page.getByLabel("Pause new checkouts").waitFor();assert.equal(config.checkoutPaused,true);}
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

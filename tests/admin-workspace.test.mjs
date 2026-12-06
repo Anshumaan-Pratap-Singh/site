@@ -161,6 +161,7 @@ test("lesson theory revisions publish and roll back without replacing checks or 
  const {adapter}=database(),lesson={id:"counting",group:"prob",topic:"prob",difficulty:"Lesson",title:"Counting",desc:"Original",intro:"Count outcomes.",sections:[{h:"Rule",p:["Original theory"]}],examples:[],traps:[],tips:[]};
  const env={BILLING_DB:adapter,ASSETS:{fetch:async()=>Response.json({lessons:[lesson]})}};
  assert.throws(()=>validatePatch("lessons",{checks:[]}));
+ assert.deepEqual(validatePatch("lessons",{sections:[{h:"Inequality",p:["$i<j$ and $j<k$."]}]}),{sections:[{h:"Inequality",p:["$i<j$ and $j<k$."]}]});
  assert.throws(()=>validatePatch("lessons",{sections:[{h:"Rule",p:["<script>bad</script>"]}]}));
  const patch={sections:[{h:"Rule",p:["Revised theory"]}],intro:"Revised introduction."};
  await mutate(env,"actor",{action:"draft",bank:"lessons",id:"counting",patch});
