@@ -6,13 +6,13 @@ import {subscriberAccounts,financeSnapshot,rankedAnalytics,paidCohorts,checkoutC
 import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPractice,removeAnalytics} from "../worker/admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,delegated,changeDelegate} from "../worker/admin-access.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
-import {createPromotion,disablePromotion,promotionInput,promotionReport} from "../worker/admin-promotions.mjs";
+import {createPromotion,disablePromotion,promotionInput,promotionReport,addRegionalPrice} from "../worker/admin-promotions.mjs";
 import {validatePracticePreset,practicePresets,practiceMutation} from "../worker/admin-practice.mjs";
 import {mutate,settings,validatePatch,contentAsset,submitTicket,operations,contentList,publishScheduled,publishedLessonOverrides} from "../worker/admin-store.mjs";
 import {adminNav} from "../worker/admin-dashboard.mjs";
 function database(){
  const db=new DatabaseSync(":memory:");
- for(const path of ["0001_billing.sql","0003_rankings.sql","0007_admin_workspace.sql","0008_admin_analytics.sql","0009_admin_content_lifecycle.sql","0010_admin_access.sql","0011_admin_campaigns.sql"])db.exec(readFileSync(new URL("../migrations/"+path,import.meta.url),"utf8"));
+ for(const path of ["0001_billing.sql","0003_rankings.sql","0007_admin_workspace.sql","0008_admin_analytics.sql","0009_admin_content_lifecycle.sql","0010_admin_access.sql","0011_admin_campaigns.sql","0012_admin_service_notices.sql"])db.exec(readFileSync(new URL("../migrations/"+path,import.meta.url),"utf8"));
  function prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}
  return {db,adapter:{prepare,batch:async commands=>{db.exec("BEGIN");try{const result=await Promise.all(commands.map(c=>c.run()));db.exec("COMMIT");return result;}catch(e){db.exec("ROLLBACK");throw e;}}}};
 }
@@ -122,6 +122,9 @@ test("promotion creation is scoped to the configured product and disable rejects
  await assert.rejects(disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Other"}),e=>e.status===403);
  assert.equal((await disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Fixture"})).active,false);
  assert.equal((await promotionReport(list,price.id,"test")).codes.length,1);
+ const partial=await promotionReport(async path=>{if(path.startsWith("prices/"))return price;throw Object.assign(Error("Denied"),{billingReason:"permission_denied"});},price.id,"test");assert.equal(partial.price.amount,999);assert.match(partial.codesError,/permission/i);
+ let regionalFields;const regional=await addRegionalPrice({list,write:async(_path,fields)=>{regionalFields=fields;return price;},price:price.id,mode:"test",body:{currency:"usd",amount:1299}});assert.equal(regional.amount,1299);assert.equal(regionalFields["currency_options[usd][unit_amount]"],"1299");
+ await assert.rejects(addRegionalPrice({list,write,price:price.id,mode:"test",body:{currency:"gbp",amount:100}}),e=>e.status===409);
 });
 test("paid cohort reports use invoice evidence and separate payout totals",async()=>{
  const at=Date.UTC(2026,11,6),start=Math.floor(at/1000)-45*86400,price="price_Fixture";
@@ -130,18 +133,16 @@ test("paid cohort reports use invoice evidence and separate payout totals",async
  const x=await paidCohorts(async path=>({data:path.startsWith("subscriptions?")?[sub]:path.startsWith("invoices?")?[invoice]:[{id:"po_Fixture",currency:"gbp",amount:500,status:"paid"}]}),price,30,at);
  assert.equal(x.opening,1);assert.equal(x.lost,1);assert.equal(x.churn,1);assert.equal(x.currencies[0].observedGrossPerCustomer,1000);assert.equal(x.currencies[0].paidPayouts,500);
 });
-test("campaigns only deliver to opted-in subscribers, and withdrawal before dispatch prevents sending",async()=>{
+test("essential emails include all active billing-linked subscribers without marketing consent",async()=>{
  const {db,adapter}=database(),env={BILLING_DB:adapter,STRIPE_MODE:"live",RESEND_API_KEY:"re_fixture"};
- db.exec("INSERT INTO customers VALUES ('one','cus_One',1),('two','cus_Two',1); INSERT INTO entitlements VALUES ('one',1,'active',1),('two',1,'active',1)");
- const one={uid:"one",email:"one@example.invalid",emailVerified:true},two={uid:"two",email:"two@example.invalid",emailVerified:true};
- assert.equal((await marketingPreference(adapter,one)).enabled,false);
- await marketingConsent(adapter,one,true);await marketingConsent(adapter,two,true);
- await campaignMutation(env,"owner",{action:"campaign-draft",subject:"Fixture update",message:"Fixture only"});assert.equal((await campaignReport(adapter)).campaigns[0].state,"draft");
+ db.exec("INSERT INTO customers VALUES ('one','cus_One',1),('two','cus_Two',1),('three','cus_Three',1); INSERT INTO entitlements VALUES ('one',1,'active',1),('two',1,'active',1),('three',0,'canceled',1)");
+ await assert.rejects(campaignMutation(env,"owner",{action:"campaign-draft",subject:"Fixture",message:"Fixture only"}));
+ await campaignMutation(env,"owner",{action:"campaign-draft",kind:"security",essential:true,subject:"Fixture service update",message:"Fixture only",attachments:[{filename:"notice.txt",content:"aGk="}]});
+ assert.equal((await campaignReport(adapter)).eligible,2);
  await campaignMutation(env,"owner",{action:"campaign-queue",id:1});
- const token=db.prepare("SELECT token FROM admin_marketing_consent WHERE uid='two'").get().token;await unsubscribe(adapter,token);
- const sent=[];await dispatchCampaigns(env,Date.now(),async(_env,message)=>{sent.push(message);return "email_fixture";});
- assert.equal(sent.length,1);assert.equal(sent[0].to,one.email);assert.match(sent[0].headers["List-Unsubscribe"],/\/unsubscribe\?token=/);
- const result=await campaignReport(adapter);assert.equal(result.campaigns[0].sent,1);assert.equal(result.campaigns[0].skipped,1);assert.equal(result.campaigns[0].state,"complete");
+ const sent=[];await dispatchCampaigns(env,Date.now(),async(_env,message)=>{sent.push(message);return "email_fixture";},async id=>({email:id+"@example.invalid"}));
+ assert.equal(sent.length,2);assert.equal(sent[0].attachments[0].filename,"notice.txt");assert.equal(sent[0].headers,undefined);
+ const result=await campaignReport(adapter);assert.equal(result.campaigns[0].sent,2);assert.equal(result.campaigns[0].state,"complete");
 });
 
 test("ranked analytics reports distinct returning participants",async()=>{

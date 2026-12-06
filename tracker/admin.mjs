@@ -259,11 +259,11 @@ export async function admin(request, env) {
     if(filter&&!["open","resolved"].includes(filter))return json({error:"Unknown report filter"},400);
     const cursor=after?/^(\d{13})\|([\w-]+)$/.exec(after):null;
     if(after&&!cursor)return json({error:"Invalid report cursor"},400);
-    result=await bind(db,`SELECT r.id,r.submitted,r.details,COALESCE(v.state,'open') AS state,v.reviewed,
-      CAST(r.submitted AS TEXT)||'|'||r.id AS cursor FROM report r LEFT JOIN report_review v ON v.id=r.id
+    result=await bind(db,`SELECT r.id,r.submitted,r.details,i.uid AS uid,COALESCE(v.state,'open') AS state,v.reviewed,
+      CAST(r.submitted AS TEXT)||'|'||r.id AS cursor FROM report r LEFT JOIN report_review v ON v.id=r.id LEFT JOIN report_identity i ON i.id=r.id
       WHERE (r.submitted<? OR (r.submitted=? AND r.id>?)) AND (?='' OR COALESCE(v.state,'open')=?)
-      AND (instr(lower(r.details),?)>0 OR instr(lower(r.id),?)>0)
-      ORDER BY r.submitted DESC,r.id LIMIT 26`,Number(cursor?.[1]||now+1),Number(cursor?.[1]||now+1),cursor?.[2]||"",filter,filter,query,query).all();
+      AND (instr(lower(r.details),?)>0 OR instr(lower(r.id),?)>0 OR instr(lower(COALESCE(i.uid,'')),?)>0)
+      ORDER BY r.submitted DESC,r.id LIMIT 26`,Number(cursor?.[1]||now+1),Number(cursor?.[1]||now+1),cursor?.[2]||"",filter,filter,query,query,query).all();
   } else if (route === "history") {
     if (!id || after && !/^\d{1,15}$/.test(after)) return json({ error:"Invalid opportunity or history cursor" },400);
     result = await bind(db, `SELECT seq,source,at,state,reason FROM opportunity_history

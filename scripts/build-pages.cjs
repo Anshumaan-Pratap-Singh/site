@@ -12,7 +12,20 @@ const html=read("index.html");
 const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
 const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
 const check=(file,source=read(file))=>new Script(source,{filename:file});
-const optimizedApp=require("./optimise-app.cjs")(read("app-orbital-v21.js"));
+const rawApp=read("app-orbital-v21.js");
+// Reuse the application's bundled KaTeX version without mounting React on admin pages.
+const mathStart=rawApp.indexOf("var F=class e extends Error"),mathEnd=rawApp.indexOf(";var si=oe(Ne())",mathStart);
+if(mathStart<0||mathEnd<mathStart||!rawApp.slice(mathStart,mathEnd).includes("renderToString:"))throw Error("KaTeX module boundaries changed");
+const mathLibrary=rawApp.slice(mathStart,mathEnd+1);
+const mathCheck=new Script("(()=>{"+mathLibrary+"return l6.renderToString("+JSON.stringify(String.raw`\frac{1}{2}`)+",{output:'mathml',trust:false});})()").runInNewContext();
+if(!mathCheck.includes("<mfrac>"))throw Error("Admin KaTeX failed to render");
+const mathPreview=String.raw`window.OrbiAdminMath=function(element,value){
+ const source=String(value),re=/(\\\$|\$\$[\s\S]+?\$\$|\$(?:\\.|[^$\n])+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\])/g;let last=0;
+ for(const m of source.matchAll(re)){element.append(document.createTextNode(source.slice(last,m.index)));const token=m[0];if(token==="\\$"){element.append(document.createTextNode("$"));}else{const display=token.startsWith("$$")||token.startsWith("\\["),size=token.startsWith("$$")||token.startsWith("\\(")||token.startsWith("\\[")?2:1;const target=document.createElement("span");try{l6.render(token.slice(size,-size),target,{displayMode:display,output:"mathml",trust:false,throwOnError:false,strict:"ignore"});element.append(target);}catch{element.append(document.createTextNode(token));}}last=m.index+token.length;}element.append(document.createTextNode(source.slice(last)));
+};`;
+const adminMath="(()=>{"+mathLibrary+mathPreview+"})();";
+new Script(adminMath,{filename:"admin-math.js"});write("admin-math.js",adminMath);
+const optimizedApp=require("./optimise-app.cjs")(rawApp);
 const demoDice=require("./optimise-dice.cjs")(read("dice3d.js"));
 const workspaceApp=require("./practice-presets.cjs")(require("./lesson-overlays.cjs")(optimizedApp,write));
 for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js"])){

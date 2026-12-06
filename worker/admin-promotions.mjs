@@ -15,11 +15,10 @@ const owned=(p,product)=>p?.metadata?.orbi_product===product&&p?.coupon?.metadat
 const clean=p=>({id:p.id,code:p.code,active:!!p.active,percent:p.coupon?.percent_off??null,duration:p.coupon?.duration??null,redeemed:p.times_redeemed??0,limit:p.max_redemptions??null,expires:p.expires_at??null});
 export async function promotionReport(list,price,mode){
  const p=await priceDetails(list,price,mode);
- const r=await list("promotion_codes?limit=100");
- if(!Array.isArray(r.data))fail("Promotion list unavailable",503);
+ let r={data:[],has_more:false},codesError=null;try{r=await list("promotion_codes?limit=100");if(!Array.isArray(r.data))throw Error("Invalid promotion list");}catch(e){r={data:[],has_more:false};codesError=e.billingReason==="permission_denied"?"Stripe key needs Promotion codes: Read permission.": "Stripe promotion codes could not be retrieved ("+(e.billingReason||"provider unavailable")+").";}
  const currencies=Object.entries(p.currency_options||{}).filter(([k,v])=>/^[a-z]{3}$/.test(k)&&Number.isFinite(v.unit_amount)).map(([currency,v])=>({currency,amount:v.unit_amount}));
  if(!currencies.some(x=>x.currency===p.currency))currencies.unshift({currency:p.currency,amount:p.unit_amount});
- return {codes:r.data.filter(v=>owned(v,p.product)).map(clean),partial:!!r.has_more,price:{currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count,currencies}};
+ return {codes:r.data.filter(v=>owned(v,p.product)).map(clean),codesError,partial:!!r.has_more,price:{currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count,currencies}};
 }
 export async function createPromotion({list,write,price,mode,body,key,at=Date.now()}){
  const x=promotionInput(body),p=await priceDetails(list,price,mode),expires=Math.floor(at/1000)+x.expiresDays*86400;
@@ -33,4 +32,14 @@ export async function disablePromotion({list,write,price,mode,id}){
  const p=await priceDetails(list,price,mode),promo=await list("promotion_codes/"+id);
  if(!owned(promo,p.product))fail("Promotion is not managed for this product",403);
  return clean(await write("promotion_codes/"+id,{active:"false"}));
+}
+
+export async function addRegionalPrice({list,write,price,mode,body}) {
+ const currency=body.currency,amount=body.amount;
+ if(typeof currency!=="string"||!/^[a-z]{3}$/.test(currency)||!Number.isSafeInteger(amount)||amount<1||amount>100000000)fail("Enter a valid currency and positive minor-unit amount");
+ const p=await priceDetails(path=>list(path+"?expand[]=currency_options"),price,mode);
+ if(currency===p.currency||Object.hasOwn(p.currency_options||{},currency))fail("This currency already has a price. Existing amounts cannot be changed here.",409);
+ const updated=await write("prices/"+encodeURIComponent(price),{["currency_options["+currency+"][unit_amount]"]:String(amount)});
+ if(updated?.id!==price)fail("Stripe did not confirm the price update",503);
+ return {currency,amount};
 }

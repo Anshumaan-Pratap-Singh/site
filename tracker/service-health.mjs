@@ -4,6 +4,7 @@ import {tursoConfig} from "./turso-db.mjs";
 // change the configured backend, even when the fallback is reachable.
 export async function serviceHealth(env,probeFallback=false){
  const backend=env.TRACKER_DB_BACKEND||"d1",out={backend,primaryReachable:false,primaryMs:null,fallbackConfigured:!!(env.TURSO_DATABASE_URL&&env.TURSO_AUTH_TOKEN),fallbackReachable:null,fallbackVerified:null};
+ out.missingSecrets=["TURSO_DATABASE_URL","TURSO_AUTH_TOKEN"].filter(name=>!env[name]);
  const at=Date.now();try{await trackerInvocation(env,async e=>{if(Number(await e.TRACKER_DB.prepare("SELECT 1 AS ok").first("ok"))!==1)throw Error("Probe failed");});out.primaryReachable=true;out.primaryMs=Date.now()-at;}catch{}
  if(backend==="turso"){out.fallbackReachable=out.primaryReachable;out.fallbackVerified=out.primaryReachable;return out;}
  if(probeFallback&&out.fallbackConfigured){

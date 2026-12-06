@@ -65,6 +65,26 @@ jobs:
       - name: Deploy tracker Worker
         run: $WRANGLER deploy -c wrangler.tracker.jsonc
 
+      # Restore only absent bindings from existing repository secrets. Never
+      # replace a configured Worker secret or change TRACKER_DB_BACKEND.
+      - name: Restore optional Turso fallback bindings
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+        run: |
+          if [ -z "$TURSO_DATABASE_URL" ] || [ -z "$TURSO_AUTH_TOKEN" ]; then
+            echo "Optional Turso repository credentials unavailable; existing Worker bindings unchanged."
+            exit 0
+          fi
+          existing=$($WRANGLER secret list -c wrangler.tracker.jsonc --format json)
+          missing=$(printf '%s' "$existing" | node -e 'const fs=require("node:fs");const names=new Set(JSON.parse(fs.readFileSync(0,"utf8")).map(x=>x.name));const out={};for(const name of ["TURSO_DATABASE_URL","TURSO_AUTH_TOKEN"])if(!names.has(name))out[name]=process.env[name];process.stdout.write(JSON.stringify(out));')
+          if [ "$missing" != '{}' ]; then
+            printf '%s' "$missing" | $WRANGLER secret bulk -c wrangler.tracker.jsonc
+          else
+            echo "Both Turso bindings already exist; unchanged."
+          fi
+          unset missing
+
       - name: Paired production D1 benchmark after deployment
         run: node scripts/tracker-production-benchmark.mjs "$RUNNER_TEMP/tracker-benchmark-before" after-deploy
 

@@ -181,7 +181,8 @@ export function applicationStatus({ row, p, state, verification, now }) {
 async function report(request, db) {
   // The gateway supplies a stable, hashed rate-limit key. It does not forward any session credentials.
   const reporter = request.headers.get("x-tracker-reporter") || "";
-  if (!/^[a-f0-9]{64}$/.test(reporter)) return json({ error: "Sign in required" }, 401);
+  let uid;try{uid=decodeURIComponent(request.headers.get("x-tracker-reporter-uid")||"");}catch{}
+  if (!/^[a-f0-9]{64}$/.test(reporter)||!uid||uid.length>128||/[\x00-\x1f\x7f]/.test(uid)) return json({ error: "Sign in required" }, 401);
   if (!request.headers.get("content-type")?.startsWith("application/json")) return json({ error: "JSON required" }, 415);
   const reader = request.body?.getReader();
   if (!reader) return json({ error: "Details required" }, 400);
@@ -211,8 +212,9 @@ async function report(request, db) {
         count=CASE WHEN period=excluded.period THEN count+1 ELSE 1 END
       WHERE period<excluded.period OR (period=excluded.period AND count<5)`, reporter, id, period),
     bind(db, "INSERT INTO report(id,submitted,details) SELECT ?,?,? WHERE (SELECT last_report FROM report_quota WHERE reporter=?)=?", id, now, details, reporter, id),
+    bind(db, "INSERT INTO report_identity(id,uid) SELECT id,? FROM report WHERE id=?",uid,id),
   ]);
-  return result[1].meta.changes ? json({ ok: true, id }, 201) : json({ error: "Daily report limit reached" }, 429);
+  return result[1].meta.changes ? json({ ok: true, id }, 201) : json({ error: "Daily report limit reached (5 reports per UTC day)" }, 429,{"retry-after":String(Math.ceil(((period+1)*day-now)/1000))});
 }
 
 // ---- Pre-built feed in R2 ----

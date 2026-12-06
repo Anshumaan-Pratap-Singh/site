@@ -47,6 +47,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0011_autonomous_routes.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0017_d1_efficiency.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0018_report_review.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0020_report_identity.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -422,13 +423,14 @@ test("private delivery supports cursors, conditional reads and a capped report q
   assert.equal((await worker.fetch(new Request("https://tracker.internal/admin"), env)).status, 404);
   const reporter = "a".repeat(64);
   const report = (key = reporter) => worker.fetch(new Request("https://tracker.internal/report", {
-    method: "POST", headers: { "content-type": "application/json", "x-tracker-reporter": key },
+    method: "POST", headers: { "content-type": "application/json", "x-tracker-reporter": key, "x-tracker-reporter-uid":"fixture-user" },
     body: JSON.stringify({ details: "Example missing programme" }),
   }), env);
   assert.equal((await report("forged")).status, 401);
   const output = await Promise.all(Array.from({ length: 6 }, () => report()));
   assert.deepEqual(output.map(r => r.status).sort(), [201, 201, 201, 201, 201, 429]);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM report").get().n, 5);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM report_identity WHERE uid='fixture-user'").get().n,5);
   for(const res of output.filter(x=>x.status===201)){const ack=await res.json();assert.equal(ack.ok,true);assert.ok(db.prepare("SELECT id FROM report WHERE id=?").get(ack.id));}
 });
 
@@ -444,7 +446,7 @@ test("website tracker routes gate every service call and strip user credentials"
       assert.equal(req.headers.get("cookie"), null);
       assert.equal(req.headers.get("authorization"), null);
       assert.equal(new URL(req.url).origin, "https://tracker.internal");
-      if (req.method === "POST") assert.match(req.headers.get("x-tracker-reporter"), /^[a-f0-9]{64}$/);
+      if (req.method === "POST") {assert.match(req.headers.get("x-tracker-reporter"), /^[a-f0-9]{64}$/);assert.equal(req.headers.get("x-tracker-reporter-uid"),"verified-user");}
       return new Response("{}", { headers: { "set-cookie": "discard", etag: '"ok"' } });
     } },
   };

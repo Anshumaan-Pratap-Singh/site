@@ -2,7 +2,7 @@ import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts,checkoutCohort} from "./admin-data.mjs";
-import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
+import {promotionInput,promotionReport,createPromotion,disablePromotion,addRegionalPrice} from "./admin-promotions.mjs";
 import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
@@ -19,7 +19,7 @@ const PROJECT="trading-practice-aps",COOKIE="__Host-orbi_session",TTL=300,MAX_CH
 // The canonical web and Android endpoints must never serve test billing.
 const LIVE_HOSTS=new Set(["orbitrading.org","orbitrading.amsmzk07.workers.dev"]);
 const PAGES=new Set(["dashboard","trading","coding","lessons","trainers","games","firms"]);
-const PUBLIC=new Set(["cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","game-fit.css","workspace.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
+const PUBLIC=new Set(["admin-math.js","cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","game-fit.css","workspace.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
 const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
 const now=()=>Date.now(),hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,"0")).join("");
 const hash=async s=>hex(await crypto.subtle.digest("SHA-256",enc.encode(s)));
@@ -730,7 +730,7 @@ async function platformAdmin(req,env,view) {
     }
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
-    if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
+    if(view==="promotions"){const regions={direct:["GB"],managed:[...MANAGED_COUNTRIES]};try{const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions},200,headers);}catch(e){const priceError=e.billingReason==="permission_denied"?"Stripe key needs Prices: Read permission.":e.billingReason==="resource_missing"?"Configured Stripe price was not found in this account.": "Configured Stripe price unavailable ("+(e.billingReason||"check price configuration")+").";return json({price:null,codes:[],regions,priceError},200,headers);}}
     if(view==="access-policies"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await listPolicies(db),200,headers);}
     if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
     if(view==="campaigns"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await campaignReport(db),200,headers);}
@@ -751,7 +751,8 @@ async function platformAdmin(req,env,view) {
     if(view==="builds")return json(await githubBuilds(),200,headers);
     if(view==="manage"){
       if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
-      const body=await readJson(req,24000);
+      const body=await readJson(req,admin.adminRole==="owner"?1500000:24000);
+      if(body?.action!=="campaign-draft"&&JSON.stringify(body).length>24000)deny(413,"Request too large");
       if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.action!=="string"||body.confirm!=="CONFIRM")deny(400,"Confirm administrative action");
       // Recent verified sign-in is required to change billing or platform state.
       if(body.action!=="subscription-detail"&&(!Number.isFinite(admin.authTime)||Math.floor(now()/1000)-admin.authTime>900))deny(409,"Sign out and sign in again before making changes.");
@@ -785,6 +786,14 @@ async function platformAdmin(req,env,view) {
         if(body.action==="grant-admin"&&typeof body.uid==="string"&&await accessPolicy(db,body.uid))deny(409,"Clear the access override before delegating administration");
         return json(await changeDelegate(db,actor,adminUids(env),body),200,headers);
       }
+      if(body.action==="regional-price-add"){
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        if(!validStripe)deny(503,"Stripe unavailable");
+        const opts={list,write:(path,fields,idem)=>stripe(env,path,fields,idem),price:env.STRIPE_PRICE_ID,mode:env.STRIPE_MODE,body};
+        await adminAudit(db,actor,body.action,String(body.currency||"").slice(0,3),"requested");
+        try{const regional=await addRegionalPrice(opts);await adminAudit(db,actor,body.action,regional.currency,"provider-confirmed");return json({ok:true,regional},200,headers);}
+        catch(e){try{await adminAudit(db,actor,body.action,String(body.currency||"").slice(0,3),"review-required");}catch{}if(e.billingReason)deny(503,"Stripe price update failed ("+e.billingReason+"). Check Prices write permissions and currency compatibility.");throw e;}
+      }
       if(["promotion-create","promotion-disable"].includes(body.action)){
         if(!validStripe)deny(503,"Stripe unavailable");
         const creating=body.action==="promotion-create";
@@ -796,7 +805,7 @@ async function platformAdmin(req,env,view) {
         try{
           const out=creating?await createPromotion({...opts,body:input,key:"orbi-promo-"+await hash(JSON.stringify(input)+":"+crypto.randomUUID())}):await disablePromotion({...opts,id:body.id});
           await adminAudit(db,actor,body.action,target,"provider-confirmed");return json({ok:true,promotion:out},200,headers);
-        }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
+        }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}if(e.billingReason)deny(503,"Stripe promotion operation failed ("+e.billingReason+"). Check Coupons and Promotion codes read/write permissions.");throw e;}
       }
       if(["practice-save","practice-reset"].includes(body.action))return json(await practiceMutation(db,actor,body),200,headers);
       return json(await adminMutate(env,actor,body),200,headers);
@@ -859,6 +868,7 @@ async function trackerApi(req,env,p){
   if(report){
     headers.set("content-type",req.headers.get("content-type")||"");
     headers.set("x-tracker-reporter",await hash("tracker-report:"+access.uid));
+    headers.set("x-tracker-reporter-uid",encodeURIComponent(access.uid));
   }else if(req.headers.get("if-none-match")?.length<250){
     headers.set("if-none-match",req.headers.get("if-none-match"));
   }
@@ -980,7 +990,7 @@ async function authHelper(req,p){
   const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
   return uncached(r);
 }
-export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(dispatchCampaigns(env).catch(()=>console.warn("Campaign dispatch unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(dispatchCampaigns(env,Date.now(),sendEmail,id=>stripe(env,"customers/"+encodeURIComponent(id))).catch(()=>console.warn("Campaign dispatch unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
     // Public Microsoft Entra publisher-domain proof; never gated on billing.
