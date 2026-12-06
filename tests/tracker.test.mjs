@@ -1395,3 +1395,45 @@ test("materialised listing fields match live sibling and alias queries after cha
   db.exec("DELETE FROM observation WHERE external='b'");assert.deepEqual(actual(),expected());
  }finally{db.close();}
 });
+
+test("administrator opportunity fast page preserves ranking, ties and cursor boundaries",async()=>{
+  const {db,sql}=local(),now=Date.now(),env={TRACKER_DB:sql};
+  const ins=db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)");
+  const ob=db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,confirmed_at) VALUES(?,?,?,?,?,?,?,?,?)");
+  for(let i=0;i<54;i++){
+    const id="page-"+String(i).padStart(2,"0"),created=now-1000-Math.floor(i/3);
+    ins.run(id,"imc",created);
+    // Empty programme records must not consume a result slot.
+    if(i%13===0)continue;
+    const p=JSON.stringify({kind:"Summer",prog:"Programme "+i});
+    ob.run("test-a",id,id,1,"https://example.com/a",p,"closed",created,null);
+    ob.run("test-b",id,id,2,"https://example.com/b",p,"open",created,created);
+  }
+  const get=async params=>{
+    const res=await admin(new Request("https://tracker.internal/admin/opportunities?"+new URLSearchParams(params)),env);
+    assert.equal(res.status,200);return res.json();
+  };
+  const first=await get({firm:"imc"}),second=await get({firm:"imc",after:first.after});
+  const expected=db.prepare("SELECT o.id FROM opportunity o WHERE o.firm='imc' AND EXISTS(SELECT 1 FROM observation x WHERE x.opportunity=o.id) ORDER BY o.created_at DESC,o.id").all().map(x=>x.id);
+  assert.deepEqual([...first.rows,...second.rows].map(x=>x.id),expected);
+  assert.ok([...first.rows,...second.rows].every(x=>x.source==="test-b"));
+  assert.equal(second.after,null);
+  const filtered=await get({firm:"imc",filter:"Summer"});
+  assert.deepEqual(filtered.rows.map(x=>x.id),first.rows.map(x=>x.id));
+});
+test("shared administrator overview cache preserves freshness and avoids database work on another binding",async()=>{
+  const {sql}=local(),objects=new Map();
+  const feed={head:async()=>null,get:async key=>objects.has(key)?{json:async()=>JSON.parse(objects.get(key))}:null,
+    put:async(key,value)=>objects.set(key,value)};
+  const url="https://tracker.internal/admin/overview";
+  const first=await admin(new Request(url),{TRACKER_DB:sql,FEED:feed});
+  assert.equal(first.status,200);const data=await first.json();
+  const other={prepare(){throw Error("cache hit must not query D1");}};
+  const second=await admin(new Request(url),{TRACKER_DB:other,FEED:feed});
+  assert.equal(second.status,200);assert.deepEqual(await second.json(),data);
+  const key=[...objects.keys()][0];
+  objects.set(key,JSON.stringify({...data,at:Date.now()-61_000}));
+  const {sql:thirdDb}=local();
+  const third=await admin(new Request(url),{TRACKER_DB:thirdDb,FEED:feed});
+  assert.equal(third.status,200);assert.ok((await third.json()).at>data.at-61_000);
+});

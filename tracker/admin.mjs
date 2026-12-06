@@ -120,6 +120,23 @@ const sourceStates = {
 };
 
 const recent = new WeakMap(),sourceAggregates=new WeakMap();
+const OVERVIEW_TTL=60_000;
+// The feed bucket is private. Cache only the aggregate overview (never reports,
+// identities or account-specific rows), with the existing 60-second freshness.
+const overviewCacheKey=env=>"admin/overview-v1-"+(env.TRACKER_BACKEND==="turso"?"turso":"d1")+"-"+(env.D1_POLICY?.plan==="paid"?"paid":"free")+".json";
+const freshOverview=(data,now)=>data&&Number.isFinite(data.at)&&now>=data.at&&now-data.at<OVERVIEW_TTL&&Array.isArray(data.availability)&&data.usage&&data.cron;
+async function sharedOverview(env,now){
+  if(!env.FEED?.get)return null;
+  try{
+    const object=await env.FEED.get(overviewCacheKey(env));
+    const data=object?await object.json():null;
+    return freshOverview(data,now)?data:null;
+  }catch{return null;}
+}
+async function saveOverview(env,data){
+  if(!env.FEED?.put)return;
+  try{await env.FEED.put(overviewCacheKey(env),JSON.stringify(data),{httpMetadata:{contentType:"application/json",cacheControl:"private, no-store"}});}catch{}
+}
 
 // Administrative actions. Each one is narrow, validated against the registry and
 // recorded in tracker_event with a hashed actor. No action accepts a URL.
@@ -184,7 +201,15 @@ export async function admin(request, env) {
     return json({ error: "Invalid internal request" }, 403);
   const { pathname, searchParams: p } = new URL(request.url);
   const route = pathname.slice(7);
-  if (route === "action") return request.method === "POST" ? action(request, db) : json({ error: "POST required" }, 405);
+  if (route === "action") {
+    if(request.method!=="POST")return json({error:"POST required"},405);
+    const response=await action(request,db);
+    if(response.ok){
+      recent.delete(rawDatabase(db));sourceAggregates.delete(rawDatabase(db));
+      try{await env.FEED?.delete(overviewCacheKey(env));}catch{}
+    }
+    return response;
+  }
   if (request.method !== "GET") return json({ error: "Read only" }, 405);
   if (!["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","reports"].includes(route)) return json({ error: "Unknown administrative view" }, 404);
   const filter = p.get("filter") || "", platform = p.get("platform") || "", firm = p.get("firm") || "", error = p.get("error") || "";
@@ -196,13 +221,16 @@ export async function admin(request, env) {
   const cacheKey=rawDatabase(db);
   if(route==="overview"){
     const cached=recent.get(cacheKey);
-    if(cached && now-cached.at<60_000) return json(cached.data);
+    if(cached && freshOverview(cached.data,now)) return json(cached.data);
+    const shared=await sharedOverview(env,now);
+    if(shared){recent.set(cacheKey,{at:shared.at,data:shared});return json(shared);}
   }
   if (!await reserve(db, "admin", 1, now)) return json({ error: "Daily dashboard request budget used" }, 429);
   await ensureRoutes(db, now);
   if (route === "overview") {
     const data = await overview(db,now,env.FEED,env.TRACKER_BACKEND,env.D1_POLICY);
     recent.set(cacheKey,{at:now,data});
+    await saveOverview(env,data);
     return json(data);
   }
   const matches = query ? [...firmById.values()].filter(entry => entry.name.toLowerCase().includes(query)).map(entry => entry.id) : [];
@@ -239,11 +267,22 @@ export async function admin(request, env) {
     const sort = p.get("sort") === "updated" ? "COALESCE(changed_at,created_at)" : "created_at";
     const cursor = after ? /^(\d{13})\|([\w.:-]+)$/.exec(after) : null;
     if (after && !cursor) return json({ error:"Invalid opportunity cursor" },400);
-    result = await bind(db, `WITH primary_observations AS (
+    // For unfiltered created-order pages the rank cannot change page membership.
+    // Select 26 existing programmes first, including all their observations; retain
+    // the original full-ranking path for filters/search and updated-order pages.
+    const fastPage=!filter&&!query&&sort==="created_at";
+    const before=Number(cursor?.[1]||now+1),afterId=cursor?.[2]||"";
+    const pagePrefix=fastPage?`page AS MATERIALIZED (
+      SELECT p.id,p.firm,p.created_at FROM opportunity p
+      WHERE (?='' OR p.firm=?) AND p.created_at<=? AND (p.created_at<? OR p.id>?)
+        AND EXISTS(SELECT 1 FROM observation e WHERE e.opportunity=p.id)
+      ORDER BY p.created_at DESC,p.id LIMIT 26), `:"";
+    const pageArgs=fastPage?[firm,firm,before,before,afterId]:[];
+    result = await bind(db, `WITH ${pagePrefix}primary_observations AS (
       SELECT o.id,o.firm,o.created_at,ob.*,
         ROW_NUMBER() OVER(PARTITION BY o.id ORDER BY (ob.state IN ('open','soon') AND ob.confirmed_at IS NOT NULL
           AND ob.missing_since IS NULL) DESC, priority DESC,seen_at DESC,source) AS rank
-      FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
+      FROM ${fastPage?"page":"opportunity"} o JOIN observation ob ON ob.opportunity=o.id
       WHERE (?='' OR o.firm=?) AND (?='updated' OR o.created_at<=?)),
       view AS (SELECT *, ${effectiveState} AS availability, ${sort} AS sorted FROM primary_observations WHERE rank=1)
       SELECT id,firm,created_at,source,external,url,payload,availability,
@@ -255,7 +294,7 @@ export async function admin(request, env) {
         AND subject=firm||':'||fingerprint) AS duplicate_review
       FROM view WHERE (sorted<? OR sorted=? AND id>?) AND (?='' OR availability=? OR payload->>'kind'=?)
         AND (?='' OR firm=?) AND (instr(lower(payload->>'prog'),?)>0 OR firm IN (SELECT value FROM json_each(?)))
-      ORDER BY sorted DESC,id LIMIT 26`,firm,firm,p.get("sort")==="updated"?"updated":"created",Number(cursor?.[1]||now+1),now-3*dayMs,new Date(now).toISOString().slice(0,10),Number(cursor?.[1] || now+1),
+      ORDER BY sorted DESC,id LIMIT 26`,...pageArgs,firm,firm,p.get("sort")==="updated"?"updated":"created",Number(cursor?.[1]||now+1),now-3*dayMs,new Date(now).toISOString().slice(0,10),Number(cursor?.[1] || now+1),
       Number(cursor?.[1] || now+1),cursor?.[2] || "",filter,filter,filter,firm,firm,query,JSON.stringify(matches)).all();
     result.results = result.results.map(row => ({ ...row,cursor:row.sorted+"|"+row.id, firmName:firmById.get(row.firm)?.name,
       programme:JSON.parse(row.payload),payload:undefined,sourceUrl:sourceById.get(row.source)?.evidence || null }));
@@ -291,15 +330,18 @@ export async function admin(request, env) {
   } else if (route === "firms") {
     // Per-firm monitoring tier, computed from live route state.
     const firms = JSON.stringify([...firmById.values()].filter(f => !query || f.name.toLowerCase().includes(query)).map(f => ({ id: f.id, name: f.name, sector: f.sector })));
-    result = await bind(db, `SELECT f.value->>'id' AS id,f.value->>'name' AS name,f.value->>'sector' AS sector,
+    // Page the registry before joining and grouping route state.
+    result = await bind(db, `WITH firm_page AS MATERIALIZED (
+      SELECT value FROM json_each(?) WHERE value->>'id'>? ORDER BY value->>'id' LIMIT 26
+    ) SELECT f.value->>'id' AS id,f.value->>'name' AS name,f.value->>'sector' AS sector,
       COUNT(h.id) AS routes,SUM(h.registry_state='enabled' AND h.enabled=1) AS enabledRoutes,
       SUM(h.registry_state='enabled' AND h.enabled=1 AND h.validations>=2 AND h.quarantined_at IS NULL) AS verifiedRoutes,
       SUM(h.registry_state='enabled' AND h.enabled=1 AND h.validations>=2 AND h.quarantined_at IS NULL AND h.error IS NULL AND h.succeeded>=?) AS currentRoutes,
       SUM(h.quarantined_at IS NOT NULL) AS quarantinedRoutes,MAX(h.succeeded) AS lastSuccess,
       s.last_discovery,s.next_discovery,s.outcome,s.detail AS discoveryDetail,f.value->>'id' AS cursor
-      FROM json_each(?) f LEFT JOIN source_health h ON h.firm=f.value->>'id' AND h.registry_state<>'removed'
+      FROM firm_page f LEFT JOIN source_health h ON h.firm=f.value->>'id' AND h.registry_state<>'removed'
       LEFT JOIN tracker_firm_state s ON s.firm=f.value->>'id'
-      WHERE f.value->>'id'>? GROUP BY f.value->>'id' ORDER BY f.value->>'id' LIMIT 26`,now-dayMs,firms,after).all();
+      GROUP BY f.value->>'id' ORDER BY f.value->>'id' LIMIT 26`,firms,after,now-dayMs).all();
     result.results = result.results.map(row => ({ ...row, discoveryDetail: row.discoveryDetail ? JSON.parse(row.discoveryDetail) : null,
       monitoring: !row.enabledRoutes ? "none" : row.currentRoutes ? "working" : row.verifiedRoutes ? "stale" : "unverified" }));
   } else if (route === "candidates") {

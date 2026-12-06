@@ -363,7 +363,7 @@
     if(user){section="overview";nav[0].click();}
   }
   withTimeout(auth.ready(),12000,"Sign-in service did not load").then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(error=>{status.textContent=(error?.timeout?error.message:"Sign-in is temporarily unavailable")+". Reload to try again.";by("signin").hidden=false;});
-  setInterval(()=>{if(["overview","infrastructure"].includes(section)&&authenticated)refresh();},120000);
+  setInterval(()=>{if(!document.hidden&&["overview","infrastructure"].includes(section)&&authenticated)refresh();},120000);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){current?.abort();current=null;}
     else if(account&&Date.now()-last>120000)refresh();
