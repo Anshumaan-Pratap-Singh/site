@@ -50,6 +50,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0019_tracker_query_indexes.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0020_report_identity.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0021_tracker_materialised_history.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0022_tracker_discovery_cache.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -633,7 +634,7 @@ test("new migration upgrades a populated database and preserves seed, prior hist
   assert.equal(db.prepare("PRAGMA integrity_check").get().integrity_check,"ok");
   db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("old-worker-new-row","imc",populated);
   // The current Worker requires migrations 0009 and 0011; rollout applies them before deployment.
-  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql","0021_tracker_materialised_history.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
+  for (const later of ["0009_discovery_evidence.sql","0011_autonomous_routes.sql","0021_tracker_materialised_history.sql" ,"0022_tracker_discovery_cache.sql"]) db.exec(readFileSync(new URL("../tracker/migrations/"+later,import.meta.url),"utf8"));
   assert.equal((await worker.fetch(new Request("https://tracker.internal/listings"),{TRACKER_DB:sql})).status,200);
 });
 
@@ -1358,4 +1359,17 @@ test("materialised history tracks inserts, corrections, deletions and equal-time
   add.run(20,"open","field_change");check();
   db.exec("UPDATE opportunity_history SET at=9 WHERE opportunity='material-history' AND at=20");check();
   db.exec("DELETE FROM opportunity_history WHERE opportunity='material-history' AND state='closed'");check();
+});
+
+test("coverage audit writes only changed findings and retains the current audit timestamp",async()=>{
+ const {db,sql}=local();await configure(sql,at);await audit(sql,at);
+ const row=db.prepare("SELECT subject,detected_at FROM coverage WHERE code='missing_region' ORDER BY subject LIMIT 1").get();
+ await audit(sql,at+day);
+ assert.equal(db.prepare("SELECT detected_at FROM coverage WHERE code='missing_region' AND subject=?").get(row.subject).detected_at,row.detected_at);
+ assert.equal(db.prepare("SELECT detected_at FROM coverage WHERE code='coverage_summary'").get().detected_at,at+day);
+});
+test("normalised snapshot fingerprints ignore object key order but preserve array order",async()=>{
+ const {canonicalSnapshot}=await import("../tracker/ingestion.mjs");
+ assert.equal(canonicalSnapshot({a:1,b:{x:2,y:3}}),canonicalSnapshot({b:{y:3,x:2},a:1}));
+ assert.notEqual(canonicalSnapshot({a:[1,2]}),canonicalSnapshot({a:[2,1]}));
 });

@@ -17,10 +17,10 @@ export async function read(url, conditional, fetcher, verify, phase = "board", r
     await verify(target);
     const response = await request(target, { headers: { ...(hops ? {} : conditional), ...options.headers },
       phase, method: options.method, body: options.body }, fetcher);
-    if (response.status === 304) return { response, unchanged: true };
+    if (response.status === 304) return { response, unchanged: true, target:target.href };
     if (![301, 302, 303, 307, 308].includes(response.status)) {
       requireOK(response, phase);
-      return { response };
+      return { response,target:target.href };
     }
     await response.body?.cancel();
     let next;

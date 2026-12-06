@@ -101,7 +101,9 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
         // Follow up to two redirects inside the employer's domain. A redirect straight
         // to an ATS is itself first-party evidence and is captured without fetching it.
         let atsRedirect = null;
-        const { response } = await read(new URL(page), {}, upstream, verify, "discovery", next => {
+        const cached=await bind(db,"SELECT etag,modified,links FROM tracker_discovery_page WHERE firm=? AND url=? AND revision=1",firmId,page).first();
+        const validators=Object.fromEntries([["if-none-match",cached?.etag],["if-modified-since",cached?.modified]].filter(([,value])=>value));
+        const { response,unchanged,target } = await read(new URL(page), validators, upstream, verify, "discovery", next => {
           if (registrable(next.hostname) === home) return true;
           atsRedirect = next.href;
           return false;
@@ -111,9 +113,27 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
         });
         visited.push(page);
         if (atsRedirect) { consider(atsRedirect, page); continue; }
-        if (!/text\/html|application\/xhtml/i.test(response.headers.get("content-type") || "")) { await response.body?.cancel(); continue; }
-        const html = await body(response, discoveryLimits.pageBytes, metrics);
-        for (const link of extractLinks(html, page)) {
+        let links;
+        if(unchanged){
+          if(!cached||!Object.keys(validators).length||target!==new URL(page).href)throw new SourceError("format");
+          links=JSON.parse(cached.links);
+        }else{
+          if (!/text\/html|application\/xhtml/i.test(response.headers.get("content-type") || "")) { await response.body?.cancel(); continue; }
+          const html = await body(response, discoveryLimits.pageBytes, metrics);
+          links=extractLinks(html,page);
+          // Retain exactly the ordered links the discovery pipeline can consume.
+          const relevant=links.filter(link=>{
+            if(portalRoute(link)||unsupportedPlatform(link))return true;
+            try{const u=new URL(link);return u.protocol==="https:"&&registrable(u.hostname)===home&&careerLink.test(u.pathname);}catch{return false;}
+          });
+          const etag=response.headers.get("etag"),modified=response.headers.get("last-modified"),packed=JSON.stringify(relevant);
+          if(target===new URL(page).href&&(etag||modified)&&packed.length<=80000){
+            try{await bind(db,`INSERT INTO tracker_discovery_page(firm,url,etag,modified,links,checked_at,revision) VALUES(?,?,?,?,?,?,1)
+              ON CONFLICT(firm,url) DO UPDATE SET etag=excluded.etag,modified=excluded.modified,links=excluded.links,checked_at=excluded.checked_at,revision=1`,
+              firmId,page,etag?.slice(0,250)||null,modified?.slice(0,250)||null,packed,now).run();}catch{/* cache must not suppress discovery */}
+          }else if(cached)try{await bind(db,"DELETE FROM tracker_discovery_page WHERE firm=? AND url=?",firmId,page).run();}catch{}
+        }
+        for (const link of links) {
           consider(link, page);
           // Queue one level of same-domain careers pages, never more than the page cap.
           try {

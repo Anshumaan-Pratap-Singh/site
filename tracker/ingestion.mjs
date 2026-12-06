@@ -56,7 +56,7 @@ export function metered(db, clock, fetcher, metrics) {
 async function attempt(db, source, start, end, metrics, error, extras = {}) {
   const detail = JSON.stringify(diagnostic(metrics, error, extras));
   await db.batch([
-    bind(db, "UPDATE source_health SET diagnostics=? WHERE id=? AND attempted=?", detail, source.id, start),
+    bind(db, "UPDATE source_health SET diagnostics=? WHERE id=? AND attempted=? AND diagnostics IS NOT ?", detail, source.id, start,detail),
     bind(db, "INSERT OR IGNORE INTO tracker_attempt VALUES(?,?,?,?,?,?)",
       source.id, start, error?.code || (error ? "internal_processing" : "success"), end - start, metrics.requests, detail),
   ]);
@@ -333,6 +333,12 @@ async function timeSensitive(db, source, now) {
   return row?.level || 0;
 }
 
+// Object property order is not a publisher change. Preserve arrays and values.
+export function canonicalSnapshot(value){
+  if(Array.isArray(value))return "["+value.map(canonicalSnapshot).join(",")+"]";
+  if(value&&typeof value==="object")return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+canonicalSnapshot(value[k])).join(",")+"}";
+  return JSON.stringify(value);
+}
 function candidateRows(jobs, source, now) {
   const candidates = [], review = [];
   for (const raw of jobs) {
@@ -384,10 +390,10 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
   const observations = JSON.stringify(candidates.map(row => {
     const match = identities.get(row.external);
     const previous = match?.parsed;
-    if (!previous?.legacyKeys?.length) return { ...row,id:match.id };
     const payload = {...parsedCandidates.get(row.external)};
-    payload.legacyKeys = [...new Set([...previous.legacyKeys,...payload.legacyKeys])].slice(0,30);
-    return { ...row,id:match.id,payload:JSON.stringify(payload) };
+    if(previous?.legacyKeys?.length)payload.legacyKeys = [...new Set([...previous.legacyKeys,...payload.legacyKeys])].slice(0,30);
+    const same=previous&&canonicalSnapshot(previous)===canonicalSnapshot(payload);
+    return { ...row,id:match.id,payload:same?match.previous:JSON.stringify(payload) };
   }));
   // Field-level changes on existing observations become history entries, so deadline,
   // eligibility, location and date changes are visible separately from status changes.
@@ -400,7 +406,7 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
     before=match.parsed;after=parsedCandidates.get(row.external);
     const fields = {};
     for (const key of tracked) {
-      const a = JSON.stringify(before[key] ?? null), b = JSON.stringify(after[key] ?? null);
+      const a = canonicalSnapshot(before[key] ?? null), b = canonicalSnapshot(after[key] ?? null);
       if (a !== b) fields[key] = [before[key] ?? null, after[key] ?? null];
     }
     if (Object.keys(fields).length) fieldChanges.push({ id: match.id, external: row.external, state: row.state, detail: JSON.stringify({ fields }) });
@@ -670,11 +676,16 @@ export async function audit(db, now = Date.now()) {
   const configured = JSON.stringify(registry.map(source => source.id));
   const active = JSON.stringify(registry.filter(source=>registryPolicy(source)==="enabled").map(source=>source.id));
   const q = (sql, ...values) => bind(db, sql, ...values);
-  await db.batch([
-    q("DELETE FROM coverage"),
+  // Compute a complete audit snapshot, but persist only changed findings.
+  // The audit summary timestamp remains the last-run timestamp exposed to clients.
+  const candidate=(sql,...values)=>q("WITH generated(code,subject,detail,detected_at) AS ("+
+    sql.replace("INSERT INTO coverage(code,subject,detail,detected_at)","")+
+    ") SELECT code,subject,detail,detected_at FROM generated",...values);
+  const generated=await db.batch([
+    q("SELECT code,subject,detail,detected_at FROM coverage"),
     // Resolve active sources once by primary key, rather than scanning the
     // enabled-source index once for every registered firm.
-    q(`WITH enabled_firms AS MATERIALIZED (
+    candidate(`WITH enabled_firms AS MATERIALIZED (
       SELECT DISTINCT h.firm FROM json_each(?) a
       CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1 ON h.id=a.value
       WHERE h.enabled=1 AND h.registry_state='enabled'
@@ -683,7 +694,7 @@ export async function audit(db, now = Date.now()) {
         THEN 'partial_coverage' ELSE 'no_source' END,
         f.value->>'id', f.value->>'name', ?
       FROM json_each(?) f`, active, now, firms),
-    q(`WITH enrolled AS MATERIALIZED (
+    candidate(`WITH enrolled AS MATERIALIZED (
       SELECT h.* FROM source_health h WHERE h.registry_state='enabled' AND h.enabled=1
         AND h.id IN (SELECT value FROM json_each(?))
     )
@@ -707,13 +718,13 @@ export async function audit(db, now = Date.now()) {
         'investigatedFirms',(SELECT COUNT(*) FROM tracker_firm_state WHERE last_discovery IS NOT NULL),
         'comprehensiveFirms',0,'permissionPortals',SUM(value->>'permission'),'technicalPortals',SUM(value->>'technical')
       ),? FROM json_each(?)`, active, configured, now - day, now, firms),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_category',f.value->>'id'||':'||k.value, 'No programme evidence recorded within the audit window',?
       FROM json_each(?) f CROSS JOIN json_each('["Spring","Summer"]') k
       WHERE NOT EXISTS (SELECT 1 FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
         WHERE o.firm=f.value->>'id' AND ob.payload->>'kind'=k.value AND ob.review_required=0 AND
           MAX(COALESCE(ob.confirmed_at,0),ob.seen_at)>=?)`,now,firms,now-400*day),
-    q(`WITH enabled_firms AS (
+    candidate(`WITH enabled_firms AS (
       SELECT DISTINCT firm FROM source_health WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
     ) INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'missing_region',f.value->>'id'||':'||m.value,
@@ -721,30 +732,46 @@ export async function audit(db, now = Date.now()) {
         THEN 'Employer market recorded. Complete recruitment scope unverified.'
         ELSE 'Employer market recorded. No enabled recruitment route.' END,?
       FROM json_each(?) f CROSS JOIN json_each(f.value->'markets') m`,active,now,firms),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'source_policy',id,
         CASE WHEN registry_state<>'enabled' THEN registry_state WHEN enabled=0 THEN 'administrator'
           ELSE 'automatic_pause' END,?
       FROM source_health WHERE registry_state<>'enabled' OR enabled=0 OR paused_until>?`, now, now),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'source_health',id,COALESCE(error,CASE WHEN attempted IS NULL THEN 'awaiting_first_check' ELSE 'stale' END),? FROM source_health
       WHERE enabled=1 AND registry_state='enabled' AND id IN (SELECT value FROM json_each(?))
         AND (succeeded IS NULL OR succeeded<? OR error IS NOT NULL)`, now, configured, now - day),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'broken_link',source||':'||external,url,? FROM observation WHERE link_status='broken' AND state<>'closed'`, now),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'unverified_listing',source||':'||external,url,? FROM observation ob
         LEFT JOIN source_health h ON h.id=ob.source
         WHERE ob.state<>'closed' AND (ob.review_required=1 OR confirmed_at IS NULL OR missing_since IS NOT NULL OR
           COALESCE(h.succeeded,ob.seen_at)<?)`, now, now - day),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'possible_duplicate',op.firm||':'||ob.fingerprint,COUNT(DISTINCT opportunity)||' IDs',?
       FROM observation ob JOIN opportunity op ON op.id=ob.opportunity WHERE ob.fingerprint IS NOT NULL
       GROUP BY op.firm,ob.fingerprint HAVING COUNT(DISTINCT opportunity)>1`, now),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
+    candidate(`INSERT INTO coverage(code,subject,detail,detected_at)
       SELECT 'classification_review',id,review,? FROM source_health WHERE review IS NOT NULL AND review<>'[]'`, now),
+  ]);
+  const key=r=>JSON.stringify([r.code,r.subject]);
+  const previous=new Map(generated[0].results.map(r=>[key(r),r])),seen=new Set(),upserts=[];
+  for(const r of generated.slice(1).flatMap(result=>result.results)){
+    const k=key(r);if(seen.has(k))throw Error("duplicate audit finding");
+    seen.add(k);const old=previous.get(k);
+    if(!old||old.detail!==r.detail||r.code==="coverage_summary")upserts.push([r.code,r.subject,r.detail,r.detected_at]);
+  }
+  const removed=[...previous].filter(([k])=>!seen.has(k)).map(([,r])=>[r.code,r.subject]);
+  const chunks=rows=>{const result=[];let chunk=[],size=0;for(const row of rows){const n=JSON.stringify(row).length;if(chunk.length&&(size+n>80000||chunk.length>=200)){result.push(JSON.stringify(chunk));chunk=[];size=0;}chunk.push(row);size+=n;}if(chunk.length)result.push(JSON.stringify(chunk));return result;};
+  await db.batch([
+    ...chunks(removed).map(rows=>q("DELETE FROM coverage WHERE (code,subject) IN (SELECT value->>0,value->>1 FROM json_each(?))",rows)),
+    ...chunks(upserts).map(rows=>q(`INSERT INTO coverage(code,subject,detail,detected_at)
+      SELECT value->>0,value->>1,value->>2,value->>3 FROM json_each(?) WHERE true
+      ON CONFLICT(code,subject) DO UPDATE SET detail=excluded.detail,detected_at=excluded.detected_at`,rows)),
     q(`UPDATE observation SET state='closed',changed_at=?,confirmed_at=?,next_link=NULL WHERE state<>'closed'
       AND payload->>'deadlineAt' <= ? AND payload->>'deadlinePrecision'='instant' AND payload->>'deadlineKind'='fixed' AND missing_since IS NULL`, now, now, now),
+    q("DELETE FROM tracker_discovery_page WHERE checked_at<?",now-120*day),
     q("DELETE FROM tracker_attempt WHERE attempted<?", now - 14 * day),
     q("DELETE FROM tracker_event WHERE at<? AND severity='info'", now - 30 * day),
     q("DELETE FROM tracker_event WHERE at<?", now - 120 * day),

@@ -94,7 +94,7 @@ async function overview(db, now, feed, backend, policy=d1Policy("free")) {
     sourceSuccessRate: count.successful + count.failed ? count.successful / (count.successful + count.failed) : null,
     cron: { attempted: times["cron-attempted"] ?? null, succeeded: running,
       nextExpected: (Math.floor(now/cronMs)+1)*cronMs, stale: running === null ? null : now-running>2*cronMs },
-    audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>row),
+    audit: { at:auditSummary?.at ?? null, stale:auditStale, counts:audit.map(({summary:unused,...row})=>({...row,at:auditSummary?.at??row.at})),
       comprehensiveFirms:summary?.comprehensiveFirms ?? null, summary:summary && !auditStale ? summary : null },
     usage: { counts: Object.fromEntries(usage.filter(row=>!row.kind.startsWith("d1-")).map(row=>[row.kind,row.used])), limits,
       databaseBackend:backend||"d1",
@@ -318,7 +318,7 @@ export async function admin(request, env) {
       AND (instr(lower(candidate),?)>0 OR instr(lower(source),?)>0 OR instr(lower(platform),?)>0)
       ORDER BY candidate,source LIMIT 26`,after.split("|",1)[0],after,query,query,query).all();
   } else {
-    result = await bind(db, `SELECT code,subject,detail,detected_at,code||'|'||subject AS cursor
+    result = await bind(db, `SELECT code,subject,detail,COALESCE((SELECT detected_at FROM coverage WHERE code='coverage_summary' AND subject='registry'),detected_at) AS detected_at,code||'|'||subject AS cursor
       FROM coverage WHERE (code||'|'||subject)>? AND (?='' OR code=?)
       AND (instr(lower(subject||' '||detail),?)>0 OR subject IN (SELECT value FROM json_each(?))
         OR substr(subject,1,instr(subject,':')-1) IN (SELECT value FROM json_each(?)))

@@ -1,6 +1,6 @@
 export const dayMs = 86_400_000;
 export const cronMs = 15 * 60_000;
-export const coverageRevision = 3;
+export const coverageRevision = 4;
 // Daily UTC budgets, sized against the Cloudflare Workers Free plan (see
 // docs/recruitment-tracker-autonomy.md for the arithmetic). Queue operations stay
 // below 10,000/day: about three per dispatch plus retries.
