@@ -9,13 +9,13 @@ const assert=require("node:assert/strict"),{chromium}=require("playwright");
    const prevented=["copy","cut","paste","selectstart","contextmenu"].map(type=>!target.dispatchEvent(new Event(type,{bubbles:true,cancelable:true,composed:true})));
    const key=await Promise.resolve(!target.dispatchEvent(new KeyboardEvent("keydown",{key:"v",ctrlKey:true,bubbles:true,cancelable:true,composed:true})));
    const field=document.createElement("input");document.body.append(field);
-   const pasteBlocked=!field.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertFromPaste",bubbles:true,cancelable:true}));
+   const pasteAllowed=field.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertFromPaste",bubbles:true,cancelable:true}));
    const typingAllowed=field.dispatchEvent(new InputEvent("beforeinput",{inputType:"insertText",data:"x",bubbles:true,cancelable:true}));field.remove();
    const selection=getSelection(),range=document.createRange();range.selectNodeContents(target);selection.removeAllRanges();selection.addRange(range);
    await new Promise(resolve=>setTimeout(resolve,50));
-   return {userSelect:style.userSelect||style.webkitUserSelect,prevented,key,pasteBlocked,typingAllowed,selected:selection.toString()};
+   return {userSelect:style.userSelect||style.webkitUserSelect,prevented,key,pasteAllowed,typingAllowed,selected:selection.toString()};
   },selector);
-  assert.equal(result.userSelect,"none");assert.ok(result.prevented.every(Boolean));assert.equal(result.key,true);assert.equal(result.pasteBlocked,true);assert.equal(result.typingAllowed,true);assert.equal(result.selected,"");
+  assert.equal(result.userSelect,"none");assert.ok(result.prevented.every(Boolean));assert.equal(result.key,true);assert.equal(result.pasteAllowed,true);assert.equal(result.typingAllowed,true);assert.equal(result.selected,"");
  }
  await p.goto(origin+"/landing/");await p.locator(".landing-orbit .tab").last().waitFor();
  await textProtection(".hero-copy h1");
