@@ -1,7 +1,7 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
-import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
+import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
@@ -703,7 +703,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -726,6 +726,7 @@ async function platformAdmin(req,env,view) {
     if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
     if(view==="access-policies")return json(await listPolicies(db),200,headers);
     if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
+    if(view==="cohorts")return json(await paidCohorts(list,env.STRIPE_PRICE_ID,period()),200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
     if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}

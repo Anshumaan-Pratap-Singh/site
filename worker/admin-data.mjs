@@ -78,3 +78,32 @@ export async function githubBuilds(fetcher=fetch){
  const [x,y]=await Promise.allSettled([get("/actions/runs?branch=main&per_page=6"),get("/releases/latest")]);
  return {runs:x.status==="fulfilled"?(x.value.workflow_runs||[]).filter(v=>Number.isSafeInteger(v.id)).slice(0,6).map(({id,name,status,conclusion,created_at,updated_at})=>({id,name,status,conclusion,created_at,updated_at})):null,release:y.status==="fulfilled"?{tag:y.value.tag_name,at:y.value.published_at}:null};
 }
+
+// Provider-paid invoice evidence, not a model extrapolated from trial churn.
+export async function paidCohorts(list,price,days=30,at=Date.now()){
+ const since=(Math.floor(at/DAY)-days+1)*86400,until=Math.floor(at/1000);
+ const [s,i,p]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)})]);
+ const plans=new Map(s.rows.filter(x=>x.items?.data?.some(v=>v.price?.id===price)&&typeof x.customer==="string").map(x=>[x.id,x]));
+ const paidBefore=new Set(),currencies=new Map(),countries=new Map(),allCustomers=new Set();
+ const currency=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,lifetimeGross:0,customers:new Set(),periodGross:0,invoiceTax:0,paidPayouts:0});return currencies.get(c);};
+ for(const inv of i.rows){
+  const id=inv.parent?.subscription_details?.subscription||inv.subscription,sub=plans.get(id),paidAt=inv.status_transitions?.paid_at;
+  if(!sub||inv.customer!==sub.customer||!Number.isFinite(paidAt)||paidAt>until||!Number.isFinite(inv.amount_paid)||!/^[a-z]{3}$/.test(inv.currency||""))continue;
+  const c=currency(inv.currency);
+  if(inv.amount_paid>0){c.lifetimeGross+=inv.amount_paid;c.customers.add(sub.customer);allCustomers.add(sub.customer);if(paidAt<since)paidBefore.add(sub.customer);}
+  if(paidAt>=since){
+   c.periodGross+=inv.amount_paid;
+   for(const tax of inv.total_taxes||[])if(Number.isFinite(tax.amount))c.invoiceTax+=tax.amount;
+   const country=/^[A-Z]{2}$/.test(inv.customer_address?.country||"")?inv.customer_address.country:"Unknown",key=country+":"+inv.currency;
+   let r=countries.get(key);if(!r){r={country,currency:inv.currency,amount:0};countries.set(key,r);}r.amount+=inv.amount_paid;
+  }
+ }
+ for(const payout of p.rows)if(/^[a-z]{3}$/.test(payout.currency||"")&&Number.isFinite(payout.amount)&&payout.status==="paid")currency(payout.currency).paidPayouts+=payout.amount;
+ const opening=new Set(),remaining=new Set();
+ for(const sub of plans.values()){
+  if(paidBefore.has(sub.customer)&&sub.start_date<since&&(!sub.ended_at||sub.ended_at>=since)&&!["incomplete","incomplete_expired"].includes(sub.status))opening.add(sub.customer);
+  if(["active","trialing","past_due","unpaid","paused"].includes(sub.status)&&(!sub.ended_at||sub.ended_at>until))remaining.add(sub.customer);
+ }
+ const lost=[...opening].filter(uid=>!remaining.has(uid)).length,partial=s.partial||i.partial||p.partial;
+ return {days,partial,cohortComplete:!s.partial&&!i.partial,opening:opening.size,lost,paidCustomers:allCustomers.size,churn:!s.partial&&!i.partial&&opening.size?lost/opening.size:null,currencies:[...currencies.values()].map(({customers,...c})=>({...c,customers:customers.size,observedGrossPerCustomer:!s.partial&&!i.partial&&customers.size?Math.round(c.lifetimeGross/customers.size):null})),countries:[...countries.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||b.amount-a.amount)};
+}
