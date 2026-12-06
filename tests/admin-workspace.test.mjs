@@ -109,20 +109,27 @@ test("custom questions are drafted, published, archived, restored and scheduled 
  assert.equal((await publishScheduled(env,due+1)).processed,1);
  assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Scheduled");
 });
-test("promotion creation is scoped to the configured product and disable rejects unrelated codes",async()=>{
+test("promotion creation is product-scoped; every active Stripe code is listed and can be disabled",async()=>{
  const product="orbitrading_premium",price={id:"price_Fixture",product,active:true,livemode:false,currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}};
- const promo={id:"promo_Fixture",code:"HALF",active:true,coupon:{percent_off:50,duration:"once",metadata:{orbi_product:product}},metadata:{orbi_product:product}};
- const calls=[],list=async path=>path.startsWith("prices/")?price:path==="promotion_codes/promo_Fixture"?promo:path.startsWith("promotion_codes?")?{data:[promo]}:{id:"promo_Other",coupon:{metadata:{orbi_product:"prod_Other"}}};
- const write=async(path,fields,key)=>{calls.push({path,fields,key});return path==="coupons"?{id:"coupon_fixture"}:{...promo,active:fields.active!=="false"};};
+ const promo={id:"promo_Fixture",code:"HALF",active:true,livemode:false,coupon:{percent_off:50,duration:"once",metadata:{orbi_product:product}},metadata:{orbi_product:product}};
+ const external={id:"promo_External",code:"RV50",active:true,livemode:false,max_redemptions:1,times_redeemed:0,restrictions:{first_time_transaction:true},coupon:{id:"yErb5csH",percent_off:50,duration:"once",metadata:{}},metadata:{}};
+ const live={...external,id:"promo_Live",livemode:true};
+ const calls=[],listed=[],list=async path=>{if(path.startsWith("prices/"))return price;if(path==="promotion_codes/promo_Fixture")return promo;if(path==="promotion_codes/promo_External")return external;if(path==="promotion_codes/promo_Live")return live;if(path.startsWith("promotion_codes?")){listed.push(path);return {data:[promo,external],has_more:false};}throw Object.assign(Error("missing"),{billingReason:"resource_missing"});};
+ const write=async(path,fields,key)=>{calls.push({path,fields,key});return path==="coupons"?{id:"coupon_fixture"}:{...(path.endsWith("promo_External")?external:promo),active:fields.active!=="false"};};
  const body={code:"half",percent:50,duration:"once",maxRedemptions:20,expiresDays:30};
  assert.throws(()=>promotionInput({...body,percent:101}));
  assert.equal((await createPromotion({list,write,price:price.id,mode:"test",body,key:"fixture",at:Date.UTC(2026,11,6)})).code,"HALF");
  assert.equal(calls[0].fields["applies_to[products][0]"],product);
  assert.equal(calls[1].fields.code,"HALF");
- await assert.rejects(disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Other"}),e=>e.status===403);
+ const report=await promotionReport(list,price.id,"test");
+ assert.deepEqual(report.codes.map(c=>[c.code,c.managed]),[["HALF",true],["RV50",false]]);
+ assert.equal(report.codes[1].coupon.percent,50);assert.equal(report.codes[1].firstTime,true);
+ assert.match(listed[0],/active=true/);
+ assert.equal((await disablePromotion({list,write,price:price.id,mode:"test",id:"promo_External"})).active,false);
  assert.equal((await disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Fixture"})).active,false);
- assert.equal((await promotionReport(list,price.id,"test")).codes.length,1);
- const partial=await promotionReport(async path=>{if(path.startsWith("prices/"))return price;throw Object.assign(Error("Denied"),{billingReason:"permission_denied"});},price.id,"test");assert.equal(partial.price.amount,999);assert.match(partial.codesError,/permission/i);
+ await assert.rejects(disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Live"}),e=>e.status===404);
+ await assert.rejects(disablePromotion({list,write,price:price.id,mode:"test",id:"not-a-promo"}),e=>e.status===400);
+ const partial=await promotionReport(async path=>{if(path.startsWith("prices/"))return price;throw Object.assign(Error("Denied"),{billingReason:"permission_denied"});},price.id,"test");assert.equal(partial.price.amount,999);assert.match(partial.codesError,/Promotion codes: Read permission/);
  let regionalFields;const regional=await addRegionalPrice({list,write:async(_path,fields)=>{regionalFields=fields;return price;},price:price.id,mode:"test",body:{currency:"usd",amount:1299}});assert.equal(regional.amount,1299);assert.equal(regionalFields["currency_options[usd][unit_amount]"],"1299");
  await assert.rejects(addRegionalPrice({list,write,price:price.id,mode:"test",body:{currency:"gbp",amount:100}}),e=>e.status===409);
 });

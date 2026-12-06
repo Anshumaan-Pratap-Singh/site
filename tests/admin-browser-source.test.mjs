@@ -9,7 +9,6 @@ test("admin browser scripts are self-contained literals, independent of Worker b
   for(const [name,source] of [["admin-dashboard",adminDashboardPage],["tracker-admin-page",adminPage]]){
     const module=readFileSync(new URL("../worker/"+name+".mjs",import.meta.url),"utf8");
     assert.doesNotMatch(module,/\b(?:dashboard|themeBoot)\.toString\(/);
-    assert.match(module,/const dashboardScript=(?:\x60|\x22)/);
     const url=name==="admin-dashboard"?"/admin/view.js":"/tracker-admin/view.js";
     const response=source(url,"GET");
     assert.equal(response.status,200);
@@ -19,6 +18,23 @@ test("admin browser scripts are self-contained literals, independent of Worker b
     new Script(script);
   }
   new Script(await adminDashboardPage("/admin/theme.js","GET").text());
+  // Browser code is embedded as JSON string literals generated from worker/admin-panel/*.
+  const assets=readFileSync(new URL("../worker/admin-panel/assets.mjs",import.meta.url),"utf8");
+  for(const name of ["panelScript","trackerScript","panelCss","trackerCss"])assert.match(assets,new RegExp("export const "+name+"=\x22"));
+  const {execFileSync}=await import("node:child_process");
+  execFileSync(process.execPath,[new URL("../scripts/build-admin-panel.cjs",import.meta.url).pathname,"--check"]);
+});
+
+test("Admin Panel uses the shared app shell, name and capitalised display values",async()=>{
+  const html=await adminDashboardPage("/admin/","GET").text();
+  assert.match(html,/<div id="root"><div class="app orbi-admin-app"><header class="top"><div class="brand"><div class="logo">OrbiTrading<\/div><\/div><nav id="admin-navigation" class="tabs admin-orbit"/);
+  assert.match(html,/href="\/workspace\.css"/);
+  assert.match(html,/Admin Panel/);assert.doesNotMatch(html,/Admin dashboard/i);
+  const tracker=await adminPage("/tracker-admin/","GET").text();
+  assert.match(tracker,/<header class="top">/);assert.match(tracker,/data-admin-view="tracker" class="tab on"|class="tab on"[^>]*data-admin-view="tracker"/);
+  const script=await adminDashboardPage("/admin/view.js","GET").text();
+  const cap=new Function(script.match(/const WORDS=[^\n]*\n\s*const cap=[^\n]*/)[0].replace(/\n/g,";")+";return cap;")();
+  for(const [raw,shown] of [["production","Production"],["enforced","Enforced"],["past_due","Past due"],["provider-confirmed","Provider confirmed"],["d1","D1"],["test","Test"],["RV50","RV50"],["a@b.example","a@b.example"],["price_1UhPxF3q0YxabAGfNx6OWRFr","price_1UhPxF3q0YxabAGfNx6OWRFr"],["2026-12-06","2026-12-06"],["cus_abc","cus_abc"],["sub_1","sub_1"],["abc123","abc123"],["greenhouse:imc","greenhouse:imc"],["Already Capital","Already Capital"]])assert.equal(cap(raw),shown,raw);
 });
 
 test("admin bootstrap terminates a stalled identity check and keeps the workspace hidden",async()=>{

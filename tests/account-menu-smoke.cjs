@@ -19,7 +19,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await page.setViewportSize({width,height});await page.goto(origin+"/");await page.waitForFunction(()=>typeof window.OrbiBilling?.manage==="function"&&!!document.querySelector(".au-acc"));
    await page.locator(".au-acc .au-av").click();
    const menu=page.getByRole("menu",{name:"Account options"});await menu.waitFor();
-   assert.equal(await menu.getByRole("menuitem",{name:"Admin dashboard"}).count(),0);
+   assert.equal(await menu.getByRole("menuitem",{name:"Admin Panel"}).count(),0);
    assert.equal(await page.getByText("Manage subscription",{exact:true}).count(),1);
    assert.equal(await menu.getByRole("menuitem",{name:"Manage subscription"}).count(),1);
    assert.equal(await menu.locator(".au-minfo").isVisible(),false);
@@ -42,7 +42,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");
  adminAllowed=true;
- await context.route(origin+"/admin/",r=>r.fulfill({contentType:"text/html",body:"<h1>Admin dashboard</h1>"}));
+ await context.route(origin+"/admin/",r=>r.fulfill({contentType:"text/html",body:"<h1>Admin Panel</h1>"}));
  await page.goto(origin+"/");await page.waitForFunction(()=>!!document.querySelector(".au-acc"));
  await page.waitForFunction(()=>document.getElementById("orbi-text-protection")?.media==="not all");
  const clipboard=()=>page.evaluate(()=>{const el=document.createElement("p");el.textContent="Protected example";document.body.append(el);try{return {selection:getComputedStyle(el).userSelect,allowed:["copy","cut","paste","selectstart","contextmenu"].every(type=>el.dispatchEvent(new Event(type,{bubbles:true,cancelable:true})))}}finally{el.remove()}});
@@ -51,7 +51,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
  const regularClipboard=await clipboard();assert.equal(regularClipboard.selection,"none");assert.equal(regularClipboard.allowed,false);
  adminAllowed=true;
  await page.locator(".au-acc .au-av").click();
- await page.getByRole("menuitem",{name:"Admin dashboard"}).click();
+ await page.getByRole("menuitem",{name:"Admin Panel"}).click();
  await page.waitForURL(origin+"/admin/");
  console.log("Admin profile entry is enabled only after server approval");
  // Verify the actual sign-in control dispatches the correct auth flow, not a popup.

@@ -5,8 +5,9 @@ const number=n=>Number.isFinite(n)&&n>=0?n:0;
 const total=(rows,key)=>rows.reduce((n,row)=>n+number(row.sum?.[key]),0);
 export async function infrastructure(env,fetcher=fetch,at=Date.now()){
   const account=env.CF_ANALYTICS_ACCOUNT_ID,token=env.CF_ANALYTICS_TOKEN;
+  const missingSecrets=[["CF_ANALYTICS_TOKEN",typeof token==="string"&&!!token],["CF_ANALYTICS_ACCOUNT_ID",/^[a-f0-9]{32}$/i.test(account||"")]].filter(([,v])=>!v).map(([k])=>k);
   const windowStart=Math.floor(at/DAY)*DAY;
-  if(!/^[a-f0-9]{32}$/i.test(account||"")||typeof token!=="string"||!token)return {at,windowStart,configured:false};
+  if(!/^[a-f0-9]{32}$/i.test(account||"")||typeof token!=="string"||!token)return {at,windowStart,configured:false,missingSecrets};
   const cacheKey=account+":"+windowStart;
   const hit=cache.get(cacheKey);if(hit&&at-hit.at<TTL&&at>=hit.at)return hit;
   if(pending.has(cacheKey))return pending.get(cacheKey);
@@ -15,9 +16,9 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
       method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
       ...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(8000)
     });
-    if(!response.ok)throw Error("analytics unavailable");
+    if(!response.ok)throw Error(response.status===401||response.status===403?"token lacks permission (HTTP "+response.status+")":"HTTP "+response.status);
     const payload=await response.json();
-    if(payload.success===false||payload.errors?.length)throw Error("analytics unavailable");
+    if(payload.success===false||payload.errors?.length)throw Error(String(payload.errors?.[0]?.message||"request rejected").slice(0,160));
     return payload;
   };
   const since=new Date(windowStart).toISOString(),until=new Date(at).toISOString();
@@ -43,7 +44,7 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
     const response=await fetcher("https://api.cloudflare.com/client/v4/accounts/"+account+"/analytics_engine/sql",{
       method:"POST",headers:{Authorization:"Bearer "+token,"Content-Type":"text/plain"},body:sql,signal:AbortSignal.timeout(8000)
     });
-    if(!response.ok)throw Error("delivery analytics unavailable");
+    if(!response.ok)throw Error(response.status===401||response.status===403?"token lacks Analytics Engine read permission":"HTTP "+response.status);
     const data=await response.json();
     if(!Array.isArray(data.data))throw Error("invalid delivery analytics");
     const rows=data.data.filter(x=>["r2","memory","d1","guarded","error"].includes(x.source)).map(x=>({source:x.source,requests:number(Number(x.requests)),averageMs:number(Number(x.average_ms))}));
@@ -52,7 +53,7 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
     return {requests,cacheHitRate:requests?cached/requests:null,rows,sampled:true};
   };
   const load=(async()=>{
-    const out={at,windowStart,configured:true,unavailable:[]};
+    const out={at,windowStart,configured:true,unavailable:[],problems:{}};
     const jobs=[
       ["d1",async()=>{
         const rows=await rest("databases",{limit:"1000",order_by:"rows_read"});
@@ -72,7 +73,7 @@ export async function infrastructure(env,fetcher=fetch,at=Date.now()){
       ["queues",async()=>{const rows=await graphql("queueMessageOperationsAdaptiveGroups","billableOperations");return {operations:total(rows,"billableOperations")};}],
       ["delivery",delivery]
     ];
-    await Promise.all(jobs.map(async([key,run])=>{try{out[key]=await run();}catch{out[key]=null;out.unavailable.push(key);}}));
+    await Promise.all(jobs.map(async([key,run])=>{try{out[key]=await run();}catch(e){out[key]=null;out.unavailable.push(key);out.problems[key]=String(e?.message||"unavailable").slice(0,160);}}));
     if(cache.size>=4)cache.delete(cache.keys().next().value);
     cache.set(cacheKey,out);
     return out;

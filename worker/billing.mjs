@@ -2,6 +2,8 @@ import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts,checkoutCohort} from "./admin-data.mjs";
+import {stripeLive,stripeProblem} from "./admin-stripe.mjs";
+import {connectionReport} from "./admin-connections.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion,addRegionalPrice} from "./admin-promotions.mjs";
 import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
@@ -710,7 +712,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets","connections","stripe-live"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -750,16 +752,27 @@ async function platformAdmin(req,env,view) {
       // Compatibility with the previous tracker release. Its overview is cached;
       // never present tracker-only successful-query counts as account billing totals.
       if(!x.d1&&!trackerD1&&storageData?.backend==="d1"){try{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/overview",{signal:AbortSignal.timeout(8000)}));if(r.ok)trackerD1=(await r.json()).usage?.trackerD1||null;}catch{}}
-      return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storageData,trackerD1,budgets:{reads:settings?.configured?settings.d1ReadBudget:null,writes:settings?.configured?settings.d1WriteBudget:null,cost:settings?.configured?settings.monthlyCostBudgetPence:null},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
+      return json({at:x.at,configured:x.configured,missingSecrets:x.missingSecrets||[],problems:x.problems||{},d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storageData,trackerD1,budgets:{reads:settings?.configured?settings.d1ReadBudget:null,writes:settings?.configured?settings.d1WriteBudget:null,cost:settings?.configured?settings.monthlyCostBudgetPence:null},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
     }
-    if(view==="builds")return json(await githubBuilds(),200,headers);
+    if(view==="builds")return json(await githubBuilds(fetch,env.ORBI_GITHUB_TOKEN),200,headers);
+    if(view==="connections"){
+      let lastWebhook=null;try{lastWebhook=(await db.prepare("SELECT MAX(processed_at) AS latest FROM webhook_events").first())?.latest??null;}catch{}
+      return json(await connectionReport(env,{issues:billingConfigIssues(env),list:path=>stripe(env,path),lastWebhook}),200,headers);
+    }
+    if(view==="stripe-live"){
+      const kind=url.searchParams.get("kind")||"";
+      if(!["coupons","subscriptions","catalogue","payments"].includes(kind))deny(400,"Invalid Stripe report");
+      if(!validStripe)return json({error:"Stripe is not configured on this Worker (check STRIPE_SECRET_KEY and STRIPE_MODE)."},200,headers);
+      try{return json(await stripeLive(list,kind,{price:env.STRIPE_PRICE_ID}),200,headers);}
+      catch(e){if(e instanceof HttpError&&!e.billingReason)throw e;return json({error:stripeProblem(e,{coupons:"coupons",subscriptions:"subscriptions",catalogue:"prices",payments:"charges"}[kind])},200,headers);}
+    }
     if(view==="manage"){
       if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
       const body=await readJson(req,admin.adminRole==="owner"?1500000:24000);
       if(body?.action!=="campaign-draft"&&JSON.stringify(body).length>24000)deny(413,"Request too large");
       if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.action!=="string"||body.confirm!=="CONFIRM")deny(400,"Confirm administrative action");
-      // Recent verified sign-in is required to change billing or platform state.
-      if(body.action!=="subscription-detail"&&(!Number.isFinite(admin.authTime)||Math.floor(now()/1000)-admin.authTime>900))deny(409,"Sign out and sign in again before making changes.");
+      // Every change requires the explicit CONFIRM token above (owner decision,
+      // December 2026: no recent-sign-in window). Identity is still verified per request.
       const actor=await hash("platform-admin:"+admin.uid);
       if(["cancel-renewal","resume-renewal","subscription-detail"].includes(body.action)){
         if(typeof body.uid!=="string"||body.uid.length>128||!body.uid)deny(400,"Invalid account");
