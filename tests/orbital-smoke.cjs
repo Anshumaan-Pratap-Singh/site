@@ -95,6 +95,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
           }
         }
         await page.waitForFunction(()=>!!document.querySelector('.orb-lesson-hub'));
+        await waitForWorkspace(page);
         await checkBrand(tab);
         const symmetry=await page.evaluate(()=>{const h=document.querySelector(".orb-lesson-hub").getBoundingClientRect(),p=document.querySelector(".orb-lesson-topics").getBoundingClientRect();return {w:h.width,h:h.height,delta:Math.abs(h.top+h.height/2-p.top-p.height/2)}});if(Math.abs(symmetry.w-dashboardHub.w)>3||Math.abs(symmetry.h-dashboardHub.h)>3||symmetry.delta>3)throw Error(tab+" hub geometry mismatch "+JSON.stringify({dashboardHub,symmetry}));
         if(['Trading Questions','Coding Bank','Lessons'].includes(tab)){libraryHubs[tab]=await page.locator('.orb-lesson-hub').evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height]});if(tab==='Lessons'){for(const other of ['Trading Questions','Coding Bank']){if(libraryHubs[other].some((v,i)=>Math.abs(v-libraryHubs.Lessons[i])>3))throw Error('Library hub geometry differs '+JSON.stringify(libraryHubs));}}}

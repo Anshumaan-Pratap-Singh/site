@@ -73,7 +73,9 @@ jobs:
         shell: bash
     timeout-minutes: 12
     strategy:
-      fail-fast: ${{ github.event_name == 'push' || github.event_name == 'pull_request' }}
+      # Collect independent failures in a single build instead of cancelling
+      # healthy or not-yet-reached suites. Promotion still requires all jobs.
+      fail-fast: false
       matrix: ${{ fromJSON(needs.web-build.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
@@ -103,9 +105,7 @@ jobs:
             if ! node "tests/${suite}-smoke.cjs"; then
               failed=1
               echo "::endgroup::"
-              if [ "$GITHUB_EVENT_NAME" = push ] || [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-                exit 1
-              fi
+              # Continue the remaining independent suites; exit nonzero below.
             else
               echo "::endgroup::"
             fi

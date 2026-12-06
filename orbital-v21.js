@@ -182,22 +182,28 @@ const activityWorkspace=":has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesso
 let lastLibraryInset=null;
 function focusedWorkspace(app){return !!app?.matches(activityWorkspace)}
 function libraryInset(){
- const view=document.querySelector('#root .app>.view:not(:has(>.hero))');
- if(!view||innerWidth<1000||focusedWorkspace(view.parentElement))return;
+ const app=document.querySelector('#root .app'),view=app?.querySelector(':scope > .view');
+ if(!view||innerWidth<1000||focusedWorkspace(app))return;
  const viewport=innerWidth+"x"+innerHeight;
- if(lastLibraryInset?.viewport===viewport&&view.parentElement.getAnimations?.().some(a=>a.transitionProperty==="padding-left")){
-  view.style.setProperty('--orb-library-inset',lastLibraryInset.value);return;
+ // The gutter belongs to the persistent workspace, not a route element that
+ // React may replace on navigation. Reuse it before the next page paints.
+ if(lastLibraryInset?.viewport===viewport&&app.getAnimations?.().some(a=>a.transitionProperty==="padding-left")){
+  app.style.setProperty('--orb-library-inset',lastLibraryInset.value);return;
  }
- const buttons=[...document.querySelectorAll('#root .app>.top .tabs .tab')];
- // Reserve the same maximum label envelope, regardless of which tab is selected.
+ const tabs=app.querySelector('.top .tabs');if(!tabs)return;
+ const buttons=[...tabs.querySelectorAll('.tab')];
  const labelWidth=innerWidth<=1220?75:Math.max(74,Math.min(innerWidth*.08,112));
- const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
  const matrix=getComputedStyle(tabs).transform,shift=matrix==="none"?0:new DOMMatrixReadOnly(matrix).m41;
  const right=Math.max(0,...buttons.map(b=>b.getBoundingClientRect().right-shift+labelWidth+24));
- const track=tabs.getBoundingClientRect();
- const trackEnd=track.left-shift+track.width*.72;
- const inset=Math.max(0,Math.ceil(Math.max(right,trackEnd)-view.getBoundingClientRect().left+16));
- const value=inset+'px';lastLibraryInset={viewport,value};if(view.style.getPropertyValue('--orb-library-inset')!==value)view.style.setProperty('--orb-library-inset',value);
+ const track=tabs.getBoundingClientRect(),trackEnd=track.left-shift+track.width*.72;
+ // Calculate the same centred library width used by the Trading reference
+ // probe, even when the current route is still Dashboard.
+ const cs=getComputedStyle(app),ar=app.getBoundingClientRect(),pl=parseFloat(cs.paddingLeft),pr=parseFloat(cs.paddingRight);
+ const available=app.clientWidth-pl-pr,libraryWidth=Math.min(available,1140);
+ const left=view.matches(':has(>.hero)')?ar.left+pl+(available-libraryWidth)/2:view.getBoundingClientRect().left;
+ const value=Math.max(0,Math.ceil(Math.max(right,trackEnd)-left+16))+'px';
+ lastLibraryInset={viewport,value};
+ if(app.style.getPropertyValue('--orb-library-inset')!==value)app.style.setProperty('--orb-library-inset',value);
 }
 window.addEventListener('resize',libraryInset);
 document.addEventListener('transitionend',e=>{if(e.propertyName==="padding-left"&&e.target.matches?.('#root .app'))libraryInset()});
@@ -319,7 +325,7 @@ function mobileDock(){
  reserveDock();
  [...tabs.querySelectorAll('.tab')].forEach((b,i)=>{if(b.dataset.mobileLabel!==mobileNames[i])b.dataset.mobileLabel=mobileNames[i]});
 }
-let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();question();dashboard();scrollShell();prepareDashboard();libraryInset();observeFilterShelf();observeLibraryOrbit()}
+let pending=false;function refresh(){pending=false;nav();mobileDock();hubIcons();hookOrbitalMotion();headerControls();question();dashboard();scrollShell();libraryInset();prepareDashboard();observeFilterShelf();observeLibraryOrbit()}
 function schedule(){if(!pending){pending=true;requestAnimationFrame(refresh)}}
 const relevant='.app,.view,.orb-exam-session,.top,.tabs,.tab,.orb-lesson-hub-text,.orb-lesson-orbit,.orb-lesson-topic,.fbar,.sec-h,.scrim,.modal,.hero,.rd-mist,.orb-empty-mist';
 function relevantNode(n){return n.nodeType===1&&(n.matches(relevant)||!!n.querySelector(relevant))}

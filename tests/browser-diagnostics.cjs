@@ -19,6 +19,8 @@ async function waitForWorkspace(page){
   const animations=Array.from(elements,element=>element.getAnimations()).flat();
   await Promise.allSettled(animations.filter(a=>(a.playState==="running"||a.pending)&&
     Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));
+  // ResizeObserver and route effects may commit final geometry in the next frame.
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
  });
 }
 
