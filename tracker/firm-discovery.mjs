@@ -153,7 +153,7 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
       blocked.length && blocked.length === visited.length + blocked.length ? "pages_blocked" : "no_route_found";
     if (unsupported.size && !added.length)
       await event(db, "unsupported_platform", firmId, "attention", { platforms: [...unsupported] }, now);
-    const hasVerified = await bind(db, `SELECT 1 FROM source_health WHERE firm=? AND validations>=2 AND quarantined_at IS NULL
+    const hasVerified = await bind(db, `SELECT 1 FROM source_health INDEXED BY source_verified_firm WHERE firm=? AND validations>=2 AND quarantined_at IS NULL
       AND registry_state='enabled' AND enabled=1 LIMIT 1`, firmId).first();
     const next = now + (added.length ? 30 : hasVerified ? 60 : 14) * day;
     await bind(db, `UPDATE tracker_firm_state SET next_discovery=?,last_discovery=?,failures=0,outcome=?,detail=? WHERE firm=?`,
@@ -178,6 +178,6 @@ export async function dueFirm(db, now) {
   const firms = JSON.stringify([...firmById.keys()]);
   return bind(db, `SELECT f.value AS firm FROM json_each(?) f LEFT JOIN tracker_firm_state s ON s.firm=f.value
     WHERE COALESCE(s.next_discovery,0)<=?
-    ORDER BY f.value IN (SELECT h.firm FROM source_health h WHERE h.validations>=2 AND h.quarantined_at IS NULL
+    ORDER BY f.value IN (SELECT h.firm FROM source_health h INDEXED BY source_verified_firm WHERE h.validations>=2 AND h.quarantined_at IS NULL
       AND h.registry_state='enabled' AND h.enabled=1), COALESCE(s.next_discovery,0), f.value LIMIT 1`, firms, now).first();
 }

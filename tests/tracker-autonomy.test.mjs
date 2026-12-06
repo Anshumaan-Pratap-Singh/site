@@ -19,7 +19,7 @@ import { discoverFirm, extractLinks, dueFirm } from "../tracker/firm-discovery.m
 
 const hour = 3600000, day = 24 * hour;
 const at = Date.parse("2026-12-04T12:00:00Z");
-const migrations = ["0001_tracker.sql","0005_source_policy.sql","0007_operations.sql","0009_discovery_evidence.sql","0011_autonomous_routes.sql"];
+const migrations = ["0001_tracker.sql","0005_source_policy.sql","0007_operations.sql","0009_discovery_evidence.sql","0011_autonomous_routes.sql","0017_d1_efficiency.sql"];
 
 function local() {
   const db = new DatabaseSync(":memory:");

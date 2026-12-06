@@ -45,6 +45,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0007_operations.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0009_discovery_evidence.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0011_autonomous_routes.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0017_d1_efficiency.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0018_report_review.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
@@ -1297,4 +1298,30 @@ test("tracker reports can be searched, paginated, resolved and reopened only via
  assert.equal((await get({filter:"resolved"})).rows.length,0);
  assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/reports"),env)).status,404);
  assert.equal(db.prepare("SELECT COUNT(*) n FROM report").get().n,30);
+});
+
+test("scheduler does not dispatch sources blocked for the entire next slot",async()=>{
+  const {db,sql}=local();
+  try{
+    await configure(sql,at);db.prepare("UPDATE source_health SET next_at=?").run(at+day);
+    for(const source of [greenhouse,lever])db.prepare("UPDATE source_health SET next_at=0 WHERE id=?").run(source.id);
+    db.prepare("INSERT INTO tracker_origin(origin,owner,expires) VALUES(?,?,?)").run(new URL(greenhouse.url).origin,"",at+hour);
+    const messages=[];
+    const env={TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>messages.push(...batch)}};
+    await schedule(env,at);
+    assert.ok(messages.some(m=>m.body.kind==="source"&&m.body.id===lever.id));
+    assert.ok(!messages.some(m=>m.body.kind==="source"&&m.body.id===greenhouse.id));
+    assert.equal(db.prepare("SELECT pending_until FROM source_health WHERE id=?").get(greenhouse.id).pending_until,0);
+    await schedule(env,at+hour);
+    assert.ok(messages.some(m=>m.body.kind==="source"&&m.body.id===greenhouse.id));
+  }finally{db.close();}
+});
+test("blocked source retry respects known origin lease expiry",async()=>{
+  const {db,sql}=local();try{
+    addSource(db,greenhouse);
+    db.prepare("INSERT INTO tracker_origin(origin,owner,expires) VALUES(?,?,?)").run(new URL(greenhouse.url).origin,"",at+hour);
+    assert.equal(await checkSource(sql,greenhouse,()=>at,async()=>{throw Error("blocked host must not be fetched");}),false);
+    const row=db.prepare("SELECT next_at,error,failures FROM source_health WHERE id=?").get(greenhouse.id);
+    assert.equal(row.next_at,at+hour);assert.equal(row.error,"host_cooldown");assert.equal(row.failures,0);
+  }finally{db.close();}
 });

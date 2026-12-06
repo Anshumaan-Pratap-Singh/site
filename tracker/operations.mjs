@@ -49,6 +49,13 @@ export async function originLease(db, origin, owner, now) {
   return (await lease(db, origin, owner, now)).meta.changes > 0;
 }
 
+// Only needed on a refused lease. Respect both the origin and platform
+// expiry rather than scheduling another known-blocked attempt.
+export async function originRetry(db,origin,now){
+  const row=await bind(db,"SELECT MAX(expires) AS until FROM tracker_origin WHERE origin IN (?,?)",origin,platformKey(origin)).first();
+  return Math.max(1000,Math.min(dayMs,(row?.until||0)-now));
+}
+
 // Keep every tenant of a shared platform quiet after one of them is rate limited.
 export function platformCooldown(db, origin, until) {
   const platform = platformKey(origin);

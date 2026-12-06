@@ -1,0 +1,9 @@
+# Production benchmark and first optimisation batch
+
+Baseline: 416af74761cd1c4526f81c78a9a92acdf4db9e96. At 07:25 UTC 6 Dec 2026 D1 database insights reported 754,549 rows read, 18,547 rows written and 9,871 queries in ten hours, while the user dashboard showed 9.5M. The internal successful-query meter at 07:27 reported 531,687 reads for Dec 6 and 138,108 for Dec 5. These sources have different coverage and may disagree; do not treat them as reconciled billable totals. The same period had 559 recorded source attempts, 227 successful, 292 host cooldown, 38 rate-limited and 2 other failures.
+
+Three paired live D1 SQL comparisons before deployment: link 977→215 reads; firm discovery 1523→1435; absent verified-route 204→0; present verified-route 42→1. All 12 query outputs matched. These are query-level measurements, not overall savings. The initial batch uses existing indexes, excludes sources under a lease for the entire next slot, spaces requests on shared platforms and respects actual lease expiry. No change to access policy or source frequency configuration.
+
+Deploy workflow executes read-only production D1 queries through the real before/after code paths before and after deploying. It prints only aggregate metrics, no query results, personal data or credentials. The baseline checkout is pinned. Administrator budget reservation is simulated; source/queue writes and actual browser delivery aren't benchmarked by this script. The live data is mutable, so differences are explicitly reported. Run full regression tests before any deploy; actual scanner throughput and account usage require matching observation windows. Do not infer 10-hour savings from immediate SQL samples.
+
+The larger materialisation, caching, incremental recovery and frontend improvements remain separate implementation tasks.

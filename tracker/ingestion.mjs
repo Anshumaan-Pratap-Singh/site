@@ -6,7 +6,7 @@ import { normalise, plain, reviewCandidate } from "./listings.mjs";
 import { sourceById, firmById } from "./registry.mjs";
 import { allSources, ensureRoutes } from "./routes.mjs";
 import { discoverFirm, dueFirm, event, requestRediscovery } from "./firm-discovery.mjs";
-import { coverageRevision, diagnostic, originLease, originRelease, platformCooldown, record, reserve } from "./operations.mjs";
+import { coverageRevision, diagnostic, originLease, originRelease, originRetry, platformKey, platformGap, platformCooldown, record, reserve } from "./operations.mjs";
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 const slotLength = 15 * minute;
@@ -213,7 +213,8 @@ export async function schedule(env, at = Date.now(), policy = {}) {
   await ensureRoutes(db, at, true, true);
   await configure(db, at, allSources(), true);
   const active = JSON.stringify(allSources().filter(source => registryPolicy(source) === "enabled")
-    .map(source => ({ id: source.id, weight: observationPriority(source), adapter: source.adapter })));
+    .map(source => ({ id: source.id, weight: observationPriority(source), adapter: source.adapter,
+      origin:new URL(source.url).origin,platform:platformKey(source.url) })));
   const result = await db.batch([
     // Drive the join from the configured IDs, not the due-time index. Otherwise
     // SQLite may scan the entire JSON registry for every eligible health row.
@@ -231,6 +232,9 @@ export async function schedule(env, at = Date.now(), policy = {}) {
         ON h.id=configured.value->>'id'
       WHERE h.registry_state='enabled' AND h.enabled=1 AND (h.quarantined_at IS NULL OR h.quarantined_at<?-1209600000
         AND h.quarantine_reason NOT IN ('robots_disallowed','authentication_required','restricted')) AND h.next_at<=? AND h.lease_until<=? AND h.paused_until<=? AND h.pending_until<=?
+        AND NOT EXISTS (SELECT 1 FROM tracker_origin cooldown
+          WHERE cooldown.origin IN (configured.value->>'origin',configured.value->>'platform')
+            AND cooldown.expires>? )
       ), requested AS (
         SELECT *,ROW_NUMBER() OVER (PARTITION BY manual ORDER BY priority,id) AS request_rank FROM due
       ), eligible AS (
@@ -240,12 +244,12 @@ export async function schedule(env, at = Date.now(), policy = {}) {
       ), ranked AS (
         SELECT *,ROW_NUMBER() OVER (PARTITION BY firm ORDER BY manual IS NULL,priority,id) AS rank FROM eligible
       ) SELECT id,manual FROM ranked WHERE rank=1 ORDER BY manual IS NULL,priority,COALESCE(succeeded,0),id LIMIT ?`,
-    at, at, at - 3 * day, active, at, at, at, at, at, sourceBudget),
-    policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external WHERE 0"):bind(db, `SELECT source,external FROM observation ob WHERE next_link<=? AND pending_until<=? AND state<>'closed'
+    at, at, at - 3 * day, active, at, at, at, at, at, at+slotLength, sourceBudget),
+    policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external WHERE 0"):bind(db, `SELECT source,external FROM observation ob INDEXED BY observation_link WHERE next_link<=? AND pending_until<=? AND state<>'closed'
       AND EXISTS (SELECT 1 FROM source_health h WHERE h.id=ob.source AND h.enabled=1
         AND h.registry_state='enabled' AND h.paused_until<=?)
       AND source IN (SELECT value->>'id' FROM json_each(?))
-      ORDER BY next_link LIMIT ?`, at, at, at, active, linkMax),
+      ORDER BY next_link,source,external LIMIT ?`, at, at, at, active, linkMax),
     policy.conservation?bind(db,"SELECT NULL AS key,NULL AS value WHERE 0"):bind(db,auditKeys),
   ]);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
@@ -284,9 +288,11 @@ export async function schedule(env, at = Date.now(), policy = {}) {
     await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
       if (message.kind==="audit" || message.kind==="discover") return {body:message,contentType:"json"};
       const source = sourceById.get(message.id);
-      const host = new URL(message.kind==="source" ? source.url : source.evidence).hostname;
-      const delaySeconds = (hostOffsets.get(host) || 0) * 12;
-      hostOffsets.set(host,delaySeconds/12 + 1);
+      const target=new URL(message.kind==="source"?source.url:source.evidence);
+      const host=target.origin,platform=platformKey(target.href);
+      const delaySeconds=Math.max(hostOffsets.get(host)||0,platform?hostOffsets.get(platform)||0:0);
+      hostOffsets.set(host,delaySeconds+12);
+      if(platform)hostOffsets.set(platform,delaySeconds+Math.ceil(platformGap/1000)+5);
       return {body:message,contentType:"json",delaySeconds};
     }));
     const manual = new Map(result[0].results.filter(row => row.manual).map(row => [row.id, row.manual]));
@@ -493,7 +499,7 @@ export async function checkSource(db, source, clock = Date.now, fetcher = fetch)
     const verify = async url => {
       const origin = new URL(url).origin;
       if (!leased.has(origin)) {
-        if (!await originLease(db, origin, token, clock())) throw new SourceError("host_cooldown", minute);
+        if (!await originLease(db, origin, token, clock())) throw new SourceError("host_cooldown",await originRetry(db,origin,clock()));
         leased.add(origin);
       }
       await checkRobots(db, url, clock, upstream, metrics, robotsCache);
@@ -607,7 +613,7 @@ export async function checkLink(db, source, external, clock = Date.now, fetcher 
   if (canCheckLink(source, row.url)) {
     try {
       if (!await reserve(db, "link", 1, now)) throw new SourceError("link_budget");
-      if (!await originLease(db, new URL(row.url).origin, owner, now)) throw new SourceError("host_cooldown");
+      if (!await originLease(db, new URL(row.url).origin, owner, now)) throw new SourceError("host_cooldown",await originRetry(db,new URL(row.url).origin,now));
       await checkRobots(db, row.url, clock, upstream, metrics);
       let response = await request(row.url, { method: "HEAD", phase: "link", metrics }, upstream);
       if (response.status === 405 || response.status === 501) {
@@ -625,7 +631,7 @@ export async function checkLink(db, source, external, clock = Date.now, fetcher 
       retry = e.retry || 0;
       if (e.code === "host_cooldown" || e.code?.endsWith("_budget")) {
         await bind(db, "UPDATE observation SET next_link=? WHERE source=? AND external=? AND next_link=?",
-          e.code === "host_cooldown" ? now + slotLength : (Math.floor(now/day)+1)*day,
+          e.code === "host_cooldown" ? now + Math.max(slotLength,retry) : (Math.floor(now/day)+1)*day,
           source.id, external, now + slotLength).run();
         return false;
       }
