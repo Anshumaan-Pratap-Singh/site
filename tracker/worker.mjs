@@ -344,8 +344,8 @@ async function servedFeed(request, env) {
 // identity or saved-list membership is stored: saved IDs are excluded.
 const pageCaches=new WeakMap(),pageFlights=new WeakMap();
 async function cachedPage(request,env,allowBuild){
-  const db=rawDatabase(env.TRACKER_DB),url=new URL(request.url);
-  if(url.searchParams.get("view")==="saved"||url.searchParams.has("ids"))return allowBuild?listings(request,env.TRACKER_DB,null,env.FEED):null;
+  const db=rawDatabase(env.TRACKER_DB),url=new URL(request.url),searchBucket=env.TRACKER_BACKEND==="turso"?null:env.FEED;
+  if(url.searchParams.get("view")==="saved"||url.searchParams.has("ids"))return allowBuild?listings(request,env.TRACKER_DB,null,searchBucket):null;
   const canonical=new URLSearchParams();
   for(const name of ["view","scope","after","kind","q"])if(url.searchParams.has(name))canonical.set(name,url.searchParams.get(name));
   const key=canonical.toString();
@@ -361,11 +361,11 @@ async function cachedPage(request,env,allowBuild){
   let flights=pageFlights.get(db);
   if(!flights){flights=new Map();pageFlights.set(db,flights);}
   let flight=flights.get(key);
-  if(!flight&&flights.size>=24)return listings(request,env.TRACKER_DB,null,env.FEED);
+  if(!flight&&flights.size>=24)return listings(request,env.TRACKER_DB,null,searchBucket);
   if(!flight){
     const headers=new Headers(request.headers);headers.delete("if-none-match");
     flight=(async()=>{
-      const response=await listings(new Request(request,{headers}),env.TRACKER_DB,null,env.FEED);
+      const response=await listings(new Request(request,{headers}),env.TRACKER_DB,null,searchBucket);
       const entry={at:Date.now(),body:await response.text(),etag:response.headers.get("etag"),headers:[...response.headers],status:response.status};
       if(entry.status===200&&entry.body.length<=250_000){
         if(cache.size>=24)cache.delete(cache.keys().next().value);

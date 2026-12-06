@@ -1457,6 +1457,15 @@ test("incremental admin facts exactly match live ranking across expiry, changes 
     assert.deepEqual({...r.at(-1).results[0]},{...db.prepare("SELECT COUNT(DISTINCT CASE WHEN initial_seed=1 THEN opportunity END) AS initialSeeds,COUNT(DISTINCT CASE WHEN evidence_seed=1 THEN opportunity END) AS reviewedSeeds FROM observation").get()});
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_admin_dirty").get().n,0);
   }
+  // The scanner uses INSERT ... ON CONFLICT DO UPDATE. An inner OR IGNORE
+  // trigger is overridden by the outer conflict policy; explicit DO NOTHING
+  // must deduplicate repeated notifications for the same opportunity.
+  const repeat=db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,confirmed_at,link_status,initial_seed,evidence_seed,changed_at)
+    SELECT source,external,opportunity,priority,url,payload,state,seen_at,confirmed_at,link_status,initial_seed,evidence_seed,changed_at
+    FROM observation WHERE source='test-a' AND external='fact-1'
+    ON CONFLICT(source,external) DO UPDATE SET seen_at=excluded.seen_at+1`);
+  repeat.run();repeat.run();
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM tracker_admin_dirty").get().n,12);
   await check(now);await check(now+day);await check(now+3*day);await check(now);
   db.exec("UPDATE observation SET state='unknown',review_required=1 WHERE external='fact-1' AND source='test-a'; DELETE FROM observation WHERE opportunity='fact-2'");
   await check(now+day);

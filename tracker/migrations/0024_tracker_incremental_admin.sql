@@ -12,14 +12,14 @@ CREATE TABLE IF NOT EXISTS tracker_admin_groups (
 ) WITHOUT ROWID;
 INSERT OR IGNORE INTO tracker_admin_dirty SELECT DISTINCT opportunity FROM observation;
 CREATE TRIGGER IF NOT EXISTS tracker_admin_observation_insert AFTER INSERT ON observation BEGIN
- INSERT OR IGNORE INTO tracker_admin_dirty VALUES(NEW.opportunity);
+ INSERT INTO tracker_admin_dirty VALUES(NEW.opportunity) ON CONFLICT(opportunity) DO NOTHING;
 END;
 CREATE TRIGGER IF NOT EXISTS tracker_admin_observation_delete AFTER DELETE ON observation BEGIN
- INSERT OR IGNORE INTO tracker_admin_dirty VALUES(OLD.opportunity);
+ INSERT INTO tracker_admin_dirty VALUES(OLD.opportunity) ON CONFLICT(opportunity) DO NOTHING;
 END;
 CREATE TRIGGER IF NOT EXISTS tracker_admin_observation_update AFTER UPDATE OF opportunity,source,priority,seen_at,confirmed_at,missing_since,state,review_required,link_status,payload,initial_seed,evidence_seed,changed_at ON observation
 WHEN OLD.opportunity IS NOT NEW.opportunity OR OLD.source IS NOT NEW.source OR OLD.priority IS NOT NEW.priority OR OLD.seen_at IS NOT NEW.seen_at OR OLD.confirmed_at IS NOT NEW.confirmed_at OR OLD.missing_since IS NOT NEW.missing_since OR OLD.state IS NOT NEW.state OR OLD.review_required IS NOT NEW.review_required OR OLD.link_status IS NOT NEW.link_status OR (OLD.payload->>'kind') IS NOT (NEW.payload->>'kind') OR (OLD.payload->>'opens') IS NOT (NEW.payload->>'opens') OR OLD.initial_seed IS NOT NEW.initial_seed OR OLD.evidence_seed IS NOT NEW.evidence_seed OR OLD.changed_at IS NOT NEW.changed_at BEGIN
- INSERT OR IGNORE INTO tracker_admin_dirty VALUES(OLD.opportunity),(NEW.opportunity);
+ INSERT INTO tracker_admin_dirty VALUES(OLD.opportunity),(NEW.opportunity) ON CONFLICT(opportunity) DO NOTHING;
 END;
 CREATE TRIGGER IF NOT EXISTS tracker_admin_fact_insert AFTER INSERT ON tracker_admin_fact BEGIN
  INSERT INTO tracker_admin_groups VALUES(NEW.group_key,1,NEW.link_known,NEW.broken,NEW.initial_seed,NEW.evidence_seed)
@@ -66,7 +66,7 @@ WHEN OLD.attempted IS NOT NEW.attempted OR OLD.duration_ms IS NOT NEW.duration_m
 END;
 CREATE INDEX IF NOT EXISTS tracker_field_changes_at ON opportunity_history(at) WHERE reason='field_change';
 CREATE INDEX IF NOT EXISTS tracker_events_severity_at ON tracker_event(severity,at);
-INSERT OR IGNORE INTO scheduler(key,value) VALUES('archive-search-revision',1);
-CREATE TRIGGER IF NOT EXISTS tracker_search_insert AFTER INSERT ON observation BEGIN UPDATE scheduler SET value=value+1 WHERE key='archive-search-revision'; END;
-CREATE TRIGGER IF NOT EXISTS tracker_search_delete AFTER DELETE ON observation BEGIN UPDATE scheduler SET value=value+1 WHERE key='archive-search-revision'; END;
-CREATE TRIGGER IF NOT EXISTS tracker_search_update AFTER UPDATE OF opportunity,payload ON observation WHEN OLD.opportunity IS NOT NEW.opportunity OR OLD.payload IS NOT NEW.payload BEGIN UPDATE scheduler SET value=value+1 WHERE key='archive-search-revision'; END;
+INSERT OR IGNORE INTO scheduler(key,value) VALUES('archive-search-revision',CAST(strftime('%s','now') AS INTEGER)*1000);
+CREATE TRIGGER IF NOT EXISTS tracker_search_insert AFTER INSERT ON observation BEGIN UPDATE scheduler SET value=MAX(value+1,CAST(strftime('%s','now') AS INTEGER)*1000) WHERE key='archive-search-revision'; END;
+CREATE TRIGGER IF NOT EXISTS tracker_search_delete AFTER DELETE ON observation BEGIN UPDATE scheduler SET value=MAX(value+1,CAST(strftime('%s','now') AS INTEGER)*1000) WHERE key='archive-search-revision'; END;
+CREATE TRIGGER IF NOT EXISTS tracker_search_update AFTER UPDATE OF opportunity,payload ON observation WHEN OLD.opportunity IS NOT NEW.opportunity OR OLD.payload IS NOT NEW.payload BEGIN UPDATE scheduler SET value=MAX(value+1,CAST(strftime('%s','now') AS INTEGER)*1000) WHERE key='archive-search-revision'; END;
