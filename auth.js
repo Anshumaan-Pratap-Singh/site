@@ -297,7 +297,14 @@
     const message=H("textarea",{maxlength:"2000",rows:"5",placeholder:"Describe your issue. Do not include passwords or payment details.","aria-label":"Message"});
     const form=H("form",{class:"au-delete"},H("p",null,"Contact OrbiTrading support"),subject,message);
     const send=H("button",{type:"submit",class:"pw-billing-button primary"},"Send support ticket");
-    form.append(send);dialog.append(close,H("h2",null,"Support and announcements"),status,form);
+    form.append(send);
+    const consent=H("input",{type:"checkbox","aria-label":"Share optional product analytics",disabled:""});
+    const preference=H("div",{class:"au-delete"},H("label",null,consent," Share optional product analytics"),H("p",{class:"pw-billing-feedback"},"Off by default. If enabled, we measure visited workspace sections, broad screen-size categories and error categories. No answers, raw URLs or error messages are collected. You can turn this off and erase your usage records."));
+    const prefStatus=H("p",{class:"pw-billing-feedback",role:"status"});
+    preference.append(prefStatus);dialog.append(close,H("h2",null,"Support and announcements"),status,form,preference);
+    const analytics=async body=>{const u=C()?.user;if(!u)throw Error("Sign in first.");const r=await fetch("/api/platform/analytics",{method:"POST",headers:{authorization:"Bearer "+await u.getIdToken(),"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(6000),cache:"no-store"});const x=await r.json();if(!r.ok)throw Error(x.error||"Preference unavailable");return x;};
+    analytics({action:"preference"}).then(x=>{consent.checked=x.enabled===true;consent.disabled=false;}).catch(()=>{prefStatus.textContent="Analytics preferences unavailable.";});
+    consent.onchange=async()=>{const desired=consent.checked;consent.disabled=true;try{const x=await analytics({action:"consent",enabled:desired});consent.checked=x.enabled;window.dispatchEvent(new CustomEvent("orbi-analytics-consent",{detail:{enabled:x.enabled}}));prefStatus.textContent=x.enabled?"Optional analytics enabled.":"Optional analytics disabled and your usage records erased.";}catch(e){consent.checked=!desired;prefStatus.textContent=e.message;}finally{consent.disabled=false;}};
     close.onclick=()=>dialog.close();dialog.addEventListener("close",()=>dialog.remove(),{once:true});
     doc.body.append(dialog);dialog.showModal();
     fetch("/api/platform/announcement",{cache:"no-store",signal:AbortSignal.timeout(6000)}).then(r=>r.json()).then(x=>{if(dialog.isConnected)status.textContent=x.message||"No current announcements.";}).catch(()=>{if(dialog.isConnected)status.textContent="Announcements unavailable.";});

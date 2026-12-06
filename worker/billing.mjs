@@ -2,6 +2,7 @@ import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
+import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
@@ -683,7 +684,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -703,6 +704,9 @@ async function platformAdmin(req,env,view) {
     }
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
+    if(view==="usage")return json(await usageReport(db,period()),200,headers);
+    if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
+    if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}
     if(view==="content"){const bank=url.searchParams.get("bank")||"trading",q=url.searchParams.get("q")||"",after=url.searchParams.get("after")||"";if(q.length>160||after.length>160||!["trading","coding"].includes(bank))deny(400,"Invalid content filter");return json(await contentList(env,bank,q,after),200,headers);}
     if(view==="question"){const bank=url.searchParams.get("bank"),id=url.searchParams.get("id");if(!["trading","coding"].includes(bank)||!id||id.length>160)deny(400,"Invalid question");return json(await contentQuestion(env,bank,id),200,headers);}
     if(view==="operations")return json(await operations(db),200,headers);
@@ -851,6 +855,8 @@ async function api(req,env,p){
 // records, contract confirmations and the one-way trial card codes are kept, as the privacy notice explains.
 // The browser then deletes the Firestore progress and the Firebase sign-in (cloud.js).
 export async function deleteAccountRecords(env,uid){
+  // Delete optional usage measurements and consent on account deletion.
+  try{await removeAnalytics(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Remove subscriber support records on account deletion as well.
   try{await stmt(env,"DELETE FROM admin_support WHERE uid=?",uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   await env.BILLING_DB.batch([
@@ -904,7 +910,7 @@ async function authHelper(req,p){
   const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
   return uncached(r);
 }
-export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
     // Public Microsoft Entra publisher-domain proof; never gated on billing.
@@ -920,6 +926,19 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotificatio
     }
     if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
     if(p==="/api/platform/announcement"&&req.method==="GET"){const x=await adminSettings(env.BILLING_DB);return json({message:x.announcement});}
+    if(p==="/api/platform/analytics"){
+      if(req.method!=="POST")deny(405,"POST required");originCheck(req);
+      const user=await identity(req),body=await readJson(req,512);
+      try{
+        if(body?.action==="preference")return json(await analyticsPreference(env.BILLING_DB,user.uid));
+        if(body?.action==="consent"){
+          if(body.enabled===true&&!await entitled(req,env,user.uid))deny(403,"Subscription required");
+          return json(await analyticsConsent(env.BILLING_DB,user.uid,body.enabled));
+        }
+        if(body?.action==="sample"&&await entitled(req,env,user.uid))return json(await recordActivity(env.BILLING_DB,user.uid,body));
+        deny(403,"Subscription required");
+      }catch(e){if(e instanceof HttpError)throw e;if(e.status===400)deny(400,e.message);deny(503,"Usage preferences temporarily unavailable");}
+    }
     if(p==="/api/platform/support"){
       if(req.method!=="POST")deny(405,"POST required");originCheck(req);
       const user=await identity(req);if(!await entitled(req,env,user.uid))deny(403,"Subscription required");

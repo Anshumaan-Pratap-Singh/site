@@ -4,6 +4,7 @@
  const C=()=>window.tipCloud,root=document.getElementById("root");
  const files=["app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
  let verifiedUntil=0,retryTimer=null,retryDelay=2000;
+ let telemetry=null;
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,expressElement=null,confirming=false,checkoutThemeObserver=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
  async function call(action,body){
@@ -286,6 +287,29 @@ function panel(state,error){
    retryTimer=setTimeout(()=>{retryTimer=null;refresh();},Math.min(retryDelay,remaining));
    retryDelay=Math.min(10000,retryDelay*2);
  }
+ // Optional usage analytics are off until the subscriber explicitly opts in.
+ async function analytics(body){
+   const u=C()?.user;if(!u||!opened)return null;
+   try{const r=await fetch("/api/platform/analytics",{method:"POST",headers:{authorization:"Bearer "+await u.getIdToken(),"content-type":"application/json"},body:JSON.stringify(body),cache:"no-store",signal:AbortSignal.timeout(5000)});return r.ok?await r.json():null;}catch{return null;}
+ }
+ function observation(error){
+   if(!telemetry?.enabled||document.hidden||!opened||!C()?.user)return;
+   const feature=location.pathname.split("/")[1]||"dashboard";
+   if(!["dashboard","trading","coding","lessons","trainers","games","firms"].includes(feature))return;
+   const device=innerWidth<600?"phone":innerWidth<1000?"tablet":"desktop",bucket=Math.floor(Date.now()/120000);
+   const key=feature+":"+device+":"+bucket+":"+(error||"sample");
+   if(telemetry.keys.has(key))return;telemetry.keys.add(key);
+   if(telemetry.keys.size>100){telemetry.keys.clear();telemetry.keys.add(key);}
+   void analytics({action:"sample",feature,device,...(error?{error}:{})});
+ }
+ async function initAnalytics(){
+   const user=C()?.user,result=await analytics({action:"preference"});
+   if(!user||C()?.user!==user)return;
+   telemetry={enabled:result?.enabled===true,keys:new Set()};observation();
+ }
+ window.addEventListener("orbi-analytics-consent",e=>{telemetry={enabled:e.detail?.enabled===true,keys:new Set()};observation();});
+ window.addEventListener("error",()=>observation("runtime"));
+ window.addEventListener("unhandledrejection",()=>observation("unhandled-rejection"));
  async function refresh(){
    if(busy||paymentOpen||!C()?.on)return;busy=true;
    const initial=!opened&&!root.querySelector(".pw-screen");
@@ -298,6 +322,7 @@ function panel(state,error){
        verifiedUntil=Math.min(at+300000,state.sessionExpiresAt);
      else if(!state.verificationPending)verifiedUntil=at+300000;
      else if(!verifiedUntil)verifiedUntil=at+15000;
+     observation();
      if(state.verificationPending)retryRefresh();
      else {clearTimeout(retryTimer);retryTimer=null;retryDelay=2000;}
      if(!opened){
@@ -305,7 +330,7 @@ function panel(state,error){
        window.OrbiLoading?.show("Preparing your workspace…");
        if(!loaded.size)root.replaceChildren();
        for(const file of files)await load(file);
-       opened=true;
+       opened=true;void initAnalytics();
        if(new URLSearchParams(location.search).get("account")==="subscription"){
          const u=new URL(location.href);u.searchParams.delete("account");history.replaceState(history.state,"",u);await manageSubscription();
        }
