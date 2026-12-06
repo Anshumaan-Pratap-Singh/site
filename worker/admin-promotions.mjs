@@ -1,4 +1,6 @@
-// Discount controls operate only on codes managed for the configured product.
+// Promotion codes: every active code on the Stripe account is listed (not only
+// codes created here). Any code can be disabled after explicit confirmation.
+import {activePromotionCodes,stripeProblem} from "./admin-stripe.mjs";
 const validCode=s=>typeof s==="string"&&/^[A-Za-z0-9]{3,24}$/.test(s);
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 export function promotionInput(body){
@@ -11,14 +13,13 @@ export async function priceDetails(list,id,mode){
  if(!p.active||p.livemode!==(mode==="live")||!p.recurring||typeof p.product!=="string"||!p.product.trim()||p.product.length>500||/[\x00-\x1f\x7f]/.test(p.product))fail("Configured Stripe price is inactive, has the wrong mode, is not recurring, or has no valid product identifier.",503);
  return p;
 }
-const owned=(p,product)=>p?.metadata?.orbi_product===product&&p?.coupon?.metadata?.orbi_product===product&&!p.customer;
 const clean=p=>({id:p.id,code:p.code,active:!!p.active,percent:p.coupon?.percent_off??null,duration:p.coupon?.duration??null,redeemed:p.times_redeemed??0,limit:p.max_redemptions??null,expires:p.expires_at??null});
 export async function promotionReport(list,price,mode){
  const p=await priceDetails(list,price,mode);
- let r={data:[],has_more:false},codesError=null;try{r=await list("promotion_codes?limit=100");if(!Array.isArray(r.data))throw Error("Invalid promotion list");}catch(e){r={data:[],has_more:false};codesError=e.billingReason==="permission_denied"?"Stripe key needs Promotion codes: Read permission.": "Stripe promotion codes could not be retrieved ("+(e.billingReason||"provider unavailable")+").";}
+ let r={codes:[],partial:false},codesError=null;try{r=await activePromotionCodes(list,p.product);}catch(e){codesError=stripeProblem(e,"promotion_codes");}
  const currencies=Object.entries(p.currency_options||{}).filter(([k,v])=>/^[a-z]{3}$/.test(k)&&Number.isFinite(v.unit_amount)).map(([currency,v])=>({currency,amount:v.unit_amount}));
  if(!currencies.some(x=>x.currency===p.currency))currencies.unshift({currency:p.currency,amount:p.unit_amount});
- return {codes:r.data.filter(v=>owned(v,p.product)).map(clean),codesError,partial:!!r.has_more,price:{currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count,currencies}};
+ return {codes:r.codes,codesError,partial:r.partial,price:{currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count,currencies}};
 }
 export async function createPromotion({list,write,price,mode,body,key,at=Date.now()}){
  const x=promotionInput(body),p=await priceDetails(list,price,mode),expires=Math.floor(at/1000)+x.expiresDays*86400;
@@ -29,8 +30,10 @@ export async function createPromotion({list,write,price,mode,body,key,at=Date.no
 }
 export async function disablePromotion({list,write,price,mode,id}){
  if(typeof id!=="string"||!/^promo_[A-Za-z0-9]+$/.test(id))fail("Invalid promotion");
- const p=await priceDetails(list,price,mode),promo=await list("promotion_codes/"+id);
- if(!owned(promo,p.product))fail("Promotion is not managed for this product",403);
+ await priceDetails(list,price,mode);
+ const promo=await list("promotion_codes/"+id);
+ if(promo?.id!==id||promo.livemode!==(mode==="live"))fail("Promotion code not found in the configured Stripe mode",404);
+ if(!promo.active)return clean(promo);
  return clean(await write("promotion_codes/"+id,{active:"false"}));
 }
 

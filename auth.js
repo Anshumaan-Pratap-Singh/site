@@ -273,7 +273,7 @@
         checkAdmin().then(allowed => {
           if (!allowed || menu !== opened || !opened.isConnected || C()?.user?.uid !== u.uid) return;
           const adminIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 0 10 10M12 2v3m10 7h-3M5 19l2-2"/><circle cx="19" cy="5" r="2"/></svg>';
-          opened.insertBefore(action("Admin dashboard", adminIcon, () => { close(); location.assign("/admin/"); }), inf);
+          opened.insertBefore(action("Admin Panel", adminIcon, () => { close(); location.assign("/admin/"); }), inf);
         });
       };
       const listeners=new AbortController();

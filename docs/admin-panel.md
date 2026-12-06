@@ -1,4 +1,33 @@
-# Administrator workspace
+# Admin Panel
+
+The Admin Panel (formerly "admin dashboard") lives at `/admin/` and `/tracker-admin/`. It uses the same app shell markup as the Dashboard (`#root .app > header.top > nav.tabs`, loaded with `/workspace.css`), so the header, logo, theme control and orbital rail (desktop arc, mobile bottom bar) are the shared app components, not copies. Section icons are generated rail glyphs.
+
+## Source layout
+
+- `worker/admin-panel/panel.js`, `panel.css` — Admin Panel browser code and styles.
+- `worker/admin-panel/tracker.js`, `tracker.css` — Recruitment tracker section.
+- `worker/admin-panel/shell.mjs`, `nav.mjs` — shared page shell and section list.
+- `worker/admin-panel/assets.mjs` — generated; run `node scripts/build-admin-panel.cjs` after editing the files above (`--check` verifies it, and the unit tests run the check).
+- Display values are capitalised in the browser (`production` → `Production`, `past_due` → `Past due`); identifiers, codes, emails and numbers are shown exactly.
+
+## Live provider data and connections
+
+- Finance lists every active Stripe promotion code (including codes made directly in Stripe, such as RV50), all coupons, active products and prices, and the latest payments, invoices and refunds. Any active promotion code can be disabled after confirmation. Users lists live Stripe subscriptions and trials.
+- Systems → Connections checks the billing D1 database, Stripe, Stripe webhooks, Firebase sign-in, the tracker Worker, Turso, Cloudflare analytics, GitHub and Resend. Each shows Working, Needs attention, Not configured (with the missing secret names) or Error (with the provider reason). Secret values are never returned.
+- Administrative writes need the explicit CONFIRM step; the 15-minute recent sign-in requirement was removed at the owner's request (December 2026).
+
+## Secrets
+
+| Worker secret | Used for | GitHub repository secret copied by `worker-secrets.yml` |
+| --- | --- | --- |
+| `CF_ANALYTICS_TOKEN` | Cloudflare usage/error metrics (read-only token: Account Analytics Read, D1 Read) | `CF_ANALYTICS_TOKEN` |
+| `CF_ANALYTICS_ACCOUNT_ID` | Cloudflare metrics | `CLOUDFLARE_ACCOUNT_ID` |
+| `RESEND_API_KEY` | Contract, reminder and service emails | `RESEND_API_KEY` |
+| `ORBI_GITHUB_TOKEN` | Build status without shared rate limits (fine-grained, read-only Actions + Contents on `site`) | `ORBI_GITHUB_TOKEN` |
+
+The sync workflow only adds secrets the Worker does not already have and never overwrites or prints values. Turso secrets live on the `orbitrading-tracker` Worker and are copied by the tracker deploy workflow.
+
+## History
 
 Eight sections: Overview, Users, Finance, Analytics, Content, Tracker, Systems, Operations. Open from the administrator-only profile menu. The Users directory includes only active recorded entitlements (including trials); names/emails use Stripe billing identity, not Firebase directory access. Renewal changes require a recent sign-in and an audit intent; no immediate charges or refunds. Finance is bounded provider reporting with separate currencies, list-price MRR, and manually entered expenses; it is not statutory accounts. Analytics includes ranked attempts, opt-in product usage and checkout conversion. Existing trading/coding questions support validated text/answer revisions, drafts, publish, rollback and repository-conflict checks; lesson theory and selected custom practice configurations are editable; executable game logic and coding tests remain repository-controlled. Tracker retains existing audited actions. Systems reads configured Cloudflare and public GitHub metrics. Operations has checkout/tracker pause flags, subscriber announcements, subscriber support tickets and a read-only audit log. No Paddle, general event analytics, Firebase role administration, central crash collection or automatic tax accounting integration. Before enabling writes apply additive migration 0007_admin_workspace.sql to both billing environments; no existing rows are changed. CI screenshot artifact uses deterministic test records, not customer data. All administrative routes remain UID-protected and no-store.
 
