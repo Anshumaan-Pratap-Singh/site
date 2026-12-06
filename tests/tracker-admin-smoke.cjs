@@ -115,7 +115,7 @@ const { chromium } = require("playwright");
       await page.getByText("Awaiting refresh",{exact:true}).waitFor();
       if (process.env.ORBI_SCREENSHOT_DIR) {
         fs.mkdirSync(process.env.ORBI_SCREENSHOT_DIR,{recursive:true});
-        await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"tracker-admin-"+width+"-"+scheme+".png"),fullPage:true});
+        await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,width===1440?"06-tracker.png":"tracker-"+width+"-"+scheme+".png"),fullPage:true});
       }
       failures=true;
       await page.getByRole("button",{name:"Refresh"}).click();
@@ -154,11 +154,35 @@ const { chromium } = require("playwright");
       assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),false);
       if(width<1000)assert.equal(await page.locator(".admin-main").evaluate(el=>getComputedStyle(el).marginBottom),"0px");
       let adminStatus=200;
+      const fixtureAt=Date.now(),points=Array.from({length:30},(_,i)=>({label:new Date(fixtureAt-(29-i)*86400000).toISOString().slice(0,10),value:Math.round(20+Math.sin(i*.53)*10+i*2)}));
+      const finance={paid:32,trials:9,scheduled:3,newSubs:8,ended:2,partial:false,currencies:[{currency:"gbp",mrr:31968,gross:34965,refunds:999,fees:1810,net:32156,days:points.map(p=>({...p,value:p.value*10}))}]};
+      let config={configured:true,checkoutPaused:false,trackerPaused:false,announcement:"Practice updates are now available."},tickets=[{id:1,email:"subscriber@example.invalid",subject:"Practice question feedback",message:"Please review the explanation on question 14.",state:"open",at:fixtureAt}],events=[{id:1,actor:"fixture",action:"settings",target:"announcement",outcome:"ok",at:fixtureAt}],expenseRows=[{id:1,day:new Date().toISOString().slice(0,10),category:"Infrastructure",description:"Hosting",currency:"gbp",amount:500}],history=[],revisionId=0,renewal=false;
+      await context.route("**/api/admin/finance?*",r=>r.fulfill({json:{finance,expenses:expenseRows}}));
+      await context.route("**/api/admin/analytics?*",r=>r.fulfill({json:{participants:48,completed:165,returning:36,accuracy:.74,averageMs:120000,days:points}}));
+      await context.route("**/api/admin/content?*",r=>r.fulfill({json:{total:326,rows:[{id:"question-fixture",title:"Probability challenge",topic:"Probability",difficulty:"Medium"},{id:"question-fixture-2",title:"Market-making puzzle",topic:"Expected Value",difficulty:"Hard"}],history}}));
+      await context.route("**/api/admin/question?*",r=>r.fulfill({json:{id:"question-fixture",fields:{title:"Probability challenge",topic:"Probability",difficulty:"Medium",prompt:"What is the expected value?",hints:["Use the distribution."],solution:["Sum the weighted outcomes."],answer:{value:1,tolerance:.001,display:"1"}},history}}));
+      await context.route("**/api/admin/infrastructure",r=>r.fulfill({json:{configured:true,d1:{reads:12452,writes:326,databases:[{name:"Billing",reads:452,writes:26},{name:"Tracker",reads:12000,writes:300}]},workers:{requests:3456,errors:2},delivery:{cacheHitRate:.94}}}));
+      await context.route("**/api/admin/builds",r=>r.fulfill({json:{runs:[{id:123,name:"Web build",status:"completed",conclusion:"success"},{id:124,name:"Web build",status:"completed",conclusion:"success"}],release:{tag:"Fixture build"}}}));
+      await context.route("**/api/admin/operations",r=>r.fulfill({json:{config,tickets,events}}));
+      await context.route("**/api/admin/manage",r=>{const x=r.request().postDataJSON();assert.equal(x.confirm,"CONFIRM");
+        if(x.action==="subscription-detail")return r.fulfill({json:{status:"active",cancelAtPeriodEnd:renewal,periodEnd:Math.floor(fixtureAt/1000)+86400}});
+        if(x.action==="cancel-renewal")renewal=true;
+        if(x.action==="resume-renewal")renewal=false;
+        if(x.action==="settings")config={...config,...x.value};
+        if(x.action==="ticket-state")tickets=tickets.map(t=>t.id===x.id?{...t,state:x.state}:t);
+        if(x.action==="draft")history.unshift({id:++revisionId,question_id:x.id,state:"draft",at:fixtureAt});
+        if(x.action==="publish"||x.action==="rollback")history=history.map(h=>h.id===x.id?{...h,state:x.action==="publish"?"published":"retired"}:h);
+        if(x.action==="expense-add")expenseRows.push({id:expenseRows.length+1,day:x.day,category:x.category,description:x.description,currency:x.currency,amount:x.amount});
+        if(x.action==="expense-void")expenseRows=expenseRows.filter(e=>e.id!==x.id);
+        events.unshift({id:events.length+1,actor:"fixture",action:x.action,target:"fixture",outcome:"ok",at:fixtureAt});return r.fulfill({json:{ok:true}});
+      });
       await context.route("**/api/admin/summary",route=>route.fulfill({status:adminStatus,json:adminStatus===200?{at:Date.now(),billing:{customers:2,active:1,entitlements:2,sessions:1,statuses:[]},practice:{participants:1,completed:2,correct:5},tracker:{firms:3,sources:2,enabled:2,stored:4,failed:0,stale:0},system:{environment:"test",mode:"test",paywall:"enforced",billingConfiguration:true,version:"test"}}:{error:"Administrator access required"}}));
-      await context.route("**/api/admin/accounts",route=>route.fulfill({json:{rows:[{uid:"example-uid",status:"active",active:1,checkedAt:Date.now()}],after:null}}));
+      await context.route("**/api/admin/accounts",route=>{const body=route.request().postDataJSON();assert.equal(route.request().headers().authorization,"Bearer test-browser-identity");return route.fulfill({json:{rows:[{uid:"example-uid",name:body.q?"Example Subscriber":null,email:body.q?"subscriber@example.invalid":null,country:"GB",status:"active",active:1,checkedAt:Date.now()}],after:null}});});
       await page.goto(origin+"/admin/");
       await page.getByRole("navigation",{name:"Admin navigation"}).waitFor();
       await page.getByRole("button",{name:"Theme",exact:true}).waitFor();
+      await page.getByText("List-price MRR",{exact:true}).waitFor();
+      assert.equal(await page.locator("#admin-navigation>.tab").count(),8);
       await assertCompact(page,width,height);
       // Measure after the finite panel entrance, not its initial translated frame.
       await page.locator("#admin-content").evaluate(async el=>{
@@ -182,7 +206,40 @@ const { chromium } = require("playwright");
         assert.ok(bottom.remaining<=2&&bottom.lastBottom<=bottom.viewportBottom+1,JSON.stringify(bottom));
         await page.locator(".admin-main").evaluate(el=>el.scrollTop=0);
       }
-      if(process.env.ORBI_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"admin-overview-"+width+"-"+scheme+".png")});
+      if(process.env.ORBI_SCREENSHOT_DIR&&width===1440)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"01-overview.png")});
+      await page.getByRole("link",{name:"Users",exact:true}).click();
+      await page.getByText("example-uid",{exact:true}).waitFor();
+      await page.getByRole("searchbox",{name:"Search name, email or Firebase UID"}).fill("subscriber@example.invalid");
+      await page.getByRole("button",{name:"Find account"}).click();
+      await page.getByText("Example Subscriber",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"Manage renewal"}).click();
+      await page.getByRole("button",{name:"Cancel at period end"}).waitFor();
+      if(process.env.ORBI_SCREENSHOT_DIR&&width===1440)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"02-users.png")});
+      page.on("dialog",dialog=>dialog.accept());
+      await page.getByRole("button",{name:"Cancel at period end"}).click();
+      await page.getByRole("button",{name:"Manage renewal"}).click();
+      await page.getByRole("button",{name:"Resume automatic renewal"}).waitFor();
+      await page.getByRole("button",{name:"Resume automatic renewal"}).click();
+      for(const [tab,heading,ready,filename] of [
+        ["Finance","Revenue and subscriptions","List-price MRR","03-finance.png"],
+        ["Analytics","Ranked practice intelligence","Repeat participation","04-analytics.png"],
+        ["Content","Question banks","Probability challenge","05-content.png"],
+        ["Systems","Infrastructure and costs","D1 reads today","07-systems.png"],
+        ["Operations","Feature management","Subscriber announcement","08-operations.png"]
+      ]){
+        await page.getByRole("link",{name:tab,exact:true}).click();
+        await page.getByRole("heading",{name:heading,exact:true}).waitFor();
+        if(tab==="Operations")await page.getByLabel(ready,{exact:true}).waitFor();else await page.getByText(ready,{exact:true}).waitFor();
+        if(tab==="Content"){
+          await page.getByRole("button",{name:"Edit",exact:true}).first().click();
+          await page.getByRole("button",{name:"Save draft"}).waitFor();
+          await page.getByRole("button",{name:"Preview"}).click();
+          if(width===1440){await page.getByRole("button",{name:"Save draft"}).click();await page.getByRole("button",{name:"Publish",exact:true}).waitFor();await page.getByRole("button",{name:"Publish",exact:true}).click();await page.getByRole("button",{name:"Roll back",exact:true}).waitFor();}
+        }
+        if(tab==="Operations"&&width===1440){await page.getByLabel("Pause new checkouts").check();await page.getByRole("button",{name:"Save settings"}).click();await page.getByLabel("Pause new checkouts").waitFor();assert.equal(config.checkoutPaused,true);}
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+        if(process.env.ORBI_SCREENSHOT_DIR&&width===1440){await page.locator("#admin-content").evaluate(async el=>{await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));});await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,filename)});}
+      }
       await page.getByRole("link",{name:"Users",exact:true}).click();
       await page.getByText("example-uid",{exact:true}).waitFor();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);

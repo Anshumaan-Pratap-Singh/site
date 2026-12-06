@@ -94,6 +94,7 @@ jobs:
           ORBI_SUITES: ${{ matrix.suites }}
           ORBI_WIDTH: ${{ matrix.width || 1024 }}
           ORBI_HEIGHT: ${{ matrix.height || 660 }}
+          ORBI_SCREENSHOT_DIR: ${{ matrix.name == 'navigation' && 'admin-screenshots' || '' }}
         run: |
           node tests/static-server.cjs _site >/tmp/orbital-server.log 2>&1 &
           server=$!
@@ -111,6 +112,13 @@ jobs:
             fi
           done
           exit "$failed"
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.name == 'navigation'
+        with:
+          name: admin-dashboard-browser-screenshots
+          path: admin-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
