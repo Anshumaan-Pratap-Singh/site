@@ -1,0 +1,74 @@
+name: Manual tracker production benchmark
+
+# Deliberately never triggered by a push, a deployment, or a schedule.
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        description: "One changed query to measure (all runs the expensive full suite)"
+        type: choice
+        required: true
+        default: "admin opportunities"
+        options:
+          - recent listings
+          - archive search
+          - filtered listings
+          - saved listings
+          - admin overview
+          - admin opportunities
+          - admin sources
+          - admin firms
+          - admin audit
+          - firm discovery
+          - verified route present
+          - verified route absent
+          - link scheduling
+          - source scheduling
+          - persisted attempt histogram
+          - full archive
+          - all
+      baseline:
+        description: "Full 40-character SHA of the reviewed baseline on main"
+        required: true
+        type: string
+      allow_full:
+        description: "Explicitly approve the full suite if scenario is all"
+        type: boolean
+        default: false
+
+concurrency:
+  group: tracker-deploy
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      TRACKER_BENCHMARK_SCENARIO: ${{ inputs.scenario }}
+      TRACKER_BENCHMARK_ALLOW_FULL: ${{ inputs.allow_full }}
+      BASELINE_SHA: ${{ inputs.baseline }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate reviewed baseline and explicit scope
+        run: |
+          git fetch --quiet origin main
+          git merge-base --is-ancestor HEAD origin/main
+          [[ "$BASELINE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$BASELINE_SHA" HEAD
+          if [ "$TRACKER_BENCHMARK_SCENARIO" = "all" ] && [ "$TRACKER_BENCHMARK_ALLOW_FULL" != "true" ]; then
+            echo "Full production suite requires explicit approval."
+            exit 1
+          fi
+          git worktree add --detach "$RUNNER_TEMP/tracker-benchmark-before" "$BASELINE_SHA"
+      - name: Read-only production comparison
+        run: node scripts/tracker-production-benchmark.mjs "$RUNNER_TEMP/tracker-benchmark-before" manual
