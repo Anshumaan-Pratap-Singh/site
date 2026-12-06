@@ -255,3 +255,24 @@ test("Firebase-only users can receive, use, suspend and clear complimentary acce
  const funnel=await checkoutCohort(async()=>({data:ids.map((id,i)=>({id:"cs_"+i,customer:"cus_"+i,status:"complete",payment_status:"paid",mode:"subscription",metadata:{orbi_price:id},created:at/1000})),has_more:false}),ids,30,at);
  assert.equal(funnel.completed,2);
  });
+
+ test("country overrides are durable and preserve old price IDs for subscribers",async()=>{
+ const {readMarkets,saveMarket,createMarketPrice,marketReport}=await import("../worker/admin-markets.mjs");
+ const {checkoutRegion,checkoutPriceId,configuredPrices,subscriptionState}=await import("../worker/billing.mjs");
+ const {adapter}=database(),env={BILLING_DB:adapter,STRIPE_MODE:"live",STRIPE_PRICE_ID:"price_GBP",STRIPE_INDIA_PRICE_ID:"price_INR"},defaults=new Set(["IN","US"]);
+ const base={id:"price_GBP",product:"orbitrading_premium",active:true,livemode:true,type:"recurring",recurring:{interval:"month",interval_count:1,usage_type:"licensed"},billing_scheme:"per_unit",unit_amount:999,currency:"gbp",tax_behavior:"unspecified"};
+ const next={...base,id:"price_INR2",currency:"inr",unit_amount:25000,tax_behavior:"inclusive"};
+ const list=async path=>path==="prices/price_GBP"?base:path==="prices/price_INR2"?next:path.startsWith("products/")?{active:true,tax_code:"txcd_10103000"}:null;
+ const initial=await readMarkets(env,defaults);assert.equal(initial.countries.IN.priceId,"price_INR");assert.equal(initial.countries.GB.mode,"direct");
+ const body={country:"IN",mode:"managed",enabled:true,priceId:"price_INR2",complianceConfirmed:true};
+ await assert.rejects(saveMarket(env,defaults,list,"owner",{...body,complianceConfirmed:false}));
+ await assert.rejects(saveMarket(env,defaults,list,"owner",{...body,country:"RU"}));
+ await assert.rejects(saveMarket(env,defaults,list,"owner",{...body,mode:"direct"}));
+ await saveMarket(env,defaults,list,"owner",body);
+ await saveMarket(env,defaults,list,"owner",{...body,country:"DE"});
+ const state=await readMarkets(env,defaults),e={...env,BILLING_MARKETS:state};assert.equal(checkoutPriceId(e,{cf:{country:"IN"}}),"price_INR2");assert.equal(checkoutRegion(e,{cf:{country:"DE"}},{}),"managed");
+ assert.equal(subscriptionState([{status:"active",items:{data:[{price:{id:"price_INR"}}]}}],configuredPrices(e)).active,true);
+ await saveMarket(env,defaults,list,"owner",{country:"IN",mode:"managed",enabled:false});const disabled=await readMarkets(env,defaults);assert.equal(checkoutRegion({...env,BILLING_MARKETS:disabled},{cf:{country:"IN"}},{}),null);assert.ok(disabled.history.includes("price_INR2"));
+ let fields;await createMarketPrice(env,list,async(_,f)=>{fields=f;return next;},{currency:"inr",amount:25000},"fixture");assert.equal(fields.tax_behavior,"inclusive");assert.equal(fields.product,"orbitrading_premium");
+ const delegate=await marketReport({...env,BILLING_MARKETS:disabled},defaults,list,false);assert.equal(delegate.owner,false);assert.equal(delegate.prices,undefined);
+ });
