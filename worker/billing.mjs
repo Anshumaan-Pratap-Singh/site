@@ -690,7 +690,7 @@ async function refreshBillingSession(req,env,user){
       verificationPending:true,sessionExpiresAt:prior.expiresAt});
   }
 }
-const adminViews = new Set(["overview","infrastructure","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","action"]);
+const adminViews = new Set(["overview","infrastructure","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","reports","action"]);
 function adminUids(env) {
   if (typeof env.ADMIN_UIDS !== "string" || env.ADMIN_UIDS.length > 4096) return [];
   try {

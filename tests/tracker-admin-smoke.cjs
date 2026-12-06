@@ -100,6 +100,7 @@ const { chromium } = require("playwright");
           id:"deshaw-london-insight-2027",firmName:"D. E. Shaw",programme:{prog:"London Insight Programme 2027",kind:"Spring",loc:["London"]},
           availability:"open",url:"https://apply.deshaw.com/programs/Adv/IP27/InsightProgram2027",seen_at:at,created_at:at,
         }],after:null}});
+        if(pathname.endsWith("/reports"))return route.fulfill({json:{at,rows:[{id:"fixture-report",submitted:at,details:"Calendar listing needs verification.",state:"open",reviewed:null}],after:null}});
         if(pathname.endsWith("/history"))return route.fulfill({json:{at,rows:[{at,state:"open",reason:"first_observation"}],after:null}});
         return route.fulfill({json:{at,rows:[],after:null}});
       });
@@ -107,6 +108,7 @@ const { chromium } = require("playwright");
       page.on("pageerror",error=>errors.push(error.message));
       await page.goto(origin+"/tracker-admin/");
       await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
+      assert.equal(await page.locator(".admin-title-card h1").textContent(),"Recruitment tracker");
       await assertCompact(page,width,height,true);
       assert.equal(await page.locator("html").getAttribute("data-theme"),scheme);
       assert.equal(await page.locator("body").evaluate(body=>getComputedStyle(body).backgroundColor),
@@ -148,6 +150,10 @@ const { chromium } = require("playwright");
       await page.getByText("London Insight Programme 2027",{exact:false}).first().click();
       await page.getByRole("button",{name:"Load history"}).click();
       await page.getByText("first_observation",{exact:false}).waitFor();
+      await page.getByRole("button",{name:"User reports",exact:true}).click();
+      await page.locator("summary").filter({hasText:"Report ·"}).click();
+      await page.getByText("Calendar listing needs verification.",{exact:true}).waitFor();
+      await page.getByRole("button",{name:"Resolve report",exact:true}).waitFor();
       assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),true);
       await page.getByRole("button",{name:"Sign out"}).click();
       await page.getByRole("heading",{name:"Administrator sign-in"}).waitFor();
@@ -244,6 +250,8 @@ const { chromium } = require("playwright");
       ]){
         await page.getByRole("link",{name:tab,exact:true}).click();
         await page.getByRole("heading",{name:heading,exact:true}).waitFor();
+        assert.equal(await page.locator(".admin-title-card h1").textContent(),tab);
+        assert.equal(await page.locator(".admin-title-art").isVisible(),true);
         if(tab==="Operations")await page.getByLabel(ready,{exact:true}).waitFor();else await page.getByText(ready,{exact:true}).waitFor();
         if(tab==="Finance"){await page.getByRole("button",{name:"Create promotion"}).waitFor();await page.getByText("Observed paid-customer churn",{exact:true}).waitFor();}
         if(tab==="Analytics"){await page.getByText("Daily active users",{exact:true}).waitFor();await page.getByText("Resolved checkout conversion",{exact:true}).waitFor();}

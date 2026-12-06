@@ -212,7 +212,7 @@ async function report(request, db) {
       WHERE period<excluded.period OR (period=excluded.period AND count<5)`, reporter, id, period),
     bind(db, "INSERT INTO report(id,submitted,details) SELECT ?,?,? WHERE (SELECT last_report FROM report_quota WHERE reporter=?)=?", id, now, details, reporter, id),
   ]);
-  return result[1].meta.changes ? json({ ok: true }, 201) : json({ error: "Daily report limit reached" }, 429);
+  return result[1].meta.changes ? json({ ok: true, id }, 201) : json({ error: "Daily report limit reached" }, 429);
 }
 
 // ---- Pre-built feed in R2 ----

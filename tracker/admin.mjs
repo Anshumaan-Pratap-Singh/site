@@ -123,7 +123,7 @@ const recent = new WeakMap();
 
 // Administrative actions. Each one is narrow, validated against the registry and
 // recorded in tracker_event with a hashed actor. No action accepts a URL.
-const actions = new Set(["scan_source","scan_firm","retry_failed","pause_route","resume_route","rediscover_firm","approve_route","reject_route","review_firm_candidate"]);
+const actions = new Set(["scan_source","scan_firm","retry_failed","pause_route","resume_route","rediscover_firm","approve_route","reject_route","review_firm_candidate","review_report"]);
 async function action(request, db) {
   const actor = request.headers.get("x-tracker-actor") || "";
   if (!/^[a-f0-9]{64}$/.test(actor)) return json({ error: "Unknown administrator" }, 401);
@@ -164,6 +164,10 @@ async function action(request, db) {
     changes = (await bind(db, `UPDATE tracker_route SET lifecycle=?,updated_at=?,reason=? WHERE id=? AND lifecycle='candidate'`,
       name === "approve_route" ? "active" : "rejected", now, "administrator", id).run()).meta.changes;
     if (changes) await ensureRoutes(db, now, true);
+  } else if(name==="review_report"){
+    if(!["open","resolved"].includes(decision))return json({error:"Invalid report status"},400);
+    changes=(await bind(db,`INSERT INTO report_review(id,state,reviewed,actor)
+      SELECT id,?,?,? FROM report WHERE id=? ON CONFLICT(id) DO UPDATE SET state=excluded.state,reviewed=excluded.reviewed,actor=excluded.actor`,decision,now,actor,id).run()).meta.changes;
   } else if (name === "review_firm_candidate") {
     if (!["accepted","rejected"].includes(decision)) return json({ error: "Invalid decision" }, 400);
     // Accepting records the decision. The firm is added to firms.json in a reviewed change.
@@ -182,7 +186,7 @@ export async function admin(request, env) {
   const route = pathname.slice(7);
   if (route === "action") return request.method === "POST" ? action(request, db) : json({ error: "POST required" }, 405);
   if (request.method !== "GET") return json({ error: "Read only" }, 405);
-  if (!["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates"].includes(route)) return json({ error: "Unknown administrative view" }, 404);
+  if (!["overview","sources","opportunities","history","audit","discovery","routes","events","firms","candidates","reports"].includes(route)) return json({ error: "Unknown administrative view" }, 404);
   const filter = p.get("filter") || "", platform = p.get("platform") || "", firm = p.get("firm") || "", error = p.get("error") || "";
   const query = (p.get("q") || "").trim().toLowerCase(), after = p.get("after") || "", id = p.get("id") || "";
   if (query.length>100 || filter.length>48 || platform.length>30 || firm.length>100 || error.length>100 ||
@@ -228,7 +232,7 @@ export async function admin(request, env) {
         detail: row.diagnostics ? JSON.parse(row.diagnostics) : null, diagnostics: undefined };
     });
   } else if (route === "opportunities") {
-    if (filter && !["open","closed","soon","unknown","Spring","Summer"].includes(filter)) return json({ error:"Unknown opportunity filter" },400);
+    if (filter && !["open","closed","soon","unknown","Spring","Insight","Summer","Competition"].includes(filter)) return json({ error:"Unknown opportunity filter" },400);
     const sort = p.get("sort") === "updated" ? "COALESCE(changed_at,created_at)" : "created_at";
     const cursor = after ? /^(\d{13})\|([\w.:-]+)$/.exec(after) : null;
     if (after && !cursor) return json({ error:"Invalid opportunity cursor" },400);
@@ -251,6 +255,15 @@ export async function admin(request, env) {
       Number(cursor?.[1] || now+1),cursor?.[2] || "",filter,filter,filter,firm,firm,query,JSON.stringify(matches)).all();
     result.results = result.results.map(row => ({ ...row,cursor:row.sorted+"|"+row.id, firmName:firmById.get(row.firm)?.name,
       programme:JSON.parse(row.payload),payload:undefined,sourceUrl:sourceById.get(row.source)?.evidence || null }));
+  } else if(route==="reports"){
+    if(filter&&!["open","resolved"].includes(filter))return json({error:"Unknown report filter"},400);
+    const cursor=after?/^(\d{13})\|([\w-]+)$/.exec(after):null;
+    if(after&&!cursor)return json({error:"Invalid report cursor"},400);
+    result=await bind(db,`SELECT r.id,r.submitted,r.details,COALESCE(v.state,'open') AS state,v.reviewed,
+      CAST(r.submitted AS TEXT)||'|'||r.id AS cursor FROM report r LEFT JOIN report_review v ON v.id=r.id
+      WHERE (r.submitted<? OR (r.submitted=? AND r.id>?)) AND (?='' OR COALESCE(v.state,'open')=?)
+      AND (instr(lower(r.details),?)>0 OR instr(lower(r.id),?)>0)
+      ORDER BY r.submitted DESC,r.id LIMIT 26`,Number(cursor?.[1]||now+1),Number(cursor?.[1]||now+1),cursor?.[2]||"",filter,filter,query,query).all();
   } else if (route === "history") {
     if (!id || after && !/^\d{1,15}$/.test(after)) return json({ error:"Invalid opportunity or history cursor" },400);
     result = await bind(db, `SELECT seq,source,at,state,reason FROM opportunity_history
