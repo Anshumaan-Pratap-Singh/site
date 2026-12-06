@@ -240,7 +240,8 @@ export async function admin(request, env) {
       SELECT o.id,o.firm,o.created_at,ob.*,
         ROW_NUMBER() OVER(PARTITION BY o.id ORDER BY (ob.state IN ('open','soon') AND ob.confirmed_at IS NOT NULL
           AND ob.missing_since IS NULL) DESC, priority DESC,seen_at DESC,source) AS rank
-      FROM opportunity o JOIN observation ob ON ob.opportunity=o.id),
+      FROM opportunity o JOIN observation ob ON ob.opportunity=o.id
+      WHERE (?='' OR o.firm=?) AND (?='updated' OR o.created_at<=?)),
       view AS (SELECT *, ${effectiveState} AS availability, ${sort} AS sorted FROM primary_observations WHERE rank=1)
       SELECT id,firm,created_at,source,external,url,payload,availability,
         CASE WHEN missing_since IS NULL AND state<>'closed' AND review_required=0 AND
@@ -251,7 +252,7 @@ export async function admin(request, env) {
         AND subject=firm||':'||fingerprint) AS duplicate_review
       FROM view WHERE (sorted<? OR sorted=? AND id>?) AND (?='' OR availability=? OR payload->>'kind'=?)
         AND (?='' OR firm=?) AND (instr(lower(payload->>'prog'),?)>0 OR firm IN (SELECT value FROM json_each(?)))
-      ORDER BY sorted DESC,id LIMIT 26`,now-3*dayMs,new Date(now).toISOString().slice(0,10),Number(cursor?.[1] || now+1),
+      ORDER BY sorted DESC,id LIMIT 26`,firm,firm,p.get("sort")==="updated"?"updated":"created",Number(cursor?.[1]||now+1),now-3*dayMs,new Date(now).toISOString().slice(0,10),Number(cursor?.[1] || now+1),
       Number(cursor?.[1] || now+1),cursor?.[2] || "",filter,filter,filter,firm,firm,query,JSON.stringify(matches)).all();
     result.results = result.results.map(row => ({ ...row,cursor:row.sorted+"|"+row.id, firmName:firmById.get(row.firm)?.name,
       programme:JSON.parse(row.payload),payload:undefined,sourceUrl:sourceById.get(row.source)?.evidence || null }));

@@ -176,8 +176,13 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
 // verified firm set once instead of scanning enabled sources for each firm.
 export async function dueFirm(db, now) {
   const firms = JSON.stringify([...firmById.keys()]);
-  return bind(db, `SELECT f.value AS firm FROM json_each(?) f LEFT JOIN tracker_firm_state s ON s.firm=f.value
-    WHERE COALESCE(s.next_discovery,0)<=?
-    ORDER BY f.value IN (SELECT h.firm FROM source_health h INDEXED BY source_verified_firm WHERE h.validations>=2 AND h.quarantined_at IS NULL
-      AND h.registry_state='enabled' AND h.enabled=1), COALESCE(s.next_discovery,0), f.value LIMIT 1`, firms, now).first();
+  return bind(db, `WITH registered AS MATERIALIZED (SELECT value AS firm FROM json_each(?)),
+    due AS (
+      SELECT s.firm,s.next_discovery FROM tracker_firm_state s INDEXED BY tracker_firm_due
+      WHERE s.next_discovery<=? AND s.firm IN (SELECT firm FROM registered)
+      UNION ALL SELECT r.firm,0 FROM registered r WHERE 0<=? AND NOT EXISTS
+        (SELECT 1 FROM tracker_firm_state s WHERE s.firm=r.firm)
+    )
+    SELECT firm FROM due ORDER BY firm IN (SELECT h.firm FROM source_health h INDEXED BY source_verified_firm WHERE h.validations>=2 AND h.quarantined_at IS NULL
+      AND h.registry_state='enabled' AND h.enabled=1),next_discovery,firm LIMIT 1`, firms, now, now).first();
 }

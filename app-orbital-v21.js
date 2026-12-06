@@ -10881,11 +10881,30 @@ var TIP_TRACKER = (function() {
   const writeCache = rows => {
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch {}
   };
+  // Keep only non-personal listing content and its exact validator in IndexedDB.
+  const trackerStorage=()=>new Promise((resolve,reject)=>{
+    const request=indexedDB.open("orbi-tracker-cache",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("feeds");
+    request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+  });
+  async function trackerStoredFeed(value){
+    let db;
+    try{
+      db=await trackerStorage();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction("feeds",value?"readwrite":"readonly");
+        const request=value?tx.objectStore("feeds").put(value,"recent-all"):tx.objectStore("feeds").get("recent-all");
+        tx.oncomplete=()=>resolve(request.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      });
+    }catch{return null;}finally{db?.close();}
+  }
   function useLiveRows() {
     const [data, setData] = useState(() => ({ rows: readCache(), availability: "loading" }));
     useEffect(() => {
       let live = true, timer, controller, etag;
       async function load() {
+        timer=null;
+        if(controller)return;
         if (document.visibilityState === "hidden") {
           timer = setTimeout(load, 300000);
           return;
@@ -10905,7 +10924,7 @@ var TIP_TRACKER = (function() {
               headers: !after && etag ? { "If-None-Match": etag } : {},
             });
             if (response.status === 304 && !after) {
-              if (live) setData(old => old.availability === "live" ? old : { ...old, availability: "live" });
+              if (live) setData(old => ({...old,availability:"live",reporting:response.headers.get("x-tracker-reporting")==="enabled"||old.reporting}));
               return;
             }
             if (!response.ok) throw Error("Tracker unavailable");
@@ -10923,14 +10942,14 @@ var TIP_TRACKER = (function() {
             after = result.after;
             if (live && page === 0) setData(old => ({ rows: [...new Map(old.rows.concat([...rows.values()]).map(row => [row.id,row])).values()], availability: "live", reporting }));
           } while (after && ++page < 25);
-          if (after && live) setData({ rows: [...rows.values()], availability: "live", reporting });
-          etag = firstTag;
+          if(after)throw Error("Incomplete tracker feed");
+          etag = page===0?firstTag:null;
           if (live) setData({ rows: [...rows.values()], availability: "live", reporting });
-          writeCache([...rows.values()]);
+          if(live){writeCache([...rows.values()]);void trackerStoredFeed({rows:[...rows.values()],etag,reporting});}
         } catch {
           if (live) setData(old => ({ ...old, availability: "unavailable" }));
         } finally {
-          clearTimeout(timeout);
+          clearTimeout(timeout);controller=null;
           if (live) timer = setTimeout(load, 300000);
         }
       }
@@ -10942,7 +10961,15 @@ var TIP_TRACKER = (function() {
         }
       };
       document.addEventListener("visibilitychange", onVisible);
-      load();
+      (async()=>{
+        const stored=await Promise.race([trackerStoredFeed(),new Promise(resolve=>setTimeout(()=>resolve(null),350))]);
+        if(!live)return;
+        if(stored&&Array.isArray(stored.rows)&&stored.rows.every(row=>typeof row?.id==="string"&&Array.isArray(row.loc))){
+          etag=typeof stored.etag==="string"?stored.etag:null;
+          setData({rows:stored.rows,availability:"loading",reporting:stored.reporting});
+        }
+        load();
+      })();
       return () => {
         live = false;
         clearTimeout(timer);
@@ -10952,6 +10979,7 @@ var TIP_TRACKER = (function() {
     }, []);
     return data;
   }
+  const archiveCache=new Map();
   function useArchivedRows(query, closed, saved) {
     const [rows, setRows] = useState([]);
     useEffect(() => {
@@ -10964,7 +10992,11 @@ var TIP_TRACKER = (function() {
           const ids = saved ? saved.split(",") : [];
           for (let i = 0; i < ids.length; i += 40) variants.push({ view: "saved", ids: ids.slice(i, i + 40).join(",") });
           for (const options of variants) {
-            let after = "", page = 0;
+            const cacheKey=options.view==="archive"?options.q:null;
+            const hit=cacheKey!==null?archiveCache.get(cacheKey):null;
+            if(hit&&Date.now()-hit.at<60000){for(const row of hit.rows)found.set(row.id,row);if(!controller.signal.aborted)setRows([...found.values()]);continue;}
+            const variantRows=[];
+            let after = "", page = 0, complete=false;
             do {
               const params = new URLSearchParams({ ...options, scope: "all" });
               if (after) params.set("after", after);
@@ -10976,10 +11008,15 @@ var TIP_TRACKER = (function() {
               if (!Array.isArray(result.rows) || result.after && (typeof result.after !== "string" || result.after === after)) break;
               for (const row of result.rows) {
                 if (typeof row.id === "string" && LIVE_KINDS.includes(row.kind) &&
-                    Array.isArray(row.loc) && new URL(row.url).protocol === "https:") found.set(row.id,row);
+                    Array.isArray(row.loc) && new URL(row.url).protocol === "https:"){found.set(row.id,row);variantRows.push(row);}
               }
-              after = result.after;
+              after = result.after;complete=!after;
+              if(!controller.signal.aborted)setRows([...found.values()]);
             } while (after && ++page < 10);
+            if(cacheKey!==null&&complete&&!controller.signal.aborted){
+              if(archiveCache.size>=8)archiveCache.delete(archiveCache.keys().next().value);
+              archiveCache.set(cacheKey,{at:Date.now(),rows:variantRows});
+            }
           }
           if (!controller.signal.aborted) setRows([...found.values()]);
         } catch {}
@@ -11024,10 +11061,12 @@ var TIP_TRACKER = (function() {
     const trackedIds = mArr(f.mine).some(value => value !== "none") ? Object.entries(A0)
       .filter(([key, record]) => key.startsWith("trk:id:") && record?.s && record.s !== "todo")
       .map(([key]) => key.slice(7)).join(",") : "";
+    const missingSaved=useMemo(()=>{const known=new Set(live.map(row=>row.id));return trackedIds.split(",").filter(id=>id&&!known.has(id)).join(",");},[live,trackedIds]);
     const archive = useArchivedRows(f.q.trim().length >= 2 ? f.q.trim().slice(0,120) : "",
-      mArr(f.status).includes("closed"), trackedIds);
+      mArr(f.status).includes("closed"), missingSaved);
     const all = useMemo(() => [...new Map(archive.concat(live).map(row => [row.id,row])).values()]
       .map(r => ({ ...r, kind: kindOf(r), s: stateOf(r) })), [live, archive]);
+    const {rows,list,counts}=useMemo(()=>{
     const mineOk = (r, m) => { const a = savedStatus(A0, r), s = a && a.s !== "todo" ? a.s : ""; return m === "none" ? !s : m === "any" ? !!s : s === m; };
     const rows = all.filter((r) => mAny(f.kind, (k) => r.kind === k) && mAny(f.status, (x) => r.s === x) && mAny(f.loc, (l) => locOk(r, l)) && mAny(f.mine, (m) => mineOk(r, m)) && TIP.matches(f.q, r.firm, r.prog, r.cat, r.eligibility, r.note, r.loc.join(" ")));
     const groups = {};
@@ -11040,6 +11079,8 @@ var TIP_TRACKER = (function() {
     const soonest = (g) => g.rows.map((r) => r.s === "open" && r.closes ? r.closes : "9999").sort()[0];
     list = f.sort === "az" ? list.sort((a, b) => a.firm.localeCompare(b.firm)) : f.sort === "close" ? list.sort((a, b) => soonest(a).localeCompare(soonest(b)) || a.firm.localeCompare(b.firm)) : list.sort((a, b) => best(a) - best(b) || a.firm.localeCompare(b.firm));
     const counts = { open: all.filter((r) => r.s === "open").length, firms: new Set(all.map((r) => r.firm)).size };
+    return {rows,list,counts};
+    },[all,A0,f.kind,f.status,f.loc,f.mine,f.q,f.sort]);
     return TH(TF, null, TH("div", { className: "card rd-head trk-head" },
       TH("div", null, TH("h2", { className: "tip-h", style: { margin: 0 } }, "Recruitment tracker"),
         TH("p", { className: "small muted", role: "status" },

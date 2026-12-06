@@ -44,13 +44,9 @@ async function listings(request, db, internal = null) {
   }).map(firm => firm.id) : [];
   // Revision changes only when a programme's state or fields change (every change writes history),
   // so unchanged polls get a cheap 304 instead of re-reading the whole feed.
-  const version = internal ? {revision:internal.revision} : await bind(db, "SELECT MAX(seq) AS revision FROM opportunity_history").first();
+  // The body includes time-dependent state and source health, not merely history.
+  // A content-derived validator prevents false 304s when either changes.
   if (!internal) await ensureRoutes(db, now);
-  const fingerprint = [view, scope, kinds.join(","), cursor, query, ...ids].join("|");
-  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(fingerprint)));
-  const tag = [...digest.slice(0, 10)].map(b => b.toString(16).padStart(2,"0")).join("");
-  const etag = `W/"tracker-4-${version?.revision || 0}-${Math.floor(now / 3600000)}-${tag}"`;
-  if (request.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers: { etag } });
   const filter = [], args = [];
   if(internal?.ids) {
     filter.push("id IN (SELECT value FROM json_each(?))");
@@ -157,7 +153,11 @@ async function listings(request, db, internal = null) {
       } : {}),
     };
   });
-  return json({ rows, after }, 200, { etag });
+  const body=JSON.stringify({rows,after});
+  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(body)));
+  const etag='W/"tracker-5-'+[...digest].map(b=>b.toString(16).padStart(2,"0")).join("")+'"';
+  if(request.headers.get("if-none-match")===etag)return new Response(null,{status:304,headers:{etag}});
+  return new Response(body,{headers:{"content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff",etag}});
 }
 
 // Differentiated application status. Source health is separate from vacancy status:

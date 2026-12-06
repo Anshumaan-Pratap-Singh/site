@@ -47,6 +47,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0011_autonomous_routes.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0017_d1_efficiency.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0018_report_review.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0019_tracker_query_indexes.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0020_report_identity.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
@@ -1326,4 +1327,19 @@ test("blocked source retry respects known origin lease expiry",async()=>{
     const row=db.prepare("SELECT next_at,error,failures FROM source_health WHERE id=?").get(greenhouse.id);
     assert.equal(row.next_at,at+hour);assert.equal(row.error,"host_cooldown");assert.equal(row.failures,0);
   }finally{db.close();}
+});
+
+test("listing ETag changes when health changes without opportunity history",async()=>{
+  const {db,sql}=local(true);
+  const get=etag=>worker.fetch(new Request("https://tracker.internal/listings?view=archive&scope=all",{headers:etag?{"if-none-match":etag}:{}}),{TRACKER_DB:sql});
+  const before=await get();assert.equal(before.status,200);
+  db.exec("UPDATE observation SET review_required=1");
+  const after=await get(before.headers.get("etag"));assert.equal(after.status,200);
+  assert.notEqual(after.headers.get("etag"),before.headers.get("etag"));
+});
+test("failed enqueue releases pending source leases for the following cron",async()=>{
+  const {db,sql}=local();await configure(sql,at);
+  db.exec("UPDATE source_health SET next_at=0 WHERE registry_state='enabled'");
+  await assert.rejects(schedule({TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async()=>{throw Error("queue unavailable");}}},at));
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM source_health WHERE pending_until>0").get().n,0);
 });

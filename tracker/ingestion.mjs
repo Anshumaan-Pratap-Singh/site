@@ -32,7 +32,10 @@ function registryPolicy(source) {
 const reservationBlock = 6;
 export function metered(db, clock, fetcher, metrics) {
   const held = { external: 0, detail: 0 };
+  let heldDay=Math.floor(clock()/day);
   const take = async kind => {
+    const current=Math.floor(clock()/day);
+    if(current!==heldDay){held.external=held.detail=0;heldDay=current;}
     if (held[kind] > 0) { held[kind]--; return true; }
     if (await reserve(db, kind, reservationBlock, clock())) { held[kind] = reservationBlock - 1; return true; }
     return reserve(db, kind, 1, clock());
@@ -285,7 +288,7 @@ export async function schedule(env, at = Date.now(), policy = {}) {
   for(const message of grants)if(message.kind==="audit"||message.kind==="discover"||approved.has(message))selected.push(message);
   if (selected.length) {
     const hostOffsets = new Map();
-    await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
+    try{await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
       if (message.kind==="audit" || message.kind==="discover") return {body:message,contentType:"json"};
       const source = sourceById.get(message.id);
       const target=new URL(message.kind==="source"?source.url:source.evidence);
@@ -294,7 +297,16 @@ export async function schedule(env, at = Date.now(), policy = {}) {
       hostOffsets.set(host,delaySeconds+12);
       if(platform)hostOffsets.set(platform,delaySeconds+Math.ceil(platformGap/1000)+5);
       return {body:message,contentType:"json",delaySeconds};
-    }));
+    }));}catch(error){
+      // A failed enqueue must not strand due work behind the dispatch lease.
+      // Compare the exact lease so a newer invocation is never overwritten.
+      const releases=selected.flatMap(m=>m.kind==="source"?
+        [bind(db,"UPDATE source_health SET pending_until=0 WHERE id=? AND pending_until=? AND lease_until<=?",m.id,until,at)]:
+        m.kind==="link"?[bind(db,"UPDATE observation SET pending_until=0 WHERE source=? AND external=? AND pending_until=?",m.id,m.external,until)]:[]);
+      if(releases.length)await db.batch(releases);
+      await event(db,"scheduler_dispatch_failed","cron","attention",{count:selected.length},at);
+      throw error;
+    }
     const manual = new Map(result[0].results.filter(row => row.manual).map(row => [row.id, row.manual]));
     const dispatches=selected.filter(({kind,id})=>kind==="source"&&manual.has(id)).map(({id})=>bind(db,`INSERT OR IGNORE INTO tracker_manual_dispatch(request,source,dispatched)
         SELECT id,?,? FROM tracker_manual WHERE id=? AND
@@ -367,12 +379,13 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
             AND incoming.url_count=1 AND row->>'url' IS NOT NULL),
         row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.firm, source.id, source.id);
   const matches = await matched.all();
-  const identities = new Map(matches.results.map(match => [match.external,match]));
+  const identities = new Map(matches.results.map(match => [match.external,{...match,parsed:match.previous?JSON.parse(match.previous):null}]));
+  const parsedCandidates=new Map(candidates.map(row=>[row.external,JSON.parse(row.payload)]));
   const observations = JSON.stringify(candidates.map(row => {
     const match = identities.get(row.external);
-    const previous = match?.previous && JSON.parse(match.previous);
+    const previous = match?.parsed;
     if (!previous?.legacyKeys?.length) return { ...row,id:match.id };
-    const payload = JSON.parse(row.payload);
+    const payload = {...parsedCandidates.get(row.external)};
     payload.legacyKeys = [...new Set([...previous.legacyKeys,...payload.legacyKeys])].slice(0,30);
     return { ...row,id:match.id,payload:JSON.stringify(payload) };
   }));
@@ -384,7 +397,7 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
     const match = identities.get(row.external);
     if (!match?.previous || fieldChanges.length >= 50) continue;
     let before, after;
-    try { before = JSON.parse(match.previous); after = JSON.parse(row.payload); } catch { continue; }
+    before=match.parsed;after=parsedCandidates.get(row.external);
     const fields = {};
     for (const key of tracked) {
       const a = JSON.stringify(before[key] ?? null), b = JSON.stringify(after[key] ?? null);
