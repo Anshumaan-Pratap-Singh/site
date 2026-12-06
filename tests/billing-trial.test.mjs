@@ -125,7 +125,10 @@ test("Managed Payments: country routing and checkout fields",async()=>{
   for(const c of ["IN","DE","FR","IE","TR","SA","TH","ZA","RU"])assert.equal(checkoutRegion(live,req(c),{}),null,c);
   assert.equal(checkoutRegion({STRIPE_MODE:"test"},req("GB"),{region:"managed"}),"managed");
   assert.equal(checkoutRegion({STRIPE_MODE:"test"},req("US"),{}),"uk");
-  assert.equal(MANAGED_COUNTRIES.size,15);
+  assert.equal(MANAGED_COUNTRIES.size,16);
+  assert.ok(MANAGED_COUNTRIES.has("IN"));
+  assert.equal(checkoutRegion({...live,STRIPE_INDIA_PRICE_ID:"price_India"},req("IN"),{}),"managed");
+  assert.equal(checkoutRegion({...live,STRIPE_INDIA_PRICE_ID:"price_India"},req("GB"),{region:"managed"}),"uk");
   const f=managedCheckoutFields(env,user,"cus_1","https://orbitrading.org/dashboard/",3,"light");
   assert.equal(f["managed_payments[enabled]"],"true");assert.equal(f.ui_mode,"embedded_page");
   assert.equal(f["subscription_data[trial_period_days]"],"3");assert.equal(f["metadata[orbi_trial]"],"3");
