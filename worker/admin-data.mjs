@@ -1,0 +1,80 @@
+// Admin-only reads. Provider errors are never represented as zero revenue.
+const DAY=86400000;
+const base="SELECT c.uid,c.stripe_customer,e.active,e.status,e.checked_at AS checkedAt FROM customers c JOIN entitlements e ON e.uid=c.uid WHERE e.active=1 AND ";
+const clean=({stripe_customer,...r},c)=>({...r,name:String(c?.name||"").slice(0,256),email:String(c?.email||"").slice(0,256),country:c?.address?.country||null});
+export async function subscriberAccounts(db,list,{after="",uid="",q=""}={}){
+ let rows,partial=false,next=null,identities=new Map();
+ if(uid||q){
+  const local=await db.prepare(base+"c.uid=?").bind(uid||q).first();
+  if(local)rows=[local];
+  else if(uid)return {rows:[],after:null};
+  else{
+   const term=JSON.stringify(q),op=q.length>=3?"~":":";
+   const r=await list("customers/search?"+new URLSearchParams({query:"name"+op+term+" OR email"+op+term,limit:"50"}));
+   if(!Array.isArray(r.data))throw Error("Invalid search");
+   const cs=r.data.filter(c=>/^cus_[A-Za-z0-9]+$/.test(c.id||"")).slice(0,50);
+   partial=!!r.has_more;if(!cs.length)return {rows:[],after:null,partial};
+   identities=new Map(cs.map(c=>[c.id,c]));
+   rows=(await db.prepare(base+"c.stripe_customer IN ("+cs.map(()=>"?").join(",")+") ORDER BY c.uid").bind(...identities.keys()).all()).results;
+  }
+ }else{
+  const r=await db.prepare(base+"c.uid>? ORDER BY c.uid LIMIT 11").bind(after).all();
+  rows=r.results.slice(0,10);next=r.results.length>10?rows.at(-1).uid:null;
+ }
+ let identityUnavailable=false;
+ const result=await Promise.all(rows.map(async row=>{
+  let c=identities.get(row.stripe_customer);
+  if(!c)try{c=await list("customers/"+encodeURIComponent(row.stripe_customer));}catch{identityUnavailable=true;}
+  return clean(row,c);
+ }));
+ return {rows:result,after:next,partial,identityUnavailable};
+}
+async function pages(list,path,params,max=4){
+ const out=[];let after="";
+ for(let i=0;i<max;i++){
+  const q=new URLSearchParams({...params,limit:"100"});if(after)q.set("starting_after",after);
+  const r=await list(path+"?"+q);if(!Array.isArray(r.data))throw Error("Invalid provider response");
+  out.push(...r.data);if(!r.has_more)return {rows:out,partial:false};
+  const next=r.data.at(-1)?.id;if(!next||next===after)break;after=next;
+ }return {rows:out,partial:true};
+}
+export async function financeSnapshot(list,price,days=30,at=Date.now()){
+ const start=Math.floor(at/DAY)-days+1;
+ const [subs,txs]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"balance_transactions",{"created[gte]":String(start*86400),"created[lte]":String(Math.floor(at/1000))})]);
+ const currencies=new Map(),periodStart=start*86400;
+ const get=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,gross:0,refunds:0,fees:0,net:0,mrr:0,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:0}))});return currencies.get(c);};
+ let paid=0,trials=0,scheduled=0,ended=0,opening=0,newSubs=0;
+ for(const s of subs.rows){
+  const items=s.items?.data?.filter(i=>i.price?.id===price)||[];if(!items.length)continue;
+  if(s.start_date<periodStart&&(!s.ended_at||s.ended_at>=periodStart))opening++;
+  if(s.start_date>=periodStart)newSubs++;
+  if(s.ended_at>=periodStart&&s.status==="canceled")ended++;
+  if(s.pause_collection||!["active","trialing"].includes(s.status))continue;
+  if(s.status==="trialing"){trials++;continue;}paid++;if(s.cancel_at_period_end)scheduled++;
+  for(const i of items){const p=i.price,f={day:365.25/12,week:52/12,month:1,year:1/12}[p.recurring?.interval];if(f&&Number.isFinite(p.unit_amount)&&/^[a-z]{3}$/.test(p.currency))get(p.currency).mrr+=p.unit_amount*(i.quantity||1)*f/(p.recurring?.interval_count||1);}
+ }
+ for(const tx of txs.rows){
+  if(!["charge","payment","refund","payment_refund"].includes(tx.type)||!/^[a-z]{3}$/.test(tx.currency||"")||![tx.amount,tx.fee,tx.net,tx.created].every(Number.isFinite))continue;
+  const r=get(tx.currency);if(tx.amount>0)r.gross+=tx.amount;else r.refunds-=tx.amount;r.fees+=tx.fee;r.net+=tx.net;
+  const i=Math.floor(tx.created/86400)-start;if(i>=0&&i<days)r.days[i].value+=tx.net;
+ }
+ return {at,days,partial:subs.partial||txs.partial,paid,trials,scheduled,ended,opening,newSubs,currencies:[...currencies.values()]};
+}
+export async function rankedAnalytics(db,days,at=Date.now()){
+ const end=Math.floor(at/DAY),start=end-days+1,w=" WHERE deleted=0 AND submitted_at IS NOT NULL AND day>=? AND day<=?";
+ const [a,b,c]=await Promise.all([db.prepare("SELECT COUNT(DISTINCT uid) participants,COUNT(*) completed,COALESCE(SUM(correct),0) correct,COALESCE(SUM(wrong),0) wrong,AVG(elapsed_ms) averageMs FROM ranked_attempts"+w).bind(start,end).first(),db.prepare("SELECT day,COUNT(*) total FROM ranked_attempts"+w+" GROUP BY day").bind(start,end).all(),db.prepare("SELECT COUNT(*) returning FROM (SELECT uid FROM ranked_attempts"+w+" GROUP BY uid HAVING COUNT(*)>1)").bind(start,end).first()]);
+ const map=new Map(b.results.map(r=>[r.day,r.total]));
+ return {...a,returning:c.returning,accuracy:a.correct+a.wrong?a.correct/(a.correct+a.wrong):null,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:map.get(start+i)||0}))};
+}
+export const banks={trading:"tradingQuestions",coding:"codingQuestions"};
+export async function readBank(assets,bank){
+ if(!Object.hasOwn(banks,bank))throw Error("Invalid bank");
+ const r=await assets.fetch(new Request("https://assets.internal/data/"+bank+".json"));if(!r.ok)throw Error("Asset unavailable");
+ const x=await r.json();if(!Array.isArray(x[banks[bank]]))throw Error("Invalid content");return x;
+}
+export async function githubBuilds(fetcher=fetch){
+ const base="https://api.github.com/repos/Anshumaan-Pratap-Singh/site";
+ const get=async p=>{const r=await fetcher(base+p,{headers:{"User-Agent":"OrbiTrading-admin","Accept":"application/vnd.github+json"},signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error("Unavailable");return r.json();};
+ const [x,y]=await Promise.allSettled([get("/actions/runs?branch=main&per_page=6"),get("/releases/latest")]);
+ return {runs:x.status==="fulfilled"?(x.value.workflow_runs||[]).filter(v=>Number.isSafeInteger(v.id)).slice(0,6).map(({id,name,status,conclusion,created_at,updated_at})=>({id,name,status,conclusion,created_at,updated_at})):null,release:y.status==="fulfilled"?{tag:y.value.tag_name,at:y.value.published_at}:null};
+}
