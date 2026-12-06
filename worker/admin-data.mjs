@@ -82,10 +82,10 @@ export async function githubBuilds(fetcher=fetch){
 // Provider-paid invoice evidence, not a model extrapolated from trial churn.
 export async function paidCohorts(list,price,days=30,at=Date.now()){
  const since=(Math.floor(at/DAY)-days+1)*86400,until=Math.floor(at/1000);
- const [s,i,p]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)})]);
+ const [s,i,p]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)}).catch(()=>({rows:[],partial:true,unavailable:true}))]);
  const plans=new Map(s.rows.filter(x=>x.items?.data?.some(v=>v.price?.id===price)&&typeof x.customer==="string").map(x=>[x.id,x]));
  const paidBefore=new Set(),currencies=new Map(),countries=new Map(),allCustomers=new Set();
- const currency=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,lifetimeGross:0,customers:new Set(),periodGross:0,invoiceTax:0,paidPayouts:0});return currencies.get(c);};
+ const currency=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,lifetimeGross:0,customers:new Set(),periodGross:0,invoiceTax:0,paidPayouts:p.unavailable?null:0});return currencies.get(c);};
  for(const inv of i.rows){
   const id=inv.parent?.subscription_details?.subscription||inv.subscription,sub=plans.get(id),paidAt=inv.status_transitions?.paid_at;
   if(!sub||inv.customer!==sub.customer||!Number.isFinite(paidAt)||paidAt>until||!Number.isFinite(inv.amount_paid)||!/^[a-z]{3}$/.test(inv.currency||""))continue;

@@ -45,7 +45,9 @@ export async function listDelegates(db){
 export async function changeDelegate(db,actor,owners,b){
  if(!validUid(b.uid)||owners.includes(b.uid)||!["grant-admin","revoke-admin"].includes(b.action))fail("Owner identities are protected");
  const command=b.action==="grant-admin"?stmt(db,"INSERT OR IGNORE INTO admin_delegates(uid,at) SELECT ?,? WHERE (SELECT COUNT(*) FROM admin_delegates)<30",b.uid,Date.now()):stmt(db,"DELETE FROM admin_delegates WHERE uid=?",b.uid);
- await db.batch([command,auditStmt(db,actor,b.action,b.uid)]);return {ok:true};
+ const result=await db.batch([command,auditStmt(db,actor,b.action,b.uid)]);
+ if(b.action==="grant-admin"&&!result[0]?.meta?.changes&&!await delegated(db,b.uid))fail("Administrator limit reached",409);
+ return {ok:true};
 }
 export async function removeAccessRecords(db,uid){
  await db.batch([stmt(db,"DELETE FROM admin_access_policy WHERE uid=?",uid),stmt(db,"DELETE FROM admin_delegates WHERE uid=?",uid)]);

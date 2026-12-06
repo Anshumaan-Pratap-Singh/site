@@ -106,7 +106,9 @@ export async function mutate(env,actor,b){
   if(!Number.isSafeInteger(b.id)||b.id<1)fail("Invalid revision");
   const row=await stmt(db,"SELECT * FROM admin_revisions WHERE id=?",b.id).first(),before=action==="publish"?"draft":"published";if(!row||row.state!==before)fail("Revision changed",409);
   if(action==="publish"){const {data}=await lifecycleRows(env,row.bank),source=data.find(q=>q.id===row.question_id),p=validatePatch(row.bank,JSON.parse(row.patch)),base=JSON.parse(row.original);if(!source||Object.keys(p).some(k=>JSON.stringify(source[k])!==JSON.stringify(base[k])))fail("Repository content changed; create a new draft.",409);}
-  await db.batch([stmt(db,"UPDATE admin_revisions SET state=? WHERE id=? AND state=?",action==="publish"?"published":"retired",b.id,before),auditStmt(db,actor,action,row.bank+":"+row.question_id)]);return {ok:true};
+  const guard=b.scheduledDue==null?"":" AND EXISTS(SELECT 1 FROM admin_publish_queue WHERE revision_id=? AND state='scheduled' AND due=?)",args=b.scheduledDue==null?[]:[b.id,b.scheduledDue];
+  const result=await db.batch([stmt(db,"UPDATE admin_revisions SET state=? WHERE id=? AND state=?"+guard,action==="publish"?"published":"retired",b.id,before,...args),auditStmt(db,actor,action,row.bank+":"+row.question_id)]);
+  if(!result[0]?.meta?.changes)fail("Revision or schedule changed",409);return {ok:true};
  }
  fail("Unknown action",404);
 }
@@ -123,7 +125,7 @@ export async function publishScheduled(env,at=Date.now()){
   if(current?.state==="draft"){
    const still=await stmt(db,"SELECT state,due FROM admin_publish_queue WHERE revision_id=?",q.revision_id).first();
    if(still?.state!=="scheduled"||still.due!==q.due)continue;
-   try{await mutate(env,q.actor,{action:"publish",id:q.revision_id});state="published";}catch{}
+   try{await mutate(env,q.actor,{action:"publish",id:q.revision_id,scheduledDue:q.due});state="published";}catch{}
   }
   await db.batch([stmt(db,"UPDATE admin_publish_queue SET state=?,at=? WHERE revision_id=? AND state='scheduled' AND due=?",state,at,q.revision_id,q.due),auditStmt(db,q.actor,"scheduled-publication",String(q.revision_id),state)]);
  }

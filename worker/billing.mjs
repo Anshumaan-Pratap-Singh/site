@@ -725,9 +725,9 @@ async function platformAdmin(req,env,view) {
     if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
     if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
-    if(view==="access-policies")return json(await listPolicies(db),200,headers);
+    if(view==="access-policies"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await listPolicies(db),200,headers);}
     if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
-    if(view==="campaigns")return json(await campaignReport(db),200,headers);
+    if(view==="campaigns"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await campaignReport(db),200,headers);}
     if(view==="cohorts")return json(await paidCohorts(list,env.STRIPE_PRICE_ID,period()),200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
@@ -768,6 +768,7 @@ async function platformAdmin(req,env,view) {
       }
       if(body.action==="access-policy"){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        if(typeof body.uid!=="string"||!body.uid||body.uid.length>128)deny(400,"Invalid account");
         if(adminUids(env).includes(body.uid)||await delegated(db,body.uid))deny(400,"Administrator accounts cannot receive an access override");
         return json(await setPolicy(db,actor,body),200,headers);
       }

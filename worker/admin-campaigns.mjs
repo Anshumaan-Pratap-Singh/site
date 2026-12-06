@@ -12,7 +12,7 @@ export async function marketingConsent(db,user,enabled,at=Date.now()){
  if(enabled){
   if(!user.emailVerified||typeof user.email!=="string"||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(user.email))fail("A verified email is required");
   if(!await stmt(db,"SELECT uid FROM entitlements WHERE uid=? AND active=1",user.uid).first())fail("Active subscription required",403);
-  await stmt(db,"INSERT INTO admin_marketing_consent(uid,email,token,enabled,at) VALUES(?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,token=excluded.token,enabled=1,at=excluded.at",user.uid,user.email,token(),at).run();
+  await stmt(db,"INSERT INTO admin_marketing_consent(uid,email,token,enabled,at) VALUES(?,?,?,1,?) ON CONFLICT(uid) DO UPDATE SET email=excluded.email,enabled=1,at=excluded.at",user.uid,user.email,token(),at).run();
  }else await stmt(db,"UPDATE admin_marketing_consent SET enabled=0,at=? WHERE uid=?",at,user.uid).run();
  return {enabled};
 }
@@ -40,7 +40,7 @@ export async function campaignMutation(env,actor,b,at=Date.now()){
   if(!count.total||count.total>500)fail("Campaign requires 1–500 eligible recipients",409);
   // The first statement atomically claims the draft. The second snapshots the
   // opted-in audience only. Future opt-outs are checked again at dispatch.
-  await db.batch([stmt(db,"UPDATE admin_campaigns SET state='queued' WHERE id=? AND state='draft'",b.id),stmt(db,"INSERT OR IGNORE INTO admin_campaign_delivery(campaign_id,uid,state,updated) SELECT ?,c.uid,'pending',? FROM admin_marketing_consent c JOIN entitlements e ON e.uid=c.uid WHERE c.enabled=1 AND e.active=1 AND EXISTS(SELECT 1 FROM admin_campaigns WHERE id=? AND state='queued') LIMIT 500",b.id,at,b.id),auditStmt(db,actor,b.action,String(b.id))]);return {ok:true};
+  await db.batch([stmt(db,"UPDATE admin_campaigns SET state='queued' WHERE id=? AND state='draft'",b.id),stmt(db,"INSERT OR IGNORE INTO admin_campaign_delivery(campaign_id,uid,state,updated) SELECT ?,c.uid,'pending',? FROM admin_marketing_consent c JOIN entitlements e ON e.uid=c.uid WHERE c.enabled=1 AND e.active=1 AND EXISTS(SELECT 1 FROM admin_campaigns WHERE id=? AND state='queued') AND NOT EXISTS(SELECT 1 FROM admin_campaign_delivery WHERE campaign_id=?) LIMIT 500",b.id,at,b.id,b.id),auditStmt(db,actor,b.action,String(b.id))]);return {ok:true};
  }
  if(b.action==="campaign-cancel"){
   if(!["draft","queued"].includes(r.state))fail("Campaign cannot be cancelled",409);

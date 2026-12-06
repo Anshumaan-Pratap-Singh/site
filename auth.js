@@ -262,7 +262,7 @@
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
           publicShell?action("Open workspace",billingIcon,()=>{close();location.assign("/dashboard/");}):null,
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : publicShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/dashboard/?account=subscription");}):null,
-          !publicShell&&typeof window.OrbiBilling?.manage==="function"?action("Support and announcements",billingIcon,()=>{close();subscriberSupportDialog();}):null,
+          !publicShell?action("Support and announcements",billingIcon,()=>{close();subscriberSupportDialog();}):null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,async()=>{close();if(publicShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),

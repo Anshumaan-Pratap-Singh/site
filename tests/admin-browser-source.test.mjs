@@ -9,7 +9,7 @@ test("admin browser scripts are self-contained literals, independent of Worker b
   for(const [name,source] of [["admin-dashboard",adminDashboardPage],["tracker-admin-page",adminPage]]){
     const module=readFileSync(new URL("../worker/"+name+".mjs",import.meta.url),"utf8");
     assert.doesNotMatch(module,/\b(?:dashboard|themeBoot)\.toString\(/);
-    assert.match(module,/const dashboardScript=\x60/);
+    assert.match(module,/const dashboardScript=(?:\x60|\x22)/);
     const url=name==="admin-dashboard"?"/admin/view.js":"/tracker-admin/view.js";
     const response=source(url,"GET");
     assert.equal(response.status,200);

@@ -159,6 +159,14 @@ const { chromium } = require("playwright");
       const fixtureAt=Date.now(),points=Array.from({length:30},(_,i)=>({label:new Date(fixtureAt-(29-i)*86400000).toISOString().slice(0,10),value:Math.round(20+Math.sin(i*.53)*10+i*2)}));
       const finance={paid:32,trials:9,scheduled:3,newSubs:8,ended:2,partial:false,currencies:[{currency:"gbp",mrr:31968,gross:34965,refunds:999,fees:1810,net:32156,days:points.map(p=>({...p,value:p.value*10}))}]};
       let config={configured:true,checkoutPaused:false,trackerPaused:false,announcement:"Practice updates are now available."},tickets=[{id:1,email:"subscriber@example.invalid",subject:"Practice question feedback",message:"Please review the explanation on question 14.",state:"open",at:fixtureAt}],events=[{id:1,actor:"fixture",action:"settings",target:"announcement",outcome:"ok",at:fixtureAt}],expenseRows=[{id:1,day:new Date().toISOString().slice(0,10),category:"Infrastructure",description:"Hosting",currency:"gbp",amount:500}],history=[],revisionId=0,renewal=false;
+      await context.route("**/api/admin/usage?*",r=>r.fulfill({json:{dau:12,wau:30,mau:48,consenting:50,returning:25,retainedAcrossWeeks:14,features:[{feature:"trading",users:30,samples:120}],devices:[{device:"tablet",users:20}],errors:[{feature:"coding",category:"runtime",total:2}],days:points}}));
+      await context.route("**/api/admin/health-history?*",r=>r.fulfill({json:{samples:48,expectedHours:50,trackerAvailability:.98,latest:fixtureAt,subscribers:points,failed:[]}}));
+      await context.route("**/api/admin/subscriber-practice?*",r=>r.fulfill({json:{completed:7,accuracy:.8,lastAttempt:fixtureAt}}));
+      await context.route("**/api/admin/roles",r=>r.fulfill({json:{role:"owner",owners:["fixture-owner"],delegates:[]}}));
+      await context.route("**/api/admin/access-policies",r=>r.fulfill({json:{rows:[]}}));
+      await context.route("**/api/admin/campaigns",r=>r.fulfill({json:{eligible:5,campaigns:[]}}));
+      await context.route("**/api/admin/promotions",r=>r.fulfill({json:{price:{amount:999,currency:"gbp",intervalCount:1,interval:"month",currencies:[{currency:"gbp",amount:999}]},regions:{direct:["GB"],managed:["US","CA"]},codes:[],partial:false}}));
+      await context.route("**/api/admin/cohorts?*",r=>r.fulfill({json:{cohortComplete:true,opening:30,lost:2,paidCustomers:40,churn:2/30,partial:false,currencies:[{currency:"gbp",observedGrossPerCustomer:1500,periodGross:34965,invoiceTax:5000,paidPayouts:30000}],countries:[{country:"GB",currency:"gbp",amount:30000}]}}));
       await context.route("**/api/admin/finance?*",r=>r.fulfill({json:{finance,expenses:expenseRows}}));
       await context.route("**/api/admin/analytics?*",r=>r.fulfill({json:{participants:48,completed:165,returning:36,accuracy:.74,averageMs:120000,days:points}}));
       await context.route("**/api/admin/content?*",r=>r.fulfill({json:{total:326,rows:[{id:"question-fixture",title:"Probability challenge",topic:"Probability",difficulty:"Medium"},{id:"question-fixture-2",title:"Market-making puzzle",topic:"Expected Value",difficulty:"Hard"}],history}}));
@@ -232,6 +240,10 @@ const { chromium } = require("playwright");
         await page.getByRole("link",{name:tab,exact:true}).click();
         await page.getByRole("heading",{name:heading,exact:true}).waitFor();
         if(tab==="Operations")await page.getByLabel(ready,{exact:true}).waitFor();else await page.getByText(ready,{exact:true}).waitFor();
+        if(tab==="Finance"){await page.getByRole("button",{name:"Create promotion"}).waitFor();await page.getByText("Observed paid-customer churn",{exact:true}).waitFor();}
+        if(tab==="Analytics")await page.getByText("Daily active users",{exact:true}).waitFor();
+        if(tab==="Systems")await page.getByText("Recorded hourly samples",{exact:true}).waitFor();
+        if(tab==="Operations"){await page.getByRole("button",{name:"Grant administration"}).waitFor();await page.getByRole("button",{name:"Save campaign draft"}).waitFor();}
         if(tab==="Content"){
           await page.getByRole("button",{name:"Edit",exact:true}).first().click();
           await page.getByRole("button",{name:"Save draft"}).waitFor();

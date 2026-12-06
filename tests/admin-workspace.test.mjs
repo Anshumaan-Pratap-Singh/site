@@ -2,12 +2,16 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
-import {subscriberAccounts,financeSnapshot,rankedAnalytics} from "../worker/admin-data.mjs";
-import {mutate,settings,validatePatch,contentAsset,submitTicket,operations} from "../worker/admin-store.mjs";
+import {subscriberAccounts,financeSnapshot,rankedAnalytics,paidCohorts} from "../worker/admin-data.mjs";
+import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPractice,removeAnalytics} from "../worker/admin-analytics.mjs";
+import {accessPolicy,subscriberSession,setPolicy,delegated,changeDelegate} from "../worker/admin-access.mjs";
+import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
+import {createPromotion,disablePromotion,promotionInput,promotionReport} from "../worker/admin-promotions.mjs";
+import {mutate,settings,validatePatch,contentAsset,submitTicket,operations,contentList,publishScheduled} from "../worker/admin-store.mjs";
 import {adminNav} from "../worker/admin-dashboard.mjs";
 function database(){
  const db=new DatabaseSync(":memory:");
- for(const path of ["0001_billing.sql","0003_rankings.sql","0007_admin_workspace.sql"])db.exec(readFileSync(new URL("../migrations/"+path,import.meta.url),"utf8"));
+ for(const path of ["0001_billing.sql","0003_rankings.sql","0007_admin_workspace.sql","0008_admin_analytics.sql","0009_admin_content_lifecycle.sql","0010_admin_access.sql","0011_admin_campaigns.sql"])db.exec(readFileSync(new URL("../migrations/"+path,import.meta.url),"utf8"));
  function prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null,all:async()=>({results:db.prepare(sql).all(...args)}),run:async()=>({meta:{changes:Number(db.prepare(sql).run(...args).changes)}})};}};}
  return {db,adapter:{prepare,batch:async commands=>{db.exec("BEGIN");try{const result=await Promise.all(commands.map(c=>c.run()));db.exec("COMMIT");return result;}catch(e){db.exec("ROLLBACK");throw e;}}}};
 }
@@ -41,4 +45,99 @@ test("content draft is not delivered until published, rollback restores reposito
  assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Original");
  await mutate(env,"admin",{action:"publish",id:1});assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Revised");
  await mutate(env,"admin",{action:"rollback",id:1});assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Original");
+});
+
+test("product analytics requires opt-in, deduplicates buckets and erases data on withdrawal",async()=>{
+ const {db,adapter}=database(),at=Date.UTC(2026,11,6,8);
+ const sample={feature:"trading",device:"tablet"};
+ assert.equal((await preference(adapter,"u")).enabled,false);
+ await recordActivity(adapter,"u",sample,at);
+ assert.equal((await usageReport(adapter,30,at)).dau,0);
+ await consent(adapter,"u",true,at);await recordActivity(adapter,"u",sample,at);await recordActivity(adapter,"u",sample,at+1000);await recordActivity(adapter,"u",sample,at+120000);
+ await recordActivity(adapter,"u",{...sample,error:"runtime"},at);await recordActivity(adapter,"u",{...sample,error:"runtime"},at+1000);
+ const x=await usageReport(adapter,30,at+120000);
+ assert.equal(x.dau,1);assert.equal(x.features[0].samples,2);assert.equal(x.errors[0].total,1);assert.equal(x.devices[0].device,"tablet");
+ await assert.rejects(recordActivity(adapter,"u",{feature:"https://private.example",device:"tablet"},at));
+ await consent(adapter,"u",false);assert.equal((await usageReport(adapter,30,at)).dau,0);assert.equal((await usageReport(adapter,30,at)).errors.length,0);
+ await removeAnalytics(adapter,"u");assert.equal(db.prepare("SELECT COUNT(*) n FROM admin_analytics_consent").get().n,0);
+});
+test("health history does not fill missing days with invented uptime",async()=>{
+ const {db,adapter}=database(),at=Date.UTC(2026,11,6,8),hour=Math.floor(at/3600000);
+ db.prepare("INSERT INTO admin_health_history VALUES (?,?,?,?,?,?)").run(hour,at,1,0,4,null);
+ const x=await healthHistory(adapter,7,at);assert.equal(x.samples,1);assert.equal(x.trackerAvailability,0);assert.equal(x.failed.length,1);assert.equal(x.subscribers.length,1);assert.ok(x.expectedHours>1);
+});
+test("billing overrides are independent of Stripe entitlement truth and expire",async()=>{
+ const {db,adapter}=database(),at=Date.now();
+ db.exec("INSERT INTO customers VALUES ('u','cus_Fixture',1); INSERT INTO entitlements VALUES ('u',1,'active',1)");
+ const add=()=>db.prepare("INSERT INTO sessions VALUES (?,?,?)").run("token","u",at+300000);
+ db.prepare("UPDATE entitlements SET checked_at=? WHERE uid='u'").run(at);add();
+ assert.equal((await subscriberSession(adapter,"token",at,300000)).uid,"u");
+ await setPolicy(adapter,"owner",{uid:"u",kind:"suspended",days:2,reason:"Fixture"},at);
+ assert.equal(await subscriberSession(adapter,"token",at,300000),null);add();assert.equal(await subscriberSession(adapter,"token",at,300000),null);
+ await setPolicy(adapter,"owner",{uid:"u",kind:"complimentary",days:1,reason:"Fixture"},at);
+ db.prepare("UPDATE entitlements SET active=0 WHERE uid='u'").run();add();
+ assert.equal((await subscriberSession(adapter,"token",at,300000)).uid,"u");
+ assert.equal(await accessPolicy(adapter,"u",at+86400001),null);
+ assert.equal(await subscriberSession(adapter,"token",at+86400001,300000),null);
+ await setPolicy(adapter,"owner",{uid:"u",kind:"clear"},at);
+ assert.equal(await accessPolicy(adapter,"u",at),null);
+ assert.equal(db.prepare("SELECT active FROM entitlements WHERE uid='u'").get().active,0);
+ await assert.rejects(setPolicy(adapter,"owner",{uid:"unlinked",kind:"complimentary",days:1,reason:"Fixture"}));
+});
+test("delegate role changes never modify protected owners",async()=>{
+ const {adapter}=database();await changeDelegate(adapter,"actor",["owner"],{action:"grant-admin",uid:"delegate"});
+ assert.equal(await delegated(adapter,"delegate"),true);
+ await assert.rejects(changeDelegate(adapter,"actor",["owner"],{action:"revoke-admin",uid:"owner"}));
+ await changeDelegate(adapter,"actor",["owner"],{action:"revoke-admin",uid:"delegate"});assert.equal(await delegated(adapter,"delegate"),false);
+});
+test("custom questions are drafted, published, archived, restored and scheduled safely",async()=>{
+ const {adapter}=database(),source={tradingQuestions:[{id:"q",title:"Original",topic:"Probability",difficulty:"Medium",prompt:"Question",answer:{value:1,display:"1",tolerance:.01},hints:[],solution:["One."]}]};
+ const env={BILLING_DB:adapter,ASSETS:{fetch:async()=>Response.json(source)}};
+ const question={title:"New",topic:"Probability",difficulty:"Easy",prompt:"Expected value?",answer:{value:1,display:"1",tolerance:.01},hints:[],solution:["One."]};
+ const {id}=await mutate(env,"actor",{action:"create-question",question});
+ assert.equal((await contentAsset(env,"trading")).tradingQuestions.length,1);
+ assert.equal((await contentList(env,"trading","New")).rows[0].state,"draft");
+ await mutate(env,"actor",{action:"publish-question",bank:"trading",id});assert.equal((await contentAsset(env,"trading")).tradingQuestions.length,2);
+ await mutate(env,"actor",{action:"archive-question",bank:"trading",id});assert.equal((await contentAsset(env,"trading")).tradingQuestions.length,1);
+ await mutate(env,"actor",{action:"restore-question",bank:"trading",id});assert.equal((await contentAsset(env,"trading")).tradingQuestions.length,2);
+ await mutate(env,"actor",{action:"draft",bank:"trading",id:"q",patch:{title:"Scheduled"}});
+ const due=Date.now()+120000;await mutate(env,"actor",{action:"schedule-publication",id:1,due});
+ assert.equal((await publishScheduled(env,due-1)).processed,0);
+ assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Original");
+ assert.equal((await publishScheduled(env,due+1)).processed,1);
+ assert.equal((await contentAsset(env,"trading")).tradingQuestions[0].title,"Scheduled");
+});
+test("promotion creation is scoped to the configured product and disable rejects unrelated codes",async()=>{
+ const product="prod_Fixture",price={id:"price_Fixture",product,active:true,livemode:false,currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}};
+ const promo={id:"promo_Fixture",code:"HALF",active:true,coupon:{percent_off:50,duration:"once",metadata:{orbi_product:product}},metadata:{orbi_product:product}};
+ const calls=[],list=async path=>path.startsWith("prices/")?price:path==="promotion_codes/promo_Fixture"?promo:path.startsWith("promotion_codes?")?{data:[promo]}:{id:"promo_Other",coupon:{metadata:{orbi_product:"prod_Other"}}};
+ const write=async(path,fields,key)=>{calls.push({path,fields,key});return path==="coupons"?{id:"coupon_fixture"}:{...promo,active:fields.active!=="false"};};
+ const body={code:"half",percent:50,duration:"once",maxRedemptions:20,expiresDays:30};
+ assert.throws(()=>promotionInput({...body,percent:101}));
+ assert.equal((await createPromotion({list,write,price:price.id,mode:"test",body,key:"fixture",at:Date.UTC(2026,11,6)})).code,"HALF");
+ assert.equal(calls[0].fields["applies_to[products][0]"],product);
+ assert.equal(calls[1].fields.code,"HALF");
+ await assert.rejects(disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Other"}),e=>e.status===403);
+ assert.equal((await disablePromotion({list,write,price:price.id,mode:"test",id:"promo_Fixture"})).active,false);
+ assert.equal((await promotionReport(list,price.id,"test")).codes.length,1);
+});
+test("paid cohort reports use invoice evidence and separate payout totals",async()=>{
+ const at=Date.UTC(2026,11,6),start=Math.floor(at/1000)-45*86400,price="price_Fixture";
+ const sub={id:"sub_Fixture",customer:"cus_Fixture",status:"canceled",start_date:start,ended_at:at/1000-86400,items:{data:[{price:{id:price}}]}};
+ const invoice={id:"in_Fixture",customer:sub.customer,parent:{subscription_details:{subscription:sub.id}},currency:"gbp",status_transitions:{paid_at:start},amount_paid:1000,total_taxes:[],customer_address:{country:"GB"}};
+ const x=await paidCohorts(async path=>({data:path.startsWith("subscriptions?")?[sub]:path.startsWith("invoices?")?[invoice]:[{id:"po_Fixture",currency:"gbp",amount:500,status:"paid"}]}),price,30,at);
+ assert.equal(x.opening,1);assert.equal(x.lost,1);assert.equal(x.churn,1);assert.equal(x.currencies[0].observedGrossPerCustomer,1000);assert.equal(x.currencies[0].paidPayouts,500);
+});
+test("campaigns only deliver to opted-in subscribers, and withdrawal before dispatch prevents sending",async()=>{
+ const {db,adapter}=database(),env={BILLING_DB:adapter,STRIPE_MODE:"live",RESEND_API_KEY:"re_fixture"};
+ db.exec("INSERT INTO customers VALUES ('one','cus_One',1),('two','cus_Two',1); INSERT INTO entitlements VALUES ('one',1,'active',1),('two',1,'active',1)");
+ const one={uid:"one",email:"one@example.invalid",emailVerified:true},two={uid:"two",email:"two@example.invalid",emailVerified:true};
+ assert.equal((await marketingPreference(adapter,one)).enabled,false);
+ await marketingConsent(adapter,one,true);await marketingConsent(adapter,two,true);
+ await campaignMutation(env,"owner",{action:"campaign-draft",subject:"Fixture update",message:"Fixture only"});assert.equal((await campaignReport(adapter)).campaigns[0].state,"draft");
+ await campaignMutation(env,"owner",{action:"campaign-queue",id:1});
+ const token=db.prepare("SELECT token FROM admin_marketing_consent WHERE uid='two'").get().token;await unsubscribe(adapter,token);
+ const sent=[];await dispatchCampaigns(env,Date.now(),async(_env,message)=>{sent.push(message);return "email_fixture";});
+ assert.equal(sent.length,1);assert.equal(sent[0].to,one.email);assert.match(sent[0].headers["List-Unsubscribe"],/\/unsubscribe\?token=/);
+ const result=await campaignReport(adapter);assert.equal(result.campaigns[0].sent,1);assert.equal(result.campaigns[0].skipped,1);assert.equal(result.campaigns[0].state,"complete");
 });
