@@ -43,7 +43,18 @@ const { chromium } = require("playwright");
       assert.ok(layout.titleSize<=24&&layout.panelPad<=10&&layout.metricSize<=15,JSON.stringify(layout));
       assert.ok(layout.scrollWidth<=layout.clientWidth&&layout.mainBottom<=height+1,JSON.stringify(layout));
       assert.equal(layout.scrollMode,"auto");
-      if(width<1000)assert.ok(layout.mainBottom<=layout.navTop+1,JSON.stringify(layout));
+      if(width<1000){
+        assert.ok(layout.mainBottom<=layout.navTop+1,JSON.stringify(layout));
+        // Both pages reserve the actual bottom rail on the content element.
+        const native=await page.evaluate(()=>{
+          document.documentElement.style.setProperty("--sab","24px");
+          const main=document.querySelector(".admin-main"),nav=document.querySelector(".admin-orbit");
+          const geometry={mainBottom:main.getBoundingClientRect().bottom,navTop:nav.getBoundingClientRect().top,margin:getComputedStyle(main).marginBottom};
+          document.documentElement.style.removeProperty("--sab");
+          return geometry;
+        });
+        assert.ok(native.mainBottom<=native.navTop+1,JSON.stringify(native));
+      }
       if(!tracker)assert.ok(layout.core>0&&layout.core<=137,JSON.stringify(layout));
     }
     for (const [width,height,scheme] of [[1440,960,"dark"],[1024,660,"light"],[820,1180,"light"],[1180,820,"dark"],[360,640,"dark"],[390,844,"light"],[844,390,"dark"]]) {
@@ -141,6 +152,7 @@ const { chromium } = require("playwright");
       assert.equal(await page.getByText("London Insight Programme 2027",{exact:false}).count(),0);
 
       assert.equal(await page.getByRole("navigation",{name:"Admin navigation"}).isVisible(),false);
+      if(width<1000)assert.equal(await page.locator(".admin-main").evaluate(el=>getComputedStyle(el).marginBottom),"0px");
       let adminStatus=200;
       await context.route("**/api/admin/summary",route=>route.fulfill({status:adminStatus,json:adminStatus===200?{at:Date.now(),billing:{customers:2,active:1,entitlements:2,sessions:1,statuses:[]},practice:{participants:1,completed:2,correct:5},tracker:{firms:3,sources:2,enabled:2,stored:4,failed:0,stale:0},system:{environment:"test",mode:"test",paywall:"enforced",billingConfiguration:true,version:"test"}}:{error:"Administrator access required"}}));
       await context.route("**/api/admin/accounts",route=>route.fulfill({json:{rows:[{uid:"example-uid",status:"active",active:1,checkedAt:Date.now()}],after:null}}));
