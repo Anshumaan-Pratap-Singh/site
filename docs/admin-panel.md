@@ -23,11 +23,16 @@ The Admin Panel (formerly "admin dashboard") lives at `/admin/` and `/tracker-ad
 | `CF_ANALYTICS_TOKEN` | Cloudflare usage/error metrics (read-only token: Account Analytics Read, D1 Read) | `CF_ANALYTICS_TOKEN` |
 | `CF_ANALYTICS_ACCOUNT_ID` | Cloudflare metrics | `CLOUDFLARE_ACCOUNT_ID` |
 | `RESEND_API_KEY` | Contract, reminder and service emails | `RESEND_API_KEY` |
+| `FIREBASE_AUTH_SERVICE_ACCOUNT` | Firebase Auth account lookup for access policies; dedicated service-account JSON with Firebase Authentication Viewer (`roles/firebaseauth.viewer`) on `trading-practice-aps` | Set directly on the Worker; never commit |
 | `GITHUB_TOKEN` | Build status without shared rate limits (fine-grained, read-only Actions + Contents on `site`) | `ORBI_GITHUB_TOKEN` |
 
 GitHub reserves the `GITHUB_` prefix for built-in Actions secrets; the optional repository secret `ORBI_GITHUB_TOKEN` must contain a persistent read-only personal access token, not the short-lived Actions token. The Worker uses `GITHUB_TOKEN`.
 
 The sync workflow only adds secrets the Worker does not already have and never overwrites or prints values. Turso secrets live on the `orbitrading-tracker` Worker and are copied by the tracker deploy workflow.
+
+### Firebase account lookup for complimentary access
+
+Create a dedicated service account in Google Cloud project `trading-practice-aps`, grant it Firebase Authentication Viewer (or a custom role containing only `firebaseauth.users.get`), generate its JSON key and store the complete JSON as the encrypted `FIREBASE_AUTH_SERVICE_ACCOUNT` secret on the `orbitrading` Worker. Never commit the key or expose it to browser code. The Worker exchanges a signed assertion for a short-lived Google OAuth token and queries the Firebase Authentication directory only for owner-authorized access-policy changes. It does not modify Firebase accounts or Stripe subscriptions. Without the secret, previously supported billing-linked lookups continue working; new Firebase-only accounts require the secret. Clearing an existing policy by UID works even if the user has been deleted.
 
 ## History
 

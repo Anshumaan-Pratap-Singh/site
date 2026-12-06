@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,paidCohorts,checkoutCohort} from "../worker/admin-data.mjs";
 import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPractice,removeAnalytics} from "../worker/admin-analytics.mjs";
-import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,delegated,changeDelegate} from "../worker/admin-access.mjs";
+import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,resolveFirebasePolicyAccount,delegated,changeDelegate} from "../worker/admin-access.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
 import {createPromotion,disablePromotion,promotionInput,promotionReport,addRegionalPrice} from "../worker/admin-promotions.mjs";
 import {validatePracticePreset,practicePresets,practiceMutation} from "../worker/admin-practice.mjs";
@@ -221,4 +221,29 @@ test("access override resolves exact billing email or UID and rejects ambiguous 
  const uid=await resolvePolicyAccount(adapter,lookup,email);await setPolicy(adapter,"owner",{uid,kind:"complimentary",days:7,reason:"Fixture"});
  assert.equal((await accessPolicy(adapter,"first")).kind,"complimentary");
  assert.equal(await accessPolicy(adapter,"second"),null);
+});
+
+test("Firebase-only users can receive, use, suspend and clear complimentary access without a Stripe customer",async()=>{
+ const {db,adapter}=database(),at=Date.now();
+ const users=[{localId:"firebase-only",email:"new@example.invalid"},{localId:"other",email:"other@example.invalid"}];
+ const lookup=async criteria=>users.filter(u=>criteria.localId?.includes(u.localId)||criteria.email?.some(e=>e.toLowerCase()===u.email));
+ const uid=await resolveFirebasePolicyAccount(lookup,"new@example.invalid");
+ assert.equal(uid,"firebase-only");
+ assert.equal(await resolveFirebasePolicyAccount(lookup,uid),uid);
+ await assert.rejects(resolveFirebasePolicyAccount(lookup,"missing"),e=>e.status===404);
+ await assert.rejects(resolveFirebasePolicyAccount(lookup,"missing@example.invalid"),e=>e.status===404);
+ await assert.rejects(resolveFirebasePolicyAccount(async criteria=>criteria.localId?[]:[users[0],{...users[0],localId:"duplicate"}],"new@example.invalid"),e=>e.status===409);
+ await assert.rejects(resolveFirebasePolicyAccount(lookup,"new@example.invalid",true),e=>e.status===404);
+ await assert.rejects(setPolicy(adapter,"owner",{uid,kind:"complimentary",days:7,reason:"Fixture"},at,"other"),e=>e.status===404);
+ await setPolicy(adapter,"owner",{uid,kind:"complimentary",days:7,reason:"Fixture"},at,uid);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM customers").get().n,0);
+ db.prepare("INSERT INTO sessions VALUES (?,?,?)").run("newtoken",uid,at+300000);
+ assert.equal((await subscriberSession(adapter,"newtoken",at,300000)).uid,uid);
+ assert.equal(await subscriberSession(adapter,"newtoken",at+7*86400000,300000),null);
+ await setPolicy(adapter,"owner",{uid,kind:"suspended",days:2,reason:"Fixture"},at,uid);
+ assert.equal((await accessPolicy(adapter,uid,at)).kind,"suspended");
+ assert.equal(await subscriberSession(adapter,"newtoken",at,300000),null);
+ await setPolicy(adapter,"owner",{uid,kind:"clear"},at);
+ assert.equal(await accessPolicy(adapter,uid,at),null);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM customers").get().n,0);
 });

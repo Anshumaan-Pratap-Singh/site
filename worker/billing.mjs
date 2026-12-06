@@ -8,7 +8,8 @@ import {promotionInput,promotionReport,createPromotion,disablePromotion,addRegio
 import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
-import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
+import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,resolveFirebasePolicyAccount,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
+import {firebaseDirectoryLookup} from "./firebase-directory.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
@@ -671,7 +672,8 @@ async function refreshBillingSession(req,env,user){
     if(policy){
       const active=policy.kind==="complimentary";
       const issued=await session(req,env,user,{active});
-      return json({...await workspaceBootstrap(req,env,active),active,existing:!active,status:active?"complimentary":"suspended",hasCustomer:true,mode:env.STRIPE_MODE,sessionExpiresAt:active?Math.min(issued.expiresAt,policy.expires_at):0,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null,accessExpiresAt:policy.expires_at},200,{"set-cookie":issued.header});
+      const hasCustomer=!!await customer(env,user.uid);
+      return json({...await workspaceBootstrap(req,env,active),active,existing:!active,status:active?"complimentary":"suspended",hasCustomer,mode:env.STRIPE_MODE,sessionExpiresAt:active?Math.min(issued.expiresAt,policy.expires_at):0,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null,accessExpiresAt:policy.expires_at},200,{"set-cookie":issued.header});
     }
     const issues=billingConfigIssues(env);
     if(issues.length){
@@ -795,10 +797,21 @@ async function platformAdmin(req,env,view) {
       if(body.action==="access-policy"){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");
         if(body.identifier!==undefined&&body.uid!==undefined)deny(400,"Supply one account identifier");
-        const uid=body.identifier===undefined?body.uid:await resolvePolicyAccount(db,list,body.identifier);
+        if(!["complimentary","suspended","clear"].includes(body.kind))deny(400,"Invalid access policy");
+        let uid,verifiedUid=null;
+        if(body.kind==="clear"&&body.identifier===undefined)uid=body.uid;
+        else if(typeof env.FIREBASE_AUTH_SERVICE_ACCOUNT==="string"&&env.FIREBASE_AUTH_SERVICE_ACCOUNT.trim()){
+          uid=await resolveFirebasePolicyAccount(criteria=>firebaseDirectoryLookup(env,criteria),body.identifier??body.uid,body.identifier===undefined);
+          verifiedUid=uid;
+        }else{
+          // Preserve existing billing-linked administration until a read-only
+          // Firebase directory credential is installed. Never guess a new UID.
+          try{uid=await resolvePolicyAccount(db,list,body.identifier??body.uid);}
+          catch(e){if(e.status===404)deny(503,"Add FIREBASE_AUTH_SERVICE_ACCOUNT to the Worker to look up users without a Stripe account");throw e;}
+        }
         if(typeof uid!=="string"||!uid||uid.length>128)deny(400,"Invalid account");
         if(adminUids(env).includes(uid)||await delegated(db,uid))deny(400,"Administrator accounts cannot receive an access override");
-        return json(await setPolicy(db,actor,{...body,uid}),200,headers);
+        return json(await setPolicy(db,actor,{...body,uid},undefined,verifiedUid),200,headers);
       }
       if(["grant-admin","revoke-admin"].includes(body.action)){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");

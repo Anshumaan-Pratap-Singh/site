@@ -47,10 +47,30 @@ export async function resolvePolicyAccount(db,list,identifier){
  }
  fail("Email lookup is incomplete. Enter the exact Firebase UID instead.",409);
 }
-export async function setPolicy(db,actor,b,at=Date.now()){
+// Look up the Firebase identity itself; never trust a Stripe email or supplied UID.
+export async function resolveFirebasePolicyAccount(lookup,identifier,uidOnly=false){
+ if(typeof identifier!=="string")fail("Enter an email address or Firebase UID");
+ const value=identifier.trim();
+ if(!value||value.length>254||/[\x00-\x20\x7f]/.test(value))fail("Invalid account identifier");
+ if(validUid(value)){
+  const direct=await lookup({localId:[value]});
+  if(direct.some(row=>row.localId===value))return value;
+ }
+ if(uidOnly||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value))fail("Firebase UID not found",404);
+ const rows=await lookup({email:[value]});
+ const matches=[...new Set(rows.filter(row=>validUid(row.localId)&&typeof row.email==="string"&&row.email.toLowerCase()===value.toLowerCase()).map(row=>row.localId))];
+ if(matches.length>1)fail("More than one Firebase account uses this email. Enter the exact UID instead.",409);
+ if(!matches.length)fail("Firebase account not found for this email",404);
+ return matches[0];
+}
+export async function setPolicy(db,actor,b,at=Date.now(),verifiedUid=null){
  if(!validUid(b.uid)||!["complimentary","suspended","clear"].includes(b.kind))fail("Invalid access policy");
- const customer=await stmt(db,"SELECT uid FROM customers WHERE uid=?",b.uid).first();
- if(!customer)fail("Use the UID of a billing-linked account",404);
+ // An explicit Firebase lookup is performed by the owner-only route. Older
+ // billing-linked callers can still operate without directory credentials.
+ if(b.kind!=="clear"&&verifiedUid!==b.uid){
+  const customer=await stmt(db,"SELECT uid FROM customers WHERE uid=?",b.uid).first();
+  if(!customer)fail("Use the UID of a verified Firebase account",404);
+ }
  const target=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode("access:"+b.uid))),n=>n.toString(16).padStart(2,"0")).join("");
  let command;
  if(b.kind==="clear")command=stmt(db,"DELETE FROM admin_access_policy WHERE uid=?",b.uid);
