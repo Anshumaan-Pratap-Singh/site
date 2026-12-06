@@ -57,7 +57,11 @@ export async function mutate(env,actor,b){
  }
  if(action==="draft"){
   if(!Object.hasOwn(banks,b.bank)||!plain(b.id,160))fail("Invalid question");
-  const patch=validatePatch(b.bank,b.patch),x=await readBank(env.ASSETS,b.bank),row=x[banks[b.bank]].find(x=>x.id===b.id);if(!row)fail("Question not found",404);
+  const edit=validatePatch(b.bank,b.patch),x=await readBank(env.ASSETS,b.bank),row=x[banks[b.bank]].find(x=>x.id===b.id);if(!row)fail("Question not found",404);
+  // Retain previously published edits when creating the next revision.
+  const previous=await stmt(db,"SELECT patch,original FROM admin_revisions WHERE bank=? AND question_id=? AND state='published' ORDER BY id DESC LIMIT 1",b.bank,b.id).first();
+  let patch=edit;
+  if(previous){const old=JSON.parse(previous.patch),base=JSON.parse(previous.original);if(Object.keys(old).some(k=>JSON.stringify(row[k])!==JSON.stringify(base[k])))fail("Repository content changed; roll back the conflicting revision before editing.",409);patch=validatePatch(b.bank,{...old,...edit});}
   await db.batch([stmt(db,"INSERT INTO admin_revisions(bank,question_id,patch,original,state,at) VALUES(?,?,?,?,?,?)",b.bank,b.id,JSON.stringify(patch),JSON.stringify(editable(b.bank,row)),"draft",now()),auditStmt(db,actor,action,b.bank+":"+b.id)]);return {ok:true};
  }
  if(action==="publish"||action==="rollback"){

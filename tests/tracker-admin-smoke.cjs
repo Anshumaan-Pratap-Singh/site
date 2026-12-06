@@ -234,7 +234,7 @@ const { chromium } = require("playwright");
           await page.getByRole("button",{name:"Edit",exact:true}).first().click();
           await page.getByRole("button",{name:"Save draft"}).waitFor();
           await page.getByRole("button",{name:"Preview"}).click();
-          if(width===1440){await page.getByRole("button",{name:"Save draft"}).click();await page.getByRole("button",{name:"Publish",exact:true}).waitFor();await page.getByRole("button",{name:"Publish",exact:true}).click();await page.getByRole("button",{name:"Roll back",exact:true}).waitFor();}
+          if(width===1440){const editor=page.getByLabel("Editable fields",{exact:true});const fields=JSON.parse(await editor.inputValue());fields.title="Revised probability challenge";await editor.fill(JSON.stringify(fields,null,2));await page.getByRole("button",{name:"Save draft"}).click();await page.getByRole("button",{name:"Publish",exact:true}).waitFor();await page.getByRole("button",{name:"Publish",exact:true}).click();await page.getByRole("button",{name:"Roll back",exact:true}).waitFor();}
         }
         if(tab==="Operations"&&width===1440){await page.getByLabel("Pause new checkouts").check();await page.getByRole("button",{name:"Save settings"}).click();await page.getByLabel("Pause new checkouts").waitFor();assert.equal(config.checkoutPaused,true);}
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
