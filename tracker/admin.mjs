@@ -299,11 +299,20 @@ export async function admin(request, env) {
     result.results = result.results.map(row => ({ ...row, discoveryDetail: row.discoveryDetail ? JSON.parse(row.discoveryDetail) : null,
       monitoring: !row.enabledRoutes ? "none" : row.currentRoutes ? "working" : row.verifiedRoutes ? "stale" : "unverified" }));
   } else if (route === "candidates") {
-    result = await bind(db, `SELECT candidate,name,platform,evidence_url,first_seen,last_seen,status,candidate AS cursor
-      FROM tracker_firm_candidate WHERE candidate>? ORDER BY status='review' DESC,candidate LIMIT 26`,after).all();
+    if(filter&&!["review","accepted","rejected"].includes(filter))return json({error:"Unknown firm-review status"},400);
+    const cursor=after?/^([01])\|(.+)$/.exec(after):null;
+    if(after&&!cursor)return json({error:"Invalid firm-review cursor"},400);
+    result=await bind(db,`SELECT candidate,name,platform,evidence_url,first_seen,last_seen,status,
+      (CASE WHEN status='review' THEN '1' ELSE '0' END)||'|'||candidate AS cursor
+      FROM tracker_firm_candidate WHERE (?='' OR status=?)
+      AND (instr(lower(candidate),?)>0 OR instr(lower(COALESCE(name,'')),?)>0 OR instr(lower(platform),?)>0)
+      AND ((status='review')<? OR ((status='review')=? AND candidate>?))
+      ORDER BY (status='review') DESC,candidate LIMIT 26`,filter,filter,query,query,query,Number(cursor?.[1]||"2"),Number(cursor?.[1]||"2"),cursor?.[2]||"").all();
   } else if (route === "discovery") {
     result = await bind(db, `SELECT source,candidate,status,first_seen,last_seen,platform,evidence_url,candidate||'|'||source AS cursor
-      FROM tracker_discovery WHERE candidate>=? AND (candidate||'|'||source)>? ORDER BY candidate,source LIMIT 26`,after.split("|",1)[0],after).all();
+      FROM tracker_discovery WHERE candidate>=? AND (candidate||'|'||source)>?
+      AND (instr(lower(candidate),?)>0 OR instr(lower(source),?)>0 OR instr(lower(platform),?)>0)
+      ORDER BY candidate,source LIMIT 26`,after.split("|",1)[0],after,query,query,query).all();
   } else {
     result = await bind(db, `SELECT code,subject,detail,detected_at,code||'|'||subject AS cursor
       FROM coverage WHERE (code||'|'||subject)>? AND (?='' OR code=?)

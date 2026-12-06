@@ -45,6 +45,7 @@ function local(seed = false, upgrade = true) {
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0007_operations.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0009_discovery_evidence.sql", import.meta.url), "utf8"));
   if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0011_autonomous_routes.sql", import.meta.url), "utf8"));
+  if (upgrade) db.exec(readFileSync(new URL("../tracker/migrations/0018_report_review.sql", import.meta.url), "utf8"));
   const sql = { prepare(query) {
     return { bind(...args) {
       const stmt = db.prepare(query);
@@ -427,6 +428,7 @@ test("private delivery supports cursors, conditional reads and a capped report q
   const output = await Promise.all(Array.from({ length: 6 }, () => report()));
   assert.deepEqual(output.map(r => r.status).sort(), [201, 201, 201, 201, 201, 429]);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM report").get().n, 5);
+  for(const res of output.filter(x=>x.status===201)){const ack=await res.json();assert.equal(ack.ok,true);assert.ok(db.prepare("SELECT id FROM report WHERE id=?").get(ack.id));}
 });
 
 test("website tracker routes gate every service call and strip user credentials", async () => {
@@ -1278,3 +1280,21 @@ test("delivery metrics are sampled, anonymous and fail open",async()=>{
 });
 
  test("Paid D1 guard does not enforce the obsolete free-tier cutoff",async()=>{const {db,sql}=local();try{db.prepare("INSERT INTO tracker_usage(day,kind,used) VALUES(?,?,?)").run(Math.floor(at/day),"d1-read",6_000_000);assert.equal((await d1Budget(sql,at)).headroom,false);const paid=d1Policy("paid");assert.equal(paid.softReads,35_000_000);assert.equal(paid.softWrites,175_000);assert.equal((await d1Budget(sql,at,paid)).headroom,true);assert.equal(budgetStage(35_000_000,0,paid),"protection");}finally{db.close();}});
+
+
+test("tracker reports can be searched, paginated, resolved and reopened only via the private admin path",async()=>{
+ const {db,sql}=local(),env={TRACKER_DB:sql},now=Date.now();
+ const insert=db.prepare("INSERT INTO report(id,submitted,details) VALUES(?,?,?)");
+ for(let n=0;n<30;n++)insert.run("report-"+String(n).padStart(2,"0"),now-1000,"Missing programme "+n);
+ const get=async params=>{const r=await admin(new Request("https://tracker.internal/admin/reports?"+new URLSearchParams(params)),env);assert.equal(r.status,200);return r.json();};
+ const first=await get({filter:"open"}),second=await get({filter:"open",after:first.after});
+ assert.equal(first.rows.length,25);assert.equal(second.rows.length,5);assert.equal(new Set([...first.rows,...second.rows].map(x=>x.id)).size,30);
+ const review=(decision,actor="a".repeat(64))=>admin(new Request("https://tracker.internal/admin/action",{method:"POST",headers:{"x-tracker-actor":actor},body:JSON.stringify({action:"review_report",id:"report-00",decision})}),env);
+ assert.equal((await review("resolved","forged")).status,401);
+ assert.equal((await review("resolved")).status,200);
+ const resolved=await get({filter:"resolved",q:"missing programme 0"});assert.equal(resolved.rows.length,1);assert.equal(resolved.rows[0].state,"resolved");assert.equal("actor" in resolved.rows[0],false);
+ assert.equal((await review("open")).status,200);
+ assert.equal((await get({filter:"resolved"})).rows.length,0);
+ assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/reports"),env)).status,404);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM report").get().n,30);
+});
