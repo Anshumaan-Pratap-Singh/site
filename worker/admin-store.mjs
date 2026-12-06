@@ -1,6 +1,6 @@
 import {banks,readBank} from "./admin-data.mjs";
 const now=()=>Date.now(),plain=(v,n)=>typeof v==="string"&&v.trim().length>0&&v.length<=n&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
-export const defaults={checkoutPaused:false,trackerPaused:false,rankedPaused:false,usagePaused:false,announcement:""};
+export const defaults={checkoutPaused:false,trackerPaused:false,rankedPaused:false,usagePaused:false,d1ReadBudget:0,d1WriteBudget:0,monthlyCostBudgetPence:0,announcement:""};
 const fail=(message,status=400)=>{throw Object.assign(Error(message),{status});};
 const stmt=(db,sql,...args)=>db.prepare(sql).bind(...args);
 export async function settings(db){
@@ -53,7 +53,7 @@ export async function contentAsset(env,bank){
 export async function mutate(env,actor,b){
  const db=env.BILLING_DB,action=b?.action;
  if(action==="settings"){
-  const value=b.value;if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.keys(value).some(k=>!Object.hasOwn(defaults,k)||typeof value[k]!==typeof defaults[k])||String(value.announcement||"").length>500)fail("Invalid settings");
+  const value=b.value;if(!value||typeof value!=="object"||Array.isArray(value)||!Object.keys(value).length||Object.keys(value).some(k=>!Object.hasOwn(defaults,k)||typeof value[k]!==typeof defaults[k])||Object.entries(value).some(([k,v])=>typeof defaults[k]==="number"&&(!Number.isSafeInteger(v)||v<0||v>1000000000000))||String(value.announcement||"").length>500)fail("Invalid settings");
   await db.batch([...Object.entries(value).map(([k,v])=>stmt(db,"INSERT INTO admin_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",k,JSON.stringify(v))),auditStmt(db,actor,action,Object.keys(value).join(","))]);return {ok:true};
  }
  if(action==="expense-add"){

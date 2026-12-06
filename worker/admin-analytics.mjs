@@ -53,7 +53,7 @@ export async function observeHealth(env,at=Date.now()){
  const db=env.BILLING_DB,hour=Math.floor(at/HOUR);
  const billing=await Promise.resolve().then(()=>stmt(db,"SELECT COUNT(*) total FROM entitlements WHERE active=1").first()).catch(()=>null);
  const start=Date.now();let tracker=false;
- try{const r=await env.TRACKER_ADMIN?.fetch(new Request("https://tracker.internal/admin/overview",{signal:AbortSignal.timeout(8000)}));tracker=!!r?.ok;if(r?.body)await r.body.cancel();}catch{}
+ try{const r=await env.TRACKER_ADMIN?.fetch(new Request("https://tracker.internal/admin/service-health",{signal:AbortSignal.timeout(8000)}));if(r?.ok){const result=await r.json();tracker=result.primaryReachable===true;}else if(r?.status===404){return {recorded:false};}}catch{}
  if(!billing)return {recorded:false};
  await db.batch([stmt(db,"INSERT OR IGNORE INTO admin_health_history(hour,observed_at,billing_ok,tracker_ok,active_subscribers,tracker_ms) VALUES(?,?,?,?,?,?)",hour,at,1,tracker?1:0,billing.total,tracker?Date.now()-start:null),stmt(db,"DELETE FROM admin_health_history WHERE hour<?",hour-90*24),stmt(db,"DELETE FROM admin_activity WHERE day<?",Math.floor(at/DAY)-89),stmt(db,"DELETE FROM admin_error_buckets WHERE day<?",Math.floor(at/DAY)-89)]);
  return {recorded:true};

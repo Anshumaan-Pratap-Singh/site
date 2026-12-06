@@ -732,7 +732,11 @@ async function platformAdmin(req,env,view) {
     if(view==="content"){const bank=url.searchParams.get("bank")||"trading",q=url.searchParams.get("q")||"",after=url.searchParams.get("after")||"";if(q.length>160||after.length>160||!["trading","coding"].includes(bank))deny(400,"Invalid content filter");return json(await contentList(env,bank,q,after),200,headers);}
     if(view==="question"){const bank=url.searchParams.get("bank"),id=url.searchParams.get("id");if(!["trading","coding"].includes(bank)||!id||id.length>160)deny(400,"Invalid question");return json(await contentQuestion(env,bank,id),200,headers);}
     if(view==="operations")return json(await operations(db),200,headers);
-    if(view==="infrastructure"){const x=await infrastructure(env);return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases}:null,workers:x.workers||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null},200,headers);}
+    if(view==="infrastructure"){
+      const [i,config,costs,storage]=await Promise.allSettled([infrastructure(env),adminSettings(db),expenses(db,30),Promise.resolve().then(async()=>{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/service-health?fallback=1",{signal:AbortSignal.timeout(8000)}));if(!r.ok)throw Error("Unavailable");return r.json();})]);
+      const x=i.status==="fulfilled"?i.value:{configured:false},settings=config.status==="fulfilled"?config.value:{},logged=costs.status==="fulfilled"?costs.value:null;
+      return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storage.status==="fulfilled"?storage.value:null,budgets:{reads:settings.d1ReadBudget||0,writes:settings.d1WriteBudget||0,cost:settings.monthlyCostBudgetPence||0},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
+    }
     if(view==="builds")return json(await githubBuilds(),200,headers);
     if(view==="manage"){
       if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");

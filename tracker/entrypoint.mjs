@@ -2,12 +2,18 @@ import { WorkerEntrypoint } from "cloudflare:workers";
 import worker from "./worker.mjs";
 import { admin } from "./admin.mjs";
 import { trackerInvocation } from "./database.mjs";
+import { serviceHealth } from "./service-health.mjs";
 
 // A separate named entrypoint is the capability boundary. Never expose admin
 // through the default fetch handler or bind this entrypoint to untrusted Workers.
 export class TrackerAdminEntrypoint extends WorkerEntrypoint {
   async fetch(request) {
     try {
+      const url=new URL(request.url);
+      if(url.pathname==="/admin/service-health"){
+        if(request.method!=="GET")return Response.json({error:"Read only"},{status:405});
+        return Response.json(await serviceHealth(this.env,url.searchParams.get("fallback")==="1"),{headers:{"cache-control":"private, no-store"}});
+      }
       return await trackerInvocation(this.env, env=>admin(request,env));
     } catch {
       console.error(JSON.stringify({ event: "tracker_admin_failure" }));
