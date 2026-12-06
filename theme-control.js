@@ -1,24 +1,43 @@
-/* OrbiTrading: discourage copying, pasting and selection in the first-party UI.
-   This is a UI restriction, not DRM. Never read or modify the system clipboard. */
+/* OrbiTrading: discourage copying and selection of non-editable first-party content.
+   User-editable fields retain normal text editing. This is a UI restriction, not DRM.
+   Never read or modify the system clipboard. */
 (()=>{
  "use strict";
  const root=document.documentElement;
+ const textTypes=["text","search","email","password","tel","url","number"];
+ const inputSelector="input:is(:not([type]),"+textTypes.map(type=>'[type="'+type+'" i]').join(",")+")";
+ const editableSelector="body "+inputSelector+":not(:disabled):not([readonly]),body textarea:not(:disabled):not([readonly]),body [contenteditable]:read-write,body [contenteditable] :read-write";
  const style=document.createElement("style");
  style.id="orbi-text-protection";
- style.textContent="html,body,body *,body *::before,body *::after{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}";
+ style.textContent="html,body,body *,body *::before,body *::after{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none!important}"+editableSelector+"{-webkit-user-select:text!important;user-select:text!important;-webkit-touch-callout:default!important}";
  (document.head||root).appendChild(style);
+ function editableHost(node){
+  const el=node?.nodeType===1?node:node?.parentElement;
+  if(!el)return null;
+  if(el.tagName==="INPUT"||el.tagName==="TEXTAREA"){
+   return !el.matches(":disabled")&&!el.readOnly&&(el.tagName==="TEXTAREA"||textTypes.includes(el.type))?el:null;
+  }
+  if(!el.isContentEditable)return null;
+  let host=el;
+  while(host.parentElement?.isContentEditable)host=host.parentElement;
+  return host;
+ }
+ const editing=e=>!!editableHost(e.composedPath?.()[0]||e.target);
  const cancel=e=>{if(e.cancelable)e.preventDefault();};
- for(const type of ["copy","cut","paste","selectstart","contextmenu"])window.addEventListener(type,cancel,{capture:true});
+ for(const type of ["copy","cut","paste","selectstart","contextmenu"])window.addEventListener(type,e=>{if(!editing(e))cancel(e);},{capture:true});
  window.addEventListener("beforeinput",e=>{
-  if(/^(insertFromPaste(?:AsQuotation)?|deleteByCut)$/.test(e.inputType||""))cancel(e);
+  if(!editing(e)&&/^(insertFromPaste(?:AsQuotation)?|deleteByCut)$/.test(e.inputType||""))cancel(e);
  },{capture:true});
  window.addEventListener("keydown",e=>{
+  if(editing(e))return;
   const key=String(e.key||"").toLowerCase();
   if(((e.ctrlKey||e.metaKey)&&["a","c","x","v","insert"].includes(key))||(e.shiftKey&&["insert","delete"].includes(key))){cancel(e);e.stopImmediatePropagation();}
  },{capture:true});
  document.addEventListener("selectionchange",()=>{
   const selection=window.getSelection();
-  if(selection&&!selection.isCollapsed)selection.removeAllRanges();
+  if(!selection||selection.isCollapsed)return;
+  const host=editableHost(selection.anchorNode);
+  if(!host||host!==editableHost(selection.focusNode))selection.removeAllRanges();
  });
 })();
 
