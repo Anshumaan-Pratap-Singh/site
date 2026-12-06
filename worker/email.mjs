@@ -23,12 +23,13 @@ export function textToHtml(text){
 }
 
 // Sends one email. `key` is a stable idempotency key, so a retried send never produces a second email.
-export async function sendEmail(env,{to,subject,text,attachments,key},fetcher=fetch){
+export async function sendEmail(env,{to,subject,text,attachments,key,headers},fetcher=fetch){
   if(!emailConfigured(env))throw new EmailError("Email sending is not configured",false);
   if(typeof to!=="string"||!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(to))throw new EmailError("Invalid recipient",false);
   if(typeof key!=="string"||!key||key.length>256)throw new EmailError("Missing idempotency key",false);
   const payload={from:EMAIL_FROM,to:[to],reply_to:EMAIL_REPLY_TO,subject,text,html:textToHtml(text)};
   if(attachments?.length)payload.attachments=attachments;
+  if(headers)payload.headers=headers;
   let r;
   try{
     r=await fetcher(RESEND_URL,{method:"POST",headers:{authorization:"Bearer "+env.RESEND_API_KEY,"content-type":"application/json","idempotency-key":key},body:JSON.stringify(payload),signal:AbortSignal.timeout(15000)});

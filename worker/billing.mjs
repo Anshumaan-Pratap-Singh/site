@@ -3,6 +3,7 @@ import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
+import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled} from "./admin-store.mjs";
@@ -90,7 +91,7 @@ export async function verifyFirebase(token,fetcher=fetch){
   if(!imported){imported=crypto.subtle.importKey("jwk",k,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);keys.set(h.kid,imported);}
   let pub;try{pub=await imported;}catch(error){if(keys.get(h.kid)===imported)keys.delete(h.kid);throw error;}
   if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",pub,signature,enc.encode(parts[0]+"."+parts[1])))deny(401,"Invalid identity signature");
-  return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp,authTime:p.auth_time};
+  return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp,authTime:p.auth_time,emailVerified:p.email_verified===true};
 }
 async function identity(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer "))deny(401,"Sign in first");return verifyFirebase(value.slice(7));}
 async function stripe(env,path,fields,idem,method,version){
@@ -703,7 +704,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -726,6 +727,7 @@ async function platformAdmin(req,env,view) {
     if(view==="promotions"){const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE);return json({...x,regions:{direct:["GB"],managed:[...MANAGED_COUNTRIES]}},200,headers);}
     if(view==="access-policies")return json(await listPolicies(db),200,headers);
     if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
+    if(view==="campaigns")return json(await campaignReport(db),200,headers);
     if(view==="cohorts")return json(await paidCohorts(list,env.STRIPE_PRICE_ID,period()),200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
@@ -759,6 +761,10 @@ async function platformAdmin(req,env,view) {
           await adminAudit(db,actor,body.action,target,"provider-confirmed");
         }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
         return json({ok:true},200,headers);
+      }
+      if(["campaign-draft","campaign-queue","campaign-cancel"].includes(body.action)){
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        return json(await campaignMutation(env,actor,body),200,headers);
       }
       if(body.action==="access-policy"){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");
@@ -906,6 +912,7 @@ async function api(req,env,p){
 // records, contract confirmations and the one-way trial card codes are kept, as the privacy notice explains.
 // The browser then deletes the Firestore progress and the Firebase sign-in (cloud.js).
 export async function deleteAccountRecords(env,uid){
+  try{await deleteMarketingRecords(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Remove any access grants and delegated role on account deletion.
   try{await removeAccessRecords(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Delete optional usage measurements and consent on account deletion.
@@ -963,7 +970,7 @@ async function authHelper(req,p){
   const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
   return uncached(r);
 }
-export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(dispatchCampaigns(env).catch(()=>console.warn("Campaign dispatch unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
     // Public Microsoft Entra publisher-domain proof; never gated on billing.
@@ -979,6 +986,21 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
     }
     if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
     if(p==="/api/platform/announcement"&&req.method==="GET"){const x=await adminSettings(env.BILLING_DB);return json({message:x.announcement});}
+    if(p==="/api/platform/unsubscribe"){
+      const value=new URL(req.url).searchParams.get("token")||"";
+      if(!/^[a-f0-9]{64}$/.test(value))deny(400,"Invalid unsubscribe link");
+      if(req.method==="GET")return new Response('<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribe · OrbiTrading</title><body><h1>Unsubscribe from optional OrbiTrading emails</h1><form method="post"><button type="submit">Unsubscribe</button></form><p>Your subscription and essential billing notices are unaffected.</p></body></html>',{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
+      if(req.method!=="POST")deny(405,"POST required");
+      await unsubscribe(env.BILLING_DB,value);return new Response("You have unsubscribed from optional OrbiTrading emails. Essential account messages remain enabled.",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","referrer-policy":"no-referrer"}});
+    }
+    if(p==="/api/platform/marketing"){
+      if(req.method!=="POST")deny(405,"POST required");originCheck(req);
+      const user=await identity(req),body=await readJson(req,512);
+      try{if(body?.action==="preference")return json(await marketingPreference(env.BILLING_DB,user));
+        if(body?.action==="consent"){if(body.enabled===true&&!await entitled(req,env,user.uid))deny(403,"Subscription required");return json(await marketingConsent(env.BILLING_DB,user,body.enabled));}
+        deny(400,"Invalid preference");
+      }catch(e){if(e instanceof HttpError)throw e;if(e.status===400||e.status===403)deny(e.status,e.message);deny(503,"Email preferences unavailable");}
+    }
     if(p==="/api/platform/analytics"){
       if(req.method!=="POST")deny(405,"POST required");originCheck(req);
       const user=await identity(req),body=await readJson(req,512);
