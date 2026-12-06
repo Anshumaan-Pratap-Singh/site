@@ -62,11 +62,14 @@ const { chromium } = require("playwright");
       const context = await browser.newContext({viewport:{width,height},colorScheme:scheme,serviceWorkers:"block",hasTouch:width<=1180});
       try {
       await context.route("**/cloud.js",route=>route.fulfill({contentType:"application/javascript",body:`
-        let callback;
-        const account={getIdToken:async()=> "test-browser-identity"};
-        window.tipCloud={user:account,ready:async()=>{},onChange:f=>{callback=f;},
-          signOut:()=>{window.tipCloud.user=null;callback(null);}};
+        // Match the real cloud.js contract: text-access and dashboard code both
+        // subscribe, and every listener must receive the sign-out notification.
+        const listeners=new Set();
+        const account={uid:"fixture-owner",getIdToken:async()=> "test-browser-identity"};
+        window.tipCloud={on:true,user:account,ready:async()=>{},onChange:f=>{listeners.add(f);return ()=>listeners.delete(f);},
+          signOut:async()=>{window.tipCloud.on=false;window.tipCloud.user=null;for(const f of [...listeners])f(null);}};
       `}));
+      await context.route("**/api/admin/access",route=>{assert.equal(route.request().headers().authorization,"Bearer test-browser-identity");return route.fulfill({json:{admin:true}});});
       const at = Date.now();
       const summary = {
         at,firms:220,sources:105,registeredInCode:105,enabled:85,disabled:20,permission:8,technical:12,attempted:86,
