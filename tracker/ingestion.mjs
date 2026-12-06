@@ -653,12 +653,17 @@ export async function audit(db, now = Date.now()) {
   const q = (sql, ...values) => bind(db, sql, ...values);
   await db.batch([
     q("DELETE FROM coverage"),
-    q(`INSERT INTO coverage(code,subject,detail,detected_at)
-      SELECT CASE WHEN COUNT(h.id)=0 THEN 'no_source' ELSE 'partial_coverage' END,
+    // Resolve active sources once by primary key, rather than scanning the
+    // enabled-source index once for every registered firm.
+    q(`WITH enabled_firms AS MATERIALIZED (
+      SELECT DISTINCT h.firm FROM json_each(?) a
+      CROSS JOIN source_health h INDEXED BY sqlite_autoindex_source_health_1 ON h.id=a.value
+      WHERE h.enabled=1 AND h.registry_state='enabled'
+    ) INSERT INTO coverage(code,subject,detail,detected_at)
+      SELECT CASE WHEN f.value->>'id' IN (SELECT firm FROM enabled_firms)
+        THEN 'partial_coverage' ELSE 'no_source' END,
         f.value->>'id', f.value->>'name', ?
-      FROM json_each(?) f LEFT JOIN source_health h ON h.firm=f.value->>'id'
-        AND h.enabled=1 AND h.registry_state='enabled' AND h.id IN (SELECT value FROM json_each(?))
-      GROUP BY f.value->>'id'`, now, firms, active),
+      FROM json_each(?) f`, active, now, firms),
     q(`WITH enrolled AS (
       SELECT h.* FROM source_health h WHERE h.registry_state='enabled' AND h.enabled=1
         AND h.id IN (SELECT value FROM json_each(?))
