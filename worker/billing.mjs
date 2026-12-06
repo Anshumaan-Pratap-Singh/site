@@ -1,6 +1,8 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
-import {adminDashboardPage,readAdminSummary,readAdminAccounts} from "./admin-dashboard.mjs";
+import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
+import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
+import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
@@ -85,7 +87,7 @@ export async function verifyFirebase(token,fetcher=fetch){
   if(!imported){imported=crypto.subtle.importKey("jwk",k,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);keys.set(h.kid,imported);}
   let pub;try{pub=await imported;}catch(error){if(keys.get(h.kid)===imported)keys.delete(h.kid);throw error;}
   if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",pub,signature,enc.encode(parts[0]+"."+parts[1])))deny(401,"Invalid identity signature");
-  return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp};
+  return {uid:p.sub,email:typeof p.email==="string"?p.email:null,exp:p.exp,authTime:p.auth_time};
 }
 async function identity(req){const value=req.headers.get("authorization")||"";if(!value.startsWith("Bearer "))deny(401,"Sign in first");return verifyFirebase(value.slice(7));}
 async function stripe(env,path,fields,idem,method,version){
@@ -251,7 +253,7 @@ export async function releaseCheckoutLease(env,uid,expires){
   return stmt(env,"DELETE FROM checkout_locks WHERE uid=? AND expires_at=?",uid,expires).run();
 }
 async function checkout(req,env,user){
-  if(!checkoutEnabled(env))deny(503,"Subscriptions are not available yet.");
+  if(!checkoutEnabled(env)||(await adminSettings(env.BILLING_DB)).checkoutPaused)deny(503,"Subscriptions are not available yet.");
   const body=await readJson(req,2048,"Please confirm eligibility, terms and immediate access.");
   if(!validCheckoutConsent(body))deny(400,"Please confirm eligibility, terms and immediate access.");
   const region=checkoutRegion(env,req,body);
@@ -680,29 +682,59 @@ async function requireAdmin(req,env,message="Administrator access required") {
   return user;
 }
 async function platformAdmin(req,env,view) {
-  if(!["access","summary","accounts"].includes(view))deny(404,"Not found");
-  if(req.method!==(view==="accounts"?"POST":"GET"))deny(405,"Method not allowed");
-  if(view==="accounts")originCheck(req);
-  await requireAdmin(req,env);
-  const headers={"vary":"Authorization"};
+  const writes=["accounts","manage"];
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds"].includes(view))deny(404,"Not found");
+  if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
+  if(writes.includes(view))originCheck(req);
+  const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
   if(view==="access")return json({admin:true},200,headers);
-  if(view==="accounts"){
-    if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
-    const input=await readJson(req,1024,"Invalid account search");
-    if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(k=>!["after","uid"].includes(k)))deny(400,"Invalid account search");
-    const after=input.after??"",uid=input.uid??"";
-    if([after,uid].some(v=>typeof v!=="string"||v.length>128||/[\x00-\x1f\x7f]/.test(v))||after&&uid)deny(400,"Invalid account search");
-    if(!env.BILLING_DB)deny(503,"Billing account records unavailable");
-    return json(await readAdminAccounts(env.BILLING_DB,{after,uid}),200,headers);
-  }
-  const data=await readAdminSummary(env);
-  data.system={
-    environment:env.ORBI_ENVIRONMENT||"unknown",mode:env.STRIPE_MODE||"unknown",
-    paywall:paywallEnabled(env)?"enforced":paywallDisabled(env)?"disabled":"unconfigured",
-    billingConfiguration:billingConfigIssues(env).length===0,
-    version:env.ORBI_VERSION?.id||null,release:env.ORBI_VERSION?.tag||null
-  };
-  return json(data,200,headers);
+  const url=new URL(req.url),db=env.BILLING_DB;
+  const validStripe=!billingConfigIssues(env).some(x=>x.includes("STRIPE_SECRET_KEY")||x.includes("Stripe mode")||x.includes("STRIPE_MODE"));
+  const list=path=>{if(!validStripe)deny(503,"Stripe unavailable");return stripe(env,path);};
+  const period=()=>{const raw=url.searchParams.get("days")||"30";if(!["7","30","90"].includes(raw))deny(400,"Invalid reporting period");return Number(raw);};
+  try{
+    if(view==="accounts"){
+      if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
+      const body=await readJson(req,1024,"Invalid account search");
+      if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["after","uid","q"].includes(k)))deny(400,"Invalid account search");
+      const {after="",uid="",q=""}=body;
+      if([after,uid,q].some(v=>typeof v!=="string"||v.length>128||/[\x00-\x1f\x7f]/.test(v))||[after,uid,q].filter(Boolean).length>1)deny(400,"Invalid account search");
+      return json(await subscriberAccounts(db,list,{after,uid,q:q.trim()}),200,headers);
+    }
+    if(view==="finance"){const days=period();const [f,e]=await Promise.allSettled([financeSnapshot(list,env.STRIPE_PRICE_ID,days),expenses(db,days)]);return json({finance:f.status==="fulfilled"?f.value:null,expenses:e.status==="fulfilled"?e.value:null},200,headers);}
+    if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
+    if(view==="content"){const bank=url.searchParams.get("bank")||"trading",q=url.searchParams.get("q")||"",after=url.searchParams.get("after")||"";if(q.length>160||after.length>160||!["trading","coding"].includes(bank))deny(400,"Invalid content filter");return json(await contentList(env,bank,q,after),200,headers);}
+    if(view==="question"){const bank=url.searchParams.get("bank"),id=url.searchParams.get("id");if(!["trading","coding"].includes(bank)||!id||id.length>160)deny(400,"Invalid question");return json(await contentQuestion(env,bank,id),200,headers);}
+    if(view==="operations")return json(await operations(db),200,headers);
+    if(view==="infrastructure"){const x=await infrastructure(env);return json({at:x.at,configured:x.configured,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases}:null,workers:x.workers||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null},200,headers);}
+    if(view==="builds")return json(await githubBuilds(),200,headers);
+    if(view==="manage"){
+      if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");
+      const body=await readJson(req,24000);
+      if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.action!=="string"||body.confirm!=="CONFIRM")deny(400,"Confirm administrative action");
+      // Recent verified sign-in is required to change billing or platform state.
+      if(body.action!=="subscription-detail"&&(!Number.isFinite(admin.authTime)||Math.floor(now()/1000)-admin.authTime>900))deny(409,"Sign out and sign in again before making changes.");
+      const actor=await hash("platform-admin:"+admin.uid);
+      if(["cancel-renewal","resume-renewal","subscription-detail"].includes(body.action)){
+        if(typeof body.uid!=="string"||body.uid.length>128||!body.uid)deny(400,"Invalid account");
+        if(!config(env))deny(503,"Billing configuration unavailable");
+        const ctx=await managementContext(env,{uid:body.uid}),s=mutableSubscription(ctx);
+        if(!["active","trialing"].includes(s.status)||s.pause_collection)deny(409,"Only current subscribers can be managed");
+        if(body.action==="subscription-detail")return json({status:s.status,cancelAtPeriodEnd:!!s.cancel_at_period_end,periodEnd:s.items?.data?.find(i=>i.price?.id===env.STRIPE_PRICE_ID)?.current_period_end||s.current_period_end||null},200,headers);
+        const target=await hash("subscriber:"+body.uid);
+        await adminAudit(db,actor,body.action,target,"requested");
+        try{
+          await stripe(env,"subscriptions/"+encodeURIComponent(s.id),{cancel_at_period_end:body.action==="cancel-renewal"?"true":"false",proration_behavior:"none"});
+          await adminAudit(db,actor,body.action,target,"provider-confirmed");
+        }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
+        return json({ok:true},200,headers);
+      }
+      return json(await adminMutate(env,actor,body),200,headers);
+    }
+    const data=await readAdminSummary(env);
+    data.system={environment:env.ORBI_ENVIRONMENT||"unknown",mode:env.STRIPE_MODE||"unknown",paywall:paywallEnabled(env)?"enforced":paywallDisabled(env)?"disabled":"unconfigured",billingConfiguration:billingConfigIssues(env).length===0,version:env.ORBI_VERSION?.id||null,release:env.ORBI_VERSION?.tag||null,checkoutEnabled:checkoutEnabled(env)};
+    return json(data,200,headers);
+  }catch(e){if(e instanceof HttpError)throw e;if(Number.isInteger(e.status)&&e.status>=400&&e.status<500)deny(e.status,e.message);deny(503,"Administrative records temporarily unavailable");}
 }
 async function trackerAdmin(req,env,view) {
   if (!adminViews.has(view)) deny(404,"Not found");
@@ -752,7 +784,7 @@ async function trackerApi(req,env,p){
   if(!sandboxFreeRead&&(!paywallEnabled(env)||!env.BILLING_DB))deny(503,"Tracker unavailable");
   const access=sandboxFreeRead?null:await verifiedSession(req,env);
   if(!sandboxFreeRead&&!access)deny(403,"Subscription required");
-  if(!env.TRACKER)deny(503,"Live tracker unavailable");
+  if(!env.TRACKER||(await adminSettings(env.BILLING_DB)).trackerPaused)deny(503,"Live tracker temporarily unavailable");
   const headers=new Headers();
   if(report){
     headers.set("content-type",req.headers.get("content-type")||"");
@@ -819,6 +851,8 @@ async function api(req,env,p){
 // records, contract confirmations and the one-way trial card codes are kept, as the privacy notice explains.
 // The browser then deletes the Firestore progress and the Firebase sign-in (cloud.js).
 export async function deleteAccountRecords(env,uid){
+  // Remove subscriber support records on account deletion as well.
+  try{await stmt(env,"DELETE FROM admin_support WHERE uid=?",uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   await env.BILLING_DB.batch([
     stmt(env,"DELETE FROM sessions WHERE uid=?",uid),
     stmt(env,"DELETE FROM entitlements WHERE uid=?",uid),
@@ -885,6 +919,12 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotificatio
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
     if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
+    if(p==="/api/platform/announcement"&&req.method==="GET"){const x=await adminSettings(env.BILLING_DB);return json({message:x.announcement});}
+    if(p==="/api/platform/support"){
+      if(req.method!=="POST")deny(405,"POST required");originCheck(req);
+      const user=await identity(req);if(!await entitled(req,env,user.uid))deny(403,"Subscription required");
+      try{return json(await submitTicket(env.BILLING_DB,user,await readJson(req,4000)),200);}catch(e){if(e instanceof HttpError)throw e;if(e.status===400||e.status===429)deny(e.status,e.message);deny(503,"Support temporarily unavailable");}
+    }
     if(p==="/admin"||p==="/admin/"){
       if(!adminUids(env).length)deny(404,"Not found");
       if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
@@ -917,6 +957,9 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(runNotificatio
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
     if(!paywallDisabled(env)&&(!env.BILLING_DB||!await entitled(req,env)))deny(403,"Subscription required");
+    if(req.method==="GET"&&["/data/trading.json","/data/coding.json"].includes(p)){
+      try{return json(await contentAsset(env,p.includes("trading")?"trading":"coding"));}catch{/* Serve repository asset unchanged. */}
+    }
     return uncached(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("OrbiTrading gateway failure",e?.name||"Error");return json({error:"Service temporarily unavailable"},503);}
 }};
