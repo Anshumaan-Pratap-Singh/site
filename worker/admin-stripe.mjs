@@ -53,6 +53,7 @@ export async function activePromotionCodes(list,product){
 }
 
 export async function stripeLive(list,kind,{price}={}){
+  const hasPrice=id=>Array.isArray(price)?price.includes(id):price===id;
   if(kind==="coupons"){
     const {rows,partial}=await listAll(list,"coupons",{"expand[]":"data.applies_to"});
     return {partial,coupons:rows.map(discount).sort((a,b)=>Number(b.valid)-Number(a.valid))};
@@ -60,12 +61,12 @@ export async function stripeLive(list,kind,{price}={}){
   if(kind==="subscriptions"){
     const {rows,partial}=await listAll(list,"subscriptions",{status:"all","expand[]":"data.customer"},3);
     const subs=rows.map(s=>{
-      const item=s.items?.data?.find(i=>i.price?.id===price)||s.items?.data?.[0],c=typeof s.customer==="object"?s.customer:null;
+      const item=s.items?.data?.find(i=>hasPrice(i.price?.id))||s.items?.data?.[0],c=typeof s.customer==="object"?s.customer:null;
       return {id:text(s.id,64),status:text(s.status,32),created:num(s.created),trialEnd:num(s.trial_end),
         periodEnd:num(item?.current_period_end??s.current_period_end),cancelAtPeriodEnd:!!s.cancel_at_period_end,cancelAt:num(s.cancel_at),endedAt:num(s.ended_at),
         customer:c?{id:text(c.id,64),name:text(c.name),email:text(c.email)}:{id:text(s.customer,64),name:null,email:null},
         amount:num(item?.price?.unit_amount),currency:text(item?.price?.currency,3),interval:text(item?.price?.recurring?.interval,8),
-        configuredPrice:item?.price?.id===price,discounted:Array.isArray(s.discounts)&&s.discounts.length>0};
+        configuredPrice:hasPrice(item?.price?.id),discounted:Array.isArray(s.discounts)&&s.discounts.length>0};
     });
     const counts={};for(const s of subs)counts[s.status]=(counts[s.status]||0)+1;
     return {partial,counts,subscriptions:subs};
@@ -77,7 +78,7 @@ export async function stripeLive(list,kind,{price}={}){
       products:products.rows.map(p=>({id:text(p.id,64),name:text(p.name),description:text(p.description,300),created:num(p.created),defaultPrice:typeof p.default_price==="string"?p.default_price:null,taxCode:typeof p.tax_code==="string"?p.tax_code:null})),
       prices:prices.rows.map(p=>({id:text(p.id,64),product:typeof p.product==="string"?p.product:null,productName:names.get(p.product)||null,amount:num(p.unit_amount),currency:text(p.currency,3),
         type:text(p.type,16),interval:text(p.recurring?.interval,8),intervalCount:num(p.recurring?.interval_count),taxBehavior:text(p.tax_behavior,16),
-        currencies:Object.keys(p.currency_options||{}).filter(k=>/^[a-z]{3}$/.test(k)).length||1,configured:p.id===price,nickname:text(p.nickname)}))};
+        currencies:Object.keys(p.currency_options||{}).filter(k=>/^[a-z]{3}$/.test(k)).length||1,configured:hasPrice(p.id),nickname:text(p.nickname)}))};
   }
   if(kind==="payments"){
     const settled=await Promise.allSettled([

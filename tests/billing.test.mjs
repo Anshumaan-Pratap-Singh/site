@@ -306,3 +306,18 @@ test("Microsoft publisher-domain proof is public, exact and independent of billi
  const post=await get("POST");assert.equal(post.status,405);assert.equal(post.headers.get("allow"),"GET, HEAD");
  assert.equal((await worker.fetch(request("/.well-known/unrelated.json"),env)).status,403);
 });
+
+ test("India uses only the server-detected country and its dedicated Managed Payments price",async()=>{
+ const {checkoutRegion,checkoutPriceId,managedCheckoutFields,configuredPrices}=await import("../worker/billing.mjs");
+ const e={STRIPE_MODE:"live",STRIPE_PRICE_ID:"price_GBP",STRIPE_INDIA_PRICE_ID:"price_INR"};
+ const india={cf:{country:"IN"}},uk={cf:{country:"GB"}},us={cf:{country:"US"}},fr={cf:{country:"FR"}};
+ assert.equal(checkoutRegion(e,india,{}),"managed");assert.equal(checkoutPriceId(e,india),"price_INR");
+ assert.equal(checkoutRegion(e,uk,{region:"managed"}),"uk");assert.equal(checkoutPriceId(e,uk),"price_GBP");
+ assert.equal(checkoutRegion(e,us,{}),"managed");assert.equal(checkoutPriceId(e,us),"price_GBP");assert.equal(checkoutRegion(e,fr,{}),null);
+ assert.equal(checkoutRegion({...e,STRIPE_INDIA_PRICE_ID:undefined},india,{}),null);
+ const f=managedCheckoutFields(e,{uid:"u"},"cus_Test","https://example.com/",3,"dark",checkoutPriceId(e,india));
+ assert.equal(f["line_items[0][price]"],"price_INR");assert.equal(f["metadata[orbi_price]"],"price_INR");assert.equal(f["managed_payments[enabled]"],"true");
+ const sub={customer:"cus_Test",status:"active",items:{data:[{price:{id:"price_INR"}}]}};
+ assert.equal(subscriptionState([sub],configuredPrices(e)).active,true);assert.equal(ownedPlan([sub],"cus_Test",configuredPrices(e)).subscription,sub);
+ assert.equal(subscriptionState([{...sub,items:{data:[{price:{id:"price_Unknown"}}]}}],configuredPrices(e)).active,false);
+ });

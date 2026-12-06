@@ -247,3 +247,11 @@ test("Firebase-only users can receive, use, suspend and clear complimentary acce
  assert.equal(await accessPolicy(adapter,uid,at),null);
  assert.equal(db.prepare("SELECT COUNT(*) n FROM customers").get().n,0);
 });
+
+ test("finance and funnel include both regional price IDs without double counting",async()=>{
+ const at=Date.UTC(2026,11,6),ids=["price_GBP","price_INR"],subs=ids.map((id,i)=>({id:"sub_"+i,status:"active",start_date:at/1000-86400,items:{data:[{price:{id,currency:i?"inr":"gbp",unit_amount:i?20000:999,recurring:{interval:"month",interval_count:1}},quantity:1}]}}));
+ const finance=await financeSnapshot(async path=>({data:path.startsWith("subscriptions?")?subs:[],has_more:false}),ids,30,at);
+ assert.equal(finance.paid,2);assert.equal(finance.currencies.find(c=>c.currency==="inr").mrr,20000);
+ const funnel=await checkoutCohort(async()=>({data:ids.map((id,i)=>({id:"cs_"+i,customer:"cus_"+i,status:"complete",payment_status:"paid",mode:"subscription",metadata:{orbi_price:id},created:at/1000})),has_more:false}),ids,30,at);
+ assert.equal(funnel.completed,2);
+ });

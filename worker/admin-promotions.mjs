@@ -14,11 +14,12 @@ export async function priceDetails(list,id,mode){
  return p;
 }
 const clean=p=>({id:p.id,code:p.code,active:!!p.active,percent:p.coupon?.percent_off??null,duration:p.coupon?.duration??null,redeemed:p.times_redeemed??0,limit:p.max_redemptions??null,expires:p.expires_at??null});
-export async function promotionReport(list,price,mode){
+export async function promotionReport(list,price,mode,indiaPrice){
  const p=await priceDetails(list,price,mode);
  let r={codes:[],partial:false},codesError=null;try{r=await activePromotionCodes(list,p.product);}catch(e){codesError=stripeProblem(e,"promotion_codes");}
  const currencies=Object.entries(p.currency_options||{}).filter(([k,v])=>/^[a-z]{3}$/.test(k)&&Number.isFinite(v.unit_amount)).map(([currency,v])=>({currency,amount:v.unit_amount}));
  if(!currencies.some(x=>x.currency===p.currency))currencies.unshift({currency:p.currency,amount:p.unit_amount});
+ if(indiaPrice){const india=await priceDetails(list,indiaPrice,mode);if(india.product!==p.product||india.currency!=="inr")fail("India price does not match the configured product.",503);const existing=currencies.findIndex(x=>x.currency==="inr");if(existing>=0)currencies.splice(existing,1);currencies.push({currency:india.currency,amount:india.unit_amount});}
  return {codes:r.codes,codesError,partial:r.partial,price:{currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count,currencies}};
 }
 export async function createPromotion({list,write,price,mode,body,key,at=Date.now()}){

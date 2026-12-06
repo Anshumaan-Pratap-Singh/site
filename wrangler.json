@@ -16,6 +16,7 @@
     "STRIPE_MODE": "live",
     "ORBI_ENVIRONMENT": "production",
     "STRIPE_PRICE_ID": "price_1UhPxF3q0YxabAGfNx6OWRFr",
+    "STRIPE_INDIA_PRICE_ID": "price_1UjeNg3q0YxabAGfmmcAIjsX",
     "LEGAL_READY": "false",
     "LIVE_CHECKOUT_ENABLED": "true"
   },

@@ -1,5 +1,6 @@
 // Admin-only reads. Provider errors are never represented as zero revenue.
 const DAY=86400000;
+const hasPrice=(price,id)=>Array.isArray(price)?price.includes(id):price===id;
 const base="SELECT c.uid,c.stripe_customer,e.active,e.status,e.checked_at AS checkedAt FROM customers c JOIN entitlements e ON e.uid=c.uid WHERE e.active=1 AND ";
 const countryCode=v=>typeof v==="string"&&/^[A-Z]{2}$/.test(v)?v:null;
 const clean=({stripe_customer,...r},c,country)=>({...r,name:String(c?.name||"").slice(0,256),email:String(c?.email||"").slice(0,256),country:countryCode(c?.address?.country)||country||null});
@@ -27,7 +28,7 @@ export async function subscriberAccounts(db,list,{after="",uid="",q="",price=""}
   let c=identities.get(row.stripe_customer);
   if(!c)try{c=await list("customers/"+encodeURIComponent(row.stripe_customer));}catch{identityUnavailable=true;}
   let checkoutCountry=null;
-  if(price&&!countryCode(c?.address?.country)){try{const sessions=await pages(list,"checkout/sessions",{customer:row.stripe_customer,status:"complete"},1);checkoutCountry=sessions.rows.filter(s=>s.mode==="subscription"&&s.status==="complete"&&s.customer===row.stripe_customer&&s.metadata?.orbi_price===price&&countryCode(s.customer_details?.address?.country)).sort((a,b)=>(b.created||0)-(a.created||0))[0]?.customer_details?.address?.country||null;}catch{}}
+  if(price&&!countryCode(c?.address?.country)){try{const sessions=await pages(list,"checkout/sessions",{customer:row.stripe_customer,status:"complete"},1);checkoutCountry=sessions.rows.filter(s=>s.mode==="subscription"&&s.status==="complete"&&s.customer===row.stripe_customer&&hasPrice(price,s.metadata?.orbi_price)&&countryCode(s.customer_details?.address?.country)).sort((a,b)=>(b.created||0)-(a.created||0))[0]?.customer_details?.address?.country||null;}catch{}}
   return clean(row,c,checkoutCountry);
  }));
  return {rows:result,after:next,partial,identityUnavailable};
@@ -41,14 +42,19 @@ async function pages(list,path,params,max=4){
   const next=r.data.at(-1)?.id;if(!next||next===after)break;after=next;
  }return {rows:out,partial:true};
 }
+async function subscriptionsForPrices(list,price){
+ const ids=Array.isArray(price)?[...new Set(price)]:[price];
+ const results=await Promise.all(ids.map(id=>pages(list,"subscriptions",{price:id,status:"all"})));
+ return {rows:[...new Map(results.flatMap(x=>x.rows).map(s=>[s.id,s])).values()],partial:results.some(x=>x.partial)};
+}
 export async function financeSnapshot(list,price,days=30,at=Date.now()){
  const start=Math.floor(at/DAY)-days+1;
- const [subs,txs]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"balance_transactions",{"created[gte]":String(start*86400),"created[lte]":String(Math.floor(at/1000))})]);
+ const [subs,txs]=await Promise.all([subscriptionsForPrices(list,price),pages(list,"balance_transactions",{"created[gte]":String(start*86400),"created[lte]":String(Math.floor(at/1000))})]);
  const currencies=new Map(),periodStart=start*86400;
  const get=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,gross:0,refunds:0,fees:0,net:0,mrr:0,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:0}))});return currencies.get(c);};
  let paid=0,trials=0,scheduled=0,ended=0,opening=0,newSubs=0,openingClosed=0;
  for(const s of subs.rows){
-  const items=s.items?.data?.filter(i=>i.price?.id===price)||[];if(!items.length)continue;
+  const items=s.items?.data?.filter(i=>hasPrice(price,i.price?.id))||[];if(!items.length)continue;
   if(s.start_date<periodStart&&(!s.ended_at||s.ended_at>=periodStart)&&!["incomplete","incomplete_expired"].includes(s.status)){opening++;if(s.status==="canceled"&&s.ended_at>=periodStart)openingClosed++;}
   if(s.start_date>=periodStart)newSubs++;
   if(s.ended_at>=periodStart&&s.status==="canceled")ended++;
@@ -96,8 +102,8 @@ export async function githubBuilds(fetcher=fetch,token,at=Date.now()){
 // Provider-paid invoice evidence, not a model extrapolated from trial churn.
 export async function paidCohorts(list,price,days=30,at=Date.now()){
  const since=(Math.floor(at/DAY)-days+1)*86400,until=Math.floor(at/1000);
- const [s,i,p]=await Promise.all([pages(list,"subscriptions",{price,status:"all"}),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)}).catch(()=>({rows:[],partial:true,unavailable:true}))]);
- const plans=new Map(s.rows.filter(x=>x.items?.data?.some(v=>v.price?.id===price)&&typeof x.customer==="string").map(x=>[x.id,x]));
+ const [s,i,p]=await Promise.all([subscriptionsForPrices(list,price),pages(list,"invoices",{status:"paid"}),pages(list,"payouts",{status:"paid","arrival_date[gte]":String(since),"arrival_date[lte]":String(until)}).catch(()=>({rows:[],partial:true,unavailable:true}))]);
+ const plans=new Map(s.rows.filter(x=>x.items?.data?.some(v=>hasPrice(price,v.price?.id))&&typeof x.customer==="string").map(x=>[x.id,x]));
  const paidBefore=new Set(),currencies=new Map(),countries=new Map(),allCustomers=new Set();
  // Invoice address is the primary historical evidence. A completed checkout for the
  // same subscription/customer supplies its original recorded country if absent.
@@ -130,12 +136,12 @@ export async function paidCohorts(list,price,days=30,at=Date.now()){
 }
 
 export async function checkoutCohort(list,price,days=30,at=Date.now()){
- if(![7,30,90].includes(days)||typeof price!=="string"||!price)throw Error("Invalid checkout report");
+ if(![7,30,90].includes(days)||!(Array.isArray(price)?price.length:typeof price==="string"&&price))throw Error("Invalid checkout report");
  const start=Math.floor(at/DAY)-days+1,until=Math.floor(at/1000),from=start*86400;
  const result=await pages(list,"checkout/sessions",{"created[gte]":String(from),"created[lte]":String(until)});
  const sessions=new Map();
  for(const s of result.rows){
-  if(s.mode!=="subscription"||s.metadata?.orbi_price!==price||typeof s.id!=="string"||!Number.isFinite(s.created)||s.created<from||s.created>until||!["open","complete","expired"].includes(s.status))continue;
+  if(s.mode!=="subscription"||!hasPrice(price,s.metadata?.orbi_price)||typeof s.id!=="string"||!Number.isFinite(s.created)||s.created<from||s.created>until||!["open","complete","expired"].includes(s.status))continue;
   sessions.set(s.id,s);
  }
  const customers=new Map(),daily=Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),created:0,completed:0,expired:0,open:0}));
