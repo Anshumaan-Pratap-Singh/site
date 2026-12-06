@@ -22,7 +22,7 @@ const { chromium } = require("playwright");
       res.setHeader("content-type","text/css");
       return res.end(fs.readFileSync("_site"+path));
     }
-    if (path === "/theme-control.js") {
+    if (["/theme-control.js","/orbital-v21.js"].includes(path)) {
       res.setHeader("content-type","text/javascript");return res.end(fs.readFileSync("_site"+path));
     }
     if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("_site"+path));
@@ -204,6 +204,10 @@ const { chromium } = require("playwright");
       await page.getByRole("button",{name:"Theme",exact:true}).waitFor();
       await page.getByText("List-price MRR",{exact:true}).waitFor();
       assert.equal(await page.locator("#admin-navigation>.tab").count(),8);
+      await page.waitForFunction(()=>{const nav=document.querySelector("#admin-navigation");return !!nav?.querySelector(".orb-nav-halo")&&[...nav.querySelectorAll(".tab")].every(n=>n.style.getPropertyValue(innerWidth<1000?"--orb-x":"--nav-y"));});
+      const positions=await page.locator("#admin-navigation>.tab").evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};}));
+      const distances=positions.slice(1).map((p,i)=>Math.hypot(p.x-positions[i].x,p.y-positions[i].y));
+      assert.ok(Math.max(...distances)/Math.min(...distances)<1.15,JSON.stringify({positions,distances}));
       await assertCompact(page,width,height);
       // Measure after the finite panel entrance, not its initial translated frame.
       await page.locator("#admin-content").evaluate(async el=>{

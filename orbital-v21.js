@@ -2,6 +2,68 @@
 (function(){
 'use strict';
 const reduced=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* Follow the same ellipse used by the guide, rather than jumping between
+   icon centres in a straight line. Existing mobile tab motion is untouched. */
+const navMotionStates=new WeakMap();
+function animateNavigation(tabs,force=false){
+ const state=navMotionStates.get(tabs),active=tabs.querySelector('.tab.on');
+ if(!state||!active)return;
+ if(!force&&state.active===active&&state.halo.isConnected)return;
+ const halo=state.halo;
+ if(!halo.isConnected)tabs.appendChild(halo);
+ const tr=tabs.getBoundingClientRect(),ar=active.getBoundingClientRect();
+ const x=innerWidth<1000?(ar.left+ar.width/2-tr.left)/tr.width*100:active.offsetLeft/tabs.clientWidth*100,y=innerWidth<1000?(ar.top+ar.height/2-tr.top)/tr.height*100:active.offsetTop/tabs.clientHeight*100;
+ if(!Number.isFinite(x)||!Number.isFinite(y))return;
+ if(state.active===active&&state.x===x&&state.y===y)return;
+ const prev=state.active;
+ let startY=state.y,startX=state.x;
+ if(state.animation){
+   const hr=halo.getBoundingClientRect(),tr=tabs.getBoundingClientRect();
+   startX=(hr.left+hr.width/2-tr.left)/tr.width*100;
+   startY=(hr.top+hr.height/2-tr.top)/tr.height*100;
+   state.animation.cancel();state.animation=null;
+ }
+ state.active=active;state.x=x;state.y=y;
+ halo.style.left=x+'%';halo.style.top=y+'%';halo.style.opacity='0';
+ if(!prev||prev===active||reduced()||!halo.animate||!Number.isFinite(startY))return;
+ const ellipseX=v=>58.484-(392-328*Math.sqrt(Math.max(0,1-((v*6.8-340)/340)**2)))/4;
+ const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
+ const curveY=v=>(86.51-160*(v/100)*(1-v/100))/112*railH/tabs.clientHeight*100;
+ const frames=Array.from({length:25},(_,i)=>{
+   const q=i/24,xx=startX+(x-startX)*q,yy=startY+(y-startY)*q;
+   const opacity=i===24?0:i===0?.45:Math.min(1,(1-q)*5);
+   if(mobile){const correction=(startY-curveY(startX))*(1-q)+(y-curveY(x))*q;return {transform:'translate(-50%,-50%) translate3d('+((xx-x)*tr.width/100)+'px,'+((curveY(xx)+correction-y)*tr.height/100)+'px,0)',opacity};}
+   const correction=(startX-ellipseX(startY))*(1-q)+(x-ellipseX(y))*q;
+   return {transform:'translate(-50%,-50%) translate3d('+((ellipseX(yy)+correction-x)*tr.width/100)+'px,'+((yy-y)*tr.height/100)+'px,0)',opacity};
+ });
+ const animation=halo.animate(frames,{duration:Math.min(620,320+Math.abs(y-startY)*4),easing:'cubic-bezier(.25,.75,.25,1)'});
+ state.animation=animation;
+ animation.onfinish=()=>{if(state.animation===animation)state.animation=null;};
+}
+let observedTabs=null;const navResizeObserver=new ResizeObserver(()=>{if(observedTabs?.isConnected){equalizeRail(observedTabs);animateNavigation(observedTabs,true)}});
+function equalizeRail(tabs){
+ const nodes=[...tabs.querySelectorAll(':scope > .tab')],w=tabs.clientWidth,h=tabs.clientHeight;if(nodes.length<2||!w||!h)return;
+ const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
+ const point=t=>{if(mobile){const x=7.5+85*t;return [x,(86.51-160*(x/100)*(1-x/100))/112]}const y=16.1765+67.647*t;return [58.484-(392-328*Math.sqrt(Math.max(0,1-((y*6.8-340)/340)**2)))/4,y]};
+ const samples=[{p:point(0),d:0}];for(let i=1;i<=400;i++){const p=point(i/400),last=samples[i-1];samples.push({p,d:last.d+Math.hypot((p[0]-last.p[0])*w/100,(p[1]-last.p[1])*(mobile?railH:h/100))})}
+ nodes.forEach((n,i)=>{const d=samples[400].d*i/(nodes.length-1);let k=samples.findIndex(a=>a.d>=d);if(k<0)k=400;const a=samples[Math.max(0,k-1)],b=samples[k],f=b.d===a.d?0:(d-a.d)/(b.d-a.d),x=a.p[0]+f*(b.p[0]-a.p[0]),y=a.p[1]+f*(b.p[1]-a.p[1]);n.style.setProperty(mobile?'--orb-x':'--nav-x',x+'%');n.style.setProperty(mobile?'--orb-y':'--nav-y',mobile?String(y):y+'%')});
+}
+function hookOrbitalMotion(force=false){
+ const tabs=document.querySelector('#root .app>.top .tabs, #admin-navigation.admin-orbit');if(!tabs)return;
+ if(!navMotionStates.has(tabs)){
+   const halo=document.createElement('span');halo.className='orb-nav-halo';halo.setAttribute('aria-hidden','true');tabs.appendChild(halo);
+   const state={halo,active:null,x:0,y:0,animation:null};navMotionStates.set(tabs,state);
+   state.observer=new MutationObserver(()=>animateNavigation(tabs));
+   state.observer.observe(tabs,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
+
+ }
+ if(tabs!==observedTabs){navResizeObserver.disconnect();observedTabs=tabs;navResizeObserver.observe(tabs)}
+ equalizeRail(tabs);animateNavigation(tabs,force);
+}
+window.addEventListener('resize',()=>hookOrbitalMotion(true));
+
+
+if(document.body.classList.contains('orbi-admin')){hookOrbitalMotion(true);return;}
 const navArt={"Dashboard":[["M4 19.5a12 12 0 1 1 24 0c0 3.5-2.5 6.5-6 6.5H10c-3.5 0-6-3-6-6.5Z","tint"],["M8.5 17a7.5 7.5 0 0 1 15 0M16 17l4.8-5.2","line"],["M16 14.9a2.1 2.1 0 1 0 0 4.2 2.1 2.1 0 1 0 0-4.2Z","solid"],["M11.5 22.5h9","fine"]],"Trading Questions":[["M7.5 6.5v20M16 3.5v21M24.5 8v20.5","fine"],["M5 13a2.5 2.5 0 0 1 2.5-2.5h0A2.5 2.5 0 0 1 10 13v6a2.5 2.5 0 0 1-2.5 2.5h0A2.5 2.5 0 0 1 5 19Z M13.5 9A2.5 2.5 0 0 1 16 6.5h0A2.5 2.5 0 0 1 18.5 9v8a2.5 2.5 0 0 1-2.5 2.5h0a2.5 2.5 0 0 1-2.5-2.5Z M22 16a2.5 2.5 0 0 1 2.5-2.5h0A2.5 2.5 0 0 1 27 16v7a2.5 2.5 0 0 1-2.5 2.5h0A2.5 2.5 0 0 1 22 23Z","tint"]],"Coding Bank":[["M6.5 4.5h19a3 3 0 0 1 3 3v17a3 3 0 0 1-3 3h-19a3 3 0 0 1-3-3v-17a3 3 0 0 1 3-3Z","tint"],["M11 11.5c-1.7 0-2.7 1-2.7 2.5v1c0 1.1-.8 1.8-1.8 1.8 1 0 1.8.7 1.8 1.8v1c0 1.5 1 2.5 2.7 2.5M21 11.5c1.7 0 2.7 1 2.7 2.5v1c0 1.1.8 1.8 1.8 1.8-1 0-1.8.7-1.8 1.8v1c0 1.5-1 2.5-2.7 2.5","line"],["M17.7 12.3 14.3 21.7","line"],["M8 8h.1m3 0h.1","fine"]],"Lessons":[["M16 26C10 22 4.5 24 4.5 18V7.5C10 6 13 8 16 11c3-3 6-5 11.5-3.5V18C27.5 24 22 22 16 26Z","tint"],["M16 11v15M8.5 12.2c2.4 0 4.1.8 5.2 2m-5.2 2.3c2.4 0 4.1.8 5.2 2M23.5 12.2c-2.4 0-4.1.8-5.2 2","fine"],["M22 7v7l-2-1.5-2 1.5V8.2","solid"]],"Trainers":[["M16 7c-1.7-3.3-6.4-3.3-8-.1-3.8.3-5.6 4.6-3.9 7.6C1 18.1 3.2 23 7.2 23.8 8.1 27.5 13.1 29 16 25.3c2.9 3.7 7.9 2.2 8.8-1.5 4-.8 6.2-5.7 3.1-9.3 1.7-3-.1-7.3-3.9-7.6-1.6-3.2-6.3-3.2-8 .1Z","tint"],["M16 7v18.3M8 7c-.3 2.8 1.1 4.6 3.7 5.1M4.1 14.5c2.6-.8 5.2.7 5.8 3.2M7.2 23.8c2.4-.5 3.9-2.3 3.6-4.8M24 7c.3 2.8-1.1 4.6-3.7 5.1M27.9 14.5c-2.6-.8-5.2.7-5.8 3.2M24.8 23.8c-2.4-.5-3.9-2.3-3.6-4.8","line"],["M13 16h.1m6 0h.1","fine"]],"Market Games":[["M9 8.5h14c3.5 0 5.2 3 5.8 6.5l1 5.3c.6 3.2-2.4 4.7-4.7 2.8l-4.5-3.6h-9.2l-4.5 3.6c-2.3 1.9-5.3.4-4.7-2.8l1-5.3C3.8 11.5 5.5 8.5 9 8.5Z","tint"],["M9.5 12v6m-3-3h6","line"],["M22 11.8a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 1 0 0-2.9Zm3.4 3.4a1.45 1.45 0 1 0 0 2.9 1.45 1.45 0 1 0 0-2.9Z","solid"],["M13 5.5c1.7-1.2 4.3-1.2 6 0","fine"]],"Firms":[["M12 8V6.5A3 3 0 0 1 15 3.5h2a3 3 0 0 1 3 3V8","line"],["M8 8h16a4.5 4.5 0 0 1 4.5 4.5v11A4.5 4.5 0 0 1 24 28H8a4.5 4.5 0 0 1-4.5-4.5v-11A4.5 4.5 0 0 1 8 8Z","tint"],["M3.5 15.5c7.5 4 17.5 4 25 0","line"],["M14 17.5a1.5 1.5 0 0 1 1.5-1.5h1a1.5 1.5 0 0 1 1.5 1.5v2a1.5 1.5 0 0 1-1.5 1.5h-1a1.5 1.5 0 0 1-1.5-1.5Z","solid"]]};
  const iconVersion='aero-32-v8';
  function paintSharedIcon(svg,label){
@@ -117,66 +179,6 @@ function prepareDashboard(){
  }
  readyFrame=requestAnimationFrame(reveal);
 }
-
-/* Follow the same ellipse used by the guide, rather than jumping between
-   icon centres in a straight line. Existing mobile tab motion is untouched. */
-const navMotionStates=new WeakMap();
-function animateNavigation(tabs,force=false){
- const state=navMotionStates.get(tabs),active=tabs.querySelector('.tab.on');
- if(!state||!active)return;
- if(!force&&state.active===active&&state.halo.isConnected)return;
- const halo=state.halo;
- if(!halo.isConnected)tabs.appendChild(halo);
- const tr=tabs.getBoundingClientRect(),ar=active.getBoundingClientRect();
- const x=innerWidth<1000?(ar.left+ar.width/2-tr.left)/tr.width*100:active.offsetLeft/tabs.clientWidth*100,y=innerWidth<1000?(ar.top+ar.height/2-tr.top)/tr.height*100:active.offsetTop/tabs.clientHeight*100;
- if(!Number.isFinite(x)||!Number.isFinite(y))return;
- if(state.active===active&&state.x===x&&state.y===y)return;
- const prev=state.active;
- let startY=state.y,startX=state.x;
- if(state.animation){
-   const hr=halo.getBoundingClientRect(),tr=tabs.getBoundingClientRect();
-   startX=(hr.left+hr.width/2-tr.left)/tr.width*100;
-   startY=(hr.top+hr.height/2-tr.top)/tr.height*100;
-   state.animation.cancel();state.animation=null;
- }
- state.active=active;state.x=x;state.y=y;
- halo.style.left=x+'%';halo.style.top=y+'%';halo.style.opacity='0';
- if(!prev||prev===active||reduced()||!halo.animate||!Number.isFinite(startY))return;
- const ellipseX=v=>58.484-(392-328*Math.sqrt(Math.max(0,1-((v*6.8-340)/340)**2)))/4;
- const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
- const curveY=v=>(86.51-160*(v/100)*(1-v/100))/112*railH/tabs.clientHeight*100;
- const frames=Array.from({length:25},(_,i)=>{
-   const q=i/24,xx=startX+(x-startX)*q,yy=startY+(y-startY)*q;
-   const opacity=i===24?0:i===0?.45:Math.min(1,(1-q)*5);
-   if(mobile){const correction=(startY-curveY(startX))*(1-q)+(y-curveY(x))*q;return {transform:'translate(-50%,-50%) translate3d('+((xx-x)*tr.width/100)+'px,'+((curveY(xx)+correction-y)*tr.height/100)+'px,0)',opacity};}
-   const correction=(startX-ellipseX(startY))*(1-q)+(x-ellipseX(y))*q;
-   return {transform:'translate(-50%,-50%) translate3d('+((ellipseX(yy)+correction-x)*tr.width/100)+'px,'+((yy-y)*tr.height/100)+'px,0)',opacity};
- });
- const animation=halo.animate(frames,{duration:Math.min(620,320+Math.abs(y-startY)*4),easing:'cubic-bezier(.25,.75,.25,1)'});
- state.animation=animation;
- animation.onfinish=()=>{if(state.animation===animation)state.animation=null;};
-}
-let observedTabs=null;const navResizeObserver=new ResizeObserver(()=>{if(observedTabs?.isConnected){equalizeRail(observedTabs);animateNavigation(observedTabs,true)}});
-function equalizeRail(tabs){
- const nodes=[...tabs.querySelectorAll(':scope > .tab')],w=tabs.clientWidth,h=tabs.clientHeight;if(nodes.length!==7||!w||!h)return;
- const mobile=innerWidth<1000,railH=parseFloat(getComputedStyle(tabs).getPropertyValue('--orb-arc-height'))||98;
- const point=t=>{if(mobile){const x=7.5+85*t;return [x,(86.51-160*(x/100)*(1-x/100))/112]}const y=16.1765+67.647*t;return [58.484-(392-328*Math.sqrt(Math.max(0,1-((y*6.8-340)/340)**2)))/4,y]};
- const samples=[{p:point(0),d:0}];for(let i=1;i<=400;i++){const p=point(i/400),last=samples[i-1];samples.push({p,d:last.d+Math.hypot((p[0]-last.p[0])*w/100,(p[1]-last.p[1])*(mobile?railH:h/100))})}
- nodes.forEach((n,i)=>{const d=samples[400].d*i/6;let k=samples.findIndex(a=>a.d>=d);if(k<0)k=400;const a=samples[Math.max(0,k-1)],b=samples[k],f=b.d===a.d?0:(d-a.d)/(b.d-a.d),x=a.p[0]+f*(b.p[0]-a.p[0]),y=a.p[1]+f*(b.p[1]-a.p[1]);n.style.setProperty(mobile?'--orb-x':'--nav-x',x+'%');n.style.setProperty(mobile?'--orb-y':'--nav-y',mobile?String(y):y+'%')});
-}
-function hookOrbitalMotion(force=false){
- const tabs=document.querySelector('#root .app>.top .tabs');if(!tabs)return;
- if(!navMotionStates.has(tabs)){
-   const halo=document.createElement('span');halo.className='orb-nav-halo';halo.setAttribute('aria-hidden','true');tabs.appendChild(halo);
-   const state={halo,active:null,x:0,y:0,animation:null};navMotionStates.set(tabs,state);
-   state.observer=new MutationObserver(()=>animateNavigation(tabs));
-   state.observer.observe(tabs,{attributes:true,attributeFilter:['class'],subtree:true,childList:true});
-
- }
- if(tabs!==observedTabs){navResizeObserver.disconnect();observedTabs=tabs;navResizeObserver.observe(tabs)}
- equalizeRail(tabs);animateNavigation(tabs,force);
-}
-window.addEventListener('resize',()=>hookOrbitalMotion(true));
 
 const activityWorkspace=":has(>.view:is(.game-view,.orb-lesson-detail,.orb-lesson-formulas,.orb-trading-detail,.orb-coding-detail,.orb-trading-library,.orb-coding-library,.orb-lesson-library,.rd-view),>.scrim.orb-exam-session,>.scrim :is(.tip-mock-dots,.tip-mres,.wb-exam-head))";
 let lastLibraryInset=null;

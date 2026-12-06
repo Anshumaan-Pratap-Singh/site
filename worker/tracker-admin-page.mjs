@@ -5,7 +5,7 @@ const html = `<!doctype html>
 <title>Recruitment tracker · OrbiTrading</title><link rel="icon" href="/icons/icon-192.png"><script src="/theme-control.js"></script><script defer src="/admin/theme.js"></script>
 <link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/auth.css"><link rel="stylesheet" href="/branding.css"><link rel="stylesheet" href="/orbital-v21.css">
 <link rel="stylesheet" href="/landing-orbit.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/admin/style.css"><link rel="stylesheet" href="/tracker-admin/style.css"><script defer src="/cloud.js"></script>
-<script defer src="/tracker-admin/view.js"></script></head><body class="orbi-public orbi-admin tracker-admin">
+<script defer src="/orbital-v21.js"></script><script defer src="/tracker-admin/view.js"></script></head><body class="orbi-public orbi-admin tracker-admin">
 <header class="site-header"><a class="brand" href="/dashboard/"><span class="mark" aria-hidden="true"></span><span>OrbiTrading</span></a><div class="header-actions"><span id="admin-theme"></span><a class="button compact" href="/dashboard/">Back to app</a></div></header>
 <main class="landing-main admin-main">
 <div class="admin-page-head admin-title-card tracker-title-card"><span class="admin-title-art" aria-hidden="true"></span><div class="admin-title-copy"><p class="admin-eyebrow">Administration</p><h1>Recruitment tracker</h1><p id="status" role="status">Checking administrator access…</p></div></div>
