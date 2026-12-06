@@ -66,7 +66,7 @@ export async function rankedAnalytics(db,days,at=Date.now()){
  const map=new Map(b.results.map(r=>[r.day,r.total]));
  return {...a,returning:c.repeat_count,accuracy:a.correct+a.wrong?a.correct/(a.correct+a.wrong):null,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:map.get(start+i)||0}))};
 }
-export const banks={trading:"tradingQuestions",coding:"codingQuestions"};
+export const banks={trading:"tradingQuestions",coding:"codingQuestions",lessons:"lessons"};
 export async function readBank(assets,bank){
  if(!Object.hasOwn(banks,bank))throw Error("Invalid bank");
  const r=await assets.fetch(new Request("https://assets.internal/data/"+bank+".json"));if(!r.ok)throw Error("Asset unavailable");

@@ -7,7 +7,7 @@ import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPr
 import {accessPolicy,subscriberSession,setPolicy,delegated,changeDelegate} from "../worker/admin-access.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
 import {createPromotion,disablePromotion,promotionInput,promotionReport} from "../worker/admin-promotions.mjs";
-import {mutate,settings,validatePatch,contentAsset,submitTicket,operations,contentList,publishScheduled} from "../worker/admin-store.mjs";
+import {mutate,settings,validatePatch,contentAsset,submitTicket,operations,contentList,publishScheduled,publishedLessonOverrides} from "../worker/admin-store.mjs";
 import {adminNav} from "../worker/admin-dashboard.mjs";
 function database(){
  const db=new DatabaseSync(":memory:");
@@ -154,4 +154,22 @@ test("checkout cohort filters plans, deduplicates customers and distinguishes fr
  assert.equal(x.created,5);assert.equal(x.completed,2);assert.equal(x.expired,2);assert.equal(x.open,1);assert.equal(x.resolvedConversion,.5);assert.equal(x.customers,4);assert.equal(x.customerConversion,.5);assert.equal(x.paidAtCheckout,1);assert.equal(x.noPaymentRequired,1);assert.equal(x.daily.at(-1).created,5);
  const anonymous=await checkoutCohort(async()=>({data:[{...s,id:"cs_anon",status:"complete"}]}),price,30,at);assert.equal(anonymous.customerConversion,null);
  const partial=await checkoutCohort(async()=>({data:[data[0]],has_more:true}),price,30,at);assert.equal(partial.partial,true);assert.equal(partial.resolvedConversion,null);
+});
+
+test("lesson theory revisions publish and roll back without replacing checks or IDs",async()=>{
+ const {adapter}=database(),lesson={id:"counting",group:"prob",topic:"prob",difficulty:"Lesson",title:"Counting",desc:"Original",intro:"Count outcomes.",sections:[{h:"Rule",p:["Original theory"]}],examples:[],traps:[],tips:[]};
+ const env={BILLING_DB:adapter,ASSETS:{fetch:async()=>Response.json({lessons:[lesson]})}};
+ assert.throws(()=>validatePatch("lessons",{checks:[]}));
+ assert.throws(()=>validatePatch("lessons",{sections:[{h:"Rule",p:["<script>bad</script>"]}]}));
+ const patch={sections:[{h:"Rule",p:["Revised theory"]}],intro:"Revised introduction."};
+ await mutate(env,"actor",{action:"draft",bank:"lessons",id:"counting",patch});
+ assert.deepEqual(await publishedLessonOverrides(env),{});
+ await mutate(env,"actor",{action:"publish",id:1});
+ const published=await publishedLessonOverrides(env);
+ assert.deepEqual(published.counting.patch,patch);
+ assert.deepEqual(published.counting.original.sections,lesson.sections);
+ assert.equal(Object.hasOwn(published.counting.patch,"checks"),false);
+ await assert.rejects(mutate(env,"actor",{action:"archive-question",bank:"lessons",id:"counting"}));
+ await mutate(env,"actor",{action:"rollback",id:1});
+ assert.deepEqual(await publishedLessonOverrides(env),{});
 });

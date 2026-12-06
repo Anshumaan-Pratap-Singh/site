@@ -27,10 +27,23 @@ export async function contentList(env,bank,q="",after=""){
  let queue=[];try{queue=(await stmt(env.BILLING_DB,"SELECT revision_id,due,state FROM admin_publish_queue WHERE revision_id IN (SELECT id FROM admin_revisions WHERE bank=?) ORDER BY due DESC LIMIT 100",bank).all()).results;}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
  return {total:data.length,rows:rows.map(({id,title,topic,difficulty,adminState})=>({id,title,topic,difficulty,state:archives.has(id)?"archived":adminState||"published",custom:!!adminState})),after:matches.length>40?rows.at(-1).id:null,history:history.results.map(r=>({...r,scheduled:queue.find(q=>q.revision_id===r.id&&q.state==="scheduled")?.due||null,scheduleState:queue.find(q=>q.revision_id===r.id)?.state||null}))};
 }
-const fields={trading:["title","topic","difficulty","prompt","hints","solution","answer"],coding:["title","topic","difficulty","prompt","constraints","hints","editorial"]};
+const fields={trading:["title","topic","difficulty","prompt","hints","solution","answer"],coding:["title","topic","difficulty","prompt","constraints","hints","editorial"],lessons:["title","desc","intro","sections","examples","traps","tips"]};
 function editable(bank,row){return Object.fromEntries(fields[bank].filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]));}
 export function validatePatch(bank,p){
  if(!Object.hasOwn(fields,bank)||!p||typeof p!=="object"||Array.isArray(p)||!Object.keys(p).length||Object.keys(p).some(k=>!fields[bank].includes(k)))fail("Invalid editable fields");
+ if(bank==="lessons"){
+  const safe=(v,n=6000)=>plain(v,n)&&!/<\/?[a-z!]/i.test(v);
+  const list=(v,max=30)=>Array.isArray(v)&&v.length<=max&&v.every(x=>safe(x));
+  const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+  for(const [k,v] of Object.entries(p)){
+   const valid=k==="sections"?Array.isArray(v)&&v.length>0&&v.length<=20&&v.every(x=>exact(x,["h","p"])&&safe(x.h,200)&&list(x.p,20)&&x.p.length>0):
+    k==="examples"?Array.isArray(v)&&v.length<=20&&v.every(x=>exact(x,["t","q","a"])&&safe(x.t,200)&&safe(x.q)&&list(x.a,30)&&x.a.length>0):
+    k==="tips"||k==="traps"?list(v):safe(v,k==="title"?200:k==="desc"?1000:12000);
+   if(!valid)fail("Invalid lesson field: "+k);
+  }
+  if(JSON.stringify(p).length>20000)fail("Revision too large");
+  return p;
+ }
  for(const [k,v] of Object.entries(p)){
   if(k==="hints"||k==="solution"){if(!Array.isArray(v)||v.length>30||v.some(s=>!plain(s,5000)||/<\/?[a-z!]/i.test(s)))fail("Invalid text list");}
   else if(k==="answer"){if(bank!=="trading"||!v||typeof v!=="object"||Object.keys(v).some(k=>!["value","display","tolerance"].includes(k))||!Number.isFinite(v.value)||!Number.isFinite(v.tolerance)||v.tolerance<0||!plain(v.display,500)||/<\/?[a-z!]/i.test(v.display))fail("Invalid numerical answer");}
@@ -73,7 +86,7 @@ export async function mutate(env,actor,b){
   if(!result[0]?.meta?.changes)fail("Custom question limit reached",409);return {ok:true,id};
  }
  if(["publish-question","archive-question","restore-question"].includes(action)){
-  if(!Object.hasOwn(banks,b.bank)||!plain(b.id,160))fail("Invalid question");
+  if(!["trading","coding"].includes(b.bank)||!plain(b.id,160))fail("Invalid question");
   const {data,archives}=await lifecycleRows(env,b.bank),row=data.find(q=>q.id===b.id);if(!row)fail("Question not found",404);
   if(action==="publish-question"){
    if(b.bank!=="trading"||row.adminState!=="draft")fail("Only a custom draft can be published",409);
@@ -130,4 +143,20 @@ export async function publishScheduled(env,at=Date.now()){
   await db.batch([stmt(db,"UPDATE admin_publish_queue SET state=?,at=? WHERE revision_id=? AND state='scheduled' AND due=?",state,at,q.revision_id,q.due),auditStmt(db,q.actor,"scheduled-publication",String(q.revision_id),state)]);
  }
  return {processed:r.results.length};
+}
+
+export async function publishedLessonOverrides(env){
+ // No catalogue load or large response when there are no published edits.
+ const rows=(await stmt(env.BILLING_DB,"SELECT r.question_id,r.patch,r.original FROM admin_revisions r JOIN (SELECT question_id,MAX(id) id FROM admin_revisions WHERE bank='lessons' AND state='published' GROUP BY question_id) latest ON r.id=latest.id LIMIT 100").all()).results;
+ if(!rows.length)return {};
+ const source=await readBank(env.ASSETS,"lessons"),lookup=new Map(source.lessons.map(l=>[l.id,l])),out=Object.create(null);
+ for(const r of rows){
+  const base=lookup.get(r.question_id);if(!base)continue;
+  try{
+   const patch=validatePatch("lessons",JSON.parse(r.patch)),original=JSON.parse(r.original);
+   if(Object.keys(patch).some(k=>JSON.stringify(base[k])!==JSON.stringify(original[k])))continue;
+   out[r.question_id]={patch,original:Object.fromEntries(Object.keys(patch).map(k=>[k,original[k]]))};
+  }catch{/* Invalid or stale revisions are not delivered. */}
+ }
+ return out;
 }
