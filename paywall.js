@@ -331,6 +331,7 @@ function panel(state,error){
        window.OrbiLoading?.show("Preparing your workspace…");
        if(!loaded.size)root.replaceChildren();
        window.OrbiLessonOverrides=state.lessonOverrides&&typeof state.lessonOverrides==="object"?state.lessonOverrides:{};
+       window.OrbiPracticePresets=state.practicePresets&&typeof state.practicePresets==="object"?state.practicePresets:{};
        for(const file of files)await load(file);
        opened=true;void initAnalytics();
        if(new URLSearchParams(location.search).get("account")==="subscription"){

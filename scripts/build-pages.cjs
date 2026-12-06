@@ -14,7 +14,7 @@ const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].ma
 const check=(file,source=read(file))=>new Script(source,{filename:file});
 const optimizedApp=require("./optimise-app.cjs")(read("app-orbital-v21.js"));
 const demoDice=require("./optimise-dice.cjs")(read("dice3d.js"));
-const workspaceApp=require("./lesson-overlays.cjs")(optimizedApp,write);
+const workspaceApp=require("./practice-presets.cjs")(require("./lesson-overlays.cjs")(optimizedApp,write));
 for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js"])){
  if(!file.endsWith(".js")){
   fs.copyFileSync(path.join(root,file),path.join(out,file));

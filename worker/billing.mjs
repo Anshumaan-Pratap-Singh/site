@@ -3,6 +3,7 @@ import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts,checkoutCohort} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
+import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
@@ -659,7 +660,8 @@ async function confirmationApi(req,env,user,p){
 }
 async function workspaceBootstrap(req,env,active){
  if(!active||req.headers.get("x-orbi-workspace-bootstrap")!=="1")return {};
- try{return {lessonOverrides:await publishedLessonOverrides(env)};}catch{return {};}
+ const [lessons,practice]=await Promise.allSettled([publishedLessonOverrides(env),practicePresets(env.BILLING_DB)]);
+ return {lessonOverrides:lessons.status==="fulfilled"?lessons.value:{},practicePresets:practice.status==="fulfilled"?practice.value:{}};
 }
 async function refreshBillingSession(req,env,user){
   try{
@@ -708,7 +710,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -734,6 +736,7 @@ async function platformAdmin(req,env,view) {
     if(view==="campaigns"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await campaignReport(db),200,headers);}
     if(view==="cohorts")return json(await paidCohorts(list,env.STRIPE_PRICE_ID,period()),200,headers);
     if(view==="checkout-funnel")return json(await checkoutCohort(list,env.STRIPE_PRICE_ID,period()),200,headers);
+    if(view==="practice-presets")return json({catalogue:practiceCatalogue,values:await practicePresets(db)},200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
     if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}
@@ -795,6 +798,7 @@ async function platformAdmin(req,env,view) {
           await adminAudit(db,actor,body.action,target,"provider-confirmed");return json({ok:true,promotion:out},200,headers);
         }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
       }
+      if(["practice-save","practice-reset"].includes(body.action))return json(await practiceMutation(db,actor,body),200,headers);
       return json(await adminMutate(env,actor,body),200,headers);
     }
     const data=await readAdminSummary(env);

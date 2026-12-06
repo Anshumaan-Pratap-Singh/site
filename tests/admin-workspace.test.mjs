@@ -7,6 +7,7 @@ import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPr
 import {accessPolicy,subscriberSession,setPolicy,delegated,changeDelegate} from "../worker/admin-access.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
 import {createPromotion,disablePromotion,promotionInput,promotionReport} from "../worker/admin-promotions.mjs";
+import {validatePracticePreset,practicePresets,practiceMutation} from "../worker/admin-practice.mjs";
 import {mutate,settings,validatePatch,contentAsset,submitTicket,operations,contentList,publishScheduled,publishedLessonOverrides} from "../worker/admin-store.mjs";
 import {adminNav} from "../worker/admin-dashboard.mjs";
 function database(){
@@ -172,4 +173,16 @@ test("lesson theory revisions publish and roll back without replacing checks or 
  await assert.rejects(mutate(env,"actor",{action:"archive-question",bank:"lessons",id:"counting"}));
  await mutate(env,"actor",{action:"rollback",id:1});
  assert.deepEqual(await publishedLessonOverrides(env),{});
+});
+
+test("practice presets validate activity-specific ranges and preserve default modes",async()=>{
+ const {adapter}=database();
+ assert.throws(()=>validatePracticePreset("seq",{count:1000}));
+ assert.throws(()=>validatePracticePreset("mmt",{duration:61}));
+ assert.throws(()=>validatePracticePreset("seq",{pen:0}));
+ assert.throws(()=>validatePracticePreset("superday",{time:1}));
+ await practiceMutation(adapter,"actor",{action:"practice-save",id:"seq",values:{count:15,time:30}});
+ assert.deepEqual((await practicePresets(adapter)).seq,{count:15,time:30});
+ await practiceMutation(adapter,"actor",{action:"practice-reset",id:"seq"});
+ assert.equal(Object.hasOwn(await practicePresets(adapter),"seq"),false);
 });
