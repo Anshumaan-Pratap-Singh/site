@@ -4,7 +4,7 @@ import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
-import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket} from "./admin-store.mjs";
+import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
@@ -925,7 +925,7 @@ async function authHelper(req,p){
   const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
   return uncached(r);
 }
-export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(runNotifications(env).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
     // Public Microsoft Entra publisher-domain proof; never gated on billing.
