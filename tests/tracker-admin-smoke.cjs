@@ -236,6 +236,7 @@ const { chromium } = require("playwright");
       }
       if(process.env.ORBI_SCREENSHOT_DIR&&width===1440)await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,"01-overview.png")});
       await page.getByRole("link",{name:"Users",exact:true}).click();
+      await page.getByLabel("Email address or Firebase UID",{exact:true}).waitFor();
       await page.getByText("example-uid",{exact:true}).waitFor();
       await page.getByRole("searchbox",{name:"Search name, email or Firebase UID"}).fill("subscriber@example.invalid");
       await page.getByRole("button",{name:"Find account"}).click();

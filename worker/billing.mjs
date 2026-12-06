@@ -6,7 +6,7 @@ import {promotionInput,promotionReport,createPromotion,disablePromotion,addRegio
 import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
-import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
+import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
@@ -781,9 +781,11 @@ async function platformAdmin(req,env,view) {
       }
       if(body.action==="access-policy"){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");
-        if(typeof body.uid!=="string"||!body.uid||body.uid.length>128)deny(400,"Invalid account");
-        if(adminUids(env).includes(body.uid)||await delegated(db,body.uid))deny(400,"Administrator accounts cannot receive an access override");
-        return json(await setPolicy(db,actor,body),200,headers);
+        if(body.identifier!==undefined&&body.uid!==undefined)deny(400,"Supply one account identifier");
+        const uid=body.identifier===undefined?body.uid:await resolvePolicyAccount(db,list,body.identifier);
+        if(typeof uid!=="string"||!uid||uid.length>128)deny(400,"Invalid account");
+        if(adminUids(env).includes(uid)||await delegated(db,uid))deny(400,"Administrator accounts cannot receive an access override");
+        return json(await setPolicy(db,actor,{...body,uid}),200,headers);
       }
       if(["grant-admin","revoke-admin"].includes(body.action)){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");

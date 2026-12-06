@@ -17,6 +17,36 @@ export async function subscriberSession(db,tokenHash,at,maxAge,tracker=false){
  if(tracker){try{paused=JSON.parse(row.trackerPaused)===true;}catch{}}
  return {uid:row.uid,expiresAt:Math.min(row.expires_at,row.kind==="complimentary"?row.policyExpiry:row.checked_at+maxAge),...(tracker?{trackerPaused:paused}:{})};
 }
+// Exact billing email lookup, independent of the active subscriber directory.
+ // A grant is always stored against the local Firebase UID, never an email.
+export async function resolvePolicyAccount(db,list,identifier){
+ if(typeof identifier!=="string")fail("Enter a billing email address or Firebase UID");
+ const value=identifier.trim();
+ if(!value||value.length>254||/[\x00-\x20\x7f]/.test(value))fail("Invalid account identifier");
+ // Prefer an exact local UID, including custom Firebase UIDs containing @.
+ if(validUid(value)){
+  const direct=await stmt(db,"SELECT uid FROM customers WHERE uid=?",value).first();
+  if(direct)return direct.uid;
+ }
+ if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value))fail("Billing-linked UID not found",404);
+ const matches=new Set();
+ let after="";
+ for(let page=0;page<4;page++){
+  const query=new URLSearchParams({email:value,limit:"100"});if(after)query.set("starting_after",after);
+  const result=await list("customers?"+query);
+  if(!Array.isArray(result?.data))fail("Stripe email lookup unavailable",503);
+  const ids=[...new Set(result.data.filter(c=>!c.deleted&&typeof c.email==="string"&&c.email.toLowerCase()===value.toLowerCase()&&/^cus_[A-Za-z0-9]+$/.test(c.id||"")).map(c=>c.id))];
+  // Only locally linked customer records can receive access; do not trust metadata.
+  for(let i=0;i<ids.length;i+=50){
+   const part=ids.slice(i,i+50),rows=await stmt(db,"SELECT uid FROM customers WHERE stripe_customer IN ("+part.map(()=>"?").join(",")+")",...part).all();
+   for(const row of rows.results)matches.add(row.uid);
+  }
+  if(matches.size>1)fail("More than one billing-linked account uses this email. Enter the exact Firebase UID instead.",409);
+  if(!result.has_more){if(!matches.size)fail("No billing-linked account found for this exact email. Enter its Firebase UID instead.",404);return [...matches][0];}
+  const next=result.data.at(-1)?.id;if(!next||next===after)break;after=next;
+ }
+ fail("Email lookup is incomplete. Enter the exact Firebase UID instead.",409);
+}
 export async function setPolicy(db,actor,b,at=Date.now()){
  if(!validUid(b.uid)||!["complimentary","suspended","clear"].includes(b.kind))fail("Invalid access policy");
  const customer=await stmt(db,"SELECT uid FROM customers WHERE uid=?",b.uid).first();

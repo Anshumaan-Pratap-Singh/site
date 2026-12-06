@@ -4,7 +4,7 @@ import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,paidCohorts,checkoutCohort} from "../worker/admin-data.mjs";
 import {preference,consent,recordActivity,usageReport,healthHistory,subscriberPractice,removeAnalytics} from "../worker/admin-analytics.mjs";
-import {accessPolicy,subscriberSession,setPolicy,delegated,changeDelegate} from "../worker/admin-access.mjs";
+import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,delegated,changeDelegate} from "../worker/admin-access.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns} from "../worker/admin-campaigns.mjs";
 import {createPromotion,disablePromotion,promotionInput,promotionReport,addRegionalPrice} from "../worker/admin-promotions.mjs";
 import {validatePracticePreset,practicePresets,practiceMutation} from "../worker/admin-practice.mjs";
@@ -199,3 +199,19 @@ test("paid invoice country uses only a matching earlier completed checkout when 
  invoice.customer_address={country:"FR"};const preferred=await paidCohorts(list,price,30,at);assert.equal(preferred.countries[0].country,"FR");assert.equal(preferred.countries[0].source,"Invoice address");
 });
 test("infrastructure budgets default to editable non-enforcing thresholds",async()=>{const {adapter}=database();const s=await settings(adapter);assert.equal(s.d1ReadBudget,50000000);assert.equal(s.d1WriteBudget,250000);assert.equal(s.monthlyCostBudgetPence,2500);});
+
+test("access override resolves exact billing email or UID and rejects ambiguous or incomplete lookup",async()=>{
+ const {db,adapter}=database();db.exec("INSERT INTO customers VALUES ('first','cus_First',1),('second','cus_Second',1)");
+ const never=async()=>{throw Error("UID lookup must not call Stripe");};
+ assert.equal(await resolvePolicyAccount(adapter,never,"first"),"first");
+ const email="fixture@example.invalid",match={id:"cus_First",email};
+ const lookup=async path=>{const u=new URL("https://fixture.invalid/"+path);assert.equal(u.searchParams.get("email"),email);return {data:[match,{id:"cus_Second",email:"different@example.invalid"},{id:"cus_Unlinked",email}],has_more:false};};
+ assert.equal(await resolvePolicyAccount(adapter,lookup,email),"first");
+ await assert.rejects(resolvePolicyAccount(adapter,async()=>({data:[match,{id:"cus_Second",email}],has_more:false}),email),e=>e.status===409);
+ await assert.rejects(resolvePolicyAccount(adapter,async()=>({data:[{id:"cus_Unlinked",email}],has_more:false}),email),e=>e.status===404);
+ await assert.rejects(resolvePolicyAccount(adapter,async()=>({data:[match],has_more:true}),email),e=>e.status===409);
+ await assert.rejects(resolvePolicyAccount(adapter,never,"not-linked"),e=>e.status===404);
+ const uid=await resolvePolicyAccount(adapter,lookup,email);await setPolicy(adapter,"owner",{uid,kind:"complimentary",days:7,reason:"Fixture"});
+ assert.equal((await accessPolicy(adapter,"first")).kind,"complimentary");
+ assert.equal(await accessPolicy(adapter,"second"),null);
+});
