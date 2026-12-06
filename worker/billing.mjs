@@ -1,12 +1,13 @@
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
-import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts} from "./admin-data.mjs";
+import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts,checkoutCohort} from "./admin-data.mjs";
 import {promotionInput,promotionReport,createPromotion,disablePromotion} from "./admin-promotions.mjs";
+import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
-import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled} from "./admin-store.mjs";
+import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
@@ -657,13 +658,18 @@ async function confirmationApi(req,env,user,p){
  const row=await confirmationRecord(env,user.uid,body?.id);
  return new Response(contractPdf(row),{headers:{"content-type":"application/pdf","content-disposition":"attachment; filename=OrbiTrading-contract-confirmation.pdf","cache-control":"private, no-store","x-content-type-options":"nosniff"}});
 }
+async function workspaceBootstrap(req,env,active){
+ if(!active||req.headers.get("x-orbi-workspace-bootstrap")!=="1")return {};
+ const [lessons,practice]=await Promise.allSettled([publishedLessonOverrides(env),practicePresets(env.BILLING_DB)]);
+ return {lessonOverrides:lessons.status==="fulfilled"?lessons.value:{},practicePresets:practice.status==="fulfilled"?practice.value:{}};
+}
 async function refreshBillingSession(req,env,user){
   try{
     const policy=await accessPolicy(env.BILLING_DB,user.uid);
     if(policy){
       const active=policy.kind==="complimentary";
       const issued=await session(req,env,user,{active});
-      return json({active,existing:!active,status:active?"complimentary":"suspended",hasCustomer:true,mode:env.STRIPE_MODE,sessionExpiresAt:active?Math.min(issued.expiresAt,policy.expires_at):0,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null,accessExpiresAt:policy.expires_at},200,{"set-cookie":issued.header});
+      return json({...await workspaceBootstrap(req,env,active),active,existing:!active,status:active?"complimentary":"suspended",hasCustomer:true,mode:env.STRIPE_MODE,sessionExpiresAt:active?Math.min(issued.expiresAt,policy.expires_at):0,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null,accessExpiresAt:policy.expires_at},200,{"set-cookie":issued.header});
     }
     const issues=billingConfigIssues(env);
     if(issues.length){
@@ -673,7 +679,7 @@ async function refreshBillingSession(req,env,user){
     const price=await plan(env);
     const id=await customer(env,user.uid),state=await sync(env,user.uid,id,price);
     const issued=await session(req,env,user,state);
-    return json({...state,hasCustomer:!!id,price,mode:env.STRIPE_MODE,sessionExpiresAt:issued.expiresAt,
+    return json({...state,...await workspaceBootstrap(req,env,state.active),hasCustomer:!!id,price,mode:env.STRIPE_MODE,sessionExpiresAt:issued.expiresAt,
       paymentFormReady:!!publishableKey(env)&&checkoutEnabled(env),launchPending:!checkoutEnabled(env),policyVersion:POLICY_VERSION,trialDays:trialDaysFor(state),region:checkoutRegion(env,req,{})},
       200,{"set-cookie":issued.header});
   }catch(e){
@@ -704,7 +710,7 @@ async function requireAdmin(req,env,message="Administrator access required") {
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -729,11 +735,13 @@ async function platformAdmin(req,env,view) {
     if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
     if(view==="campaigns"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await campaignReport(db),200,headers);}
     if(view==="cohorts")return json(await paidCohorts(list,env.STRIPE_PRICE_ID,period()),200,headers);
+    if(view==="checkout-funnel")return json(await checkoutCohort(list,env.STRIPE_PRICE_ID,period()),200,headers);
+    if(view==="practice-presets")return json({catalogue:practiceCatalogue,values:await practicePresets(db)},200,headers);
     if(view==="usage")return json(await usageReport(db,period()),200,headers);
     if(view==="health-history")return json(await healthHistory(db,period()),200,headers);
     if(view==="subscriber-practice"){const uid=url.searchParams.get("uid");if(!uid||uid.length>128)deny(400,"Invalid subscriber");return json(await subscriberPractice(db,uid),200,headers);}
-    if(view==="content"){const bank=url.searchParams.get("bank")||"trading",q=url.searchParams.get("q")||"",after=url.searchParams.get("after")||"";if(q.length>160||after.length>160||!["trading","coding"].includes(bank))deny(400,"Invalid content filter");return json(await contentList(env,bank,q,after),200,headers);}
-    if(view==="question"){const bank=url.searchParams.get("bank"),id=url.searchParams.get("id");if(!["trading","coding"].includes(bank)||!id||id.length>160)deny(400,"Invalid question");return json(await contentQuestion(env,bank,id),200,headers);}
+    if(view==="content"){const bank=url.searchParams.get("bank")||"trading",q=url.searchParams.get("q")||"",after=url.searchParams.get("after")||"";if(q.length>160||after.length>160||!["trading","coding","lessons"].includes(bank))deny(400,"Invalid content filter");return json(await contentList(env,bank,q,after),200,headers);}
+    if(view==="question"){const bank=url.searchParams.get("bank"),id=url.searchParams.get("id");if(!["trading","coding","lessons"].includes(bank)||!id||id.length>160)deny(400,"Invalid question");return json(await contentQuestion(env,bank,id),200,headers);}
     if(view==="operations")return json(await operations(db),200,headers);
     if(view==="infrastructure"){
       const [i,config,costs,storage]=await Promise.allSettled([infrastructure(env),adminSettings(db),expenses(db,30),Promise.resolve().then(async()=>{const r=await env.TRACKER_ADMIN.fetch(new Request("https://tracker.internal/admin/service-health?fallback=1",{signal:AbortSignal.timeout(8000)}));if(!r.ok)throw Error("Unavailable");return r.json();})]);
@@ -790,6 +798,7 @@ async function platformAdmin(req,env,view) {
           await adminAudit(db,actor,body.action,target,"provider-confirmed");return json({ok:true,promotion:out},200,headers);
         }catch(e){try{await adminAudit(db,actor,body.action,target,"review-required");}catch{}throw e;}
       }
+      if(["practice-save","practice-reset"].includes(body.action))return json(await practiceMutation(db,actor,body),200,headers);
       return json(await adminMutate(env,actor,body),200,headers);
     }
     const data=await readAdminSummary(env);

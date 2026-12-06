@@ -10,7 +10,7 @@
  async function call(action,body){
    const u=C()?.user;if(!u)throw Error("Sign in first.");
    const token=await u.getIdToken(action!=="session");
-   const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token,...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store",...(action==="session"?{signal:AbortSignal.timeout(20000)}:{})});
+   const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token,...(action==="session"&&!opened?{"x-orbi-workspace-bootstrap":"1"}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store",...(action==="session"?{signal:AbortSignal.timeout(20000)}:{})});
    const d=await r.json();if(!r.ok){const e=Error(d.error||"Billing is unavailable.");e.status=r.status;throw e;}return d;
  }
  function button(label,fn,kind="secondary",pending){const b=el("button",label,"pw-button pw-"+kind);b.type="button";b.onclick=async()=>{b.disabled=true;b.setAttribute("aria-busy","true");if(pending)b.textContent=pending;message("");try{await fn();}catch(e){message(e.message);}finally{b.disabled=false;b.removeAttribute("aria-busy");b.textContent=label;}};return b;}
@@ -330,6 +330,8 @@ function panel(state,error){
        window.OrbiBilling=Object.freeze({manage:manageSubscription});
        window.OrbiLoading?.show("Preparing your workspace…");
        if(!loaded.size)root.replaceChildren();
+       window.OrbiLessonOverrides=state.lessonOverrides&&typeof state.lessonOverrides==="object"?state.lessonOverrides:{};
+       window.OrbiPracticePresets=state.practicePresets&&typeof state.practicePresets==="object"?state.practicePresets:{};
        for(const file of files)await load(file);
        opened=true;void initAnalytics();
        if(new URLSearchParams(location.search).get("account")==="subscription"){
