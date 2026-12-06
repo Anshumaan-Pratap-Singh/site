@@ -36,6 +36,7 @@ export async function listPolicies(db,at=Date.now()){
  const r=await stmt(db,"SELECT uid,kind,expires_at,reason FROM admin_access_policy WHERE expires_at>? ORDER BY at DESC LIMIT 50",at).all();return {rows:r.results};
 }
 export async function delegated(db,uid){
+ if(!db||!validUid(uid))return false;
  try{return !!await stmt(db,"SELECT uid FROM admin_delegates WHERE uid=?",uid).first();}
  catch(e){if(/no such table/i.test(String(e?.message)))return false;throw e;}
 }

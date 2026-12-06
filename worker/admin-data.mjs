@@ -62,9 +62,9 @@ export async function financeSnapshot(list,price,days=30,at=Date.now()){
 }
 export async function rankedAnalytics(db,days,at=Date.now()){
  const end=Math.floor(at/DAY),start=end-days+1,w=" WHERE deleted=0 AND submitted_at IS NOT NULL AND day>=? AND day<=?";
- const [a,b,c]=await Promise.all([db.prepare("SELECT COUNT(DISTINCT uid) participants,COUNT(*) completed,COALESCE(SUM(correct),0) correct,COALESCE(SUM(wrong),0) wrong,AVG(elapsed_ms) averageMs FROM ranked_attempts"+w).bind(start,end).first(),db.prepare("SELECT day,COUNT(*) total FROM ranked_attempts"+w+" GROUP BY day").bind(start,end).all(),db.prepare("SELECT COUNT(*) returning FROM (SELECT uid FROM ranked_attempts"+w+" GROUP BY uid HAVING COUNT(*)>1)").bind(start,end).first()]);
+ const [a,b,c]=await Promise.all([db.prepare("SELECT COUNT(DISTINCT uid) participants,COUNT(*) completed,COALESCE(SUM(correct),0) correct,COALESCE(SUM(wrong),0) wrong,AVG(elapsed_ms) averageMs FROM ranked_attempts"+w).bind(start,end).first(),db.prepare("SELECT day,COUNT(*) total FROM ranked_attempts"+w+" GROUP BY day").bind(start,end).all(),db.prepare("SELECT COUNT(*) AS repeat_count FROM (SELECT uid FROM ranked_attempts"+w+" GROUP BY uid HAVING COUNT(*)>1)").bind(start,end).first()]);
  const map=new Map(b.results.map(r=>[r.day,r.total]));
- return {...a,returning:c.returning,accuracy:a.correct+a.wrong?a.correct/(a.correct+a.wrong):null,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:map.get(start+i)||0}))};
+ return {...a,returning:c.repeat_count,accuracy:a.correct+a.wrong?a.correct/(a.correct+a.wrong):null,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:map.get(start+i)||0}))};
 }
 export const banks={trading:"tradingQuestions",coding:"codingQuestions"};
 export async function readBank(assets,bank){

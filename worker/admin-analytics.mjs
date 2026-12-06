@@ -34,14 +34,14 @@ export async function usageReport(db,days=30,at=Date.now()){
   stmt(db,"SELECT day,COUNT(DISTINCT uid) total FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY day",start,day).all(),
   stmt(db,"SELECT feature,COUNT(DISTINCT uid) users,SUM(samples) samples FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY feature ORDER BY users DESC",start,day).all(),
   stmt(db,"SELECT device,COUNT(DISTINCT uid) users FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY device ORDER BY users DESC",start,day).all(),
-  stmt(db,"SELECT COUNT(*) returning FROM (SELECT uid FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY uid HAVING COUNT(DISTINCT day)>1)",start,day).first(),
+  stmt(db,"SELECT COUNT(*) AS repeat_count FROM (SELECT uid FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY uid HAVING COUNT(DISTINCT day)>1)",start,day).first(),
   stmt(db,"SELECT COUNT(DISTINCT uid) total FROM admin_activity WHERE day BETWEEN ? AND ?",start,day).first(),
   stmt(db,"SELECT COUNT(*) retained FROM (SELECT uid FROM admin_activity WHERE day BETWEEN ? AND ? GROUP BY uid HAVING MIN(day)<=? AND MAX(day)>=?)",day-13,day,day-7,day-6).first(),
   stmt(db,"SELECT feature,category,COUNT(*) total FROM admin_error_buckets WHERE day BETWEEN ? AND ? GROUP BY feature,category ORDER BY total DESC",start,day).all(),
   stmt(db,"SELECT COUNT(*) total FROM admin_analytics_consent WHERE enabled=1").first()
  ]);
  const lookup=new Map(daily.results.map(x=>[x.day,x.total]));
- return {...totals,participants:first.total,returning:repeat.returning,retainedAcrossWeeks:last.retained,consenting:coverage.total,features:byFeature.results,devices:byDevice.results,errors:err.results,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:lookup.get(start+i)||0}))};
+ return {...totals,participants:first.total,returning:repeat.repeat_count,retainedAcrossWeeks:last.retained,consenting:coverage.total,features:byFeature.results,devices:byDevice.results,errors:err.results,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:lookup.get(start+i)||0}))};
 }
 export async function subscriberPractice(db,uid){
  const r=await stmt(db,"SELECT e.active FROM entitlements e JOIN customers c ON c.uid=e.uid WHERE e.uid=? AND e.active=1",uid).first();

@@ -85,6 +85,7 @@ test("billing overrides are independent of Stripe entitlement truth and expire",
  await assert.rejects(setPolicy(adapter,"owner",{uid:"unlinked",kind:"complimentary",days:1,reason:"Fixture"}));
 });
 test("delegate role changes never modify protected owners",async()=>{
+ assert.equal(await delegated(undefined,"non-admin"),false);
  const {adapter}=database();await changeDelegate(adapter,"actor",["owner"],{action:"grant-admin",uid:"delegate"});
  assert.equal(await delegated(adapter,"delegate"),true);
  await assert.rejects(changeDelegate(adapter,"actor",["owner"],{action:"revoke-admin",uid:"owner"}));
@@ -140,4 +141,8 @@ test("campaigns only deliver to opted-in subscribers, and withdrawal before disp
  const sent=[];await dispatchCampaigns(env,Date.now(),async(_env,message)=>{sent.push(message);return "email_fixture";});
  assert.equal(sent.length,1);assert.equal(sent[0].to,one.email);assert.match(sent[0].headers["List-Unsubscribe"],/\/unsubscribe\?token=/);
  const result=await campaignReport(adapter);assert.equal(result.campaigns[0].sent,1);assert.equal(result.campaigns[0].skipped,1);assert.equal(result.campaigns[0].state,"complete");
+});
+
+test("ranked analytics reports distinct returning participants",async()=>{
+ const {adapter}=database(),x=await rankedAnalytics(adapter,30,Date.UTC(2026,11,6));assert.equal(x.participants,0);assert.equal(x.returning,0);assert.equal(x.days.length,30);
 });

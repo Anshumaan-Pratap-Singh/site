@@ -239,7 +239,7 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
    assert.equal((await worker.fetch(request("/api/admin/access"),adminEnv)).status,401);
    assert.equal((await adminGet("access","another-user")).status,403);
    assert.equal((await adminGet("summary","another-user")).status,403);
-   for(const route of ["finance","analytics","content","question","operations","infrastructure","builds"])assert.equal((await adminGet(route,"another-user")).status,403);
+   for(const route of ["finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns"])assert.equal((await adminGet(route,"another-user")).status,403);
    assert.equal((await adminGet("analytics?days=999")).status,400);
    assert.equal((await adminGet("access",uid,{origin:"https://evil.example"})).status,403);
    const access=await adminGet("access");assert.equal(access.status,200);assert.deepEqual(await access.json(),{admin:true});
