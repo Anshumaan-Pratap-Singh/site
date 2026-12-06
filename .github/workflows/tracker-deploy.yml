@@ -45,7 +45,7 @@ jobs:
         run: npm install --no-save --package-lock=false --ignore-scripts @libsql/client@0.18.0
 
       - name: Tracker tests
-        run: node --test tests/tracker.test.mjs tests/tracker-autonomy.test.mjs tests/tracker-turso.test.mjs
+        run: node --test tests/tracker.test.mjs tests/tracker-autonomy.test.mjs tests/tracker-turso.test.mjs tests/tracker-snapshot-transfer.test.mjs
 
       - name: Migrations before
         run: $WRANGLER d1 migrations list orbitrading-tracker-db --remote -c wrangler.tracker.jsonc

@@ -670,7 +670,7 @@ export async function audit(db, now = Date.now()) {
         THEN 'partial_coverage' ELSE 'no_source' END,
         f.value->>'id', f.value->>'name', ?
       FROM json_each(?) f`, active, now, firms),
-    q(`WITH enrolled AS (
+    q(`WITH enrolled AS MATERIALIZED (
       SELECT h.* FROM source_health h WHERE h.registry_state='enabled' AND h.enabled=1
         AND h.id IN (SELECT value FROM json_each(?))
     )

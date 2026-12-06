@@ -19,7 +19,7 @@ function sourceSnapshot(db){
   const schema=db.prepare("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY type,name").all();
   const tables=schema.filter(x=>x.type==="table");
   assert.ok(expected.every(n=>tables.some(t=>t.name===n)),"missing tracker tables");
-  assert.ok(tables.every(t=>expected.includes(t.name)||t.name==="d1_migrations"),"unexpected source tables");
+  assert.ok(tables.every(t=>expected.includes(t.name)||["d1_migrations","report_review"].includes(t.name)),"unexpected source tables");
   assert.ok(schema.every(s=>["table","index","trigger","view"].includes(s.type)),"unexpected schema");
   const ordered=[],remaining=new Map(tables.map(t=>[t.name,t]));
   while(remaining.size){
@@ -34,7 +34,7 @@ function sourceSnapshot(db){
     const names=columns.map(c=>c.name);
     const select="SELECT "+names.map(q).join(",")+" FROM "+q(t.name)+" ORDER BY "+keys.map(k=>q(k)+" COLLATE BINARY").join(",");
     const rows=readLocal(db,select);
-    return {...t,columns:names,select,rows,digest:digestRows(rows,names)};
+    return {...t,columns:names,keys,select,rows,digest:digestRows(rows,names)};
   });
   const schemaDigest=hash().update(JSON.stringify(schema.map(s=>[s.type,s.name,s.tbl_name,s.sql]))).digest("hex");
   const fingerprint=hash().update(JSON.stringify([schemaDigest,...descriptors.map(t=>[t.name,t.rows.length,t.digest])])).digest("hex");
@@ -56,16 +56,66 @@ function insertBatches(table){
 async function remoteSchema(client){
   return (await client.execute("SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL AND name NOT LIKE 'sqlite_%' ORDER BY type,name")).rows;
 }
+// Bounded keyset pages avoid repeatedly reading earlier rows with OFFSET.
+async function* remotePages(client,t){
+  const keySql=t.keys.map(k=>q(k)+" COLLATE BINARY").join(",");
+  const cursor=t.keys.length===1?keySql:"("+keySql+")";
+  const placeholders=t.keys.length===1?"?":"("+t.keys.map(()=>"?").join(",")+")";
+  const start=t.select.lastIndexOf(" ORDER BY ");
+  let last=null;
+  for(;;){
+    const sql=t.select.slice(0,start)+(last?" WHERE "+cursor+">"+placeholders:"")+" ORDER BY "+keySql+" LIMIT 100";
+    const {rows}=await client.execute(stmt(sql,last||[]));
+    if(!rows.length)return;
+    yield rows;
+    if(rows.length<100)return;
+    last=t.keys.map(k=>rows.at(-1)[k]);
+    assert.ok(last.every(x=>x!==null),"null primary key");
+  }
+}
+const rowKey=(t,row)=>JSON.stringify(t.keys.map(k=>encode(row[k])));
+const rowValue=(t,row)=>JSON.stringify(t.columns.map(k=>encode(row[k])));
+async function executeBatches(tx,statements){
+  let batch=[],bytes=0;
+  for(const s of statements){
+    const size=Buffer.byteLength(JSON.stringify(s.args.map(encode)))+Buffer.byteLength(s.sql)+256;
+    assert.ok(size<=400_000,"oversized delta");
+    if(batch.length>=100||bytes+size>400_000){await tx.batch(batch);batch=[];bytes=0;}
+    batch.push(s);bytes+=size;
+  }
+  if(batch.length)await tx.batch(batch);
+}
+async function deltaFor(tx,t){
+  const remaining=new Map(t.rows.map(row=>[rowKey(t,row),row]));
+  assert.equal(remaining.size,t.rows.length,"duplicate source keys");
+  const changed=[],removed=[];
+  for await(const rows of remotePages(tx,t)){
+    for(const remote of rows){
+      const key=rowKey(t,remote),local=remaining.get(key);
+      if(!local)removed.push(remote);
+      else{
+        remaining.delete(key);
+        if(rowValue(t,local)!==rowValue(t,remote))changed.push(local);
+      }
+    }
+  }
+  changed.push(...remaining.values());
+  const columns=t.columns.map(q).join(",");
+  const conflict=t.keys.map(q).join(",");
+  const update=t.columns.filter(k=>!t.keys.includes(k)).map(k=>q(k)+"=excluded."+q(k)).join(",");
+  const upsert="INSERT INTO "+q(t.name)+"("+columns+") VALUES("+t.columns.map(()=>"?").join(",")+") ON CONFLICT("+conflict+") "+(update?"DO UPDATE SET "+update:"DO NOTHING");
+  const deletion="DELETE FROM "+q(t.name)+" WHERE "+t.keys.map(k=>q(k)+"=?").join(" AND ");
+  return {upserts:changed.map(row=>stmt(upsert,t.columns.map(k=>row[k]))),deletes:removed.map(row=>stmt(deletion,t.keys.map(k=>row[k])))};
+}
 async function verifyCopy(client,snapshot){
   const actual=(await remoteSchema(client)).filter(s=>![marker,journal].includes(s.name));
   assert.deepEqual(actual.map(s=>[s.type,s.name,s.tbl_name,s.sql]),snapshot.schema.map(s=>[s.type,s.name,s.tbl_name,s.sql]),"schema differs");
   for(const t of snapshot.descriptors){
     // Bounded result sizes: compare each ordered page by exact, typed value digest.
     const h=hash();let count=0;
-    for(let offset=0;offset<t.rows.length;offset+=100){
-      const remote=await client.execute(stmt(t.select+" LIMIT 100 OFFSET ?",[offset]));
-      count+=remote.rows.length;
-      for(const row of remote.rows)h.update(JSON.stringify(t.columns.map(c=>encode(row[c])))+"\n");
+    for await(const rows of remotePages(client,t)){
+      count+=rows.length;
+      for(const row of rows)h.update(JSON.stringify(t.columns.map(c=>encode(row[c])))+"\n");
     }
     const total=await client.execute("SELECT COUNT(*) AS n FROM "+q(t.name));
     assert.equal(Number(total.rows[0].n),t.rows.length,"count differs");
@@ -99,25 +149,28 @@ export async function transfer(db,client,{refresh=false}={}){
       assert.equal(copy.rows[0]?.state,"copied","destination is no longer verified");
       assert.equal(copy.rows[0]?.fingerprint,prior.rows[0].fingerprint,"destination changed");
       const old=(await remoteSchema(tx)).filter(x=>![marker,journal].includes(x.name));
-      // Ordinary D1 index-only migrations are supported; destructive or
-      // structural schema changes require review, leaving the old copy intact.
+      // Allow the reviewed report_review table and additive indexes only.
+      // Changes to existing schema definitions still require review.
       const signature=x=>JSON.stringify([x.type,x.name,x.tbl_name,x.sql]);
       const current=new Set(old.map(signature)),next=new Set(snapshot.schema.map(signature));
       assert.ok([...current].every(x=>next.has(x)),"existing schema changed: reviewed backup migration required");
       const additions=snapshot.schema.filter(x=>!current.has(signature(x)));
-      assert.ok(additions.every(x=>x.type==="index"),"non-index schema changed: reviewed backup migration required");
+      assert.ok(additions.every(x=>x.type==="index"||(x.type==="table"&&x.name==="report_review")),"non-additive schema changed: reviewed backup migration required");
+      for(const t of snapshot.descriptors.filter(t=>additions.some(a=>a.type==="table"&&a.name===t.name)))await tx.execute(t.sql);
       const triggers=snapshot.schema.filter(x=>x.type==="trigger");
       for(const t of triggers)await tx.execute("DROP TRIGGER "+q(t.name));
-      // Reverse dependency order prevents FK cascades from destroying retained rows.
-      for(const t of [...snapshot.descriptors].reverse())await tx.execute("DELETE FROM "+q(t.name));
-      for(const t of snapshot.descriptors)for(const batch of insertBatches(t))await tx.batch(batch);
+      const deltas=[];
+      for(const t of snapshot.descriptors)deltas.push(await deltaFor(tx,t));
+      // Insert/update parents first, then delete obsolete children before parents.
+      for(const d of deltas)await executeBatches(tx,d.upserts);
+      for(const d of [...deltas].reverse())await executeBatches(tx,d.deletes);
       for(const t of triggers)await tx.execute(t.sql);
-      for(const index of additions)await tx.execute(index.sql);
+      for(const index of additions.filter(x=>x.type==="index"))await tx.execute(index.sql);
       await verifyCopy(tx,snapshot);
       await tx.execute(stmt("UPDATE "+journal+" SET fingerprint=?,state='copied' WHERE id=1",[snapshot.fingerprint]));
       await tx.commit();
       console.log("PASS: recovery snapshot refreshed atomically; D1 remains primary.");
-      return {refreshed:true};
+      return {refreshed:true,upserts:deltas.reduce((n,d)=>n+d.upserts.length,0),deletes:deltas.reduce((n,d)=>n+d.deletes.length,0)};
     }catch(e){await tx.rollback().catch(()=>{});throw e;}finally{tx.close();}
 
   }
