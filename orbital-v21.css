@@ -856,8 +856,8 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.top>.brand,#root .app>.top>.orb-settings-control,:is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden])) .tab{pointer-events:auto}
  #root .app>.top .brand .logo{padding-left:32px;font-size:clamp(17px,1.55vw,23px);line-height:1.13;max-width:100%}
  :is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden])){
-  width:min(28vw,43dvh)!important;height:min(68dvh,45vw)!important;
-  margin:0!important;position:fixed!important;top:calc(50dvh - min(34dvh,22.5vw));left:0;
+  width:min(28vw,43dvh)!important;height:min(84dvh,64vw)!important;
+  margin:0!important;position:fixed!important;top:calc(50dvh - min(42dvh,32vw));left:0;
   pointer-events:none;overflow:visible!important;
  }
  :is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden]))::after{
@@ -1034,7 +1034,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  /* Same track width, height, text and icon coordinates across all eight tabs. */
  :is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden])),
  #root .app:not(:has(>.view>.hero))>.top .tabs{
-  width:min(28vw,43dvh)!important;height:min(68dvh,45vw)!important;
+  width:min(28vw,43dvh)!important;height:min(84dvh,64vw)!important;
  }
  :is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden])) .tab::after,
  #root .app:not(:has(>.view>.hero))>.top .tabs .tab::after{

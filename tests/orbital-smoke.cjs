@@ -40,6 +40,11 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       if(brandReference.mark==='none'||brandReference.markImage==='none')throw Error('Missing common brand logo');
       const checkBrand=async label=>{const next=await readBrand();if(JSON.stringify(next)!==JSON.stringify(brandReference))throw Error(label+' changes top-left branding '+JSON.stringify({expected:brandReference,actual:next}));};
       const navGeometry=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return [r.x,r.y,r.width,r.height]}));
+      const railSpacing=await page.locator('.top .tabs .tab').evaluateAll(nodes=>{const points=nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2,d:r.width}});const gaps=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y));return {span:(points.at(-1).y-points[0].y)/innerHeight,min:Math.min(...gaps),max:Math.max(...gaps),diameter:Math.max(...points.map(p=>p.d))};});
+      if(railSpacing.span<.52||railSpacing.min<railSpacing.diameter+6||railSpacing.max-railSpacing.min>3)throw Error('Navigator spacing '+JSON.stringify(railSpacing));
+      const centres=navGeometry.map(([x,y,w,h])=>[x+w/2,y+h/2]);
+      const separation=centres.slice(1).map((p,i)=>Math.hypot(p[0]-centres[i][0],p[1]-centres[i][1]));
+      if(centres.length!==7||centres.at(-1)[1]-centres[0][1]<height*.55||Math.min(...separation)<Math.max(...navGeometry.map(r=>r[3]))+5||Math.max(...separation)-Math.min(...separation)>2)throw Error('Navigation nodes bunched together or unevenly spaced '+JSON.stringify({centres,separation}));
       // Hover must not change the rail's centre or its selected-label geometry.
       const hoverNode=page.locator('.top .tabs .tab:not(.on)').first();
       const hoverGeometry=()=>hoverNode.evaluate(el=>{const r=el.getBoundingClientRect(),b=getComputedStyle(el,'::before'),a=getComputedStyle(el,'::after');return {box:[r.x,r.y,r.width,r.height],transform:b.transform,shadow:b.boxShadow,label:a.visibility};});

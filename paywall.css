@@ -128,3 +128,17 @@ html[data-theme="light"] .pw-plan-saving{background:#d9f4e2;color:#176238}
 .pw-plan-billing{margin-top:0}
 @media(max-width:420px){.pw-plan-grid{gap:5px}.pw-screen .pw-plan-card{padding:12px 3px 10px;gap:6px;border-radius:12px}.pw-plan-period{font-size:12px}.pw-plan-equivalent strong{font-size:clamp(15px,5vw,22px)}.pw-plan-saving{font-size:10px;padding:3px 5px}.pw-plan-total,.pw-plan-billing{font-size:10px}}
 @media(max-width:330px){.pw-plan-grid{grid-template-columns:1fr}.pw-screen .pw-plan-card{display:grid;grid-template-columns:1fr 1fr;gap:5px;text-align:left;align-items:center}.pw-plan-equivalent{align-items:flex-end}.pw-plan-saving-slot{justify-content:flex-start;min-height:0}.pw-plan-total{text-align:right}.pw-plan-billing{grid-column:1/-1;text-align:right}}
+
+/* Full-width checkout: use the left half for the plan and the right for consent/payment. */
+@media(min-width:801px){
+ .pw-screen{grid-template-columns:minmax(0,1fr);gap:0;align-items:safe center;padding-inline:clamp(24px,4vw,72px)}
+ .pw-screen .pw-art{inset:0;width:100%;z-index:-1;opacity:.22;overflow:hidden}
+ .pw-screen .pw-art-svg{width:min(72vw,850px);max-width:none}
+ .pw-screen .pw-main{grid-column:1}
+ .pw-screen .pw-card{max-width:1320px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:start;padding:clamp(24px,3vw,48px)}
+ .pw-screen .pw-details{min-width:0;border-left:1px solid var(--orbi-dark-line);padding-left:clamp(24px,3vw,48px)}
+ .pw-screen .pw-overview{min-width:0}
+ .pw-screen .pw-plan-grid{gap:clamp(6px,1vw,14px)}
+ .pw-screen .pw-embedded-checkout{width:100%;min-width:0}
+}
+@media(min-width:1600px){.pw-screen{padding-inline:clamp(60px,calc((100vw - 1450px)/2),180px)}}
