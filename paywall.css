@@ -142,3 +142,14 @@ html[data-theme="light"] .pw-plan-saving{background:#d9f4e2;color:#176238}
  .pw-screen .pw-embedded-checkout{width:100%;min-width:0}
 }
 @media(min-width:1600px){.pw-screen{padding-inline:clamp(60px,calc((100vw - 1450px)/2),180px)}}
+
+/* Use the previously empty overview area for existing subscription information. */
+.pw-overview .pw-key-info{margin-bottom:0}
+@media(min-width:801px){
+ .pw-screen .pw-card{gap:clamp(20px,3vw,48px);padding:clamp(22px,2.5vw,40px)}
+ .pw-screen .pw-details{padding-left:clamp(20px,2.5vw,40px)}
+ .pw-overview .pw-features{margin-bottom:16px}
+ .pw-screen .pw-key-info{padding:12px 14px;line-height:1.4}
+ .pw-screen .pw-key-info ul{gap:5px}
+}
+@media(max-width:800px){.pw-overview .pw-key-info{margin-bottom:16px}}

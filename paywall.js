@@ -55,9 +55,9 @@ function planCards(state,card){
  }
  card.append(grid);return true;
 }
-function keyInformation(state,monthly){
-   const box=el("section","","pw-key-info");box.setAttribute("aria-labelledby","pw-key-info-title");
-   const h=el("h2","Key information before you subscribe");h.id="pw-key-info-title";box.append(h);
+function keyInformation(state,monthly,management=false){
+   const box=el("section","","pw-key-info");box.setAttribute("aria-labelledby",management?"pw-management-info-title":"pw-key-info-title");
+   const h=el("h2",management?"Managing your subscription":"Key information before you subscribe");h.id=management?"pw-management-info-title":"pw-key-info-title";box.append(h);
    const trial=state.trialDays>0&&!state.existing,list=el("ul");
    const first=trial?new Date(Date.now()+state.trialDays*86400000).toLocaleDateString("en-GB",{day:"numeric",month:"long",year:"numeric",timeZone:"Europe/London"}):"";
    const items=[
@@ -69,7 +69,7 @@ function keyInformation(state,monthly){
      ["Cooling-off","By requesting immediate access you give up the first 14-day cancellation right."+(trial?" After the trial turns into a paid subscription, you have 14 days to cancel and get a refund for the unused days.":"")],
      ["Price changes","Explained in advance, with the chance to cancel before they apply."]
    ];
-   for(const [k,v] of items){const li=el("li");li.append(el("strong",k+": "),el("span",v));list.append(li);}
+   for(const [k,v] of items.filter(([k])=>["Reminders","Cancelling","Price changes"].includes(k)===management)){const li=el("li");li.append(el("strong",k+": "),el("span",v));list.append(li);}
    box.append(list);return box;
 }
 function panel(state,error){
@@ -96,6 +96,7 @@ function panel(state,error){
    if(state?.launchPending)card.append(el("p","Premium access is gated. New subscriptions are not yet available.","pw-status"));
    if(state&&!state.existing&&!state.launchPending&&state.region===null)card.append(el("p","OrbiTrading subscriptions aren't available in your country yet.","pw-status"));
    if(state&&!state.existing&&!state.launchPending&&state.region!==null&&(!Array.isArray(state.plans)||state.plans.length)){
+     features.after(keyInformation(state,monthly,true));
      card.append(keyInformation(state,monthly));
      const checks=el("div","","pw-consent");
      const checkbox=(labelText,name)=>{const label=el("label","","pw-consent-row"),input=el("input");input.type="checkbox";input.name=name;label.append(input,el("span",labelText));checks.append(label);return input;};

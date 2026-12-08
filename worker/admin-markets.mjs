@@ -60,9 +60,9 @@ const INITIAL_PERIODS={
     "3": "price_1UkEfg3q0YxabAGfPLfoCGoo",
     "12": "price_1UkEfi3q0YxabAGfxWebW6JA"
   },
-  "price_1UhPxF3q0YxabAGfNx6OWRFr": {
-    "3": "price_1UkEfO3q0YxabAGfbtJHBPaP",
-    "12": "price_1UkEfe3q0YxabAGfyhHpSbys"
+  "price_1UkFLv3q0YxabAGfyLc7aPbs": {
+    "3": "price_1UkFLw3q0YxabAGfReUgYl9w",
+    "12": "price_1UkFLy3q0YxabAGfzDMvYsqX"
   }
 };
 export const BILLING_PERIODS=[1,3,12];
