@@ -124,7 +124,7 @@
         const filter=control(node("div",null,"admin-controls",liveData),"Show","text","current",[["current","Current (trials, active, past due)"],["trialing","Trials only"],["all","All, including cancelled"]]);
         const holder=node("div",null,null,liveData);
         const draw=()=>{holder.replaceChildren();const shown=x.subscriptions.filter(r=>filter.value==="all"||(filter.value==="trialing"?r.status==="trialing":["trialing","active","past_due","unpaid","incomplete","paused"].includes(r.status)));
-          table(holder,["Customer","Status","Plan","Trial ends","Renews or ends","Started"],shown.map(r=>[r.customer.email||r.customer.name||r.customer.id,chip(r.status,["active","trialing"].includes(r.status)?"working":["past_due","unpaid","incomplete"].includes(r.status)?"error":null),r.amount==null?"—":money(r.amount,r.currency||"gbp")+(r.interval?" / "+r.interval:"")+(r.discounted?" (discount)":""),r.trialEnd?unix(r.trialEnd):"—",r.cancelAtPeriodEnd?"Ends "+unix(r.cancelAt||r.periodEnd):r.endedAt?"Ended "+unix(r.endedAt):unix(r.periodEnd),unix(r.created)]));
+          table(holder,["Customer","Status","Plan","Trial ends","Renews or ends","Started"],shown.map(r=>[r.customer.email||r.customer.name||r.customer.id,chip(r.status,["active","trialing"].includes(r.status)?"working":["past_due","unpaid","incomplete"].includes(r.status)?"error":null),r.amount==null?"—":money(r.amount,r.currency||"gbp")+(r.interval?" / "+(r.intervalCount>1?r.intervalCount+" "+r.interval+"s":r.interval):"")+(r.discounted?" (discount)":""),r.trialEnd?unix(r.trialEnd):"—",r.cancelAtPeriodEnd?"Ends "+unix(r.cancelAt||r.periodEnd):r.endedAt?"Ended "+unix(r.endedAt):unix(r.periodEnd),unix(r.created)]));
           if(!shown.length)note(holder,"No subscriptions in this filter.");};
         filter.onchange=draw;draw();
         if(x.partial)note(liveData,"Showing the 300 most recent Stripe subscriptions.");
@@ -155,6 +155,7 @@
             metrics(content,[["List-price MRR",money(c.mrr,c.currency)],["Annualised run rate",money(c.mrr*12,c.currency)],["Payments",money(c.gross,c.currency)],["Refunds",money(c.refunds,c.currency)],["Provider fees",money(c.fees,c.currency)],["Net payment movement",money(c.net,c.currency)],["Recorded expenses",money(cost,c.currency)],["Net less logged expenses",money(cost==null?null:c.net-cost,c.currency)]]);
             chart(content,c.days,"Daily net payment movement",v=>money(v,c.currency));
           }
+          node("h3","Revenue by billing plan",null,content);table(content,["Currency","Billed amount","Billing period","Paid","Trials","MRR","ARR"],(f.plans||[]).map(p=>[p.currency.toUpperCase(),money(p.amount,p.currency),p.intervalCount>1?p.intervalCount+" "+p.interval+"s":p.interval,number(p.paid),number(p.trials),money(p.mrr,p.currency),money(p.mrr*12,p.currency)]));
           note(content,"MRR excludes trials, before discounts and taxes. Payment movements are Stripe-account-wide, not audited profit. Opening-cohort closures are based on subscription start/end dates and include trials. This is not paid-customer churn or lifetime value.");
           action(content,"Export financial report",()=>csv("finance-"+n+"days",["Currency","List-price MRR (minor units)","Payments","Refunds","Fees","Net"],f.currencies.map(c=>[c.currency,c.mrr,c.gross,c.refunds,c.fees,c.net])));
         }
@@ -178,7 +179,7 @@
         currency.maxLength=3;amount.min="0";amount.step="any";mode.disabled=true;
         const save=action(editor,"Save country and plan settings",async()=>{
           const c=country.value,r=configured(c),months=Number(duration.value),previous=planFor(r,months),enabled=planStatus.value==="enabled",countryEnabled=status.value==="enabled",selected=prices.find(v=>v.id===price.value),cur=currency.value.trim().toLowerCase(),raw=amount.value.trim(),flow=c==="GB"?"direct":"managed";
-          if(!countryEnabled&&r&&!previous){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
+          if(!countryEnabled&&r&&(!previous||price.value===previous.priceId&&(!raw||!selected||selected.amount===Math.round(Number(raw)*10**digits(cur))&&selected.currency===cur)&&enabled===previous.enabled)){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
           if(!enabled&&previous&&(!raw||!selected||selected.amount===Math.round(Number(raw)*10**digits(cur))&&selected.currency===cur)&&price.value===previous.priceId){
             if(await change({action:"market-save",country:c,mode:flow,months,enabled:false,countryEnabled,priceId:previous.priceId,complianceConfirmed:confirm.checked},signal,"Disable this plan? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;
           }
