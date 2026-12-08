@@ -19,6 +19,8 @@ const fs=require("node:fs");
    await page.setViewportSize({width,height});await page.goto(origin+"/");
    await page.getByRole("button",{name:"Subscribe – pay £9.99/month",exact:true}).waitFor();
    await page.getByRole("region",{name:"Key information before you subscribe"}).waitFor();
+   const managing=page.getByRole("region",{name:"Managing your subscription"});await managing.waitFor();assert.ok(await managing.evaluate(el=>!!el.closest(".pw-overview")&&["Reminders","Cancelling","Price changes"].every(k=>el.textContent.includes(k))),"Use the summary column for subscription management information");
+   assert.ok(await page.getByRole("region",{name:"Key information before you subscribe"}).evaluate(el=>!!el.closest(".pw-details")&&["Price","Renewal","Cooling-off"].every(k=>el.textContent.includes(k))),"Keep essential payment information next to consent");
    await page.waitForFunction(()=>{const logo=document.querySelector(".pw-logo img");return logo?.complete&&logo.naturalWidth>0&&new URL(logo.src).pathname==="/icons/icon-wordmark.svg"});
    assert.equal(await page.locator(".pw-art-svg image").getAttribute("href"),"icons/icon-wordmark.svg");
    assert.equal(await page.locator(".pw-logo svg").count(),0,"Subscription brand must use the canonical logo");
