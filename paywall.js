@@ -3,7 +3,7 @@
  "use strict";
  const C=()=>window.tipCloud,root=document.getElementById("root");
  const files=["app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
- let verifiedUntil=0,retryTimer=null,retryDelay=2000;
+ let verifiedUntil=0,retryTimer=null,retryDelay=2000,lastChecked=0,resumeGrace=0;
  let telemetry=null;
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,expressElement=null,confirming=false,checkoutThemeObserver=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -325,7 +325,7 @@ function panel(state,error,preserveShell=false){
  }
  function retryRefresh(){
    if(retryTimer)return;
-   const remaining=verifiedUntil-Date.now();
+   const remaining=Math.max(verifiedUntil,resumeGrace)-Date.now();
    if(remaining<=0)return;
    retryTimer=setTimeout(()=>{retryTimer=null;refresh();},Math.min(retryDelay,remaining));
    retryDelay=Math.min(10000,retryDelay*2);
@@ -360,7 +360,7 @@ function panel(state,error,preserveShell=false){
    try{
      const state=await call("session");
      if(!state.active){verifiedUntil=0;if(opened){location.reload();return;}panel(state);return;}
-     const at=Date.now();
+     const at=Date.now();lastChecked=at;resumeGrace=0;
      if(Number.isFinite(state.sessionExpiresAt)&&state.sessionExpiresAt>0)
        verifiedUntil=Math.min(at+300000,state.sessionExpiresAt);
      else if(!state.verificationPending)verifiedUntil=at+300000;
@@ -382,7 +382,7 @@ function panel(state,error,preserveShell=false){
        if(new URLSearchParams(location.search).get("billing")==="success"){const u=new URL(location.href);u.searchParams.delete("billing");u.searchParams.delete("session_id");history.replaceState(history.state,"",u);await showConfirmations();}
      }
    }catch(e){
-     if(opened&&(!e.status||e.status===429||e.status>=500)&&Date.now()<verifiedUntil){
+     if(opened&&(!e.status||e.status===429||e.status>=500)&&Date.now()<Math.max(verifiedUntil,resumeGrace)){
        retryRefresh();
      }else if(opened)location.reload();else panel(null,e.message);
    }
@@ -393,11 +393,18 @@ function panel(state,error,preserveShell=false){
    await C().ready();
    const original=C().signOut.bind(C());
    C().signOut=async()=>{dispatchEvent(new Event("orbitrading:signed-out"));try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return original();};
-   const signedIn=()=>{if(!C().on)return;const uid=C().user.uid;if(account&&uid!==account){location.reload();return;}account=uid;if(!timer)timer=setInterval(refresh,120000);refresh();};
+   const signedIn=()=>{if(!C().on)return;const uid=C().user.uid;if(account&&uid!==account){location.reload();return;}account=uid;if(!timer)timer=setInterval(()=>{if(!document.hidden)refresh();},120000);refresh();};
    C().onChange(u=>{if(account&&u?.uid!==account){location.reload();return;}signedIn();});
    window.addEventListener("orbi-auth-ready",signedIn);
    if(C().on)signedIn();
-   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&C()?.on)refresh();});
+   // Hidden tabs make no protected requests, so the periodic check pauses there instead of
+   // re-verifying billing every two minutes. On return, check once if the last check is stale;
+   // a transient failure then gets a short bounded retry window before the existing reload.
+   document.addEventListener("visibilitychange",()=>{
+     if(document.hidden||!C()?.on||Date.now()-lastChecked<110000)return;
+     if(opened&&Date.now()>=verifiedUntil)resumeGrace=Date.now()+30000;
+     refresh();
+   });
    window.addEventListener("orbi-app-resume",()=>{if(C()?.on&&!paymentOpen)refresh();});
    if("serviceWorker" in navigator){for(const r of await navigator.serviceWorker.getRegistrations())await r.unregister();if("caches" in window)for(const k of await caches.keys())if(k.startsWith("tip-"))await caches.delete(k);}
  }

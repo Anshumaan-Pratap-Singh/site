@@ -1207,6 +1207,8 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app>.top .brand .logo::after{content:"ORBITAL · 21"}
 .orb-lesson-connectors{opacity:.86}
 .orb-practice-home .orb-lesson-topics{grid-template-rows:repeat(var(--orb-topic-n,5),minmax(50px,1fr));height:min(100%,calc(var(--orb-topic-n,5)*84px));max-height:100%;gap:clamp(12px,2.1dvh,24px);align-self:center}
+/* Lessons has five merged topics (8 Dec 2026): same centred column as Firms. */
+.orb-lessons-home:not(.orb-practice-home) .orb-lesson-topics{grid-template-rows:repeat(var(--orb-topic-n,5),minmax(50px,1fr));height:min(100%,calc(var(--orb-topic-n,5)*84px));max-height:100%;gap:clamp(12px,2.1dvh,24px);align-self:center}
 .orb-practice-home .orb-lesson-hub-text h1{font-size:clamp(25px,3vw,43px)}
 .orb-practice-library .orb-lesson-list{width:100%}
 .orb-practice-library .orb-lesson-row .tart-svg{max-height:220px}

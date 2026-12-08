@@ -144,7 +144,11 @@ function alignDashboardCore(){
  const set=(name,value)=>{if(grid.style.getPropertyValue(name)!==value)grid.style.setProperty(name,value)};
  set("--orbi-reference-core",hubGeometry.d+"px");
  const g=grid.getBoundingClientRect(),oldX=parseFloat(grid.style.getPropertyValue("--orbi-core-shift-x"))||0,oldY=parseFloat(grid.style.getPropertyValue("--orbi-core-shift-y"))||0;
- const x=hubGeometry.x-(g.x+g.width/2-oldX),y=hubGeometry.y-(g.y+g.height/2-oldY)+view.scrollTop;
+ let x=hubGeometry.x-(g.x+g.width/2-oldX),y=hubGeometry.y-(g.y+g.height/2-oldY)+view.scrollTop;
+ // Tablet portrait (600-999px): the library pages put their hub beside the topic list, but the
+ // Dashboard stacks its orbit above the cards. Following that off-centre hub pushed the orbit
+ // down under the Daily Challenge card and off the left edge, so keep it centred there.
+ if(innerWidth<1000&&Math.abs(hubGeometry.x-(vr.left+vr.width/2))>vr.width*.1){x=0;y=0}
  set("--orbi-core-shift-x",x.toFixed(2)+"px");set("--orbi-core-shift-y",y.toFixed(2)+"px");
  view.querySelector(":scope > .hero")?.style.setProperty("--orbi-core-shift-y",y.toFixed(2)+"px");
 }

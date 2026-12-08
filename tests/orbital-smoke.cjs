@@ -149,7 +149,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       if(dashboardOnly){await context.close();continue;}
       await page.locator('.top .tabs .tab').filter({hasText:'Lessons'}).click();
       await page.locator('.orb-lesson-topic').first().waitFor();
-      if(await page.locator('.orb-lesson-topic').count()!==9)throw Error('Lesson groups missing');
+      if(await page.locator('.orb-lesson-topic').count()!==5)throw Error('Lesson groups missing');
       await page.waitForTimeout(350);
       await screenshot(page,'smoke-'+width+'-lessons-overview.png');
 
@@ -179,7 +179,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
         await page.waitForFunction(selector=>{const row=document.querySelector(selector);if(!row)return false;row.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});return true},selector);
       };
       await page.locator('[data-lesson-group="prob"]').click();
-      await checkCardArt('.orb-lesson-library .orb-lesson-row',3);
+      await checkCardArt('.orb-lesson-library .orb-lesson-row',9);
       await page.waitForTimeout(350);
       await checkTopicHeader();
       await screenshot(page,'smoke-'+width+'-lessons-topic.png');
@@ -230,7 +230,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
         const links=await page.evaluate(()=>{const m=document.querySelector('.orb-lesson-orbit'),s=m.querySelector('svg.orb-lesson-connectors'),b=s.getBoundingClientRect(),rows=[...m.querySelectorAll('.orb-lesson-topic')];return [...s.querySelectorAll('path')].map((p,i)=>{const end=p.getPointAtLength(p.getTotalLength()),r=rows[i].getBoundingClientRect();return {length:p.getTotalLength(),dy:Math.abs(end.y-(r.top+r.height/2-b.top)),dx:Math.abs(end.x-(r.left-b.left+3)),paint:getComputedStyle(p).stroke,units:s.querySelector('linearGradient')?.getAttribute('gradientUnits')}})});
         if(links.length!==count||links.some(x=>x.length<10||x.dx>2||x.dy>2||x.paint==='none'||x.units!=='userSpaceOnUse'))throw Error('Orbital connectors incomplete '+JSON.stringify(links));
       };
-      await checkLinks(9);
+      await checkLinks(5);
       for(const [label,key,count,group,id] of [['Trainers','trainers',5,'mental','mmt'],['Market Games','games',4,'make','trading']]){
         await page.locator('.top .tabs .tab').filter({hasText:label}).click();
         await page.locator('.orb-practice-home[data-orb-library="'+key+'"]').waitFor();

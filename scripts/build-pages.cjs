@@ -117,7 +117,31 @@ stage("Public shell and demo");
 // Developer-only offline Android build: keep public absolute links within the asset loader scope.
 if(out===android){for(const p of ["landing/index.html","demo/index.html","legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html"]){const page=fs.readFileSync(path.join(out,p),"utf8").replace(/\b(href|src)="\/(?!\/)/g,'$1="/assets/');write(p,page);}}
 for(const tab of Object.keys(pages))write(tab+"/index.html",entry(tab,true));
-write("404.html",'<!doctype html><meta charset=utf-8><title>Page not found | OrbiTrading</title><h1>Page not found</h1><a href="/">Back to OrbiTrading</a>');
+// Not-found page in the app's own look: navy surface, orbital ring and the shared back button shape.
+// Self-contained (inline CSS, absolute URLs) because it can be served at any path.
+write("404.html",`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#171820">
+<title>Page not found | OrbiTrading</title><link rel="icon" type="image/svg+xml" href="/icons/icon-source.svg">
+<script>(function(){var t;try{t=localStorage.getItem("tradermath-theme")}catch(e){}document.documentElement.dataset.theme=t==="light"||t==="dark"?t:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"})();</script>
+<style>
+:root{--bg:#171820;--surface:#20222d;--line:#414353;--text:#f0f0f7;--muted:#a9abbd;--accent:#6aa5ff;color-scheme:dark}
+html[data-theme=light]{--bg:#f5f6fa;--surface:#fff;--line:#d2d9e3;--text:#232137;--muted:#5e6979;--accent:#3978df;color-scheme:light}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{display:grid;grid-template-rows:auto 1fr;background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--accent) 10%,var(--bg)),var(--bg) 62%);color:var(--text);font:400 15px/1.5 Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:14px max(18px,env(safe-area-inset-left))}
+header img{width:40px;height:40px}header span{font-weight:700;font-size:21px;letter-spacing:-.03em}
+main{display:grid;place-items:center;padding:24px 18px 48px}
+.ring{display:grid;place-content:center;justify-items:center;gap:6px;width:min(78vw,320px);aspect-ratio:1;border-radius:50%;text-align:center;padding:28px;
+ border:8px solid color-mix(in srgb,var(--accent) 32%,var(--surface));outline:1px solid color-mix(in srgb,var(--accent) 35%,transparent);outline-offset:9px;
+ background:radial-gradient(at 50% 15%,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--bg) 75%);box-shadow:0 0 60px color-mix(in srgb,var(--accent) 14%,transparent)}
+.code{font-size:clamp(44px,12vw,64px);font-weight:700;letter-spacing:-.05em;line-height:1}
+h1{margin:0;font-size:clamp(18px,4.5vw,22px);letter-spacing:-.02em}p{margin:0;color:var(--muted);font-size:13px}
+a.back{margin-top:12px;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none;font-weight:600;font-size:13px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+a.back:hover{border-color:var(--accent)}a.back:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+</style></head>
+<body><header><img src="/icons/icon-wordmark.svg" alt="" width="40" height="40"><span>OrbiTrading</span></header>
+<main><div class="ring"><div class="code">404</div><h1>Page not found</h1><p>This page has drifted out of orbit.</p>
+<a class="back" href="/"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Back to OrbiTrading</a></div></main></body></html>`);
 write(".nojekyll","");
 const all=[];
 function walk(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,f.name);if(f.isDirectory())walk(p);else if(!f.name.startsWith("."))all.push(path.relative(out,p).split(path.sep).join("/"));}}

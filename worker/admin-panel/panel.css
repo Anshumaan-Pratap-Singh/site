@@ -194,3 +194,31 @@ body.orbi-admin #root .app>.top>.orb-settings-control{--orb-control-right:18px}
  body.orbi-admin #root .app>.top>.orb-settings-control{--orb-control-right:66px}
  body.orbi-admin #root .app>.top>.au-acc{position:fixed!important;top:14px!important;right:18px!important;left:auto!important;bottom:auto!important;z-index:46;margin:0!important;pointer-events:auto}
 }
+
+/* Dashboard card language (8 Dec 2026). The Dashboard's action cards use a 115° accent wash,
+   an accent-tinted border and a coloured marker; Admin Panel cards now do the same, cycling
+   through the Dashboard's topic colours so sections are distinguishable at a glance. */
+body.orbi-admin{--admin-c1:#65a5f1;--admin-c2:#6bc993;--admin-c3:#efbd59;--admin-c4:#ed82ae;--admin-c5:#f18a65;--admin-c6:#6dbde9}
+:root:not([data-theme=dark]) body.orbi-admin{--admin-c1:#3978df;--admin-c2:#23845b;--admin-c3:#a86b15;--admin-c4:#bd426c;--admin-c5:#c0583a;--admin-c6:#2a87b0}
+.orbi-admin :is(.admin-panel,.admin-main .panel){--admin-tint:var(--admin-c1);
+  border-color:color-mix(in srgb,var(--admin-tint) 34%,var(--line));
+  background:linear-gradient(115deg,color-mix(in srgb,var(--admin-tint) 9%,var(--surface)),var(--surface) 60%);
+  box-shadow:0 14px 34px -24px color-mix(in srgb,var(--admin-tint) 55%,transparent)}
+.orbi-admin :is(.admin-panel,.admin-main .panel):nth-of-type(6n+2){--admin-tint:var(--admin-c2)}
+.orbi-admin :is(.admin-panel,.admin-main .panel):nth-of-type(6n+3){--admin-tint:var(--admin-c3)}
+.orbi-admin :is(.admin-panel,.admin-main .panel):nth-of-type(6n+4){--admin-tint:var(--admin-c4)}
+.orbi-admin :is(.admin-panel,.admin-main .panel):nth-of-type(6n+5){--admin-tint:var(--admin-c5)}
+.orbi-admin :is(.admin-panel,.admin-main .panel):nth-of-type(6n){--admin-tint:var(--admin-c6)}
+.orbi-admin :is(.admin-panel,.admin-main .panel)>h2{display:flex;align-items:center;gap:9px}
+.orbi-admin :is(.admin-panel,.admin-main .panel)>h2::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;
+  background:var(--admin-tint);box-shadow:0 0 10px color-mix(in srgb,var(--admin-tint) 65%,transparent)}
+.orbi-admin :is(.admin-metric,.admin-connection,.admin-main .metrics>div){
+  border-color:color-mix(in srgb,var(--admin-tint,var(--accent)) 22%,var(--line));
+  background:linear-gradient(160deg,color-mix(in srgb,var(--admin-tint,var(--accent)) 7%,var(--surface-2)),var(--surface) 75%)}
+.orbi-admin :is(.admin-metric strong,.admin-main .metrics dd){letter-spacing:-.01em}
+.orbi-admin .admin-conn-mini li{background:color-mix(in srgb,var(--surface-2) 45%,transparent)}
+.orbi-admin .admin-funnel-track i,.orbi-admin .admin-chart{color:var(--admin-tint,var(--accent))}
+.orbi-admin .admin-funnel-track i{background:linear-gradient(90deg,color-mix(in srgb,var(--admin-tint,var(--accent)) 70%,#fff),var(--admin-tint,var(--accent)))}
+.orbi-admin .admin-core{background:radial-gradient(at 50% 15%,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--bg) 75%)}
+.orbi-admin .admin-form{border-style:solid;border-color:color-mix(in srgb,var(--admin-tint,var(--accent)) 22%,var(--line));background:color-mix(in srgb,var(--surface-2) 35%,transparent)}
+.orbi-admin :is(#admin-tracker,.tracker-admin) #filters{background:linear-gradient(115deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 60%);border-color:color-mix(in srgb,var(--accent) 26%,var(--line))}

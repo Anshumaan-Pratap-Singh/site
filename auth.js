@@ -295,16 +295,20 @@
   function subscriberSupportDialog() {
     const dialog=H("dialog",{class:"pw-billing-dialog","aria-label":"Support and announcements"});
     const close=H("button",{type:"button",class:"pw-billing-close","aria-label":"Close"},"×");
-    const status=H("p",{class:"pw-billing-feedback",role:"status"},"Loading announcements…");
-    const subject=H("input",{type:"text",maxlength:"120",placeholder:"Subject","aria-label":"Subject"});
-    const message=H("textarea",{maxlength:"2000",rows:"5",placeholder:"Describe your issue. Do not include passwords or payment details.","aria-label":"Message"});
-    const form=H("form",{class:"au-delete"},H("p",null,"Contact OrbiTrading support"),subject,message);
+    // Same head, body and section layout as the billing and delete-account dialogs, so the
+    // content is padded, the close button sits beside the title and fields use field styles.
+    const status=H("p",{class:"pw-billing-note pw-support-announcement",role:"status"},"Loading announcements…");
+    const subject=H("input",{type:"text",maxlength:"120",placeholder:"Subject","aria-label":"Subject",class:"pw-support-field"});
+    const message=H("textarea",{maxlength:"2000",rows:"5",placeholder:"Describe your issue. Do not include passwords or payment details.","aria-label":"Message",class:"pw-support-field"});
+    const feedback=H("p",{class:"pw-billing-feedback",role:"status",hidden:""});
     const send=H("button",{type:"submit",class:"pw-billing-button primary"},"Send support ticket");
-    form.append(send);
-    const consent=H("input",{type:"checkbox","aria-label":"Share optional product analytics",disabled:""});
-    const preference=H("div",{class:"au-delete"},H("label",null,consent," Share optional product analytics"),H("p",{class:"pw-billing-feedback"},"Off by default. If enabled, we measure visited workspace sections, broad screen-size categories and error categories. No answers, raw URLs or error messages are collected. You can turn this off and erase your usage records."));
-    const prefStatus=H("p",{class:"pw-billing-feedback",role:"status"});
-    preference.append(prefStatus);dialog.append(close,H("h2",null,"Support and announcements"),status,form,preference);
+    const form=H("form",{class:"pw-billing-section pw-support-form"},H("h3",null,"Contact support"),subject,message,feedback,send);
+    const consent=H("input",{type:"checkbox",disabled:""});
+    const prefStatus=H("p",{class:"pw-billing-note",role:"status"});
+    const preference=H("section",{class:"pw-billing-section"},H("h3",null,"Product analytics"),H("label",{class:"pw-support-toggle"},consent,H("span",null,"Share optional product analytics")),H("p",{class:"pw-billing-note"},"Off by default. If enabled, we measure visited workspace sections, broad screen-size categories and error categories. No answers, raw URLs or error messages are collected. You can turn this off and erase your usage records."),prefStatus);
+    dialog.append(H("div",{class:"pw-billing-content"},
+      H("header",{class:"pw-billing-head"},H("h2",null,"Support and announcements"),close),
+      H("div",{class:"pw-billing-body"},H("section",{class:"pw-billing-section"},H("h3",null,"Announcements"),status),form,preference)));
     const analytics=async body=>{const u=C()?.user;if(!u)throw Error("Sign in first.");const r=await fetch("/api/platform/analytics",{method:"POST",headers:{authorization:"Bearer "+await u.getIdToken(),"content-type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(6000),cache:"no-store"});const x=await r.json();if(!r.ok)throw Error(x.error||"Preference unavailable");return x;};
     analytics({action:"preference"}).then(x=>{consent.checked=x.enabled===true;consent.disabled=false;}).catch(()=>{prefStatus.textContent="Analytics preferences unavailable.";});
     consent.onchange=async()=>{const desired=consent.checked;consent.disabled=true;try{const x=await analytics({action:"consent",enabled:desired});consent.checked=x.enabled;window.dispatchEvent(new CustomEvent("orbi-analytics-consent",{detail:{enabled:x.enabled}}));prefStatus.textContent=x.enabled?"Optional analytics enabled.":"Optional analytics disabled and your usage records erased.";}catch(e){consent.checked=!desired;prefStatus.textContent=e.message;}finally{consent.disabled=false;}};
@@ -316,8 +320,8 @@
       if(!subject.value.trim()||!message.value.trim())throw Error("Enter a subject and message.");
       const r=await fetch("/api/platform/support",{method:"POST",headers:{authorization:"Bearer "+await user.getIdToken(),"content-type":"application/json"},body:JSON.stringify({subject:subject.value,message:message.value}),signal:AbortSignal.timeout(10000)});
       const x=await r.json();if(!r.ok)throw Error(x.error||"Could not send ticket.");
-      form.reset();status.textContent="Support ticket submitted.";
-    }catch(error){status.textContent=error.message||"Could not send ticket.";}finally{send.disabled=false;}};
+      form.reset();feedback.hidden=false;feedback.classList.remove("is-error");feedback.textContent="Support ticket submitted.";
+    }catch(error){feedback.hidden=false;feedback.classList.add("is-error");feedback.textContent=error.message||"Could not send ticket.";}finally{send.disabled=false;}};
   }
   function deleteAccountDialog() {
     const dialog = H("dialog", { class: "pw-billing-dialog au-delete", "aria-labelledby": "au-delete-title" });

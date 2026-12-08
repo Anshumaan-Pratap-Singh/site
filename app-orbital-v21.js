@@ -10881,6 +10881,15 @@ var TIP_TRACKER = (function() {
   const writeCache = rows => {
     try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), rows })); } catch {}
   };
+  // The server rebuilds the feed only on its 15-minute schedule, so checking just after each
+  // rebuild finds every change as soon as a 5-minute poll would, with a third of the requests.
+  const FEED_CYCLE = 900000, FEED_SETTLE = 150000;
+  const nextFeedCheck = (now = Date.now()) => {
+    let due = Math.floor(now / FEED_CYCLE) * FEED_CYCLE + FEED_SETTLE + Math.floor(Math.random() * 45000);
+    while (due - now < 60000) due += FEED_CYCLE;
+    return due - now;
+  };
+  const feedChangedSince = (checked, now = Date.now()) => Math.floor((now - FEED_SETTLE) / FEED_CYCLE) > Math.floor((checked - FEED_SETTLE) / FEED_CYCLE);
   // Keep only non-personal listing content and its exact validator in IndexedDB.
   const trackerStorage=()=>new Promise((resolve,reject)=>{
     const request=indexedDB.open("orbi-tracker-cache",1);
@@ -10901,16 +10910,15 @@ var TIP_TRACKER = (function() {
   function useLiveRows() {
     const [data, setData] = useState(() => ({ rows: readCache(), availability: "loading" }));
     useEffect(() => {
-      let live = true, timer, controller, etag;
+      let live = true, timer, controller, etag, checkedAt = 0, resumedAt = 0;
       async function load() {
         timer=null;
         if(controller)return;
-        if (document.visibilityState === "hidden") {
-          timer = setTimeout(load, 300000);
-          return;
-        }
+        // Hidden tabs do not poll; the visibility handler checks again on return.
+        if (document.visibilityState === "hidden") return;
         controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 15000);
+        let fresh = false, denied = false;
         try {
           let after = null, firstTag = null, reporting = false, page = 0;
           const rows = new Map();
@@ -10924,10 +10932,11 @@ var TIP_TRACKER = (function() {
               headers: !after && etag ? { "If-None-Match": etag } : {},
             });
             if (response.status === 304 && !after) {
+              checkedAt = Date.now();fresh = true;
               if (live) setData(old => ({...old,availability:"live",reporting:response.headers.get("x-tracker-reporting")==="enabled"||old.reporting}));
               return;
             }
-            if (!response.ok) throw Error("Tracker unavailable");
+            if (!response.ok) { denied = response.status === 401 || response.status === 403; throw Error("Tracker unavailable"); }
             const result = await response.json();
             if (!Array.isArray(result.rows) || result.after && (typeof result.after !== "string" || result.after === after)) throw Error("Invalid tracker data");
             if (!after) {
@@ -10943,22 +10952,27 @@ var TIP_TRACKER = (function() {
             if (live && page === 0) setData(old => ({ rows: [...new Map(old.rows.concat([...rows.values()]).map(row => [row.id,row])).values()], availability: "live", reporting }));
           } while (after && ++page < 25);
           if(after)throw Error("Incomplete tracker feed");
-          etag = page===0?firstTag:null;
+          etag = page===0?firstTag:null;checkedAt = Date.now();fresh = true;
           if (live) setData({ rows: [...rows.values()], availability: "live", reporting });
           if(live){writeCache([...rows.values()]);void trackerStoredFeed({rows:[...rows.values()],etag,reporting});}
         } catch {
           if (live) setData(old => ({ ...old, availability: "unavailable" }));
         } finally {
           clearTimeout(timeout);controller=null;
-          if (live) timer = setTimeout(load, 300000);
+          // A failed check retries after five minutes; otherwise wait for the next rebuild. After a
+          // long absence the session cookie may be renewing at the same moment, so a refused check
+          // right after returning gets one quick retry.
+          const quick = denied && Date.now() - resumedAt < 10000;
+          if (quick) resumedAt = 0;
+          if (live) timer = setTimeout(load, fresh ? nextFeedCheck() : quick ? 3000 : 300000);
         }
       }
       const onVisible = () => {
-        if (document.visibilityState === "visible" && timer) {
-          clearTimeout(timer);
-          timer = null;
-          load();
-        }
+        if (document.visibilityState !== "visible" || controller) return;
+        clearTimeout(timer);timer = null;
+        // Only fetch on return when a rebuild may have happened since the last check.
+        if (feedChangedSince(checkedAt)) { resumedAt = Date.now(); load(); }
+        else timer = setTimeout(load, nextFeedCheck());
       };
       document.addEventListener("visibilitychange", onVisible);
       (async()=>{
@@ -14858,16 +14872,19 @@ var TIP_LP4 = (function() {
 
 var TIP_LEARN_DATA = (function() {
   const S = String.raw;
+  // Lessons tab topics (8 Dec 2026): nine narrow groups merged into five. Each lesson keeps
+  // its original group id; `parts` maps those ids into the merged topic, in reading order.
   const GROUPS = [
-    { id: "prob", title: "Probability toolkit" },
-    { id: "tech", title: "Problem-solving techniques" },
-    { id: "stoch", title: "Continuous & stochastic" },
-    { id: "num", title: "Numbers & mental maths" },
-    { id: "tricks", title: "Mental maths tricks" },
-    { id: "trade", title: "Trading & expected value" },
-    { id: "options", title: "Options", course: "options" },
-    { id: "futures", title: "Futures & basis", course: "futures" },
-    { id: "pred", title: "Prediction markets", course: "pred" }
+    { id: "prob", title: "Probability & problem solving", parts: ["prob", "tech"] },
+    { id: "stoch", title: "Continuous & stochastic", parts: ["stoch"] },
+    { id: "mental", title: "Mental maths", parts: ["num", "tricks"] },
+    { id: "trade", title: "Trading & prediction markets", parts: ["trade", "pred"] },
+    { id: "deriv", title: "Options & futures", parts: ["options", "futures"] }
+  ];
+  const COURSES = [
+    { id: "options", course: "options" },
+    { id: "futures", course: "futures" },
+    { id: "pred", course: "pred" }
   ];
   const LESSONS = [...TIP_LP1, ...TIP_LP2, ...TIP_LP4];
   const COURSE_LESSONS = TIP_LP3;
@@ -14950,7 +14967,7 @@ var TIP_LEARN_DATA = (function() {
       S`\ln 2 \approx 0.693 \qquad \ln 10 \approx 2.303 \qquad \sqrt2 \approx 1.414 \qquad \sqrt3 \approx 1.732 \qquad e \approx 2.718 \qquad \pi \approx 3.1416`
     ] }
   ];
-  return { GROUPS, LESSONS, COURSE_LESSONS, COURSE_CHECKS, COURSE_TAGS, SHEET };
+  return { GROUPS, COURSES, LESSONS, COURSE_LESSONS, COURSE_CHECKS, COURSE_TAGS, SHEET };
 })();
 
 var TIP_LEARN = (function() {
@@ -15051,8 +15068,11 @@ var TIP_LEARN = (function() {
   const tagsOf = (q) => (q.tags || []).map((t) => String(t).toLowerCase());
   function allLessons() {
     const out = D.LESSONS.map((l) => ({ ...l }));
-    for (const g of D.GROUPS) if (g.course) (COURSE[g.course] || []).forEach((l, i) => out.push(l));
-    return out;
+    for (const g of D.COURSES) (COURSE[g.course] || []).forEach((l, i) => out.push(l));
+    // Present each lesson under its merged topic; `part` keeps the original group.
+    const order = new Map(D.GROUPS.flatMap((g, gi) => g.parts.map((p, pi) => [p, [g.id, gi * 10 + pi]])));
+    return out.map((l, i) => ({ l, i, o: order.get(l.group) })).sort((a, b) => (a.o ? a.o[1] : 999) - (b.o ? b.o[1] : 999) || a.i - b.i)
+      .map(({ l, o }) => o ? { ...l, part: l.group, group: o[0] } : l);
   }
   const relatedIds = (lesson, trading) => {
     const tg = new Set(lesson.tags.map((t) => t.toLowerCase()));
@@ -15253,8 +15273,7 @@ var TIP_LEARN = (function() {
   }
   const COURSE = {};
   function takeCourses() {
-    for (const g of D.GROUPS) {
-      if (!g.course) continue;
+    for (const g of D.COURSES) {
       const def = TIP_TRAINERS.DEFS[g.course];
       COURSE[g.course] = D.COURSE_LESSONS.filter((l) => l.group === g.id).map((l, i) => ({ ...l, legacy: { course: g.course, i } }));
       if (!def) continue;
@@ -15439,10 +15458,12 @@ function LessonBody({ L, grp, done, bits, mark }) {
     }, []);
     TIP.R.useLayoutEffect(() => { const v=document.querySelector(".app>.view");if(v)v.scrollTop=0; }, [sub]);
     const L = sub && lessons.find(l => l.id === sub);
-    const group = D.GROUPS.find(g => sub === "group" + g.id);
+    const group = typeof sub === "string" && sub.startsWith("group") ? D.GROUPS.find(g => sub === "group" + g.id) || D.GROUPS.find(g => g.parts.includes(sub.slice(5))) : null;
     const all = sub === "library";
     const doneAll = l => (les[l.id] || 0) === (1 << l.checks.length) - 1;
     const [f, setF, resetF, active] = TIP.useFilters("orbital-lessons", { q: "", grp: [], st: "All" });
+    // Saved filters from before the merge may name an old group; read them as its new topic.
+    const grpSel = Array.isArray(f.grp) ? [...new Set(f.grp.map(v => (D.GROUPS.find(g => g.id === v) || D.GROUPS.find(g => g.parts.includes(v)) || { id: v }).id))] : f.grp;
     const colors = ["#65a5f1","#f18a65","#6bc993","#efbd59","#ed82ae","#a98aef","#6dbde9","#65c9cc","#b8a3f1"];
     const colorOf = id => colors[Math.max(0,D.GROUPS.findIndex(g => g.id === id))];
     const openGroup = id => { resetF();go("lessons","group"+id); };
@@ -15477,14 +15498,14 @@ function LessonBody({ L, grp, done, bits, mark }) {
           TH("div",{className:"orb-lesson-hub"},
             TH("svg",{className:"orb-lesson-ring",viewBox:"0 0 320 320","aria-hidden":true},TH("circle",{cx:160,cy:160,r:151,className:"orb-ring-outline"}),TH("circle",{cx:160,cy:160,r:137,className:"orb-ring-track"}),TH("circle",{cx:160,cy:160,r:137,pathLength:100,strokeDasharray:pct+" 100",className:"orb-ring-progress",style:{visibility:pct?"visible":"hidden"},transform:"rotate(-90 160 160)"})),
             TH("div",{className:"orb-lesson-hub-text"},icon,TH("h1",null,"Lessons"),TH("p",null,"Core concepts and techniques for trading interviews."),TH("span",{className:"orb-lesson-hub-count"},nDone+" / "+total+" completed · "+pct+"%"))),
-          TH("div",{className:"orb-lesson-topics"},D.GROUPS.map((g,i)=>{const ls=lessons.filter(l=>l.group===g.id);return TH("button",{key:g.id,className:"orb-lesson-topic","data-lesson-group":g.id,style:{"--lesson-color":colors[i]},onClick:()=>openGroup(g.id)},TH("span",{className:"orb-topic-dot"}),TH("span",{className:"orb-topic-name"},g.title),TH("span",{className:"orb-topic-count"},ls.filter(doneAll).length+" / "+ls.length),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"));}))));
+          TH("div",{className:"orb-lesson-topics",style:{"--orb-topic-n":D.GROUPS.length}},D.GROUPS.map((g,i)=>{const ls=lessons.filter(l=>l.group===g.id);return TH("button",{key:g.id,className:"orb-lesson-topic","data-lesson-group":g.id,style:{"--lesson-color":colors[i]},onClick:()=>openGroup(g.id)},TH("span",{className:"orb-topic-dot"}),TH("span",{className:"orb-topic-name"},g.title),TH("span",{className:"orb-topic-count"},ls.filter(doneAll).length+" / "+ls.length),TH("span",{className:"orb-topic-arrow","aria-hidden":true},"→"));}))));
     }
     const pool = group ? lessons.filter(l=>l.group===group.id) : lessons;
     const status = l => doneAll(l) ? "Done" : les[l.id] ? "In progress" : "Not started";
     const textOf = l => [l.title,l.desc,(D.GROUPS.find(g=>g.id===l.group)||{}).title,l.intro,...(l.sections||[]).flatMap(x=>[x.h,...x.p]),...(l.tags||[])].join(" ");
-    const shown = pool.filter(l => (group || TIP.inSel(f.grp,l.group)) && (f.st==="All" || status(l)===f.st) && TIP.matches(f.q,textOf(l)));
+    const shown = pool.filter(l => (group || TIP.inSel(grpSel,l.group)) && (f.st==="All" || status(l)===f.st) && TIP.matches(f.q,textOf(l)));
     const done = pool.filter(doneAll).length;
-    const rows = [...(all?[{label:"Group",multi:true,options:[{value:"all",label:"All"},...D.GROUPS.map(g=>({value:g.id,label:g.title}))],value:f.grp,onChange:v=>setF("grp",v)}]:[]),{label:"Status",options:["All","Not started","In progress","Done"],value:f.st,onChange:v=>setF("st",v)}];
+    const rows = [...(all?[{label:"Group",multi:true,options:[{value:"all",label:"All"},...D.GROUPS.map(g=>({value:g.id,label:g.title}))],value:grpSel,onChange:v=>setF("grp",v)}]:[]),{label:"Status",options:["All","Not started","In progress","Done"],value:f.st,onChange:v=>setF("st",v)}];
     return TH("div",{className:"view tip-lessons-tab orb-lesson-library",style:{"--lesson-color":group?colorOf(group.id):"var(--orb-purple)"}},
       TH("div",{className:"orb-lesson-breadcrumb"},back("Lessons",()=>go("lessons")),TH("span",{className:"small muted"},group?group.title:"All lessons")),
       TH("div",{className:"orb-topic-header"},TH("div",null,TH("h2",null,TH("span",{className:"orb-topic-dot"}),group?group.title:"All lessons"),TH("p",null,"Theory, worked examples and practice checks")),TH("div",{className:"orb-topic-progress"},TH("span",null,done+" of "+pool.length+" lessons completed"),TH("div",{className:"orb-topic-track"},TH("i",{style:{width:(pool.length?done/pool.length*100:0)+"%"}})))),
