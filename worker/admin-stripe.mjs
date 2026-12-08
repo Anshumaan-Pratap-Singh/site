@@ -65,7 +65,7 @@ export async function stripeLive(list,kind,{price}={}){
       return {id:text(s.id,64),status:text(s.status,32),created:num(s.created),trialEnd:num(s.trial_end),
         periodEnd:num(item?.current_period_end??s.current_period_end),cancelAtPeriodEnd:!!s.cancel_at_period_end,cancelAt:num(s.cancel_at),endedAt:num(s.ended_at),
         customer:c?{id:text(c.id,64),name:text(c.name),email:text(c.email)}:{id:text(s.customer,64),name:null,email:null},
-        amount:num(item?.price?.unit_amount),currency:text(item?.price?.currency,3),interval:text(item?.price?.recurring?.interval,8),
+        amount:num(item?.price?.unit_amount),currency:text(item?.price?.currency,3),interval:text(item?.price?.recurring?.interval,8),intervalCount:num(item?.price?.recurring?.interval_count),
         configuredPrice:hasPrice(item?.price?.id),discounted:Array.isArray(s.discounts)&&s.discounts.length>0};
     });
     const counts={};for(const s of subs)counts[s.status]=(counts[s.status]||0)+1;
