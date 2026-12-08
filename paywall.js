@@ -350,7 +350,7 @@ function panel(state,error){
    if(!C()){panel(null,"Authentication unavailable. Please refresh.");window.OrbiLoading?.hide();return;}
    await C().ready();
    const original=C().signOut.bind(C());
-   C().signOut=async()=>{try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return original();};
+   C().signOut=async()=>{dispatchEvent(new Event("orbitrading:signed-out"));try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return original();};
    const signedIn=()=>{if(!C().on)return;const uid=C().user.uid;if(account&&uid!==account){location.reload();return;}account=uid;if(!timer)timer=setInterval(refresh,120000);refresh();};
    C().onChange(u=>{if(account&&u?.uid!==account){location.reload();return;}signedIn();});
    window.addEventListener("orbi-auth-ready",signedIn);

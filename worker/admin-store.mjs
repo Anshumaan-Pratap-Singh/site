@@ -1,3 +1,4 @@
+import {codingManifest,codingObject,codingBaseQuestion} from "./coding-bank.mjs";
 import {banks,readBank} from "./admin-data.mjs";
 const now=()=>Date.now(),plain=(v,n)=>typeof v==="string"&&v.trim().length>0&&v.length<=n&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(v);
 export const defaults={checkoutPaused:false,trackerPaused:false,rankedPaused:false,usagePaused:false,d1ReadBudget:50000000,d1WriteBudget:250000,monthlyCostBudgetPence:2500,announcement:""};
@@ -52,16 +53,42 @@ export function validatePatch(bank,p){
  }
  if(JSON.stringify(p).length>20000)fail("Revision too large");return p;
 }
+async function editableSource(env,bank,row){
+ return bank==="coding"&&row.protected===true?codingBaseQuestion(env,row):row;
+}
+function mergePart(bank,content,revision){
+ if(!revision)return content;
+ try{
+  const patch=validatePatch(bank,JSON.parse(revision.patch)),base=JSON.parse(revision.original);
+  const fields=Object.keys(patch).filter(k=>Object.hasOwn(content,k));
+  if(fields.some(k=>JSON.stringify(content[k])!==JSON.stringify(base[k])))return content;
+  return {...content,...Object.fromEntries(fields.map(k=>[k,patch[k]]))};
+ }catch{return content;}
+}
+export async function codingPart(env,version,id,part){
+ const manifest=await codingManifest(env);
+ if(manifest.bankVersion!==version)return {status:409};
+ if(!Object.hasOwn(manifest.records,id))return {status:404};
+ const rows=await stmt(env.BILLING_DB,`SELECT
+    EXISTS(SELECT 1 FROM admin_question_archive WHERE bank='coding' AND question_id=?) AS archived,
+    (SELECT json_object('patch',patch,'original',original) FROM admin_revisions
+      WHERE bank='coding' AND question_id=? AND state='published' ORDER BY id DESC LIMIT 1) AS revision`,id,id)
+   .first().catch(e=>{if(/no such table/i.test(String(e?.message)))return null;throw e;});
+ if(rows?.archived)return {status:404};
+ const content=await codingObject(env,manifest,id,part);
+ if(!content)return {status:404};
+ return {status:200,content:mergePart("coding",content,rows?.revision?JSON.parse(rows.revision):null)};
+}
 export async function contentQuestion(env,bank,id){
  const {data}=await lifecycleRows(env,bank),row=data.find(x=>x.id===id);if(!row)fail("Question not found",404);
  const r=await stmt(env.BILLING_DB,"SELECT id,patch,state,at FROM admin_revisions WHERE bank=? AND question_id=? ORDER BY id DESC LIMIT 20",bank,id).all(),live=r.results.find(x=>x.state==="published");
- return {id,fields:{...editable(bank,row),...(live?JSON.parse(live.patch):{})},history:r.results.map(({id,state,at})=>({id,state,at}))};
+ return {id,fields:{...editable(bank,await editableSource(env,bank,row)),...(live?JSON.parse(live.patch):{})},history:r.results.map(({id,state,at})=>({id,state,at}))};
 }
 export async function contentAsset(env,bank){
  const {x:original,data,archives}=await lifecycleRows(env,bank);
  original[banks[bank]]=data.filter(q=>q.adminState!=="draft"&&!archives.has(q.id)).map(({adminState,...q})=>q);
  try{const r=await stmt(env.BILLING_DB,"SELECT r.question_id,r.patch,r.original FROM admin_revisions r JOIN (SELECT question_id,MAX(id) id FROM admin_revisions WHERE bank=? AND state='published' GROUP BY question_id) latest ON r.id=latest.id",bank).all(),map=new Map(r.results.map(x=>[x.question_id,x]));
-  original[banks[bank]]=original[banks[bank]].map(row=>{const rev=map.get(row.id);if(!rev)return row;try{const p=validatePatch(bank,JSON.parse(rev.patch)),base=JSON.parse(rev.original);if(Object.keys(p).some(k=>JSON.stringify(row[k])!==JSON.stringify(base[k])))return row;return {...row,...p};}catch{return row;}});
+  original[banks[bank]]=original[banks[bank]].map(row=>{const rev=map.get(row.id);if(!rev)return row;try{const p=validatePatch(bank,JSON.parse(rev.patch)),base=JSON.parse(rev.original);if(bank==="coding"&&row.protected===true)return mergePart(bank,row,rev);if(Object.keys(p).some(k=>JSON.stringify(row[k])!==JSON.stringify(base[k])))return row;return {...row,...p};}catch{return row;}});
  }catch{/* Fall back to repository content. */}return original;
 }
 export async function mutate(env,actor,b){
@@ -109,7 +136,8 @@ export async function mutate(env,actor,b){
  }
  if(action==="draft"){
   if(!Object.hasOwn(banks,b.bank)||!plain(b.id,160))fail("Invalid question");
-  const edit=validatePatch(b.bank,b.patch),{data}=await lifecycleRows(env,b.bank),row=data.find(x=>x.id===b.id);if(!row)fail("Question not found",404);
+  const edit=validatePatch(b.bank,b.patch),{data}=await lifecycleRows(env,b.bank),candidate=data.find(x=>x.id===b.id);if(!candidate)fail("Question not found",404);
+  const row=await editableSource(env,b.bank,candidate);
   // Retain previously published edits when creating the next revision.
   const previous=await stmt(db,"SELECT patch,original FROM admin_revisions WHERE bank=? AND question_id=? AND state='published' ORDER BY id DESC LIMIT 1",b.bank,b.id).first();
   let patch=edit;
@@ -119,7 +147,7 @@ export async function mutate(env,actor,b){
  if(action==="publish"||action==="rollback"){
   if(!Number.isSafeInteger(b.id)||b.id<1)fail("Invalid revision");
   const row=await stmt(db,"SELECT * FROM admin_revisions WHERE id=?",b.id).first(),before=action==="publish"?"draft":"published";if(!row||row.state!==before)fail("Revision changed",409);
-  if(action==="publish"){const {data}=await lifecycleRows(env,row.bank),source=data.find(q=>q.id===row.question_id),p=validatePatch(row.bank,JSON.parse(row.patch)),base=JSON.parse(row.original);if(!source||Object.keys(p).some(k=>JSON.stringify(source[k])!==JSON.stringify(base[k])))fail("Repository content changed; create a new draft.",409);}
+  if(action==="publish"){const {data}=await lifecycleRows(env,row.bank),candidate=data.find(q=>q.id===row.question_id),source=candidate&&await editableSource(env,row.bank,candidate),p=validatePatch(row.bank,JSON.parse(row.patch)),base=JSON.parse(row.original);if(!source||Object.keys(p).some(k=>JSON.stringify(source[k])!==JSON.stringify(base[k])))fail("Repository content changed; create a new draft.",409);}
   const guard=b.scheduledDue==null?"":" AND EXISTS(SELECT 1 FROM admin_publish_queue WHERE revision_id=? AND state='scheduled' AND due=?)",args=b.scheduledDue==null?[]:[b.id,b.scheduledDue];
   const result=await db.batch([stmt(db,"UPDATE admin_revisions SET state=? WHERE id=? AND state=?"+guard,action==="publish"?"published":"retired",b.id,before,...args),auditStmt(db,actor,action,row.bank+":"+row.question_id)]);
   if(!result[0]?.meta?.changes)fail("Revision or schedule changed",409);return {ok:true};

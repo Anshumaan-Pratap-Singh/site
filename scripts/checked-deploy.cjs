@@ -26,16 +26,20 @@ async function probe(base,fetcher=fetch,expectedVersion){
    const r=await fetcher(new URL(path,base),{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
    return {status:r.status,text:await r.text()};
  };
- const [health,billing,landing,demo,bank,app,firm]=await Promise.all(
-   ["/healthz","/api/billing/preflight","/","/demo/","/data/trading.json","/app-orbital-v21.js","/sections/firms.js"].map(get)
+ const [health,billing,landing,demo,bank,app,firm,coding]=await Promise.all(
+   ["/healthz","/api/billing/preflight","/","/demo/","/data/trading.json","/app-orbital-v21.js","/sections/firms.js","/data/coding.json"].map(get)
  );
  if(health.status!==200||billing.status!==200||!JSON.parse(billing.text).ready||
     landing.status!==200||!landing.text.includes("Prepare with")||demo.status!==200||
-    !demo.text.includes('id="demo-root"')||bank.status!==403||app.status!==403||firm.status!==403)
+    !demo.text.includes('id="demo-root"')||bank.status!==403||app.status!==403||firm.status!==403||coding.status!==403)
    throw Error("Production health, live billing or premium-asset isolation failed");
  const status=JSON.parse(health.text);
  if(!status.ok||(expectedVersion&&(status.mode!=="live"||status.paywall!=="enforced"||status.version!==expectedVersion)))
    throw Error("Unexpected production Worker, version or billing mode");
+ if(expectedVersion){
+   const protectedCoding=await get("/api/coding/"+"0".repeat(64)+"/top-of-book/evaluation");
+   if(protectedCoding.status!==403)throw Error("Protected Coding Bank evaluation isolation failed");
+ }
 }
 async function deploy(){
  const before=previousVersion(run(["deployments","list","--json"],true));

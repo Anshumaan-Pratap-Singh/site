@@ -10,6 +10,14 @@ function createServer(directory){
   try{
    const url=new URL(req.url,'http://127.0.0.1'),name=decodeURIComponent(url.pathname);
    if(name.includes('\0')||name.includes('\\'))return fail(400);
+   const coding=name.match(/^\/api\/coding\/([0-9a-f]{64})\/([a-z0-9-]+)\/(question|hints|editorial|sample|evaluation)$/);
+   if(coding){
+    const index=JSON.parse(await fs.promises.readFile(path.join(root,"data/coding.json"),"utf8"));
+    if(index.bankVersion!==coding[1]||!index.codingQuestions.some(q=>q.id===coding[2]))return fail(404);
+    const parts=require("./coding-browser-fixture.cjs");
+    res.writeHead(200,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store"});
+    res.end(JSON.stringify(parts[coding[3]]));return;
+   }
    let file=path.resolve(root,'.'+name);
    const inside=p=>p===root||p.startsWith(root+path.sep);
    if(!inside(file))return fail(403);

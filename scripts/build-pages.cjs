@@ -12,6 +12,9 @@ const html=read("index.html");
 const scripts=[...html.matchAll(/<script\s+src="([^"]+)"/g)].map(m=>m[1]);
 const styles=[...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m=>m[1]).filter(p=>!p.includes("://"));
 const check=(file,source=read(file))=>new Script(source,{filename:file});
+const codingIndex=JSON.parse(read("data/coding.json"));
+const codingManifest=JSON.parse(read("data/coding-manifest.json"));
+require("./pack-coding-bank.cjs").validatePublic(codingIndex,codingManifest);
 const rawApp=read("app-orbital-v21.js");
 // Reuse the application's bundled KaTeX version without mounting React on admin pages.
 const mathStart=rawApp.indexOf("var F=class e extends Error"),mathEnd=rawApp.indexOf(";var si=oe(Ne())",mathStart);

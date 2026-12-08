@@ -11,7 +11,7 @@ import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaign
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
 import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,resolveFirebasePolicyAccount,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
 import {firebaseDirectoryLookup} from "./firebase-directory.mjs";
-import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
+import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,codingPart,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
 import {infrastructure} from "./infrastructure.mjs";
 import {contractPdf} from "./contract-pdf.mjs";
 import {sendEmail,emailConfigured,base64} from "./email.mjs";
@@ -1121,6 +1121,16 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
       return adminPage(p,req.method);
     }
     if(p.startsWith("/api/tracker/"))return await trackerApi(req,env,p);
+    if(p.startsWith("/api/coding/")){
+      if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
+      if(!env.BILLING_DB||!await entitled(req,env))deny(403,"Subscription required");
+      if(req.method!=="GET")deny(405,"Method not allowed");
+      const part=p.match(/^\/api\/coding\/([a-f0-9]{64})\/([a-z0-9][a-z0-9-]{0,127})\/(question|hints|editorial|sample|evaluation)$/);
+      if(!part)deny(404,"Not found");
+      const result=await codingPart(env,part[1],part[2],part[3]);
+      if(result.status!==200)deny(result.status,result.status===409?"Coding Bank was updated. Reload to continue.":"Question not found");
+      return json(result.content);
+    }
     if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");

@@ -12,7 +12,7 @@ const jobs=[
  orbital,
  {...dashboard[1],name:"dashboard-and-firms-webkit",suites:"orbital firm-animation"},
  {name:"account",browser:"chromium",suites:"paywall account-menu"},
- {name:"coding",browser:"chromium",suites:"coding-runner"},
+ {name:"coding",browser:"chromium",suites:"coding-runner coding-bank"},
  {name:"desktop-practice",browser:"chromium",suites:"game-trainer"},
  {name:"phone-chromium",browser:"chromium",suites:"game-trainer",width:360,height:640},
  {name:"phone-webkit",browser:"webkit",suites:"game-trainer",width:390,height:844},
