@@ -50,7 +50,7 @@ function planCards(state,card){
   const footer=el("span",months===1?"Billed monthly":months===3?"Billed quarterly":"Billed annually","pw-plan-billing");
   const total=el("span",planTotal(p)+" per "+periodWords(p),"pw-plan-total");
   b.append(title,equivalent,savingSlot,total,footer);
-  b.onclick=()=>{if(paymentOpen||selected)return;panel({...state,price:p,priceId:p.priceId});root.querySelector('[data-plan-months="'+months+'"]')?.focus({preventScroll:true});};
+  b.onclick=()=>{if(paymentOpen||selected)return;panel({...state,price:p,priceId:p.priceId},null,true);root.querySelector('[data-plan-months="'+months+'"]')?.focus({preventScroll:true});};
   grid.append(b);
  }
  card.append(grid);return true;
@@ -72,13 +72,15 @@ function keyInformation(state,monthly,management=false){
    for(const [k,v] of items.filter(([k])=>["Reminders","Cancelling","Price changes"].includes(k)===management)){const li=el("li");li.append(el("strong",k+": "),el("span",v));list.append(li);}
    box.append(list);return box;
 }
-function panel(state,error){
+function panel(state,error,preserveShell=false){
    checkoutThemeObserver?.disconnect();checkoutThemeObserver=null;paymentElement?.destroy();paymentElement=null;expressElement?.destroy();expressElement=null;paymentOpen=false;confirming=false;
-   root.replaceChildren();
-   const wrap=el("div","","pw-screen"),art=el("div","","pw-art"),main=el("main","","pw-main"),card=el("section","","pw-card");
-   art.setAttribute("aria-hidden","true");art.innerHTML=artwork;wrap.append(art);
+   const existing=preserveShell?root.querySelector(".pw-card"):null;
+   const persistent=!!existing?.querySelector(".pw-overview>.pw-brand");
+   if(!persistent)root.replaceChildren();
+   const wrap=persistent?root.querySelector(".pw-screen"):el("div","","pw-screen"),art=persistent?null:el("div","","pw-art"),main=persistent?existing.parentElement:el("main","","pw-main");let card=el("section","","pw-card");
+   if(art){art.setAttribute("aria-hidden","true");art.innerHTML=artwork;wrap.append(art);}
    card.setAttribute("aria-labelledby","pw-title");
-   const brand=el("div","","pw-brand"),logo=el("span","","pw-logo");logo.innerHTML=mark;brand.append(logo,el("span","OrbiTrading"));if(window.OrbiTheme)brand.append(window.OrbiTheme.button());card.append(brand);
+   if(!persistent){const brand=el("div","","pw-brand"),logo=el("span","","pw-logo");logo.innerHTML=mark;brand.append(logo,el("span","OrbiTrading"));if(window.OrbiTheme)brand.append(window.OrbiTheme.button());card.append(brand);}
    const title=el("h1","OrbiTrading ","pw-title");title.id="pw-title";title.append(el("span","Premium"));card.append(title,el("p","Unlock the question banks, lessons, trainers and market games.","pw-sub"));
    if(state?.mode==="test")card.append(el("p","Test mode — no real payments.","pw-test"));
    if(!state?.existing&&Array.isArray(state?.plans)&&state.plans.length&&!state.plans.some(p=>p.priceId===state.priceId)){const p=state.plans.find(p=>periodMonths(p)===1)||state.plans[0];state={...state,price:p,priceId:p.priceId};}
@@ -121,7 +123,13 @@ function panel(state,error){
    const overview=el("div","","pw-overview"),details=el("div","","pw-details");
    while(card.firstChild&&card.firstChild!==msg)overview.append(card.firstChild);
    while(card.firstChild)details.append(card.firstChild);
-   card.append(overview,details);main.append(card);wrap.append(main);root.append(wrap);
+   if(persistent){
+     const liveOverview=existing.querySelector(".pw-overview"),liveDetails=existing.querySelector(".pw-details");
+     // Preserve both logos, theme control and scroll container during plan selection.
+     for(const child of [...liveOverview.children])if(!child.classList.contains("pw-brand"))child.remove();
+     liveOverview.append(...overview.children);liveDetails.replaceChildren(...details.children);
+     existing.className=card.className;card=existing;
+   }else{card.append(overview,details);main.append(card);wrap.append(main);root.append(wrap);}
  }
  function stripeScript(){
    if(typeof window.Stripe==="function")return Promise.resolve(window.Stripe);

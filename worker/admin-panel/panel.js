@@ -1,7 +1,8 @@
 (function dashboard(){
   const by=id=>document.getElementById(id), auth=window.tipCloud, status=by("admin-status"), workspace=by("admin-workspace"), root=by("admin-content"), nav=by("admin-navigation"), retry=by("admin-retry");
-  const labels={overview:"Overview",users:"Users",finance:"Finance",analytics:"Analytics",content:"Content",systems:"Systems",operations:"Operations"};
-  let epoch=0,active=null,controller=null,ready=false;
+  const labels={overview:"Overview",users:"Users",finance:"Finance",analytics:"Analytics",content:"Content",tracker:"Recruitment tracker",systems:"Systems",operations:"Operations"};
+  let epoch=0,active=null,controller=null,ready=false,lastSummary=null;
+  const trackerPane=by("admin-tracker");
   const number=v=>v==null?"Unavailable":Number(v).toLocaleString("en-GB");
   // Display values start with a capital letter ("production" -> "Production",
   // "past_due" -> "Past due"). Only plain lowercase words are changed, so
@@ -17,7 +18,7 @@
   function metrics(parent,rows){const grid=node("div",null,"admin-metrics",parent);for(const [label,value] of rows){const card=node("div",null,"admin-metric",grid);node("span",label,null,card);node("strong",cap(value),null,card);}}
   function link(parent,label,href,external=false){const a=node("a",label,"button compact",parent);a.href=href;if(external){a.target="_blank";a.rel="noopener noreferrer";}return a;}
   function currentView(){const raw=location.hash.slice(1),v=raw==="billing"?"finance":raw==="system"?"systems":raw;return Object.hasOwn(labels,v)?v:"overview";}
-  function clear(){controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
+  function clear(){lastSummary=null;window.OrbiTrackerAdmin?.clear();if(trackerPane)trackerPane.hidden=true;root.hidden=false;controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
   function denied(message,again=false){clear();status.textContent=message;retry.hidden=!again;}
   async function api(view,signal,body){
     const user=auth?.user;if(!user?.getIdToken)throw Object.assign(Error("Sign in first"),{status:401});
@@ -84,13 +85,16 @@
   function renderSummary(d,view,signal){
     root.replaceChildren();root.dataset.view=view;document.body.dataset.adminView=view;by("admin-heading").textContent=labels[view];document.title=labels[view]+" · Admin Panel · OrbiTrading";
     for(const a of nav.querySelectorAll("[data-admin-view]")){const on=a.dataset.adminView===view;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
+    root.hidden=view==="tracker";if(trackerPane)trackerPane.hidden=view!=="tracker";
+    if(view==="tracker"){window.OrbiTrackerAdmin?.activate(active);return;}
+    window.OrbiTrackerAdmin?.deactivate();
     if(view==="overview"){
       const hub=node("div",null,"admin-overview",root),circle=node("div",null,"admin-core",hub);
       node("span","OrbiTrading",null,circle);node("strong",number(d.billing?.active),null,circle);node("span","Recorded active subscribers",null,circle);
       const p=node("section",null,"admin-panel admin-overview-panel",hub);node("h2","Platform snapshot",null,p);
       metrics(p,[["Active entitlements",number(d.billing?.active)],["Unexpired account sessions",number(d.billing?.sessions)],["Ranked participants (30d)",number(d.practice?.participants)],["Tracker opportunities",number(d.tracker?.stored)]]);
       note(p,"Recorded billing and ranked-practice data. Active entitlements include free trials.");
-      const r=section("Recruitment monitoring");metrics(r,trackerRows(d.tracker));link(r,"Open recruitment tracker","/tracker-admin/");
+      const r=section("Recruitment monitoring");metrics(r,trackerRows(d.tracker));link(r,"Open recruitment tracker","#tracker");
       const s=section("Connections");connections(s,signal,true);link(s,"Open connection details","#systems");
       const f=section("Recurring revenue");f.classList.add("admin-full");const target=node("div",null,null,f);fetchInto(target,"finance?days=30",signal,x=>{if(!x.finance){note(target,"Stripe reporting unavailable.");return;}const data=x.finance;metrics(target,[["Paid subscriptions",number(data.paid)],["Trials",number(data.trials)],["Scheduled cancellations",number(data.scheduled)],["List-price MRR",data.currencies.length===1?money(data.currencies[0].mrr,data.currencies[0].currency):data.currencies.length?data.currencies.map(r=>money(r.mrr,r.currency)).join(" + "):"No active paid plans"]]);if(data.partial)note(target,"Partial provider results.");});link(f,"Open finance","#finance");link(f,"Growth and health history","#systems");
     }else if(view==="users"){
@@ -336,7 +340,7 @@
         note(target,"Editable alert thresholds, not provider quotas or spending caps. Projections use current UTC-day usage; expenses are manually logged. When account analytics is unavailable, the tracker-only projection is explicitly labelled.");link(target,"Edit budget thresholds","/admin/#operations");
       });
       const c=section("Builds and deployments");const builds=node("div",null,null,c);fetchInto(builds,"builds",signal,x=>{if(x.runs){table(builds,["Workflow","Run","Started","Result"],x.runs.map(r=>{const a=node("a",(r.number?"#"+r.number:"Run")+(r.sha?" · "+r.sha:""),null);a.href="https://github.com/Anshumaan-Pratap-Singh/site/actions/runs/"+r.id;a.target="_blank";a.rel="noopener noreferrer";return [r.name,a,date(r.created_at),chip(r.conclusion||r.status,r.conclusion==="success"?"working":r.conclusion==="failure"?"error":null)];}));}else note(builds,(x.error||"GitHub workflow access unavailable.")+(x.authenticated?"":" Add a read-only GITHUB_TOKEN secret for reliable access."));rows(builds,[["Latest APK release",x.release?.tag||"Unavailable"],["GitHub access",x.authenticated?"Token":"Public (rate limited)"]]);});link(c,"GitHub Actions","https://github.com/Anshumaan-Pratap-Singh/site/actions",true);
-      const g=section("Errors and observability");const errorRows=node("div",null,null,g);fetchInto(errorRows,"usage?days=30",signal,x=>{table(errorRows,["Feature","Category","Observations"],x.errors.map(r=>[r.feature,r.category,r.total]));if(!x.errors.length)note(errorRows,"No consenting client error observations in this period.");});link(g,"Cloudflare dashboard","https://dash.cloudflare.com/",true);link(g,"Tracker infrastructure","/tracker-admin/");note(g,"Opt-in browser/WebView error categories only; not native crash dumps or individual stack traces.");
+      const g=section("Errors and observability");const errorRows=node("div",null,null,g);fetchInto(errorRows,"usage?days=30",signal,x=>{table(errorRows,["Feature","Category","Observations"],x.errors.map(r=>[r.feature,r.category,r.total]));if(!x.errors.length)note(errorRows,"No consenting client error observations in this period.");});link(g,"Cloudflare dashboard","https://dash.cloudflare.com/",true);link(g,"Tracker infrastructure","#tracker");note(g,"Opt-in browser/WebView error categories only; not native crash dumps or individual stack traces.");
       const h=section("Historical health and subscriber growth");h.classList.add("admin-full");const history=node("div",null,null,h);
       function loadHealth(n){fetchInto(history,"health-history?days="+n,signal,x=>{metrics(history,[["Recorded hourly samples",number(x.samples)],["Expected hourly slots",number(x.expectedHours)],["Tracker sampled availability",pct(x.trackerAvailability)],["Latest observation",date(x.latest)]]);chart(history,x.subscribers,"Recorded active subscribers");table(history,["Time","Failed check"],x.failed.map(r=>[date(r.at),r.service]));note(history,"Scheduled internal checks, not externally measured end-to-end uptime. Missing observations are not counted as successful.");});}reportPeriod(h,loadHealth);loadHealth(30);
     }else if(view==="operations"){
@@ -354,7 +358,7 @@
         tickets.replaceChildren();for(const t of x.tickets){const item=node("article",null,"admin-list",tickets);node("strong",t.subject,null,item);note(item,t.email+" · "+t.state+" · "+date(t.at));node("p",t.message,null,item);if(t.email)link(item,"Reply by email","mailto:"+encodeURIComponent(t.email),false);action(item,t.state==="open"?"Resolve":"Reopen",async()=>{if(await change({action:"ticket-state",id:t.id,state:t.state==="open"?"resolved":"open"},signal,"Update ticket status?"))load();});}if(!x.tickets.length)note(tickets,"No support tickets.");
         events.replaceChildren();table(events,["Time","Action","Target","Outcome"],x.events.map(e=>[date(e.at),e.action,e.target,e.outcome]));action(events,"Export audit log",()=>csv("admin-audit",["Time","Actor hash","Action","Target","Outcome"],x.events.map(e=>[date(e.at),e.actor,e.action,e.target,e.outcome])));
       });}
-      load();const sec=section("Security");rows(sec,[["Identity","Verified administrator UID"],["Administrative writes","Explicit confirmation (CONFIRM)"],["Audit trail","Append-only through dashboard"]]);link(sec,"Tracker audit","/tracker-admin/");link(sec,"Repository security","https://github.com/Anshumaan-Pratap-Singh/site/security",true);
+      load();const sec=section("Security");rows(sec,[["Identity","Verified administrator UID"],["Administrative writes","Explicit confirmation (CONFIRM)"],["Audit trail","Append-only through dashboard"]]);link(sec,"Tracker audit","#tracker");link(sec,"Repository security","https://github.com/Anshumaan-Pratap-Singh/site/security",true);
       const roles=section("Administrator roles"),roleTarget=node("div",null,null,roles);
       function loadRoles(){fetchInto(roleTarget,"roles",signal,x=>{
         rows(roleTarget,[["Your role",x.role==="owner"?"Owner":"Administrator"]]);if(x.role!=="owner"){note(roleTarget,"Only the owner can delegate or revoke administration.");return;}
@@ -397,7 +401,7 @@
     try{
       const d=await api("summary",request.signal);
       if(id!==epoch||request.signal.aborted||auth.user!==user)return;
-      renderSummary(d,currentView(),request.signal);
+      lastSummary=d;renderSummary(d,currentView(),request.signal);
       root.removeAttribute("aria-busy");workspace.hidden=false;nav.hidden=false;
       status.textContent="Updated "+date(d.at);
     }catch(e){
@@ -405,8 +409,14 @@
       denied(e.status===401||e.status===403?"Administrator access is required.":"Administration is temporarily unavailable.",e.status!==401&&e.status!==403);
     }finally{clearTimeout(timer);}
   }
-  retry.onclick=()=>ready?refresh():location.reload();by("admin-refresh").onclick=refresh;
-  window.addEventListener("hashchange",()=>{root.closest("main")?.scrollTo(0,0);refresh();});
+  retry.onclick=()=>ready?refresh():location.reload();by("admin-refresh").onclick=()=>{if(currentView()==="tracker"&&!workspace.hidden)window.OrbiTrackerAdmin?.refresh();else refresh();};
+  window.addEventListener("hashchange",()=>{
+    root.closest("main")?.scrollTo(0,0);
+    if(!lastSummary||workspace.hidden||auth?.user!==active){refresh();return;}
+    if(currentView()==="tracker"||!trackerPane?.hidden){
+      ++epoch;controller?.abort();controller=new AbortController();renderSummary(lastSummary,currentView(),controller.signal);root.removeAttribute("aria-busy");status.textContent="Updated "+date(lastSummary.at);
+    }else refresh();
+  });
   window.addEventListener("pagehide",()=>{++epoch;clear();});
   window.addEventListener("pageshow",e=>{if(e.persisted)refresh();});
   document.addEventListener("visibilitychange",()=>{if(document.hidden){++epoch;clear();}else refresh();});

@@ -1,10 +1,11 @@
 (function dashboard() {
   const by = id => document.getElementById(id);
+  const embedded=!!by("admin-tracker");let viewActive=!embedded,resumePending=false;
   const result = by("result"), status = by("status"), nav = Array.from(document.querySelectorAll("[data-section]"));
   const form = by("filters"), auth = window.tipCloud;
   function showDashboard(visible){
     by("dashboard").hidden=!visible;
-    by("admin-navigation").hidden=!visible;
+    if(!embedded)by("admin-navigation").hidden=!visible;
   }
   // Show any script failure instead of leaving the page on its loading message.
   const fail = text => { status.textContent = "Recruitment tracker error: " + String(text || "unknown").slice(0, 160) + ". Reload to try again."; };
@@ -313,7 +314,7 @@
     return res.json();
   }
   async function refresh(forced=false) {
-    if(document.hidden||!account||(!forced&&current)) return;
+    if(document.hidden||!viewActive||!account||(!forced&&current)) return;
     current?.abort();
     const request=new AbortController(); current=request;
     const target=section;
@@ -329,7 +330,7 @@
     }catch(error){
       if(request.signal.aborted||current!==request)return;
       if([401,403].includes(error.status)){
-        result.replaceChildren();showDashboard(false);authenticated=false;by("signin").hidden=error.status===403;
+        result.replaceChildren();showDashboard(false);authenticated=false;by("signin").hidden=embedded||error.status===403;
         status.replaceChildren(document.createTextNode(error.status===403?"This account has no tracker administration access. ":"Sign in with your administrator account."));
         if(error.status===403){const button=node("button","Switch account",status);button.onclick=()=>auth.signOut();}
       }else if(error.timeout)status.textContent=error.message+". Reload to try again.";
@@ -364,14 +365,16 @@
   if(!auth){status.textContent="Sign-in is temporarily unavailable.";return;}
   function changed(user){
     current?.abort();current=null;account=user;authenticated=false;resetPage();result.replaceChildren();showDashboard(false);
-    by("signin").hidden=!!user;status.textContent=user?"Checking administrator access…":"Sign in with your administrator account.";
+    by("signin").hidden=embedded||!!user;status.textContent=user?"Checking administrator access…":"Sign in with your administrator account.";
     if(user){section="overview";nav[0].click();}
   }
-  withTimeout(auth.ready(),12000,"Sign-in service did not load").then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(error=>{status.textContent=(error?.timeout?error.message:"Sign-in is temporarily unavailable")+". Reload to try again.";by("signin").hidden=false;});
-  setInterval(()=>{if(!document.hidden&&["overview","infrastructure"].includes(section)&&authenticated)refresh();},120000);
+  if(embedded){
+    window.OrbiTrackerAdmin={activate(user){viewActive=true;if(user!==account){resumePending=false;changed(user);}else if((resumePending||!authenticated)&&!current){resumePending=false;refresh(true);}},deactivate(){viewActive=false;resumePending=resumePending||!!current;current?.abort();current=null;},clear(){viewActive=false;resumePending=false;changed(null);},refresh(){if(viewActive)refresh(true);}};
+  }else withTimeout(auth.ready(),12000,"Sign-in service did not load").then(()=>{auth.onChange(user=>{if(user!==account)changed(user);});changed(auth.user);}).catch(error=>{status.textContent=(error?.timeout?error.message:"Sign-in is temporarily unavailable")+". Reload to try again.";by("signin").hidden=false;});
+  setInterval(()=>{if(viewActive&&!document.hidden&&["overview","infrastructure"].includes(section)&&authenticated)refresh();},120000);
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden){current?.abort();current=null;}
-    else if(account&&Date.now()-last>120000)refresh();
+    else if(viewActive&&account&&Date.now()-last>120000)refresh();
   });
   window.addEventListener("pagehide",()=>{current?.abort();result.replaceChildren();showDashboard(false);last=0;});
   window.addEventListener("pageshow",event=>{if(event.persisted)refresh(true);});

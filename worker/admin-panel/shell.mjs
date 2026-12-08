@@ -8,7 +8,7 @@ const escape=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 
 export function adminNav(active="overview",hidden=false){
   return '<nav id="admin-navigation" class="tabs admin-orbit" aria-label="Admin Panel navigation"'+(hidden?' hidden':'')+'>'+navItems.map(i=>{
-    const href=i.id==="tracker"?"/tracker-admin/":"/admin/#"+i.id,on=active===i.id;
+    const href="/admin/#"+i.id,on=active===i.id;
     return '<a href="'+href+'" class="tab'+(on?' on':'')+'" aria-label="'+i.label+'" title="'+i.label+'" data-mobile-label="'+i.label+'" data-admin-view="'+i.id+'"'+(on?' aria-current="page"':'')+'>'+i.svg+i.label+'</a>';
   }).join("")+'</nav>';
 }

@@ -1148,9 +1148,10 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
       return adminDashboardPage(p,req.method);
     }
     if(p.startsWith("/api/tracker-admin/"))return await trackerAdmin(req,env,p.slice("/api/tracker-admin/".length));
-    if(["/tracker-admin/","/tracker-admin/style.css","/tracker-admin/view.js"].includes(p)){
+    if(["/tracker-admin","/tracker-admin/","/tracker-admin/style.css","/tracker-admin/view.js"].includes(p)){
       if(!adminUids(env).length)deny(404,"Not found");
       if(!["GET","HEAD"].includes(req.method))deny(405,"Method not allowed");
+      if(p==="/tracker-admin"||p==="/tracker-admin/")return Response.redirect(new URL("/admin/#tracker",req.url),302);
       return adminPage(p,req.method);
     }
     if(p.startsWith("/api/tracker/"))return await trackerApi(req,env,p);

@@ -223,6 +223,20 @@ const { chromium } = require("playwright");
       const distances=positions.slice(1).map((p,i)=>Math.hypot(p.x-positions[i].x,p.y-positions[i].y));
       assert.ok(Math.max(...distances)/Math.min(...distances)<1.15,JSON.stringify({positions,distances}));
       await assertCompact(page,width,height);
+      await page.evaluate(()=>{window.originalAdminNav=document.querySelector("#admin-navigation");});
+      await page.locator('[data-admin-view="tracker"]').click();
+      await page.getByRole("heading",{name:"Live source coverage"}).waitFor();
+      const trackerCalls=overviewCalls;
+      await page.getByRole("button",{name:"Sources",exact:true}).click();
+      await page.getByRole("heading",{name:"Platform health"}).waitFor();
+      await page.locator('[data-admin-view="overview"]').click();
+      await page.getByText("List-price MRR",{exact:true}).waitFor();
+      await page.locator('[data-admin-view="tracker"]').click();
+      await page.getByRole("heading",{name:"Platform health"}).waitFor();
+      assert.equal(new URL(page.url()).hash,"#tracker");assert.equal(overviewCalls,trackerCalls);
+      assert.equal(await page.evaluate(()=>window.originalAdminNav===document.querySelector("#admin-navigation")),true);
+      await page.locator('[data-admin-view="overview"]').click();
+      await page.getByText("List-price MRR",{exact:true}).waitFor();
       // Measure after the finite panel entrance, not its initial translated frame.
       await page.locator("#admin-content").evaluate(async el=>{
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));

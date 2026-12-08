@@ -2,13 +2,15 @@
  * Page markup uses the shared app shell; browser code and styles are generated
  * into ./admin-panel/assets.mjs from readable sources by scripts/build-admin-panel.cjs. */
 import {adminShell,adminNav,titleCard} from "./admin-panel/shell.mjs";
+import {trackerContent} from "./admin-panel/tracker-content.mjs";
 import {panelCss,panelScript} from "./admin-panel/assets.mjs";
 export {adminNav};
 
 const html=adminShell({title:"Overview",active:"overview",
-  scripts:["/cloud.js","/orbital-v21.js","/admin-math.js","/admin/view.js"],
+  styles:["/tracker-admin/style.css"],
+  scripts:["/cloud.js","/orbital-v21.js","/admin-math.js","/tracker-admin/view.js","/admin/view.js"],
   content:titleCard("Overview","admin-status",'<button class="button" id="admin-retry" type="button" hidden>Retry</button><button class="button" id="admin-refresh" type="button">Refresh</button>')+
-    '<div id="admin-workspace" hidden><div id="admin-content"></div></div>'});
+    '<div id="admin-workspace" hidden><div id="admin-content"></div><section id="admin-tracker" hidden><p id="status" role="status"></p>'+trackerContent+'</section></div>'});
 
 export const ADMIN_CSP="default-src 'none'; script-src 'self' https://apis.google.com; style-src 'self' https://fonts.googleapis.com 'sha256-aY59ZYaje1MMNJKo8GOE9SZ9jWeq9IvOT/oLEV1JRvo='; img-src 'self' data:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com; frame-src 'self' https://accounts.google.com https://trading-practice-aps.firebaseapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 export const adminHeaders=type=>({"content-type":type+"; charset=utf-8","cache-control":"private, no-store","x-content-type-options":"nosniff",

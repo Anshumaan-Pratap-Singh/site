@@ -153,3 +153,20 @@ html[data-theme="light"] .pw-plan-saving{background:#d9f4e2;color:#176238}
  .pw-screen .pw-key-info ul{gap:5px}
 }
 @media(max-width:800px){.pw-overview .pw-key-info{margin-bottom:16px}}
+
+/* Share the workspace palette in both themes. */
+html .pw-screen,html[data-theme="light"] .pw-screen{--pw-bg:var(--bg,var(--orbi-dark-bg));--pw-ink:var(--text,var(--orbi-dark-text));--pw-muted:var(--text-2,var(--orbi-dark-text-2));--pw-accent:var(--accent,var(--orbi-dark-accent));background:var(--pw-bg);color:var(--pw-ink);color-scheme:inherit}
+html .pw-screen .pw-card,html[data-theme="light"] .pw-screen .pw-card{background:var(--surface,var(--orbi-dark-surface));border-color:var(--line,var(--orbi-dark-line));box-shadow:0 24px 80px color-mix(in srgb,var(--pw-ink) 9%,transparent)}
+html .pw-screen .pw-card::before{background:none}
+html .pw-screen .pw-features{color:var(--pw-ink)}
+html .pw-screen .pw-check{background:color-mix(in srgb,var(--pw-accent) 18%,transparent);color:var(--pw-accent)}
+html .pw-screen :is(.pw-status,.pw-test,.pw-key-info){background:var(--surface-2,var(--orbi-dark-surface-2));color:var(--pw-muted);border-color:var(--line,var(--orbi-dark-line))}
+html .pw-screen .pw-test::before{border-color:var(--pw-accent);background:var(--pw-accent)}
+html .pw-screen .pw-key-info :is(h2,strong){color:var(--pw-ink)}
+html .pw-screen :is(.pw-secondary,.pw-plan-card,.pw-promo-row input){background:var(--surface-2,var(--orbi-dark-field));border-color:var(--line,var(--orbi-dark-line));color:var(--pw-ink)}
+html .pw-screen .pw-plan-card[aria-pressed="true"]{border-color:var(--pw-accent);background:color-mix(in srgb,var(--pw-accent) 9%,var(--surface,var(--orbi-dark-surface)))}
+html .pw-screen .pw-primary{color:var(--on-accent,#171820);background:var(--pw-accent);border-color:var(--pw-accent);box-shadow:none}
+html .pw-screen .pw-primary:hover{background:color-mix(in srgb,var(--pw-accent) 86%,var(--pw-ink));box-shadow:none}
+html .pw-screen .pw-text:hover{color:var(--pw-ink)}
+html .pw-screen .pw-details{border-color:var(--line,var(--orbi-dark-line))}
+html .pw-screen .orbi-theme-control{--theme-surface:var(--surface,var(--orbi-dark-surface));--theme-surface-2:var(--surface-2,var(--orbi-dark-surface-2));--theme-line:var(--line,var(--orbi-dark-line));--theme-text:var(--pw-ink);--theme-accent:var(--pw-accent)}

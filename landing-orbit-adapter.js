@@ -4,6 +4,9 @@ const links=[...rail.querySelectorAll(".tab")];
 for(const link of links){const icon=document.createElementNS("http://www.w3.org/2000/svg","svg");paintSharedIcon(icon,link.dataset.orbIcon);link.prepend(icon);}
 const halo=document.createElement("span");halo.className="orb-nav-halo";halo.setAttribute("aria-hidden","true");rail.append(halo);
 navMotionStates.set(rail,{halo,active:null,x:0,y:0,animation:null});
+function layoutPublicRail(){equalizeRail(rail);animateNavigation(rail,true);}
+const publicRailObserver=new ResizeObserver(layoutPublicRail);publicRailObserver.observe(rail);
+layoutPublicRail();
 const demoLink=links.find(a=>/\/demo(?:\/index\.html|\/)?$/.test(new URL(a.href).pathname));
 const landingURL=new URL("../landing/",demoLink.href);
 const sectionNames=new Map(links.filter(a=>a!==demoLink).map(a=>[a,new URL(a.href).hash]));
@@ -158,7 +161,7 @@ window.addEventListener("keydown",e=>{
  if(!e.defaultPrevented&&!/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target?.tagName||"")&&
  ["ArrowUp","ArrowDown","PageUp","PageDown","Home","End"," "].includes(e.key))releaseScrollLock();
 });
-scrollport.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",()=>{if(selectedLink)select(selectedLink,true);queue()},{passive:true});window.addEventListener("hashchange",queue);
+scrollport.addEventListener("scroll",queue,{passive:true});window.addEventListener("resize",()=>{layoutPublicRail();if(selectedLink)select(selectedLink,true);queue()},{passive:true});window.addEventListener("hashchange",queue);
 setLinks();
 if(current==="landing"&&[...sectionNames.values()].includes(location.hash)){
  const entryURL=new URL(location.href);
