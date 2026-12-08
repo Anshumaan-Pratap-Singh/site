@@ -286,3 +286,29 @@ test("Firebase-only users can receive, use, suspend and clear complimentary acce
  const rule=await saveMarket(env,defaults,list,"owner",{country:"IN",mode:"managed",enabled:false,priceId:next.id,complianceConfirmed:true});assert.equal(rule.enabled,false);assert.equal(rule.priceId,next.id);
  const state=await readMarkets(env,defaults);assert.equal(state.countries.IN.enabled,false);assert.ok(state.history.includes("price_INR"));assert.ok(state.history.includes(next.id));
  });
+
+test("regional periods select only enabled country prices and preserve historical entitlements",async()=>{
+ const {readMarkets,saveMarket,createMarketPrice,priceMonths}=await import("../worker/admin-markets.mjs");
+ const {checkoutPlanIds,checkoutSelection,configuredPrices,subscriptionState}=await import("../worker/billing.mjs");
+ const {adapter}=database(),env={BILLING_DB:adapter,STRIPE_MODE:"live",STRIPE_PRICE_ID:"price_GBP",STRIPE_INDIA_PRICE_ID:"price_INR"},defaults=new Set(["IN"]);
+ const base={id:"price_GBP",product:"orbitrading_premium",active:true,livemode:true,type:"recurring",recurring:{interval:"month",interval_count:1,usage_type:"licensed"},billing_scheme:"per_unit",unit_amount:999,currency:"gbp",tax_behavior:"inclusive"};
+ const q={...base,id:"price_Quarter",unit_amount:2599,recurring:{...base.recurring,interval_count:3}},y={...base,id:"price_Year",unit_amount:7999,recurring:{...base.recurring,interval:"year"}};
+ const list=async path=>[base,q,y].find(p=>path==="prices/"+p.id);
+ const body={country:"GB",mode:"direct",countryEnabled:true,enabled:true,complianceConfirmed:true};
+ assert.equal(priceMonths(q),3);assert.equal(priceMonths(y),12);
+ await assert.rejects(saveMarket(env,defaults,list,"owner",{...body,months:12,priceId:q.id}));
+ await saveMarket(env,defaults,list,"owner",{...body,months:3,priceId:q.id});
+ await saveMarket(env,defaults,list,"owner",{...body,months:12,priceId:y.id});
+ let e={...env,BILLING_MARKETS:await readMarkets(env,defaults)},req={cf:{country:"GB"}};
+ assert.deepEqual(checkoutPlanIds(e,req).map(p=>p.months),[1,3,12]);
+ assert.equal(checkoutSelection(e,req,{priceId:q.id}).months,3);
+ assert.equal(checkoutSelection(e,{cf:{country:"IN"}},{priceId:q.id}),null);
+ assert.equal(checkoutSelection(e,req,{priceId:"price_Unknown"}),null);
+ await saveMarket(env,defaults,list,"owner",{...body,months:3,enabled:false,priceId:q.id});
+ e={...env,BILLING_MARKETS:await readMarkets(env,defaults)};
+ assert.equal(checkoutSelection(e,req,{priceId:q.id}),null);
+ assert.ok(configuredPrices(e).includes(q.id));
+ assert.equal(subscriptionState([{status:"active",items:{data:[{price:{id:q.id}}]}}],configuredPrices(e)).active,true);
+ let fields;await createMarketPrice(env,list,async(_,v)=>{fields=v;return y;},{currency:"gbp",amount:7999,months:12},"fixture");
+ assert.equal(fields["recurring[interval]"],"year");assert.equal(fields["recurring[interval_count]"],"1");
+});
