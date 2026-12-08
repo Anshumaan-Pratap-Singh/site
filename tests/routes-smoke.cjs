@@ -64,7 +64,12 @@ const assert=require("node:assert/strict");
    const trading=await p.locator(".orb-lesson-hub").boundingBox();
    await nav("Dashboard").click();await p.locator(".hero .grid4>.stat").first().waitFor();await p.waitForTimeout(700);
    const core=await p.locator(".hero .grid4>.stat").first().boundingBox();
-   assert.ok(trading&&core&&["x","y","width","height"].every(k=>Math.abs(trading[k]-core[k])<=3),"Dashboard/Trading hub mismatch "+width+" "+JSON.stringify({trading,core}));
+   // Tablet portrait stacks the Dashboard above its cards while Trading Questions puts its hub
+   // beside the topics, so there the core matches the hub size but stays centred in the hero.
+   const stackedTablet=width<1000&&trading&&Math.abs(trading.x+trading.width/2-width/2)>width*.1;
+   const keys=stackedTablet?["width","height"]:["x","y","width","height"];
+   assert.ok(trading&&core&&keys.every(k=>Math.abs(trading[k]-core[k])<=3),"Dashboard/Trading hub mismatch "+width+" "+JSON.stringify({trading,core}));
+   if(stackedTablet)assert.ok(Math.abs(core.x+core.width/2-width/2)<=width*.06&&core.x>=0,"Tablet Dashboard core should be centred "+JSON.stringify(core));
    // The same mounted rail slides out for activities and back for libraries.
    const rail=p.locator(".top .tabs");
    assert.ok(await rail.evaluate(el=>getComputedStyle(el).transitionDuration.split(",").some(v=>parseFloat(v)>=.35&&v.trim().endsWith("s"))),"Navigator must use the slower activity transition");

@@ -344,6 +344,7 @@
   for(const button of nav)button.onclick=()=>{
     section=button.dataset.section;resetPage();applied={};form.reset();
     for(const item of nav)item.setAttribute("aria-pressed",String(item===button));
+    button.scrollIntoView?.({block:"nearest",inline:"nearest"});
     form.hidden=["overview","infrastructure"].includes(section);
     form.elements.filter.closest("label").hidden=section==="discovery"||section==="firms";
     form.elements.filter.replaceChildren(new Option("Any status",""),...Object.entries(filters[section]||{}).map(([key,title])=>new Option(title,key)));

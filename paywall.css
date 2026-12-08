@@ -170,3 +170,15 @@ html .pw-screen .pw-primary:hover{background:color-mix(in srgb,var(--pw-accent) 
 html .pw-screen .pw-text:hover{color:var(--pw-ink)}
 html .pw-screen .pw-details{border-color:var(--line,var(--orbi-dark-line))}
 html .pw-screen .orbi-theme-control{--theme-surface:var(--surface,var(--orbi-dark-surface));--theme-surface-2:var(--surface-2,var(--orbi-dark-surface-2));--theme-line:var(--line,var(--orbi-dark-line));--theme-text:var(--pw-ink);--theme-accent:var(--pw-accent)}
+
+/* Support and announcements dialog (8 Dec 2026): fields, toggle and announcement text use
+   the same tokens as the billing dialog in both themes. */
+.pw-support-field{width:100%;min-width:0;font:400 14px/1.45 Inter,system-ui,sans-serif;color:var(--orbi-dark-text);background:var(--orbi-dark-field);border:1px solid var(--orbi-dark-field-line);border-radius:12px;padding:10px 12px;resize:vertical}
+.pw-support-field::placeholder{color:var(--orbi-dark-muted,#9a9caf)}
+.pw-support-field:focus-visible{outline:none;border-color:var(--orbi-dark-accent);box-shadow:0 0 0 3px #6aa5ff24}
+textarea.pw-support-field{min-height:112px;max-height:40dvh}
+.pw-support-announcement{font-size:13px;color:var(--orbi-dark-text);white-space:pre-line}
+.pw-support-toggle{display:flex;align-items:center;gap:10px;font-weight:600;font-size:13px;color:var(--orbi-dark-text);cursor:pointer}
+.pw-support-toggle input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--orbi-dark-accent)}
+.pw-support-toggle input:disabled+span{opacity:.7}
+.pw-billing-note:empty{display:none}

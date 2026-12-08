@@ -26,6 +26,7 @@ const { chromium } = require("playwright");
       res.setHeader("content-type","text/javascript");return res.end(fs.readFileSync("_site"+path));
     }
     if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("_site"+path));
+    if (path === "/icons/icon-wordmark.svg") { res.setHeader("content-type","image/svg+xml"); return res.end(fs.readFileSync("_site"+path)); }
     res.writeHead(404).end();
   });
   await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));

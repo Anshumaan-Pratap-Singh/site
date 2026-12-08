@@ -46,9 +46,10 @@ const competition = {
     ]) {
       const context = await browser.newContext({ viewport: { width, height }, colorScheme, hasTouch: width < 1000, serviceWorkers: "block" });
       for (const file of ["auth.js", "cloud.js"]) await context.route("**/" + file, route => route.fulfill({ body: "", contentType: "application/javascript" }));
-      let mode = "unavailable", submitted = false;
+      let mode = "unavailable", submitted = false, feedRequests = 0;
       await context.route("**/api/tracker/listings*", route => {
         const params = new URL(route.request().url()).searchParams;
+        if (params.get("view") === "recent") feedRequests++;
         assert.equal(params.get("scope"), "all");
         return mode === "unavailable" ?
         route.fulfill({ status: 503 }) : route.fulfill({
@@ -60,6 +61,10 @@ const competition = {
         submitted = route.request().postDataJSON().details === "Calendar listing needs verification.";
         return route.fulfill({ status: 201, json: { ok: true } });
       });
+      // The feed is rebuilt every 15 minutes, so returning to the tab only re-checks once a
+      // rebuild may have happened. The test moves the page clock past the next rebuild.
+      await context.addInitScript(() => { const now = Date.now; window.__trackerClock = 0; Date.now = () => now() + window.__trackerClock; });
+      const returnAfterRebuild = () => page.evaluate(() => { window.__trackerClock += 15 * 60000; document.dispatchEvent(new Event("visibilitychange")); });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -90,15 +95,19 @@ const competition = {
       assert.equal(await listing.getByRole("link", { name: annual.prog }).getAttribute("href"), annual.url);
 
       mode = "fresh";
-      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await returnAfterRebuild();
       await panel.getByRole("link", { name: fresh.prog }).waitFor();
       await panel.getByText("Rolling", { exact: true }).waitFor();
-      mode = "unavailable";
+      const checks = feedRequests;
       await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(400);
+      assert.equal(feedRequests, checks, "Returning to the tab before the next rebuild should not re-fetch the feed");
+      mode = "unavailable";
+      await returnAfterRebuild();
       await page.getByText("Live feed unavailable. Showing last available listings.").waitFor();
       assert.equal(await panel.getByRole("link", { name: fresh.prog }).count(), 1);
       mode = "fresh";
-      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await returnAfterRebuild();
       await tracker.getByText("Report a missing or incorrect opportunity", { exact: true }).click();
       await tracker.getByLabel("Firm, programme and official link", { exact: false }).fill("Calendar listing needs verification.");
       await tracker.getByRole("button", { name: "Send report" }).click();
