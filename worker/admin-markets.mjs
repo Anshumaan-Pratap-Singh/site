@@ -90,17 +90,35 @@ export function marketDefaults(env,defaults){
 }
 export async function readMarkets(env,defaults){
  const countries=marketDefaults(env,defaults),history=new Set([env.STRIPE_PRICE_ID,env.STRIPE_INDIA_PRICE_ID].filter(priceId));
- for(const rule of Object.values(countries))rule.plans=marketPlans(rule);
+ // Built-in rules get the same 1-, 3- and 12-month plans as saved live rules, so a country without a saved
+ // rule (including the UK direct flow) still offers the advertised quarterly and annual plans.
+ for(const rule of Object.values(countries)){rule.plans=marketPlans(rule,env.STRIPE_MODE==="live");for(const p of Object.values(rule.plans))history.add(p.priceId);}
  const r=await stmt(env.BILLING_DB,"SELECT key,value FROM admin_settings WHERE key>=? AND key<?",PREFIX,"billing-market;").all();
  if(!Array.isArray(r.results))throw Error("Market configuration unavailable");
+ // One malformed row must not stop webhooks, checkout and access checks for everyone. Skip it, keep any
+ // valid price IDs it names (so their subscribers keep access) and close checkout for an invalid country.
  for(const row of r.results){
-  const value=JSON.parse(row.value);
-  if(row.key.startsWith(PRICE)){const id=row.key.slice(PRICE.length);if(value!==true||!priceId(id))throw Error("Invalid price history");history.add(id);}
+  let value;
+  try{value=JSON.parse(row.value);}catch{value=undefined;}
+  if(row.key.startsWith(PRICE)){
+   const id=row.key.slice(PRICE.length);
+   if(priceId(id))history.add(id);
+   if(value!==true||!priceId(id))console.warn("Skipped invalid market price history row");
+  }
   else if(row.key.startsWith(COUNTRY)){
    const country=row.key.slice(COUNTRY.length);
-   if(country!==value.country||!(country==="GB"||TAX_COVERED.has(country))||typeof value.enabled!=="boolean"||value.mode!==(country==="GB"?"direct":"managed")||!priceId(value.priceId))throw Error("Invalid market rule");
-   value.plans=marketPlans(value,env.STRIPE_MODE==="live"&&value.plans===undefined);
-   countries[country]=value;history.add(value.priceId);for(const p of Object.values(value.plans))history.add(p.priceId);
+   if(value&&typeof value==="object"){
+    if(priceId(value.priceId))history.add(value.priceId);
+    if(value.plans&&typeof value.plans==="object")for(const p of Object.values(value.plans))if(priceId(p?.priceId))history.add(p.priceId);
+   }
+   try{
+    if(!value||typeof value!=="object"||country!==value.country||!(country==="GB"||TAX_COVERED.has(country))||typeof value.enabled!=="boolean"||value.mode!==(country==="GB"?"direct":"managed")||!priceId(value.priceId))throw Error("Invalid market rule");
+    value.plans=marketPlans(value,env.STRIPE_MODE==="live"&&value.plans===undefined);
+    countries[country]=value;history.add(value.priceId);for(const p of Object.values(value.plans))history.add(p.priceId);
+   }catch{
+    console.warn("Skipped invalid market rule; checkout closed for that country");
+    delete countries[country];
+   }
   }
  }
  return {countries,history:[...history]};
@@ -172,6 +190,8 @@ export async function saveMarket(env,defaults,list,actor,body){
   if(!product?.active||product.tax_code!=="txcd_10103000")fail("Verify the configured OrbiTrading SaaS product and eligible tax code in Stripe.");
  }
  if(priceMonths(p)!==1)fail("Legacy monthly configuration requires a monthly price.");
+ // Longer plans must share the monthly currency, or checkout silently hides them.
+ for(const [months,other] of Object.entries(old?.plans||{})){if(months==="1"||!other.enabled)continue;const op=await list("prices/"+encodeURIComponent(other.priceId));if(op.currency!==p.currency)fail("Disable other durations before changing currency.");}
  const rule={country,enabled:body.enabled,mode,priceId:p.id,plans:{...(old?.plans||{}),1:{priceId:p.id,enabled:true}},updatedAt:Date.now()};
  // Preserve every previously sold price for entitlement checks, webhooks and reporting.
  await env.BILLING_DB.batch([put(env.BILLING_DB,COUNTRY+country,rule),put(env.BILLING_DB,PRICE+p.id,true),...(old?[put(env.BILLING_DB,PRICE+old.priceId,true)]:[]),auditStmt(env.BILLING_DB,actor,"market-save",country+":"+p.id)]);

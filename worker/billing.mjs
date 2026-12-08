@@ -125,7 +125,10 @@ async function getCustomer(env,user){
   await stmt(env,"INSERT INTO customers(uid,stripe_customer,updated_at) VALUES(?,?,?) ON CONFLICT(uid) DO NOTHING",user.uid,c.id,now()).run();
   return await customer(env,user.uid);
 }
-export const configuredPrices=env=>[...new Set([env.STRIPE_PRICE_ID,env.STRIPE_INDIA_PRICE_ID,...(env.BILLING_MARKETS?.history||[])].filter(Boolean))];
+// Live prices that were sold before a base-price change. Existing subscribers on them must keep access,
+// management, notices and refunds even when no D1 price-history row exists (8 Dec 2026: £9.99 -> £6.99).
+export const LEGACY_LIVE_PRICES=Object.freeze(["price_1UhPxF3q0YxabAGfNx6OWRFr","price_1UkEfO3q0YxabAGfbtJHBPaP","price_1UkEfe3q0YxabAGfyhHpSbys"]);
+export const configuredPrices=env=>[...new Set([env.STRIPE_PRICE_ID,env.STRIPE_INDIA_PRICE_ID,...(env.STRIPE_MODE==="live"?LEGACY_LIVE_PRICES:[]),...(env.BILLING_MARKETS?.history||[])].filter(Boolean))];
 const hasPrice=(price,id)=>Array.isArray(price)?price.includes(id):price===id;
 export function subscriptionState(subs,price){
   const relevant=subs.filter(s=>s.items?.data?.some(i=>hasPrice(price,i.price?.id)));
@@ -483,7 +486,9 @@ async function queueContractConfirmation(env,event){
   const row=await stmt(env,"SELECT uid FROM customers WHERE stripe_customer=?",customerId).first();
   if(!row||row.uid!==m.firebase_uid)return;
   const email=s.customer_details?.email||s.customer_email;
-  if(typeof email!=="string"||!email.includes("@"))deny(503,"Confirmation recipient unavailable");
+  // Never fail the webhook over a missing address: entitlement is already synced, and a 503 here would make
+  // Stripe retry this event for days without ever succeeding.
+  if(typeof email!=="string"||!email.includes("@")){console.warn("Contract confirmation skipped: no recipient email");return;}
   const india=m.orbi_price===env.STRIPE_INDIA_PRICE_ID,acceptedVersion=m.orbi_policy,acceptedSnapshot=acceptedVersion===POLICY_VERSION?CONTRACT_SNAPSHOT:acceptedVersion==="2026-12-06-v10"?V10_CONTRACT_SNAPSHOT:acceptedVersion==="2026-12-06-v9"?V9_CONTRACT_SNAPSHOT:PREVIOUS_CONTRACT_SNAPSHOT;
   const body=[env.STRIPE_MODE==="test"?"TEST MODE - no real purchase. Pre-launch policy snapshot.":"OrbiTrading Premium - subscription confirmation",((acceptedVersion===POLICY_VERSION||acceptedVersion==="2026-12-06-v10")&&/^\d+$/.test(m.orbi_base_amount||"")&&/^[a-z]{3}$/.test(m.orbi_base_currency||"")?"Standard plan: "+money(Number(m.orbi_base_amount),m.orbi_base_currency)+" "+(m.orbi_months==="3"?"every 3 months":m.orbi_months==="12"?"per year":"per month")+" (final local currency and tax as disclosed at checkout).":india?"Standard plan: INR 200.00 per month, including tax.":"Standard plan: GBP 9.99 per month (local currency and tax may vary at Managed Payments checkout).")+" Automatically renews until cancelled; any applied discount follows its disclosed terms.",...(trialDays>0?["Free trial: "+trialDays+" days from today. Nothing is charged during the trial. The first payment at the checkout price is taken when the trial ends unless you cancel before then.","One free trial per person and payment card. If this card has already been used for an OrbiTrading trial, the trial ends at once and the first payment is taken immediately."]:[]),...(Number.isInteger(s.amount_total)&&/^[a-z]{3}$/.test(s.currency||"")?["Initial charge: "+money(s.amount_total,s.currency),"Initial discount: "+money(s.total_details?.amount_discount||0,s.currency)]:[]),"Accepted terms version: "+acceptedVersion,"Consent recorded (UTC): "+new Date(Number(m.orbi_consent_at)).toISOString(),ADULT_TEXT,TERMS_TEXT,CONSENT_TEXT,"Cancel renewal via Account > Manage subscription, or contact support@orbitrading.org for statutory cancellation or refund requests.","Trader: Anshumaan Pratap Singh, trading as OrbiTrading. Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom.","Your statutory rights remain unaffected.","Terms and subscription policy as recorded at contract creation:",acceptedSnapshot].join("\n\n");
   await stmt(env,"INSERT OR IGNORE INTO contract_confirmations(session_id,uid,email,policy_version,consent_at,body,created_at) VALUES(?,?,?,?,?,?,?)",s.id,row.uid,email,acceptedVersion,Number(m.orbi_consent_at),body,now()).run();
@@ -923,6 +928,7 @@ async function platformAdmin(req,env,view) {
         catch(e){try{await adminAudit(db,actor,body.action,String(body.currency||"").slice(0,3),"review-required");}catch{}if(e.billingReason)deny(503,"Stripe price update failed ("+e.billingReason+"). Check Prices write permissions and currency compatibility.");throw e;}
       }
       if(["promotion-create","promotion-disable"].includes(body.action)){
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
         if(!validStripe)deny(503,"Stripe unavailable");
         const creating=body.action==="promotion-create";
         const input=creating?promotionInput(body):null;

@@ -21,6 +21,12 @@ ap.add_argument('--esbuild', default='esbuild')
 ap.add_argument('--out', default=str(ROOT))
 ap.add_argument('--force', action='store_true', help='overwrite a bigger live app.js')
 args = ap.parse_args()
+# 8 Dec 2026: this build is retired. The page loads app-orbital-v21.js, which has been edited directly since
+# 1 Dec 2026 (tracker, real-assessment trainers and later fixes) and is the source of truth. A rebuild from
+# src/ silently drops that work, so it may only be written outside the repository for comparison.
+if pathlib.Path(args.out).resolve() == ROOT.resolve() or ROOT.resolve() in pathlib.Path(args.out).resolve().parents:
+    sys.exit('src/build.py is retired: app-orbital-v21.js is the source of truth (see src/README.md). '
+             'Pass --out to a folder outside the repository to build a comparison copy.')
 OUT = pathlib.Path(args.out)
 OUT.mkdir(parents=True, exist_ok=True)
 

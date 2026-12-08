@@ -26,6 +26,7 @@ test("sandbox explicitly clears inherited production routes and uses separate bi
  assert.equal(c.vars.STRIPE_MODE,"live");
  assert.equal(s.vars.STRIPE_MODE,"test");
  assert.notEqual(c.d1_databases[0].database_id,s.d1_databases[0].database_id);
+ assert.notEqual(c.r2_buckets[0].bucket_name,s.r2_buckets[0].bucket_name,"sandbox must not read or write the production Coding Bank bucket");
 });
 
 

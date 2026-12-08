@@ -16,6 +16,9 @@ catalogue metadata and integrity addresses.
    `wrangler r2 object put orbitrading-coding-private/sha256/PACK --file FILE --remote --content-type application/octet-stream`.
    Read each uploaded object back and compare its SHA-256 to its filename before
    activating the manifest. Leave managed and custom public bucket URLs disabled.
+   The sandbox Worker (`--env sandbox`) uses its own bucket, `orbitrading-coding-sandbox`.
+   Create it once (`wrangler r2 bucket create orbitrading-coding-sandbox`) and put the
+   same packs there before deploying the sandbox, or sandbox Coding Bank reads fail.
 4. Run the pack command again with `--write-release-manifest`. Review the Git
    diff for metadata only. Public Actions uses synthetic smoke-test fixtures.
    Build output, APKs and public build logs must contain no private source data.
