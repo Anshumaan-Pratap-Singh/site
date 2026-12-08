@@ -114,7 +114,13 @@ function panel(state,error){
    if(state&&!state.existing&&!state.launchPending&&state.region!==null&&Array.isArray(state.plans)&&!state.plans.length)card.append(el("p","Subscription prices are temporarily unavailable. Refresh access to try again.","pw-status"));
    if(state?.existing&&!state.active){const recovery=el("p","Your existing subscription requires attention. ","pw-status");const link=el("a","Resolve billing");link.href="#billing";link.onclick=e=>{e.preventDefault();manageSubscription();};recovery.append(link);card.append(recovery);}
    actions.append(button("Refresh access",refresh,"secondary","Checking access…"),button("Sign out",signout,"text","Signing out…"));
-   const legal=el("nav","","orbi-legal-links");legal.setAttribute("aria-label","Legal information");for(const [label,path] of [["Terms","terms"],["Privacy","privacy"],["Subscriptions & refunds","subscriptions"]]){const link=el("a",label);link.href=new URL("legal/"+path+"/",document.baseURI).href;legal.append(link);}card.append(actions,legal);main.append(card);wrap.append(main);root.append(wrap);
+   const legal=el("nav","","orbi-legal-links");legal.setAttribute("aria-label","Legal information");for(const [label,path] of [["Terms","terms"],["Privacy","privacy"],["Subscriptions & refunds","subscriptions"]]){const link=el("a",label);link.href=new URL("legal/"+path+"/",document.baseURI).href;legal.append(link);}card.append(actions,legal);
+   // Keep the plan summary and transactional controls in independent columns.
+   // On small screens they retain their original reading and keyboard order.
+   const overview=el("div","","pw-overview"),details=el("div","","pw-details");
+   while(card.firstChild&&card.firstChild!==msg)overview.append(card.firstChild);
+   while(card.firstChild)details.append(card.firstChild);
+   card.append(overview,details);main.append(card);wrap.append(main);root.append(wrap);
  }
  function stripeScript(){
    if(typeof window.Stripe==="function")return Promise.resolve(window.Stripe);
@@ -144,7 +150,7 @@ function panel(state,error){
        paymentElement={destroy:()=>{try{checkout.destroy();}catch(e){}}};
        back.onclick=()=>panel(state);
        card.querySelector(".pw-consent")?.remove();card.querySelector(".pw-actions")?.replaceChildren(back);
-       card.insertBefore(note,card.querySelector(".pw-actions"));card.insertBefore(mount,card.querySelector(".pw-actions"));
+       const controls=card.querySelector(".pw-actions");controls.before(note,mount);
        checkout.mount(mount);return;
      }
      // Stripe runs inside its own iframe: resolve the shared CSS tokens before passing them to Appearance API.
@@ -194,7 +200,7 @@ function panel(state,error){
        finally{promoBusy=false;syncControls();}
      };
      promoInput.oninput=syncControls;promoInput.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();changePromo(false);}};apply.onclick=()=>changePromo(false);remove.onclick=()=>changePromo(true);
-     form.append(promo,express,mount,renewal,submit,back,note);card.insertBefore(form,card.querySelector(".orbi-legal-links"));updatePrice(session);
+     form.append(promo,express,mount,renewal,submit,back,note);card.querySelector(".orbi-legal-links").before(form);updatePrice(session);
      paymentElement=checkout.createPaymentElement({layout:{type:"tabs",defaultCollapsed:false}});
      paymentElement.on("ready",()=>{paymentReady=true;syncControls();});
      paymentElement.on("loaderror",e=>{message(e.error?.message||"Payment fields could not load.");});
