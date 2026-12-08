@@ -6,7 +6,7 @@ import { normalise, plain, reviewCandidate } from "./listings.mjs";
 import { sourceById, firmById } from "./registry.mjs";
 import { allSources, ensureRoutes } from "./routes.mjs";
 import { discoverFirm, dueFirm, event, requestRediscovery } from "./firm-discovery.mjs";
-import { coverageRevision, diagnostic, originLease, originRelease, originRetry, platformKey, platformGap, platformCooldown, record, reserve } from "./operations.mjs";
+import { coverageRevision, diagnostic, originLease, originRelease, originRetry, platformKey, platformGap, platformCooldown, platformLimitKey, platformLimitKeys, probeLimitedPlatforms, record, reserve } from "./operations.mjs";
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
 const slotLength = 15 * minute;
@@ -16,6 +16,8 @@ export const dispatchBudget = 17;
 export const sourceBudget = 14;
 const linkReserve = 2;
 const linkMax = 6;
+// Extra due rows fetched so a rate-limited platform cannot crowd out other sources.
+const platformSpare = 16;
 const auditKeys = "SELECT key,value FROM scheduler WHERE key IN ('audit','audit-dispatch','audit-revision')";
 const currentAudit = (rows, now) => {
   const values = new Map(rows.map(row=>[row.key,row.value]));
@@ -247,14 +249,20 @@ export async function schedule(env, at = Date.now(), policy = {}) {
       ), ranked AS (
         SELECT *,ROW_NUMBER() OVER (PARTITION BY firm ORDER BY manual IS NULL,priority,id) AS rank FROM eligible
       ) SELECT id,manual FROM ranked WHERE rank=1 ORDER BY manual IS NULL,priority,COALESCE(succeeded,0),id LIMIT ?`,
-    at, at, at - 3 * day, active, at, at, at, at, at, at+slotLength, sourceBudget),
+    at, at, at - 3 * day, active, at, at, at, at, at, at+slotLength, sourceBudget + platformSpare),
     policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external WHERE 0"):bind(db, `SELECT source,external FROM observation ob INDEXED BY observation_link WHERE next_link<=? AND pending_until<=? AND state<>'closed'
       AND EXISTS (SELECT 1 FROM source_health h WHERE h.id=ob.source AND h.enabled=1
         AND h.registry_state='enabled' AND h.paused_until<=?)
       AND source IN (SELECT value->>'id' FROM json_each(?))
       ORDER BY next_link,source,external LIMIT ?`, at, at, at, active, linkMax),
     policy.conservation?bind(db,"SELECT NULL AS key,NULL AS value WHERE 0"):bind(db,auditKeys),
+    bind(db,"SELECT key,value FROM scheduler WHERE key IN ("+platformLimitKeys.map(()=>"?").join(",")+")",...platformLimitKeys),
   ]);
+  // The query returns a few spare rows so that holding back tenants of a rate-limited
+  // platform never leaves the cycle short of other due sources.
+  const limitedAt = new Map(result[3].results.map(row => [row.key, row.value]));
+  result[0].results = probeLimitedPlatforms(result[0].results, row => platformLimitKey(sourceById.get(row.id)?.url), limitedAt, at)
+    .slice(0, sourceBudget);
   const audit = new Map(result[2].results.map(item => [item.key, item.value]));
   const needsAudit = !policy.conservation && !currentAudit(result[2].results,at) &&
     at - (audit.get("audit-dispatch") ?? -day) >= 6 * hour;
@@ -566,6 +574,7 @@ export async function checkSource(db, source, clock = Date.now, fetcher = fetch)
       await bind(db, "UPDATE robots SET next_at=MAX(next_at,?) WHERE origin=?", now + e.retry, new URL(source.url).origin).run();
     }
     if (limited) await platformCooldown(db, new URL(source.url).origin, now + Math.max(e.retry || 0, 10 * minute));
+    if (limited && platformLimitKey(source.url)) await record(db, platformLimitKey(source.url), now);
     const budget = code.endsWith("_budget");
     const defer = deferralErrors.has(code) || budget || limited;
     const pause = permanentPolicyErrors.has(code) ? Number.MAX_SAFE_INTEGER : !defer && job.failures + 1 >= 5 ? now + Math.max(2 * day, e.retry || 0) : 0;

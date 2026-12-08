@@ -1523,3 +1523,39 @@ test("archive pagination uses the exact candidate cache and remains correct afte
   db.exec("UPDATE observation SET payload=json_set(payload,'$.prog','Other role') WHERE opportunity='archive-204'");
   const revised=await read(first.after,bucket);assert.equal(revised.rows.length,4);
 });
+test("a rate-limited shared platform gets one probe per cycle and recovers on its own",async()=>{
+  const {db,sql}=local();
+  try{
+    await configure(sql,at);db.prepare("UPDATE source_health SET next_at=?").run(at+30*day);
+    const workday=[...sourceById.values()].filter(s=>s.id.startsWith("workday:")&&new URL(s.url).hostname.endsWith(".myworkdayjobs.com")&&
+      db.prepare("SELECT 1 FROM source_health WHERE id=? AND registry_state='enabled' AND enabled=1").get(s.id));
+    const firms=new Set(),tenants=workday.filter(s=>!firms.has(s.firm)&&firms.add(s.firm)).slice(0,5);
+    assert.ok(tenants.length>=4,"fixture needs several Workday tenants");
+    for(const s of [...tenants,lever])db.prepare("UPDATE source_health SET next_at=0 WHERE id=?").run(s.id);
+    const ids=new Set(tenants.map(s=>s.id)),sent=[];
+    const env={TRACKER_DB:sql,TRACKER_CHECKS:{sendBatch:async batch=>sent.push(...batch.map(m=>m.body))}};
+    const sources=()=>sent.splice(0).filter(m=>m.kind==="source").map(m=>m.id);
+    // Healthy platform: every due tenant is dispatched.
+    await schedule(env,at);
+    assert.equal(sources().filter(id=>ids.has(id)).length,tenants.length);
+    // One tenant is answered 429: the platform is marked and its cooldown set.
+    db.prepare("UPDATE source_health SET pending_until=0,next_at=0").run();
+    db.prepare("UPDATE source_health SET next_at=? WHERE id NOT IN ("+[...ids,lever.id].map(()=>"?").join(",")+")").run(at+30*day,...ids,lever.id);
+    const limited=tenants[0];
+    assert.equal(await checkSource(sql,limited,()=>at+hour,async()=>new Response("",{status:429})),false);
+    assert.equal(db.prepare("SELECT value FROM scheduler WHERE key='platform-limited:myworkdayjobs.com'").get().value,at+hour);
+    // While the marker is fresh, exactly one tenant probes; unrelated sources are unaffected.
+    db.prepare("UPDATE tracker_origin SET expires=0");
+    db.prepare("UPDATE source_health SET next_at=0,pending_until=0,lease_until=0 WHERE id=?").run(limited.id);
+    await schedule(env,at+hour+15*60000);
+    const probe=sources();
+    assert.equal(probe.filter(id=>ids.has(id)).length,1);
+    assert.ok(probe.includes(lever.id));
+    // Held-back tenants stay due, with no dispatch lease, for the next cycle.
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM source_health WHERE id IN ("+[...ids].map(()=>"?").join(",")+") AND pending_until=0 AND next_at=0").get(...ids).n,tenants.length-1);
+    // With no further 429 the marker ages out and full dispatch resumes.
+    db.prepare("UPDATE source_health SET pending_until=0,next_at=0 WHERE id IN ("+[...ids].map(()=>"?").join(",")+")").run(...ids);
+    await schedule(env,at+2*hour+10*60000);
+    assert.equal(sources().filter(id=>ids.has(id)).length,tenants.length);
+  }finally{db.close();}
+});

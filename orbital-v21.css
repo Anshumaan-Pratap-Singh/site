@@ -3546,3 +3546,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
    pill as the neighbouring Review and Mock interview buttons on every tab. */
  .view .orb-lessons-tools>button.ghost.sm{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:10px 16px;font-size:14px;font-weight:500;line-height:1.2;border-radius:999px}
  .view .orb-lessons-tools>button.ghost.sm>svg{width:16px;height:16px;flex:none}
+
+/* Controls outside the games keep still under the pointer: colour changes only. */
+ .rd-star:hover,.rd-star:focus-visible{transform:none}
+ .tip-del:hover svg,.tip-del:focus-visible svg{transform:none}

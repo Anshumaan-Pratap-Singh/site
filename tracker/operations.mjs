@@ -63,6 +63,29 @@ export function platformCooldown(db, origin, until) {
     ON CONFLICT(origin) DO UPDATE SET owner='',expires=MAX(expires,excluded.expires)`, platform, until).run() : null;
 }
 
+// A shared platform that has just answered 429 refuses every tenant for a while.
+// While it does, each cycle sends one probe instead of every due tenant: the rest
+// would only collide with the platform cooldown and burn queue and database work.
+// The marker is a timestamp that ages out after one cycle, so when the probe gets
+// through, every tenant is checked again on the following cycle with no extra write.
+export const platformLimitWindow = 20 * 60_000;
+export const platformLimitKeys = sharedPlatforms.map(p => "platform-limited:" + p);
+export function platformLimitKey(origin) {
+  const platform = platformKey(origin);
+  return platform ? "platform-limited:" + platform.slice("platform:".length) : null;
+}
+// Keep at most one source per recently limited platform, preserving priority order.
+export function probeLimitedPlatforms(rows, platformOf, limitedAt, now) {
+  const probed = new Set();
+  return rows.filter(row => {
+    const key = platformOf(row);
+    if (!key || now - (limitedAt.get(key) ?? -Infinity) >= platformLimitWindow) return true;
+    if (probed.has(key)) return false;
+    probed.add(key);
+    return true;
+  });
+}
+
 export function originRelease(db, owner, now) {
   return bind(db,`UPDATE tracker_origin SET owner='',
     expires=CASE WHEN origin LIKE 'platform:%' THEN ? ELSE ? END WHERE owner=? AND owner<>''`,now + platformGap,now + 1500,owner).run();
