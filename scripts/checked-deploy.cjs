@@ -21,7 +21,7 @@ function uploadedVersion(output){
    throw Error("Production version preview unavailable");
  return {version,url};
 }
-async function probe(base,fetcher=fetch,expectedVersion){
+async function probe(base,fetcher=fetch,expectedVersion,{allowStaleBilling=false}={}){
  const get=async path=>{
    const r=await fetcher(new URL(path,base),{redirect:"error",cache:"no-store",signal:AbortSignal.timeout(15000)});
    return {status:r.status,text:await r.text()};
@@ -29,12 +29,17 @@ async function probe(base,fetcher=fetch,expectedVersion){
  const [health,billing,landing,demo,bank,app,firm,coding]=await Promise.all(
    ["/healthz","/api/billing/preflight","/","/demo/","/data/trading.json","/app-orbital-v21.js","/sections/firms.js","/data/coding.json"].map(get)
  );
- if(health.status!==200||billing.status!==200||!JSON.parse(billing.text).ready||
+ const billingState=JSON.parse(billing.text);
+ const billingReady=billing.status===200&&billingState.ready===true;
+ // Only the already-serving version can be unhealthy during a pricing recovery.
+ // Candidate and post-promotion checks always require working live billing.
+ const staleBilling=allowStaleBilling&&!expectedVersion&&billing.status===503&&billingState.ready===false&&["plan_unavailable","plan_mismatch","resource_missing"].includes(billingState.reason);
+ if(health.status!==200||(!billingReady&&!staleBilling)||
     landing.status!==200||!landing.text.includes("Prepare with")||demo.status!==200||
     !demo.text.includes('id="demo-root"')||bank.status!==403||app.status!==403||firm.status!==403||coding.status!==403)
    throw Error("Production health, live billing or premium-asset isolation failed");
  const status=JSON.parse(health.text);
- if(!status.ok||(expectedVersion&&(status.mode!=="live"||status.paywall!=="enforced"||status.version!==expectedVersion)))
+ if(!status.ok||status.mode!=="live"||status.paywall!=="enforced"||(expectedVersion&&status.version!==expectedVersion))
    throw Error("Unexpected production Worker, version or billing mode");
  if(expectedVersion){
    const protectedCoding=await get("/api/coding/"+"0".repeat(64)+"/top-of-book/evaluation");
@@ -45,7 +50,7 @@ async function deploy(){
  const before=previousVersion(run(["deployments","list","--json"],true));
  // Check the live Worker independently of the custom domain, which may need
  // recovery. Retain this version as the rollback target.
- await probe(liveWorker);
+ await probe(liveWorker,fetch,undefined,{allowStaleBilling:true});
  const commit=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
  if(!/^[a-f0-9]{40}$/.test(commit))throw Error("Cannot identify the production source commit");
  const uploaded=uploadedVersion(run(["versions","upload","--tag","sha-"+commit],true));
@@ -68,8 +73,8 @@ async function deploy(){
  }
  if(previousVersion(run(["deployments","list","--json"],true))===uploaded.version){
    run(["rollback",before,"--yes","--message","Automatic rollback: production verification failed"]);
-   await probe(liveWorker);
-   console.error("Rolled back to the previous healthy version");
+   await probe(liveWorker,fetch,undefined,{allowStaleBilling:true});
+   console.error("Rolled back to the previous version; billing may still require recovery");
  }
  throw failure||Error("Post-deployment verification failed");
 }

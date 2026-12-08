@@ -129,3 +129,18 @@ test("cold cloud sign-in never overwrites progress before the workspace merger i
  assert.equal(transactionsWritten,before,"unchanged progress and small docs must not be written");
  assert.equal(docs.get(path).ts,stamp);
 });
+
+test("pricing recovery permits only the old serving version's known billing failure, never a broken candidate",async()=>{
+ const url="https://orbitrading.example",version="01234567-1234-1234-1234-123456789012";
+ const f=async u=>u.pathname==="/healthz"?Response.json({ok:true,mode:"live",paywall:"enforced",version}):u.pathname==="/api/billing/preflight"?Response.json({ready:false,reason:"plan_unavailable"},{status:503}):u.pathname==="/"?new Response("Prepare with"):u.pathname==="/demo/"?new Response('id="demo-root"'):new Response("forbidden",{status:403});
+ await probe(url,f,undefined,{allowStaleBilling:true});
+ await assert.rejects(()=>probe(url,f,version,{allowStaleBilling:true}));
+ await assert.rejects(()=>probe(url,f));
+ await assert.rejects(()=>probe(url,async u=>u.pathname==="/app-orbital-v21.js"?new Response("private"):f(u),undefined,{allowStaleBilling:true}));
+ await assert.rejects(()=>probe(url,async u=>u.pathname==="/api/billing/preflight"?Response.json({ready:false,reason:"invalid_key"},{status:503}):f(u),undefined,{allowStaleBilling:true}));
+});
+test("eight admin navigation nodes have distinct desktop and mobile fallback centres",()=>{
+ const css=require("node:fs").readFileSync(require("node:path").join(__dirname,"../orbital-v21.css"),"utf8");
+ const scoped=css.slice(css.indexOf("/* Admin has eight nodes;"));
+ for(const prop of ["nav-y","orb-x"]){const a=[...scoped.matchAll(new RegExp("--"+prop+":([0-9.]+)%","g"))].map(m=>Number(m[1]));assert.equal(a.length,8);assert.equal(new Set(a).size,8);assert.ok(a.every((x,i)=>i===0||x>a[i-1]));}
+});

@@ -669,7 +669,7 @@ async function livePreflight(env){
       // Check the real table, but never scan all customers for a health probe.
       phase="billing_database";
       await stmt(env,"SELECT 1 AS ok FROM entitlements LIMIT 1").first();
-      const ready=price.currency==="gbp"&&price.amount===999&&price.interval==="month"&&price.intervalCount===1;
+      const ready=price.currency==="gbp"&&Number.isSafeInteger(price.amount)&&price.amount>0&&price.interval==="month"&&price.intervalCount===1;
       preflight={ready,paymentsEnabled:ready&&checkoutEnabled(env),...(!ready?{reason:"plan_mismatch"}:{})};
     }catch(e){
       const allowed=new Set(["invalid_key","permission_denied","resource_missing","invalid_request","rate_limited","stripe_unavailable"]);

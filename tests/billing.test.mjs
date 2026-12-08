@@ -321,3 +321,9 @@ test("Microsoft publisher-domain proof is public, exact and independent of billi
  assert.equal(subscriptionState([sub],configuredPrices(e)).active,true);assert.equal(ownedPlan([sub],"cus_Test",configuredPrices(e)).subscription,sub);
  assert.equal(subscriptionState([{...sub,items:{data:[{price:{id:"price_Unknown"}}]}}],configuredPrices(e)).active,false);
  });
+
+test("live preflight accepts the current positive GBP monthly price instead of a hard-coded 999",async()=>{
+ const original=globalThis.fetch;
+ globalThis.fetch=async()=>Response.json({active:true,type:"recurring",livemode:true,currency:"gbp",unit_amount:699,recurring:{interval:"month",interval_count:1}});
+ try{const e={...env,ORBI_ENVIRONMENT:"production",STRIPE_MODE:"live",STRIPE_SECRET_KEY:"sk_live_fake",STRIPE_PUBLISHABLE_KEY:"pk_live_fake",LIVE_CHECKOUT_ENABLED:"true",BILLING_DB:{prepare(){return {bind(){return {first:async()=>({ok:1})}}}}}};const r=await worker.fetch(request("/api/billing/preflight"),e);assert.equal(r.status,200);assert.equal((await r.json()).ready,true);}finally{globalThis.fetch=original;}
+});

@@ -3515,3 +3515,27 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view:has(>.hero)>.orb-dashboard-categories{padding:8px!important;row-gap:3px}
  #root .app>.view:has(>.hero)>.orb-dashboard-categories .tip-key-i{padding-block:1px!important}
 }
+
+/* Admin has eight nodes; the seven-node workspace fallback must not overlap Systems and Operations. */
+@media(min-width:1000px){
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(1){--nav-x:20.87456%;--nav-y:16.17650%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(2){--nav-x:32.27614%;--nav-y:25.84036%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(3){--nav-x:38.96228%;--nav-y:35.50421%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(4){--nav-x:42.10020%;--nav-y:45.16807%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(5){--nav-x:42.10020%;--nav-y:54.83193%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(6){--nav-x:38.96228%;--nav-y:64.49579%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(7){--nav-x:32.27614%;--nav-y:74.15964%}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(8){--nav-x:20.87456%;--nav-y:83.82350%}
+}
+@media(max-width:999px){
+ #root .app>.top #admin-navigation.admin-orbit{grid-template-columns:repeat(8,minmax(0,1fr))}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(n){width:min(11.5%,64px)!important;max-width:11.5%!important;min-width:0!important}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(1){--orb-x:7.50000%;--orb-y:0.673304}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(2){--orb-x:19.64286%;--orb-y:0.546919}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(3){--orb-x:31.78571%;--orb-y:0.462662}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(4){--orb-x:43.92857%;--orb-y:0.420534}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(5){--orb-x:56.07143%;--orb-y:0.420534}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(6){--orb-x:68.21429%;--orb-y:0.462662}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(7){--orb-x:80.35714%;--orb-y:0.546919}
+ #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(8){--orb-x:92.50000%;--orb-y:0.673304}
+}
