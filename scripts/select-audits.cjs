@@ -7,7 +7,7 @@ const dashboard=[
  {name:"dashboard-webkit",browser:"webkit",suites:"orbital",orbitalScope:"dashboard"}
 ];
 const jobs=[
- {...quick,name:"quick-and-firms",suites:"quick firm-animation"},
+ {...quick,name:"quick-and-firms",suites:"quick firm-animation content"},
  {name:"navigation",browser:"chromium",suites:"lazy-sections routes tracker tracker-admin text-fit"},
  orbital,
  {...dashboard[1],name:"dashboard-and-firms-webkit",suites:"orbital firm-animation"},

@@ -6851,7 +6851,7 @@ var TIP_MMT = (function() {
       const n = r.pick([3, 4, 5]);
       let w = 1;
       for (let i = 0; i < n; i++) w *= 12 - i;
-      return { q: `${n} people each pick a month of the year at random. What is the probability all the months are different?`, a: F(w, Math.pow(12, n)), why: `$\\frac{12 \\cdot 11 \\cdots ${13 - n}}{12^{${n}}}$.`, kind: "months", sim: () => +(new Set(Array.from({ length: n }, () => die(12))).size === n) };
+      return { q: `${n} people each pick a month of the year at random. What is the probability all the months are different?`, a: F(w, Math.pow(12, n)), why: `$\\frac{${Array.from({ length: n }, (_, j) => 12 - j).join(" \\cdot ")}}{12^{${n}}}$.`, kind: "months", sim: () => +(new Set(Array.from({ length: n }, () => die(12))).size === n) };
     }),
     T("c", (r) => {
       const [a, b] = r.pick([[3, 5], [4, 6], [2, 7], [5, 5]]), k = 2;
@@ -6944,7 +6944,7 @@ var TIP_MMT = (function() {
     }),
     T("i", (r) => {
       const m = r.pick([2, 4, 6, 8]);
-      return { q: `What is the expected number of rolls of a fair ${m}-sided die to see every face at least once?`, a: m === 2 ? F(3, 1) : D(m * H(m)), why: `Coupon collector: $${m} \\cdot H_{${m}} = ${m}(1 + \\tfrac12 + \\cdots + \\tfrac1{${m}}) \\approx ${(m * H(m)).toFixed(3)}$.`, kind: "coupon", sim: () => {
+      return { q: `What is the expected number of rolls of a fair ${m}-sided die to see every face at least once?`, a: m === 2 ? F(3, 1) : D(m * H(m)), why: `Coupon collector: $${m} \\cdot H_{${m}} = ${m}(${Array.from({ length: m }, (_, j) => j ? `\\tfrac1{${j + 1}}` : "1").join(" + ")}) \\approx ${(m * H(m)).toFixed(3)}$.`, kind: "coupon", sim: () => {
         const s = /* @__PURE__ */ new Set();
         let n = 0;
         while (s.size < m) {
@@ -8610,7 +8610,6 @@ var TIP_MMT = (function() {
     },
     (r) => {
       const cost = r.int(2, 5), pay = r.int(6, 15);
-      const ev = pay / 6 + 3.5 * 0 - cost;
       const a = (pay - cost * 6) / 6;
       return { k: "game", q: `A game costs \\$${cost} to play. A die is rolled and you win \\$${pay} if it shows a six, nothing otherwise. What is your expected profit per game?`, a, why: `${pay}/6 − ${cost} = ${sig(a)}.` };
     },
@@ -8638,7 +8637,13 @@ var TIP_MMT = (function() {
   function closest(r, a, isP) {
     const fs = r.shuffle([0.45, 0.6, 0.75, 1.3, 1.55, 1.9, 2.4]);
     const out = [a];
-    for (const f of fs) {
+    // A zero answer (e.g. a fair game) has no scale for multiplicative decoys:
+    // every product would also be 0, giving five identical "correct" choices.
+    if (Math.abs(a) < 1e-9) for (const d of r.shuffle([-1.5, -1, -0.5, 0.5, 1, 1.5, 2])) {
+      if (out.length === 5) break;
+      if (!isP || d > 0 && d < 1) out.push(d);
+    }
+    else for (const f of fs) {
       let v = a * f;
       if (isP && v >= 1) continue;
       if (out.every((x) => Math.abs(Math.log(Math.abs(v) / Math.abs(x || 1e-9))) > 0.18)) out.push(v);

@@ -220,7 +220,7 @@ function panel(state,error,preserveShell=false){
          const confirmation=await actions.confirm(walletEvent?{expressCheckoutConfirmEvent:walletEvent}:undefined);
          if(confirmation.type==="error")throw Error(confirmation.error?.message||"Payment could not be confirmed.");
          // Stripe may navigate to the return URL. Never unlock content on the browser result.
-         location.replace(location.origin+"/dashboard/?billing=success");
+         location.replace(location.origin+"/workspace/?billing=success");
        }catch(err){walletEvent?.paymentFailed?.({reason:"fail",message:err.message});message(err.message);confirming=false;submit.textContent=label;syncControls();}
      };
      form.onsubmit=e=>{e.preventDefault();return confirmPayment();};

@@ -3541,3 +3541,8 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(7){--orb-x:80.35714%;--orb-y:0.546919}
  #root .app>.top #admin-navigation.admin-orbit>.tab:nth-of-type(8){--orb-x:92.50000%;--orb-y:0.673304}
 }
+
+/* Shared library toolbar: "Search all …" and "Browse all questions" use the same
+   pill as the neighbouring Review and Mock interview buttons on every tab. */
+ .view .orb-lessons-tools>button.ghost.sm{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:10px 16px;font-size:14px;font-weight:500;line-height:1.2;border-radius:999px}
+ .view .orb-lessons-tools>button.ghost.sm>svg{width:16px;height:16px;flex:none}

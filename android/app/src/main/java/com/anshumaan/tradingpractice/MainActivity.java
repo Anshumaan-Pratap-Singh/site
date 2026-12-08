@@ -173,13 +173,13 @@ public class MainActivity extends Activity {
                             break;
                         case "openMicrosoftBrowser":
                             runOnUiThread(() -> {
-                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/dashboard/?start_microsoft=1"))); }
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/workspace/?start_microsoft=1"))); }
                                 catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
                             });
                             break;
                         case "openBillingBrowser":
                             runOnUiThread(() -> {
-                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/dashboard/"))); }
+                                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REMOTE_ORIGIN + "/workspace/"))); }
                                 catch (ActivityNotFoundException ignored) { Toast.makeText(this, "No browser available", Toast.LENGTH_LONG).show(); }
                             });
                             break;

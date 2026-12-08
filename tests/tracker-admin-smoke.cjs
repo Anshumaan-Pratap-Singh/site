@@ -326,7 +326,7 @@ const { chromium } = require("playwright");
         }
         if(tab==="Operations"&&width===1440){await page.getByLabel("Pause new checkouts").check();await page.getByRole("button",{name:"Save settings"}).click();await page.getByLabel("Pause new checkouts").waitFor();assert.equal(config.checkoutPaused,true);}
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-        if(process.env.ORBI_SCREENSHOT_DIR&&width===1440){await page.locator("#admin-content").evaluate(async el=>{await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));});await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,filename)});}
+        if(process.env.ORBI_SCREENSHOT_DIR&&width===1440){await page.mouse.move(width-8,height-8);await page.evaluate(async()=>{await Promise.allSettled(document.getAnimations().filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));});await page.locator("#admin-content").evaluate(async el=>{await Promise.allSettled(el.getAnimations({subtree:true}).filter(a=>Number.isFinite(a.effect?.getComputedTiming().endTime)).map(a=>a.finished));});await page.screenshot({path:join(process.env.ORBI_SCREENSHOT_DIR,filename)});}
       }
       await page.getByRole("link",{name:"Users",exact:true}).click();
       await page.getByText("example-uid",{exact:true}).waitFor();

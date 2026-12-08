@@ -1135,7 +1135,8 @@ async function authHelper(req,p){
   const r=await fetch(target,{method:req.method,headers,body:req.method==="POST"?req.body:undefined,redirect:"manual"});
   return uncached(r);
 }
-export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(dispatchCampaigns(env,Date.now(),sendEmail,id=>stripe(env,"customers/"+encodeURIComponent(id))).catch(()=>console.warn("Campaign dispatch unavailable")));ctx.waitUntil(marketEnv(env).then(e=>runNotifications(e)).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){
+export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(env).catch(()=>console.warn("Admin health observation unavailable")));ctx.waitUntil(publishScheduled(env).catch(()=>console.warn("Scheduled content publication unavailable")));ctx.waitUntil(dispatchCampaigns(env,Date.now(),sendEmail,id=>stripe(env,"customers/"+encodeURIComponent(id))).catch(()=>console.warn("Campaign dispatch unavailable")));ctx.waitUntil(marketEnv(env).then(e=>runNotifications(e)).then(r=>{if(r.confirmations||r.reminders||r.failed)console.log("Notifications",JSON.stringify(r));}));},async fetch(req,env){return hardenResponse(await gateway(req,env),req);}};
+async function gateway(req,env){
   try{
     const u=new URL(req.url),p=u.pathname;
     // Public Microsoft Entra publisher-domain proof; never gated on billing.
@@ -1232,4 +1233,23 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
     }
     return uncached(await env.ASSETS.fetch(req));
   }catch(e){if(e instanceof HttpError)return json({error:e.message},e.status);console.error("OrbiTrading gateway failure",e?.name||"Error");return json({error:"Service temporarily unavailable"},503);}
-}};
+}
+// Every HTML document (workspace, landing, legal, admin, 404) refuses third-party framing so
+// account actions such as cancel or delete cannot be clickjacked. Opaque-origin srcdoc frames
+// the workspace creates itself are unaffected. HSTS applies only on the production hosts.
+export function hardenResponse(res,req){
+  if(!res||res.status===101||res.webSocket)return res;
+  const type=res.headers.get("content-type")||"",host=new URL(req.url).hostname;
+  if(!type.includes("text/html")&&!LIVE_HOSTS.has(host))return res;
+  const h=new Headers(res.headers);
+  if(type.includes("text/html")){
+    if(!h.has("x-frame-options"))h.set("x-frame-options","SAMEORIGIN");
+    const csp=h.get("content-security-policy");
+    if(!csp)h.set("content-security-policy","frame-ancestors 'self'");
+    else if(!/frame-ancestors/i.test(csp))h.set("content-security-policy",csp+"; frame-ancestors 'self'");
+    if(!h.has("referrer-policy"))h.set("referrer-policy","strict-origin-when-cross-origin");
+    h.set("x-content-type-options","nosniff");
+  }
+  if(LIVE_HOSTS.has(host))h.set("strict-transport-security","max-age=31536000");
+  return new Response(res.body,{status:res.status,statusText:res.statusText,headers:h});
+}
