@@ -312,3 +312,18 @@ test("regional periods select only enabled country prices and preserve historica
  let fields;await createMarketPrice(env,list,async(_,v)=>{fields=v;return y;},{currency:"gbp",amount:7999,months:12},"fixture");
  assert.equal(fields["recurring[interval]"],"year");assert.equal(fields["recurring[interval_count]"],"1");
 });
+
+test("quarterly and annual recurring revenue is normalised by plan and excludes trials",async()=>{
+ const at=Date.UTC(2026,11,8),prices=[
+  {id:"price_M",currency:"gbp",unit_amount:999,recurring:{interval:"month",interval_count:1}},
+  {id:"price_Q",currency:"gbp",unit_amount:2599,recurring:{interval:"month",interval_count:3}},
+  {id:"price_Y",currency:"gbp",unit_amount:7999,recurring:{interval:"year",interval_count:1}}];
+ const subs=prices.map((p,i)=>({id:"sub_"+i,status:"active",start_date:at/1000-86400,items:{data:[{price:p,quantity:1}]}}));
+ subs.push({...subs[1],id:"sub_trial",status:"trialing"});
+ const f=await financeSnapshot(async path=>({data:path.startsWith("subscriptions?")?subs:[],has_more:false}),prices.map(p=>p.id),30,at);
+ assert.equal(f.paid,3);assert.equal(f.trials,1);
+ assert.equal(f.plans.find(p=>p.priceId==="price_Q").mrr,2599/3);
+ assert.equal(f.plans.find(p=>p.priceId==="price_Q").trials,1);
+ assert.equal(f.plans.find(p=>p.priceId==="price_Y").mrr,7999/12);
+ assert.ok(Math.abs(f.currencies[0].mrr-(999+2599/3+7999/12))<1e-8);
+});
