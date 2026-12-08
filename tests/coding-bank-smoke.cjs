@@ -23,7 +23,7 @@ const site=process.env.ORBI_CODING_TEST_URL||"http://127.0.0.1:8765";
   await page.locator(".orb-coding-home [data-coding-topic]").first().waitFor();
   const actual=await page.locator(".orb-coding-home [data-coding-topic]").evaluateAll(nodes=>Object.fromEntries(nodes.map(n=>[n.dataset.codingTopic,Number(n.querySelector(".orb-topic-count").textContent.split(" ")[0])])));
   assert.deepEqual(actual,{"Algorithms & Data Structures":37,"Graphs & Trees":14,"Dynamic Programming":16,"Markets & Market Data":33,"Quantitative Methods":24,"Systems & Concurrency":26});
-  for(const [group,count] of Object.entries(actual)){await page.locator(".orb-coding-home [data-coding-topic]").filter({hasText:group}).click();await page.locator(".orb-coding-library .orb-question-row").first().waitFor();assert.equal(await page.locator(".orb-coding-library .orb-question-row").count(),count);await page.getByRole("button",{name:"Coding Bank",exact:true}).click();await page.locator(".orb-coding-home [data-coding-topic]").first().waitFor();}
+  for(const [group,count] of Object.entries(actual)){await page.locator(".orb-coding-home [data-coding-topic]").filter({hasText:group}).click();await page.locator(".orb-coding-library .orb-question-row").first().waitFor();assert.equal(await page.locator(".orb-coding-library .orb-question-row").count(),count);await page.locator(".orb-coding-library .orb-lesson-back").click();await page.locator(".orb-coding-home [data-coding-topic]").first().waitFor();}
   assert.ok(requested.includes("/data/coding.json"));
   assert.ok(!requested.some(p=>p.startsWith("/api/coding/")));
   const metadata=await page.evaluate(()=>performance.getEntriesByType("resource").find(e=>e.name.endsWith("/data/coding.json")).decodedBodySize);

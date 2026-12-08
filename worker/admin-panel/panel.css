@@ -174,7 +174,7 @@ body.orbi-admin #root .app>.top>.orb-settings-control{--orb-control-right:18px}
 /* Compact catalogue rows; reserve space for the two action buttons and short labels. */
 .orbi-admin .admin-question-table :is(th,td){padding:4px 6px;line-height:1.3}
 .orbi-admin .admin-question-table td .button{min-height:28px;padding:3px 9px;font-size:12px;line-height:1.2}
-.orbi-admin .admin-question-table td>div{gap:4px}
+.orbi-admin .admin-question-table td>div{gap:4px;margin-top:0}
 @media(min-width:641px){
  .orbi-admin .admin-question-table{table-layout:fixed;min-width:600px}
  .orbi-admin .admin-question-table :is(th,td):nth-child(1){width:36%;overflow-wrap:break-word}
