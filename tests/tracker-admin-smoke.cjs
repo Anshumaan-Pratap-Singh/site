@@ -22,7 +22,7 @@ const { chromium } = require("playwright");
       res.setHeader("content-type","text/css");
       return res.end(fs.readFileSync("_site"+path));
     }
-    if (["/theme-control.js","/orbital-v21.js","/admin-math.js"].includes(path)) {
+    if (["/theme-control.js","/orbital-v21.js","/admin-math.js","/auth.js"].includes(path)) {
       res.setHeader("content-type","text/javascript");return res.end(fs.readFileSync("_site"+path));
     }
     if (path === "/icons/icon-192.png") return res.end(fs.readFileSync("_site"+path));
@@ -216,6 +216,10 @@ const { chromium } = require("playwright");
       await page.goto(origin+"/admin/");
       await page.getByRole("navigation",{name:"Admin Panel navigation"}).waitFor();
       await page.getByRole("button",{name:"Theme",exact:true}).waitFor();
+      await page.getByRole("button",{name:"Account",exact:true}).waitFor();
+      assert.equal(await page.getByRole("link",{name:"Back to app",exact:true}).count(),0);
+      const controls=await page.evaluate(()=>({theme:document.querySelector("#admin-theme").getBoundingClientRect().right,profile:document.querySelector(".au-acc").getBoundingClientRect().left}));assert.ok(controls.theme<=controls.profile+1,JSON.stringify(controls));
+      await page.getByRole("button",{name:"Account",exact:true}).click();await page.getByRole("menuitem",{name:"Open workspace"}).waitFor();await page.keyboard.press("Escape");
       await page.getByText("List-price MRR",{exact:true}).waitFor();
       assert.equal(await page.locator("#admin-navigation>.tab").count(),8);
       await page.waitForFunction(()=>{const nav=document.querySelector("#admin-navigation");return !!nav?.querySelector(".orb-nav-halo")&&[...nav.querySelectorAll(".tab")].every(n=>n.style.getPropertyValue(innerWidth<1000?"--orb-x":"--nav-y"));});
@@ -294,6 +298,8 @@ const { chromium } = require("playwright");
         if(tab==="Systems")await page.getByText("Recorded hourly samples",{exact:true}).waitFor();
         if(tab==="Operations"){await page.getByRole("button",{name:"Grant administration"}).waitFor();await page.getByRole("button",{name:"Save service email draft"}).waitFor();}
         if(tab==="Content"){
+          const questionRows=page.locator(".admin-question-table tbody tr");await questionRows.first().waitFor();
+          if(width>640){const layout=await questionRows.first().evaluate(row=>({height:row.getBoundingClientRect().height,actions:[...row.querySelectorAll("button")].map(b=>b.getBoundingClientRect().top)}));assert.ok(layout.height<=48,JSON.stringify(layout));assert.ok(layout.actions.every(y=>Math.abs(y-layout.actions[0])<2),JSON.stringify(layout));}
           await page.getByRole("button",{name:"Save practice preset",exact:true}).waitFor();
           await page.getByRole("button",{name:"Edit",exact:true}).first().click();
           await page.getByRole("button",{name:"Save draft"}).waitFor();

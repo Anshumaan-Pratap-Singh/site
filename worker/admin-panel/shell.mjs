@@ -20,10 +20,10 @@ export function adminShell({title,active,bodyClass="",styles=[],scripts=[],conte
     '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'+
     '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">'+
     '<link rel="stylesheet" href="/workspace.css"><link rel="stylesheet" href="/admin/style.css">'+styles.map(s=>'<link rel="stylesheet" href="'+s+'">').join("")+
-    scripts.map(s=>'<script defer src="'+s+'"></script>').join("")+
+    [...scripts,"/auth.js"].map(s=>'<script defer src="'+s+'"></script>').join("")+
     '</head><body class="orbi-admin'+(bodyClass?" "+bodyClass:"")+'" data-admin-view="'+active+'"><div id="root"><div class="app orbi-admin-app">'+
     '<header class="top"><div class="brand"><div class="logo">OrbiTrading</div></div>'+adminNav(active,true)+'<div class="theme-dd orb-settings-control admin-theme-slot" id="admin-theme"></div></header>'+
-    '<div class="stats-top admin-stats-top"><span class="sync admin-badge"><i></i>'+ADMIN_PANEL_NAME+'</span><a class="admin-pill admin-back" href="/dashboard/">Back to app</a></div>'+
+    '<div class="stats-top admin-stats-top"><span class="sync admin-badge"><i></i>'+ADMIN_PANEL_NAME+'</span></div>'+
     '<main class="view admin-main" id="admin-main">'+content+'</main></div></div></body></html>';
 }
 

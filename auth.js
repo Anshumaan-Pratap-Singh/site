@@ -6,8 +6,8 @@
   if (window.claude || window.__tipNoGate) return;   /* __tipNoGate: the automated tests */
   const doc = document, H = (t, a, ...k) => { const e = doc.createElement(t); for (const n in a || {}) n === "class" ? e.className = a[n] : n.startsWith("on") ? e.addEventListener(n.slice(2), a[n]) : e.setAttribute(n, a[n]); k.flat().forEach(c => c != null && e.append(c.nodeType ? c : doc.createTextNode(c))); return e; };
   const html = s => { const t = doc.createElement("template"); t.innerHTML = s; return t.content; };
-  const publicShell=!!doc.querySelector(".orbi-public .site-header");
-  if(!publicShell)doc.documentElement.classList.add("au-gate");   /* app hidden until signed in */
+  const publicShell=!!doc.querySelector(".orbi-public .site-header"),adminShell=!!doc.body?.classList.contains("orbi-admin"),externalShell=publicShell||adminShell;
+  if(!externalShell)doc.documentElement.classList.add("au-gate");   /* app hidden until signed in */
 
   const MSG = {
     "auth/requires-recent-login": "For your security, sign out, sign in again, then delete your account within 4 minutes.", "auth/invalid-credential": "Wrong email or password.", "auth/wrong-password": "Wrong email or password.", "auth/user-not-found": "No account with that email.",
@@ -261,16 +261,16 @@
         const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
-          publicShell?action("Open workspace",billingIcon,()=>{close();location.assign("/dashboard/");}):null,
-          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : publicShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/dashboard/?account=subscription");}):null,
-          !publicShell?action("Support and announcements",billingIcon,()=>{close();subscriberSupportDialog();}):null,
-          action("Legal information",billingIcon,()=>{close();location.assign(new URL("legal/terms/",doc.baseURI).href);}),
+          externalShell?action("Open workspace",billingIcon,()=>{close();location.assign("/dashboard/");}):null,
+          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : externalShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/dashboard/?account=subscription");}):null,
+          !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/dashboard/?account=support");return;}subscriberSupportDialog();}):null,
+          action("Legal information",billingIcon,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
-          action("Sign out",exitIcon,async()=>{close();if(publicShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
-          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(publicShell){location.assign("/dashboard/?account=delete");return;}deleteAccountDialog();}) : null,inf);
+          action("Sign out",exitIcon,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
+          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/dashboard/?account=delete");return;}deleteAccountDialog();}) : null,inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
         const opened = menu;
-        checkAdmin().then(allowed => {
+        if(!adminShell)checkAdmin().then(allowed => {
           if (!allowed || menu !== opened || !opened.isConnected || C()?.user?.uid !== u.uid) return;
           const adminIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 0 10 10M12 2v3m10 7h-3M5 19l2-2"/><circle cx="19" cy="5" r="2"/></svg>';
           opened.insertBefore(action("Admin Panel", adminIcon, () => { close(); location.assign("/admin/"); }), inf);
@@ -280,12 +280,14 @@
       doc.addEventListener("pointerdown",e=>{if(!wrap.contains(e.target))close();},{signal:listeners.signal});
       doc.addEventListener("keydown",e=>{if(e.key==="Escape"&&menu){close();btn.focus();}},{signal:listeners.signal});
       wrap.append(btn);top.after(wrap);
-      if(publicShell){signIn.hidden=true;publicAccount=wrap;publicAccountCleanup=()=>{listeners.abort();wrap.remove();signIn.hidden=false;};}
-      else if(new URL(location.href).searchParams.get("account")==="delete"){
+      if(externalShell){if(signIn)signIn.hidden=true;publicAccount=wrap;publicAccountCleanup=()=>{listeners.abort();wrap.remove();if(signIn)signIn.hidden=false;};}
+      else if(new URL(location.href).searchParams.get("account")==="support"){
+        const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);subscriberSupportDialog();
+      }else if(new URL(location.href).searchParams.get("account")==="delete"){
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);deleteAccountDialog();
       }
     };
-    if(publicShell){publicAccountCleanup?.();publicAccount=null;publicAccountCleanup=null;put();return;}
+    if(externalShell){publicAccountCleanup?.();publicAccount=null;publicAccountCleanup=null;put();return;}
     put();new MutationObserver(put).observe(doc.getElementById("root")||doc.body,{childList:true,subtree:true});
   }
 
@@ -354,7 +356,7 @@
 
   /* ---------- gate ---------- */
   function start() {
-    if(publicShell){
+    if(externalShell){
       if(!C())return;
       C().onChange(accountBtn);
       C().ready().then(accountBtn).catch(()=>{});
