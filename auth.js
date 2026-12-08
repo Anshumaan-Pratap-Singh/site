@@ -261,13 +261,13 @@
         const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
         menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
           H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
-          externalShell?action("Open workspace",billingIcon,()=>{close();location.assign("/dashboard/");}):null,
-          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : externalShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/dashboard/?account=subscription");}):null,
-          !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/dashboard/?account=support");return;}subscriberSupportDialog();}):null,
+          externalShell?action("Open workspace",billingIcon,()=>{close();location.assign("/workspace/");}):null,
+          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : externalShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/workspace/?account=subscription");}):null,
+          !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/workspace/?account=support");return;}subscriberSupportDialog();}):null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
-          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/dashboard/?account=delete");return;}deleteAccountDialog();}) : null,inf);
+          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=delete");return;}deleteAccountDialog();}) : null,inf);
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
         const opened = menu;
         if(!adminShell)checkAdmin().then(allowed => {

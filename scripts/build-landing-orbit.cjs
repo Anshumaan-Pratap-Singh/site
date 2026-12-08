@@ -31,7 +31,7 @@ module.exports=function(root,out){
   const head=page.slice(0,page.indexOf("</head>")).replace("<head>","<head>"+bootstrap)
    .replace(/<link rel="stylesheet" href="[^"]+">/g,"")
    .replace(/<script defer src="\/(?:public-site|landing-orbit)\.js"><\/script>/g,"");
-  const sharedHeader=active==="demo"?header.replace('data-public-view-part="demo" hidden','data-public-view-part="demo"').replace('href="/dashboard/"','href="/dashboard/?from=demo"'):header;
+  const sharedHeader=active==="demo"?header.replace('data-public-view-part="demo" hidden','data-public-view-part="demo"').replace('href="/workspace/"','href="/workspace/?from=demo"'):header;
   return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
    (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
    '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+sharedFooter)+

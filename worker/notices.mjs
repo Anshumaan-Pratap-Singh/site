@@ -2,7 +2,7 @@
 // notices). Pure functions so the wording can be unit-tested; sending happens in billing.mjs.
 export const DAY=86400000;
 export const FOOTER="Questions? Reply to this email or write to support@orbitrading.org.\n\nOrbiTrading is operated by Anshumaan Pratap Singh, Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom.";
-export const CANCEL_STEPS="sign in at https://orbitrading.org/dashboard/, open your profile menu, choose Manage subscription, select Cancel subscription and confirm";
+export const CANCEL_STEPS="sign in at https://orbitrading.org/workspace/, open your profile menu, choose Manage subscription, select Cancel subscription and confirm";
 const POLICY="https://orbitrading.org/legal/subscriptions/";
 
 export function formatLondon(ms,time=true){
@@ -37,7 +37,7 @@ export function coolingOffText({amount,chargedAt,until,managed=false,isTest=fals
   return join([...test(isTest),
     "Your free trial has ended and your OrbiTrading Premium subscription has started. We took your first payment"+(amount?" of "+amount:"")+" on "+formatLondon(chargedAt)+".",
     "Your right to cancel: you have 14 days, until "+formatLondon(until)+", to cancel and get a refund for the days of your first paid billing period you have not used.",
-    managed?"To use it, reply to this email or write to support@orbitrading.org.":"To use it, sign in at https://orbitrading.org/dashboard/, open your profile menu, choose Manage subscription and select Cancel and refund. You can also reply to this email.",
+    managed?"To use it, reply to this email or write to support@orbitrading.org.":"To use it, sign in at https://orbitrading.org/workspace/, open your profile menu, choose Manage subscription and select Cancel and refund. You can also reply to this email.",
     "If you do nothing, your subscription continues and renews at your selected billing interval until you cancel. To stop future payments without a refund, "+CANCEL_STEPS+".",
     "Full details: "+POLICY]);
 }

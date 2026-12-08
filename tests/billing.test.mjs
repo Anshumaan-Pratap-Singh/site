@@ -4,13 +4,13 @@ import {DatabaseSync} from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
 import worker,{verifyFirebase,verifyWebhook,subscriptionState,publishableKey,elementCheckoutFields,ownedPlan,validSetup,validCheckoutConsent,consentMetadata,POLICY_VERSION,confirmationRecord,checkoutEnabled,hostedCheckoutFields,safeCheckoutUrl} from "../worker/billing.mjs";
-const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/coding/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/coding/"?"text/html":"text/javascript"}})}};
+const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:{prepare(){throw Error("Unexpected database query");}},ASSETS:{fetch:async req=>new Response(new URL(req.url).pathname==="/workspace/"?'<html><body><script src="cloud.js"></script><script src="app-orbital-v21.js"></script><script src="dice3d.js"></script></body></html>':"asset",{headers:{"content-type":new URL(req.url).pathname==="/workspace/"?"text/html":"text/javascript"}})}};
 const request=(p,opts)=>new Request("https://example.com"+p,opts);
 test("premium assets are denied without a session, including direct data, old bundles and encoded paths",async()=>{
  for(const p of ["/data/trading.json","/app-orbital-v21.js","/sections/firms.js","/sections/tracker.js","/sections/art.js","/app.js","/pyodide/pyodide.asm.wasm","/data%2ftrading.json","/sw.js","/src/tip_core.jsx.txt"]){const r=await worker.fetch(request(p),env);assert.equal(r.status,403,p);}
 });
 test("public shell does not disclose protected script tags",async()=>{
- const r=await worker.fetch(request("/coding/"),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);const s=await r.text();assert.match(s,/paywall\.js/);assert.doesNotMatch(s,/app-orbital-v21\.js|dice3d\.js/);
+ const r=await worker.fetch(request("/workspace/"),env);assert.equal(r.status,200);assert.match(r.headers.get("cache-control"),/no-store/);const s=await r.text();assert.match(s,/paywall\.js/);assert.doesNotMatch(s,/app-orbital-v21\.js|dice3d\.js/);
 });
 test("API denies cross-origin and unauthenticated requests; disabled billing cannot initiate a checkout",async()=>{
  const opt={method:"POST",headers:{origin:"https://example.com"}};
@@ -125,13 +125,14 @@ test("payment UI and authentication scripts are not cached by the browser or APK
  const sandbox=host.includes("paywall-test");
  const resolved={...mock,STRIPE_MODE:sandbox?"test":"live",ORBI_ENVIRONMENT:sandbox?"sandbox":"production"};
  const root="https://"+host;const publicPage=await worker.fetch(new Request(root+"/"),resolved);assert.equal(publicPage.status,200);assert.match(await publicPage.text(),/PUBLIC LANDING/);
- for(const p of ["/dashboard/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),resolved);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
+ for(const p of ["/workspace/","/?app=1","/?billing=success"]){const r=await worker.fetch(new Request(root+p),resolved);assert.equal(r.status,200);const body=await r.text();assert.match(body,/paywall\.js/);assert.doesNotMatch(body,/app-orbital-v21\.js|PUBLIC LANDING/);}}
  });
 
  test("public navigation assets revalidate, HEAD works, and old .html routes preserve queries",async()=>{
- const mock={...env,ASSETS:{fetch:async req=>new Response(req.method==="HEAD"?null:new URL(req.url).pathname==="/dashboard/"?'<html><body><script src="app-orbital-v21.js"></script></body></html>':"public",{headers:{"content-type":"text/html","cache-control":"public, max-age=3600"}})}};
- const head=await worker.fetch(request("/dashboard/",{method:"HEAD"}),mock);assert.equal(head.status,200);assert.equal(await head.text(),"");assert.match(head.headers.get("cache-control"),/no-store/);
- const old=await worker.fetch(request("/dashboard.html?view=review"),mock);assert.equal(old.status,308);assert.equal(old.headers.get("location"),"https://example.com/dashboard/?view=review");
+ const mock={...env,ASSETS:{fetch:async req=>new Response(req.method==="HEAD"?null:new URL(req.url).pathname==="/workspace/"?'<html><body><script src="app-orbital-v21.js"></script></body></html>':"public",{headers:{"content-type":"text/html","cache-control":"public, max-age=3600"}})}};
+ const head=await worker.fetch(request("/workspace/",{method:"HEAD"}),mock);assert.equal(head.status,200);assert.equal(await head.text(),"");assert.match(head.headers.get("cache-control"),/no-store/);
+ const old=await worker.fetch(request("/dashboard.html?view=review"),mock);assert.equal(old.status,308);assert.equal(old.headers.get("location"),"https://example.com/workspace/#dashboard-review");
+ for(const [from,to] of [["/dashboard/","/workspace/#dashboard"],["/coding/","/workspace/#coding"],["/trading/?view=probability&from=demo","/workspace/?from=demo#trading-probability"],["/firms/index.html?billing=success","/workspace/?billing=success#firms"],["/workspace","/workspace/"]]){const r=await worker.fetch(request(from),mock);assert.equal(r.status,308,from);assert.equal(r.headers.get("location"),"https://example.com"+to,from);}
  for(const p of ["/","/demo/","/landing-orbit.js","/landing-orbit.css","/demo-shared.css","/demo/games.js","/theme-control.js","/theme-control.css","/orbital-v21.css","/workspace.css","/icons/icon-512.png","/icons/icon-wordmark.svg"]){const r=await worker.fetch(request(p),mock);assert.equal(r.status,200,p);assert.match(r.headers.get("cache-control"),/must-revalidate/,p);}
  for(const p of ["/app-orbital-v21.js","/data/coding.json","/src/sw.template.js.txt"]){assert.equal((await worker.fetch(request(p),mock)).status,403,p);}
  });
@@ -151,7 +152,7 @@ test("disabled mode opens assets, stops new checkout and retains identity checks
   assert.equal((await worker.fetch(request("/api/billing/session",{method:"POST",headers:{origin:"https://evil.example"}}),free)).status,403);
 });
 
-test("retired glossary links redirect to the dashboard",async()=>{for(const path of ["/glossary","/glossary/","/glossary.html","/glossary/index.html"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,308);assert.equal(r.headers.get("location"),"https://example.com/dashboard/");}});
+test("retired glossary links redirect to the dashboard",async()=>{for(const path of ["/glossary","/glossary/","/glossary.html","/glossary/index.html"]){const r=await worker.fetch(request(path),env);assert.equal(r.status,308);assert.equal(r.headers.get("location"),"https://example.com/workspace/#dashboard");}});
 
 
 test("malformed Firebase JSON values and signature encoding fail before key lookup",async()=>{

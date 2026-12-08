@@ -23,6 +23,8 @@ const PROJECT="trading-practice-aps",COOKIE="__Host-orbi_session",TTL=300,MAX_CH
 // The canonical web and Android endpoints must never serve test billing.
 const LIVE_HOSTS=new Set(["orbitrading.org","orbitrading.amsmzk07.workers.dev"]);
 const PAGES=new Set(["dashboard","trading","coding","lessons","trainers","games","firms"]);
+// The app's single web address; tabs follow the hash, as in /admin/#section.
+const WORKSPACE="/workspace/";
 const PUBLIC=new Set(["admin-math.js","cloud.js","auth.js","routing.js","paywall.js","paywall.css","manifest.webmanifest","app.css","ui.css","cards.css","anim.css","tip.css","motion.css","lesson.css","auth.css","orbital-v21.css","branding.css","game-fit.css","workspace.css","icons/icon-source.svg","icons/icon-wordmark.svg","icons/icon-192.png","icons/icon-512.png","icons/apple-touch-icon.png","icons/icon-maskable.png","404.html"]);
 const PREMIUM_SCRIPTS=["dice3d.js","app-orbital-v21.js","anim.js","motion-orbital-v21.js","orbital-v21.js","frac.js"];
 const now=()=>Date.now(),hex=b=>Array.from(new Uint8Array(b),n=>n.toString(16).padStart(2,"0")).join("");
@@ -211,7 +213,16 @@ async function verifiedSession(req,env,uid=null,tracker=false){
   return row&&(!uid||row.uid===uid)?row:null;
 }
 async function entitled(req,env,uid=null){return !!await verifiedSession(req,env,uid);}
-function isPage(p){if(p==="/"||p==="/index.html")return true;const m=p.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/);return !!m&&PAGES.has(m[1]);}
+function isPage(p){return p==="/"||p==="/index.html"||/^\/workspace(?:\/(?:index\.html)?)?$/.test(p);}
+// /dashboard/, /coding/?view=python, /firms.html → /workspace/#dashboard, #coding-python, #firms.
+function workspaceRedirect(u){
+  const m=u.pathname.match(/^\/([a-z]+)(?:\/(?:index\.html)?|\.html)?$/),tab=m&&(m[1]==="glossary"?"dashboard":m[1]);
+  if(!tab||!PAGES.has(tab))return null;
+  const target=new URL(WORKSPACE,u),view=u.searchParams.get("view")||"";
+  target.search=u.search;target.searchParams.delete("view");
+  target.hash=tab+(/^[a-z0-9-]{1,80}$/i.test(view)?"-"+view:"");
+  return Response.redirect(target.href,308);
+}
 async function shell(req,env){
   const head=req.method==="HEAD";
   const res=await env.ASSETS.fetch(head?new Request(req,{method:"GET"}):req);
@@ -229,7 +240,7 @@ async function plan(env,priceId=env.STRIPE_PRICE_ID,existing=false){
   if(priceId!==env.STRIPE_PRICE_ID&&(!priceMonths(p)||!Number.isSafeInteger(p.unit_amount)||p.unit_amount<1))deny(503,"Regional subscription plan unavailable");
   return {currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:p.recurring.interval_count};
 }
-function checkoutURL(req){return new URL("/dashboard/",req.url).href;}
+function checkoutURL(req){return new URL(WORKSPACE,req.url).href;}
 export function publishableKey(env){
   const key=env.STRIPE_PUBLISHABLE_KEY||"";
   const prefix=env.STRIPE_MODE==="test"?"pk_test_":env.STRIPE_MODE==="live"?"pk_live_":"";
@@ -632,7 +643,7 @@ export async function sendRenewalReminders(env,at=now(),fetcher=fetch){
 export function trialReminderText(sub,test=false){
   const price=sub.items?.data?.[0]?.price,end=sub.trial_end*1000,months=priceMonths(price)||1,frequency=months===3?"every 3 months":months===12?"every year":"every month";
   const amount=Number.isInteger(price?.unit_amount)&&["gbp","inr"].includes(price?.currency)?new Intl.NumberFormat("en-GB",{style:"currency",currency:price.currency.toUpperCase()}).format(price.unit_amount/100):"the subscription price shown at checkout (including any local tax)";
-  return [...(test?["TEST MODE - no real payment will be taken."]:[]),"Your 3-day free trial of OrbiTrading Premium ends on "+formatLondon(end)+".","Unless you cancel before then, your subscription will continue automatically. On that date you will be charged "+amount+" for your first billing period, and then the same amount "+frequency+" until you cancel.","To cancel: sign in at https://orbitrading.org/dashboard/, open your profile menu, choose Manage subscription, select Cancel subscription and confirm. If you cancel before the trial ends, you will not be charged.","Your cooling-off and refund rights are explained in the Subscription and refund policy: https://orbitrading.org/legal/subscriptions/","Questions? Reply to this email or write to support@orbitrading.org.","OrbiTrading is operated by Anshumaan Pratap Singh, Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom."].join("\n\n");
+  return [...(test?["TEST MODE - no real payment will be taken."]:[]),"Your 3-day free trial of OrbiTrading Premium ends on "+formatLondon(end)+".","Unless you cancel before then, your subscription will continue automatically. On that date you will be charged "+amount+" for your first billing period, and then the same amount "+frequency+" until you cancel.","To cancel: sign in at https://orbitrading.org/workspace/, open your profile menu, choose Manage subscription, select Cancel subscription and confirm. If you cancel before the trial ends, you will not be charged.","Your cooling-off and refund rights are explained in the Subscription and refund policy: https://orbitrading.org/legal/subscriptions/","Questions? Reply to this email or write to support@orbitrading.org.","OrbiTrading is operated by Anshumaan Pratap Singh, Room 217D, Trinity View, 31 Friars' Road, Coventry, CV1 2JE, United Kingdom."].join("\n\n");
 }
 // Hourly cron: retries unsent contract confirmations and sends reminders due within the next ~26 hours.
 export async function runNotifications(env,at=now(),fetcher=fetch){
@@ -1205,13 +1216,13 @@ export default {async scheduled(controller,env,ctx){ctx.waitUntil(observeHealth(
     if(p.startsWith("/api/")){if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Billing is not enabled");return await api(req,env,p);}
     if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
     if(req.method!=="GET"&&req.method!=="HEAD")deny(405,"Method not allowed");
-    if(/^\/glossary(?:\/|\/index\.html|\.html)?$/.test(p))return Response.redirect(new URL("/dashboard/",u).href,308);
     if(p==="/healthz")return json({ok:true,mode:env.STRIPE_MODE,paywall:paywallEnabled(env)?"enforced":"disabled",version:env.ORBI_VERSION?.id,release:env.ORBI_VERSION?.tag});
     if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
     if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo-shared.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);
     if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
-    const legacy=p.match(/^\/([a-z]+)\.html$/);if(legacy&&PAGES.has(legacy[1])){u.pathname="/"+legacy[1]+"/";return Response.redirect(u.href,308);}
+    if(p==="/workspace"){u.pathname=WORKSPACE;return Response.redirect(u.href,308);}
+    {const moved=workspaceRedirect(u);if(moved)return moved;}
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
     if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}

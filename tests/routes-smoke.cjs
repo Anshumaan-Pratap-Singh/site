@@ -9,18 +9,22 @@ const assert=require("node:assert/strict");
  const routes={dashboard:"Dashboard",trading:"Trading Questions",coding:"Coding Bank",lessons:"Lessons",trainers:"Trainers",games:"Market Games",firms:"Firms"};
  const active=label=>page.locator(".top .tabs .tab.on").filter({hasText:label}).waitFor();
  for(const [slug,label] of Object.entries(routes)){
+   // Old clean paths still load, then settle on the single workspace address.
    const url=origin+(slug==="dashboard"?"/":"/"+slug+"/");
    const response=await page.goto(url,{waitUntil:"domcontentloaded"});
    assert.equal(response.status(),200,slug);await active(label);
    assert.equal(await page.evaluate(()=>document.baseURI),origin+"/");
    assert.equal(await page.evaluate(()=>window.OrbiRoute.hash),"#"+slug);
+   assert.equal(new URL(page.url()).pathname+new URL(page.url()).hash,"/workspace/#"+slug);
  }
- await page.goto(origin+"/#coding");await active("Coding Bank");assert.equal(new URL(page.url()).pathname,"/coding/");assert.equal(new URL(page.url()).hash,"");
- await page.locator(".top .tabs .tab").filter({hasText:"Lessons"}).click();await active("Lessons");assert.equal(new URL(page.url()).pathname,"/lessons/");
- await page.goBack();await active("Coding Bank");await page.goForward();await active("Lessons");await page.reload();await active("Lessons");
+ await page.goto(origin+"/workspace/#coding");await active("Coding Bank");assert.equal(new URL(page.url()).pathname,"/workspace/");assert.equal(new URL(page.url()).hash,"#coding");
+ await page.locator(".top .tabs .tab").filter({hasText:"Lessons"}).click();await active("Lessons");assert.equal(page.url(),origin+"/workspace/#lessons");
+ await page.goBack();await active("Coding Bank");assert.equal(new URL(page.url()).hash,"#coding");await page.goForward();await active("Lessons");await page.reload();await active("Lessons");
  await page.evaluate(()=>{window.OrbiRoute.hash="games-groupmm";});
- assert.equal(new URL(page.url()).pathname,"/games/");assert.equal(new URL(page.url()).searchParams.get("view"),"groupmm");
+ assert.equal(page.url(),origin+"/workspace/#games-groupmm");
  assert.equal(await page.evaluate(()=>window.OrbiRoute.hash),"#games-groupmm");
+ await page.goto(origin+"/games/?view=groupmm&from=demo");await active("Market Games");assert.equal(page.url(),origin+"/workspace/?from=demo#games-groupmm");
+ await page.goto(origin+"/workspace/#firms");await active("Firms");assert.equal(await page.title(),"Firms | OrbiTrading");
  console.log("All route entry points, history, legacy links and nested routes passed");
  // These checks run independently of the legacy dashboard animation suite.
  await context.close();

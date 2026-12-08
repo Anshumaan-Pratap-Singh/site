@@ -33,7 +33,7 @@ jobs:
           grep -q '<main id="demo-root" aria-label="Market games">' /tmp/orbi-demo.html
           grep -q 'href="/demo/" class="tab on" aria-current="page"' /tmp/orbi-demo.html
           curl -fsS --max-time 20 https://orbitrading.org/landing-orbit.js -o /dev/null
-          curl -fsSI --max-time 20 https://orbitrading.org/dashboard/ -o /dev/null
+          curl -fsSI --max-time 20 https://orbitrading.org/workspace/ -o /dev/null
           for section in firms tracker art; do
             test "$(curl -sS --max-time 20 -o /dev/null -w '%{http_code}' https://orbitrading.org/sections/$section.js)" = 403
           done
