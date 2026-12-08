@@ -187,6 +187,24 @@ async function verifiedSession(req,env,uid=null,tracker=false){
     const prior=await stmt(env,"SELECT s.uid,s.expires_at,e.checked_at FROM sessions s JOIN entitlements e ON s.uid=e.uid WHERE s.token_hash=? AND s.expires_at>? AND e.active=1 AND e.checked_at>?",digest,at,at-MAX_CHECK_AGE).first();
     row=prior?{uid:prior.uid,expiresAt:Math.min(prior.expires_at,prior.checked_at+MAX_CHECK_AGE)}:null;
   }
+  // Administrative access is role-derived, never represented as a paid entitlement.
+  // Only look up the role on the uncommon path where ordinary access is absent.
+  if(!row){
+    const owners=adminUids(env);
+    if(owners.length){
+      const placeholders=owners.map(()=>"?").join(",");
+      const prefix="SELECT s.uid,s.expires_at FROM sessions s WHERE s.token_hash=? AND s.expires_at>? AND ";
+      try{
+        const admin=await stmt(env,prefix+"(s.uid IN ("+placeholders+") OR EXISTS (SELECT 1 FROM admin_delegates d WHERE d.uid=s.uid))",digest,at,...owners).first();
+        if(admin)row={uid:admin.uid,expiresAt:admin.expires_at};
+      }catch(e){
+        // Owner-only compatibility before the delegate migration; never infer a delegate.
+        if(!/no such table.*admin_delegates/i.test(String(e?.message)))throw e;
+        const owner=await stmt(env,prefix+"s.uid IN ("+placeholders+")",digest,at,...owners).first();
+        if(owner)row={uid:owner.uid,expiresAt:owner.expires_at};
+      }
+    }
+  }
   return row&&(!uid||row.uid===uid)?row:null;
 }
 async function entitled(req,env,uid=null){return !!await verifiedSession(req,env,uid);}
@@ -714,6 +732,14 @@ async function workspaceBootstrap(req,env,active){
 }
 async function refreshBillingSession(req,env,user){
   try{
+    // A verified current owner/delegate can use the workspace even if Stripe is unavailable.
+    // Do not create a Stripe customer, a subscription, or a synthetic paid entitlement.
+    const adminRole=await roleForUid(env,user.uid);
+    if(adminRole){
+      const issued=await session(req,env,user,{active:true});
+      const hasCustomer=!!await customer(env,user.uid);
+      return json({...await workspaceBootstrap(req,env,true),active:true,existing:false,status:"administrator",adminRole,hasCustomer,mode:env.STRIPE_MODE,sessionExpiresAt:issued.expiresAt,paymentFormReady:false,launchPending:true,policyVersion:POLICY_VERSION,trialDays:0,region:null},200,{"set-cookie":issued.header});
+    }
     const policy=await accessPolicy(env.BILLING_DB,user.uid);
     if(policy){
       const active=policy.kind==="complimentary";
@@ -753,13 +779,18 @@ function adminUids(env) {
   }catch{}
   return [];
 }
+async function roleForUid(env,uid){
+  const owners=adminUids(env);
+  if(owners.includes(uid))return "owner";
+  if(owners.length&&await delegated(env.BILLING_DB,uid))return "administrator";
+  return null;
+}
 async function requireAdmin(req,env,message="Administrator access required") {
   const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
   const user=await identity(req);
-  const owners=adminUids(env);
-  if(owners.includes(user.uid))return {...user,adminRole:"owner"};
-  if(owners.length&&await delegated(env.BILLING_DB,user.uid))return {...user,adminRole:"administrator"};
+  const adminRole=await roleForUid(env,user.uid);
+  if(adminRole)return {...user,adminRole};
   deny(403,message);
 }
 async function platformAdmin(req,env,view) {

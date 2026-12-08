@@ -250,6 +250,28 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
    const found=await accountRequest(uid);assert.equal(found.status,200);assert.equal((await found.json()).rows[0].uid,uid);
    assert.equal((await worker.fetch(request("/admin/"),configured)).status,404);
    const adminShell=await worker.fetch(request("/admin/"),adminEnv);assert.equal(adminShell.status,200);assert.match(await adminShell.text(),/admin-workspace/);
+   // Owners and delegates with no Stripe account can access protected assets
+   // even during a Stripe outage. Role revocation removes that access immediately.
+   db.exec(readFileSync(new URL("../migrations/0010_admin_access.sql",import.meta.url),"utf8"));
+   db.prepare("INSERT INTO admin_delegates VALUES (?,?)").run("delegate-only",at);
+   const freeAdminEnv={ADMIN_UIDS:JSON.stringify(["owner-only"]),STRIPE_SECRET_KEY:undefined};
+   const adminCookies={};
+   for(const [id,role] of [["owner-only","owner"],["delegate-only","administrator"]]){
+     const res=await post("session",freeAdminEnv,id);
+     assert.equal(res.status,200,id);
+     const state=await res.json();
+     assert.equal(state.active,true);assert.equal(state.status,"administrator");assert.equal(state.adminRole,role);assert.equal(state.hasCustomer,false);assert.equal(state.paymentFormReady,false);
+     const issued=res.headers.get("set-cookie").split(";")[0];adminCookies[id]=issued;
+     assert.equal((await worker.fetch(request("/app-orbital-v21.js",{headers:{cookie:issued}}),{...configured,...freeAdminEnv})).status,200);
+     assert.equal(db.prepare("SELECT uid FROM entitlements WHERE uid=?").get(id),undefined);
+     assert.equal(db.prepare("SELECT uid FROM customers WHERE uid=?").get(id),undefined);
+   }
+   db.prepare("DELETE FROM admin_delegates WHERE uid=?").run("delegate-only");
+   assert.equal((await worker.fetch(request("/app-orbital-v21.js",{headers:{cookie:adminCookies["delegate-only"]}}),{...configured,...freeAdminEnv})).status,403);
+   assert.equal((await worker.fetch(request("/app-orbital-v21.js",{headers:{cookie:adminCookies["owner-only"]}}),{...configured,...freeAdminEnv,ADMIN_UIDS:'["different-owner"]'})).status,403);
+   assert.equal((await post("session",freeAdminEnv,"not-admin")).status,503);
+   // The test helper rotates the original cookie, so restore the independent paid fixture.
+   db.prepare("INSERT OR IGNORE INTO sessions VALUES (?,?,?)").run(hash,uid,expires);
    const failedPrice=await post("session");
    assert.equal(failedPrice.status,200);
    assert.equal(failedPrice.headers.get("set-cookie"),null);
