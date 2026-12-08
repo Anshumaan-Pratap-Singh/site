@@ -124,7 +124,7 @@
         const filter=control(node("div",null,"admin-controls",liveData),"Show","text","current",[["current","Current (trials, active, past due)"],["trialing","Trials only"],["all","All, including cancelled"]]);
         const holder=node("div",null,null,liveData);
         const draw=()=>{holder.replaceChildren();const shown=x.subscriptions.filter(r=>filter.value==="all"||(filter.value==="trialing"?r.status==="trialing":["trialing","active","past_due","unpaid","incomplete","paused"].includes(r.status)));
-          table(holder,["Customer","Status","Plan","Trial ends","Renews or ends","Started"],shown.map(r=>[r.customer.email||r.customer.name||r.customer.id,chip(r.status,["active","trialing"].includes(r.status)?"working":["past_due","unpaid","incomplete"].includes(r.status)?"error":null),r.amount==null?"—":money(r.amount,r.currency||"gbp")+(r.interval?" / "+r.interval:"")+(r.discounted?" (discount)":""),r.trialEnd?unix(r.trialEnd):"—",r.cancelAtPeriodEnd?"Ends "+unix(r.cancelAt||r.periodEnd):r.endedAt?"Ended "+unix(r.endedAt):unix(r.periodEnd),unix(r.created)]));
+          table(holder,["Customer","Status","Plan","Trial ends","Renews or ends","Started"],shown.map(r=>[r.customer.email||r.customer.name||r.customer.id,chip(r.status,["active","trialing"].includes(r.status)?"working":["past_due","unpaid","incomplete"].includes(r.status)?"error":null),r.amount==null?"—":money(r.amount,r.currency||"gbp")+(r.interval?" / "+(r.intervalCount>1?r.intervalCount+" "+r.interval+"s":r.interval):"")+(r.discounted?" (discount)":""),r.trialEnd?unix(r.trialEnd):"—",r.cancelAtPeriodEnd?"Ends "+unix(r.cancelAt||r.periodEnd):r.endedAt?"Ended "+unix(r.endedAt):unix(r.periodEnd),unix(r.created)]));
           if(!shown.length)note(holder,"No subscriptions in this filter.");};
         filter.onchange=draw;draw();
         if(x.partial)note(liveData,"Showing the 300 most recent Stripe subscriptions.");
@@ -155,6 +155,7 @@
             metrics(content,[["List-price MRR",money(c.mrr,c.currency)],["Annualised run rate",money(c.mrr*12,c.currency)],["Payments",money(c.gross,c.currency)],["Refunds",money(c.refunds,c.currency)],["Provider fees",money(c.fees,c.currency)],["Net payment movement",money(c.net,c.currency)],["Recorded expenses",money(cost,c.currency)],["Net less logged expenses",money(cost==null?null:c.net-cost,c.currency)]]);
             chart(content,c.days,"Daily net payment movement",v=>money(v,c.currency));
           }
+          node("h3","Revenue by billing plan",null,content);table(content,["Currency","Billed amount","Billing period","Paid","Trials","MRR","ARR"],(f.plans||[]).map(p=>[p.currency.toUpperCase(),money(p.amount,p.currency),p.intervalCount>1?p.intervalCount+" "+p.interval+"s":p.interval,number(p.paid),number(p.trials),money(p.mrr,p.currency),money(p.mrr*12,p.currency)]));
           note(content,"MRR excludes trials, before discounts and taxes. Payment movements are Stripe-account-wide, not audited profit. Opening-cohort closures are based on subscription start/end dates and include trials. This is not paid-customer churn or lifetime value.");
           action(content,"Export financial report",()=>csv("finance-"+n+"days",["Currency","List-price MRR (minor units)","Payments","Refunds","Fees","Net"],f.currencies.map(c=>[c.currency,c.mrr,c.gross,c.refunds,c.fees,c.net])));
         }
@@ -164,46 +165,49 @@
       const form=node("form",null,"admin-form",expensesPanel),day=control(form,"Date","date",new Date().toISOString().slice(0,10)),category=control(form,"Category","text","Infrastructure"),desc=control(form,"Description"),currency=control(form,"Currency","text","gbp",[["gbp","GBP"],["usd","USD"],["eur","EUR"],["inr","INR"]]),amount=control(form,"Amount","number");amount.min=".01";amount.step=".01";
       action(form,"Record expense",async()=>{if(await change({action:"expense-add",day:day.value,category:category.value,description:desc.value,currency:currency.value,amount:Math.round(Number(amount.value)*100)},signal,"Record this operating expense?")){desc.value="";amount.value="";load(days);}});
       const notes=section("Accounting and reconciliation");rows(notes,[["Provider",d.system.mode==="test"?"Stripe sandbox":"Stripe"],["Latest webhook",date(d.billing?.lastWebhook)],["Tax and payout reconciliation","Stripe reports"]]);link(notes,"Open Stripe reports","https://dashboard.stripe.com/reports",true);note(notes,"Exports are operational records, not a tax return. Use the provider's tax and payout reports for reconciliation.");
-      const markets=section("Country and regional price management");markets.classList.add("admin-full");const marketData=node("div",null,null,markets);let selectedMarket="GB";
+      const markets=section("Country and regional price management");markets.classList.add("admin-full");const marketData=node("div",null,null,markets);let selectedMarket="GB",selectedMonths=1;
       const countryName=c=>{try{return new Intl.DisplayNames(["en-GB"],{type:"region"}).of(c)+" ("+c+")";}catch{return c;}};
       const digits=c=>new Intl.NumberFormat("en-GB",{style:"currency",currency:c.toUpperCase()}).resolvedOptions().maximumFractionDigits;
+      const period=n=>n===12?"year":n===3?"3 months":"month";
       function loadMarkets(){fetchInto(marketData,"markets",signal,x=>{
         const countries=[...(x.eligible||x.countries.map(r=>r.country))].sort((a,b)=>countryName(a).localeCompare(countryName(b))),prices=x.prices||[];
-        const configured=c=>x.countries.find(r=>r.country===c),priceLabel=id=>{const p=prices.find(r=>r.id===id);return p?money(p.amount,p.currency)+" / month · "+p.currency.toUpperCase():id||"Not assigned";};
+        const configured=c=>x.countries.find(r=>r.country===c),planFor=(r,n)=>r?.plans?.[n]||(n===1&&r?.priceId?{priceId:r.priceId,enabled:true}:null),priceLabel=id=>{const p=prices.find(r=>r.id===id);return p?money(p.amount,p.currency)+" / "+period(p.months||1)+" · "+p.currency.toUpperCase():id||"Not assigned";};
         if(!countries.includes(selectedMarket))selectedMarket=countries[0]||"GB";
-        const picker=node("div",null,"admin-controls",marketData),country=control(picker,"Country","text",selectedMarket,countries.map(c=>[c,countryName(c)+(configured(c)?.enabled?" · Enabled":configured(c)?" · Disabled":" · Not enabled")]));
+        const picker=node("div",null,"admin-controls",marketData),country=control(picker,"Country","text",selectedMarket,countries.map(c=>[c,countryName(c)+(configured(c)?.enabled?" · Enabled":configured(c)?" · Disabled":" · Not enabled")])),duration=control(picker,"Billing period","text",String(selectedMonths),[["1","1 Month"],["3","3 Months"],["12","12 Months"]]);
         const summary=node("div",null,null,marketData),editor=node("div",null,"admin-form",marketData);
-        const status=control(editor,"New subscriptions","text","disabled",[["enabled","Enabled"],["disabled","Disabled"]]),mode=control(editor,"Payment flow","text","direct",[["direct","Standard Stripe"],["managed","Managed Payments"]]),price=control(editor,"Stripe price","text","",[]),currency=control(editor,"Currency (ISO code)","text",""),amount=control(editor,"Monthly price","number",""),confirm=control(editor,"I have verified local compliance and Stripe eligibility","checkbox");
+        const status=control(editor,"Country status","text","disabled",[["enabled","Enabled"],["disabled","Disabled"]]),planStatus=control(editor,"Plan status","text","disabled",[["enabled","Enabled"],["disabled","Disabled"]]),mode=control(editor,"Payment flow","text","direct",[["direct","Standard Stripe"],["managed","Managed Payments"]]),price=control(editor,"Stripe price","text","",[]),currency=control(editor,"Currency (ISO code)","text",""),amount=control(editor,"Total billed amount","number",""),confirm=control(editor,"I have verified local compliance and Stripe eligibility","checkbox");
         currency.maxLength=3;amount.min="0";amount.step="any";mode.disabled=true;
-        const save=action(editor,"Save country settings",async()=>{
-          const c=country.value,r=configured(c),enabled=status.value==="enabled",selected=prices.find(v=>v.id===price.value),cur=currency.value.trim().toLowerCase(),raw=amount.value.trim(),flow=c==="GB"?"direct":"managed";
-          if(!enabled&&r&&(!raw||(!selected&&price.value===r.priceId))){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
-          if(!/^[a-z]{3}$/.test(cur)||!raw||!Number.isFinite(Number(raw))||Number(raw)<=0||(c==="GB"&&cur!=="gbp"))throw Error("Enter a valid currency and positive monthly price. UK requires GBP.");
+        const save=action(editor,"Save country and plan settings",async()=>{
+          const c=country.value,r=configured(c),months=Number(duration.value),previous=planFor(r,months),enabled=planStatus.value==="enabled",countryEnabled=status.value==="enabled",selected=prices.find(v=>v.id===price.value),cur=currency.value.trim().toLowerCase(),raw=amount.value.trim(),flow=c==="GB"?"direct":"managed";
+          if(!countryEnabled&&r&&(!previous||price.value===previous.priceId&&(!raw||!selected||selected.amount===Math.round(Number(raw)*10**digits(cur))&&selected.currency===cur)&&enabled===previous.enabled)){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
+          if(!enabled&&previous&&(!raw||!selected||selected.amount===Math.round(Number(raw)*10**digits(cur))&&selected.currency===cur)&&price.value===previous.priceId){
+            if(await change({action:"market-save",country:c,mode:flow,months,enabled:false,countryEnabled,priceId:previous.priceId,complianceConfirmed:confirm.checked},signal,"Disable this plan? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;
+          }
+          if(!/^[a-z]{3}$/.test(cur)||!raw||!Number.isFinite(Number(raw))||Number(raw)<=0||(c==="GB"&&cur!=="gbp"))throw Error("Enter a valid currency and positive billed amount. UK requires GBP.");
           const multiplier=10**digits(cur),minor=Math.round(Number(raw)*multiplier);
           if(!Number.isSafeInteger(minor)||minor<1||minor>99999999||Math.abs(Number(raw)*multiplier-minor)>0.000001)throw Error("Enter a valid price with the correct number of currency decimal places.");
-          const priceChanged=!selected||selected.currency!==cur||selected.amount!==minor,assignmentChanged=priceChanged||r?.priceId!==price.value;
-          if(!enabled&&r&&!assignmentChanged){if(await change({action:"market-save",country:c,mode:flow,enabled:false},signal,"Disable new subscriptions in "+countryName(c)+"? Existing subscriptions will continue.")){loadMarkets();loadPromotions();}return;}
+          const priceChanged=!selected||selected.currency!==cur||selected.amount!==minor;
           if(!confirm.checked)throw Error("Confirm local compliance and Stripe eligibility before saving.");
-          if(!window.confirm("Save "+countryName(c)+" as "+(enabled?"enabled":"disabled")+" at "+money(minor,cur)+" per month? Existing subscribers retain their agreed prices."))return;
+          if(!window.confirm("Save "+countryName(c)+" at "+money(minor,cur)+" per "+period(months)+"? Existing subscribers retain their agreed prices."))return;
           let id=price.value;
-          if(priceChanged){id=prices.find(v=>v.currency===cur&&v.amount===minor&&v.taxBehavior==="inclusive")?.id;if(!id){const result=await api("manage",signal,{action:"market-price-create",currency:cur,amount:minor,confirm:"CONFIRM"});id=result.priceId;if(!id)throw Error("Stripe price was not returned.");}}
-          await api("manage",signal,{action:"market-save",country:c,mode:flow,enabled,priceId:id,complianceConfirmed:true,confirm:"CONFIRM"});
+          if(priceChanged){id=prices.find(v=>v.currency===cur&&v.amount===minor&&(v.months||1)===months&&v.taxBehavior==="inclusive")?.id;if(!id){const result=await api("manage",signal,{action:"market-price-create",currency:cur,amount:minor,months,confirm:"CONFIRM"});id=result.priceId;if(!id)throw Error("Stripe price was not returned.");}}
+          await api("manage",signal,{action:"market-save",country:c,mode:flow,months,enabled,countryEnabled,priceId:id,complianceConfirmed:true,confirm:"CONFIRM"});
           loadMarkets();loadPromotions();
         });
-        function applyPrice(){const selected=prices.find(v=>v.id===price.value);currency.value=selected?.currency.toUpperCase()||(country.value==="GB"?"GBP":"");amount.value=selected?String(selected.amount/10**digits(selected.currency)):"";currency.readOnly=country.value==="GB";confirm.checked=false;}
+        function applyPrice(){const selected=prices.find(v=>v.id===price.value),monthly=prices.find(v=>v.id===configured(country.value)?.priceId);currency.value=selected?.currency.toUpperCase()||monthly?.currency.toUpperCase()||(country.value==="GB"?"GBP":"");amount.value=selected?String(selected.amount/10**digits(selected.currency)):"";currency.readOnly=country.value==="GB"||Number(duration.value)!==1&&!!monthly;confirm.checked=false;}
         function selectCountry(){
-          selectedMarket=country.value;const c=selectedMarket,r=configured(c);status.value=r?.enabled?"enabled":"disabled";mode.value=c==="GB"?"direct":"managed";price.replaceChildren();
+          selectedMarket=country.value;selectedMonths=Number(duration.value);const c=selectedMarket,r=configured(c),current=planFor(r,selectedMonths);status.value=r?.enabled?"enabled":"disabled";planStatus.value=current?.enabled?"enabled":"disabled";mode.value=c==="GB"?"direct":"managed";price.replaceChildren();
           const placeholder=node("option","Create new price",null,price);placeholder.value="";
-          for(const v of prices.filter(p=>c!=="GB"||(p.currency==="gbp"&&p.taxBehavior!=="exclusive"))){const o=node("option",priceLabel(v.id)+" · "+v.id,null,price);o.value=v.id;}
-          if(r?.priceId&&!Array.from(price.options).some(o=>o.value===r.priceId)){const o=node("option",priceLabel(r.priceId)+" (details unavailable)",null,price);o.value=r.priceId;}
-          price.value=r?.priceId||"";applyPrice();summary.replaceChildren();rows(summary,[["Current status",r?.enabled?"Enabled":r?"Disabled":"Not enabled",!!r?.enabled],["Current assigned price",priceLabel(r?.priceId)],["Payment flow",c==="GB"?"Standard Stripe":"Managed Payments"]]);
-          for(const field of [status,price,currency,amount,confirm,save])field.disabled=!x.owner;
-          if(x.priceError&&x.owner)note(summary,x.priceError+" You can still disable an existing country.");
+          for(const v of prices.filter(p=>(p.months||1)===selectedMonths&&(c!=="GB"||(p.currency==="gbp"&&p.taxBehavior!=="exclusive")))){const o=node("option",priceLabel(v.id)+" · "+v.id,null,price);o.value=v.id;}
+          if(current?.priceId&&!Array.from(price.options).some(o=>o.value===current.priceId)){const o=node("option",priceLabel(current.priceId)+" (details unavailable)",null,price);o.value=current.priceId;}
+          price.value=current?.priceId||"";applyPrice();summary.replaceChildren();rows(summary,[["Country status",r?.enabled?"Enabled":r?"Disabled":"Not enabled",!!r?.enabled],...[1,3,12].map(n=>{const p=planFor(r,n);return [n===1?"1 Month":n===3?"3 Months":"12 Months",(p?.enabled?"Enabled · ":p?"Disabled · ":"")+priceLabel(p?.priceId)];}),["Payment flow",c==="GB"?"Standard Stripe":"Managed Payments"]]);
+          for(const field of [status,planStatus,price,currency,amount,confirm,save])field.disabled=!x.owner;
+          if(x.priceError&&x.owner)note(summary,x.priceError+" You can still disable an existing plan.");
         }
-        country.onchange=selectCountry;price.onchange=applyPrice;selectCountry();
+        country.onchange=duration.onchange=selectCountry;price.onchange=applyPrice;selectCountry();
         if(!x.owner)note(marketData,"Only the owner can edit country settings.");
         if(x.partial)note(marketData,"Price catalogue is partial. Check Stripe for additional prices.");
-        note(marketData,"Choose a country, change its status or monthly price, then save. Enter prices in normal currency units (200 for ₹200, 9.99 for £9.99). A changed amount creates or reuses a separate Stripe price; existing subscriptions are unchanged. Open checkout sessions may remain payable until expiry.");
+        note(marketData,"Choose a country and billing period. Enter the total charged each billing period in normal currency units. A changed amount creates or reuses a separate Stripe price; existing subscriptions are unchanged.");
         link(marketData,"Stripe country tax coverage","https://docs.stripe.com/payments/managed-payments/tax-compliance",true);
       });}loadMarkets();
       const promo=section("Promotion codes and regional pricing");promo.classList.add("admin-full");const promotionData=node("div",null,null,promo);

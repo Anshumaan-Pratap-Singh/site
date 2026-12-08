@@ -111,3 +111,20 @@ html[data-theme="light"] .pw-billing-dialog::backdrop{background:#24334966}
 .pw-key-info strong{color:var(--orbi-dark-text)}
 html[data-theme="light"] .pw-key-info{border-color:#d6dbe6;background:#f4f7fc;color:#3b4252}
 html[data-theme="light"] .pw-key-info h2,html[data-theme="light"] .pw-key-info strong{color:#1d1e26}
+
+/* Pricing cards: actual monthly equivalent, savings, and full recurring charge. */
+.pw-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:0 0 18px}
+.pw-screen .pw-plan-card{appearance:none;-webkit-appearance:none;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px;padding:15px 6px 12px;border:1px solid var(--orbi-dark-field-line);border-radius:16px;background:var(--orbi-dark-field);color:var(--pw-ink);font:inherit;text-align:center;cursor:pointer;transition:border-color .18s,box-shadow .18s,background .18s}
+.pw-plan-card[aria-pressed="true"]{border-color:var(--pw-accent);box-shadow:0 0 0 1px var(--pw-accent),0 0 16px color-mix(in srgb,var(--pw-accent) 19%,transparent)}
+.pw-plan-card:hover,.pw-plan-card:focus-visible{border-color:var(--pw-accent);outline:none;box-shadow:0 0 0 2px color-mix(in srgb,var(--pw-accent) 50%,transparent)}
+.pw-plan-period{font-weight:650;font-size:14px;line-height:1.2}
+.pw-plan-equivalent{display:flex;flex-direction:column;align-items:center;line-height:1.1;width:100%;gap:4px}
+.pw-plan-equivalent strong{font-size:clamp(19px,2.25vw,30px);font-weight:700;letter-spacing:-.045em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pw-plan-equivalent>span,.pw-plan-billing,.pw-plan-total{font-size:11px;line-height:1.35;color:var(--pw-muted);overflow-wrap:anywhere}
+.pw-plan-saving-slot{min-height:24px;display:flex;align-items:center;justify-content:center}
+.pw-plan-saving{padding:3px 8px;border-radius:999px;background:#1d5038;color:#a1f2bc;font-size:11px;font-weight:650;white-space:nowrap}
+html[data-theme="light"] .pw-plan-saving{background:#d9f4e2;color:#176238}
+.pw-plan-total{margin-top:auto;color:var(--pw-ink);font-weight:600}
+.pw-plan-billing{margin-top:0}
+@media(max-width:420px){.pw-plan-grid{gap:5px}.pw-screen .pw-plan-card{padding:12px 3px 10px;gap:6px;border-radius:12px}.pw-plan-period{font-size:12px}.pw-plan-equivalent strong{font-size:clamp(15px,5vw,22px)}.pw-plan-saving{font-size:10px;padding:3px 5px}.pw-plan-total,.pw-plan-billing{font-size:10px}}
+@media(max-width:330px){.pw-plan-grid{grid-template-columns:1fr}.pw-screen .pw-plan-card{display:grid;grid-template-columns:1fr 1fr;gap:5px;text-align:left;align-items:center}.pw-plan-equivalent{align-items:flex-end}.pw-plan-saving-slot{justify-content:flex-start;min-height:0}.pw-plan-total{text-align:right}.pw-plan-billing{grid-column:1/-1;text-align:right}}

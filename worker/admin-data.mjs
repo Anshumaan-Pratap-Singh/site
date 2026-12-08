@@ -50,7 +50,7 @@ async function subscriptionsForPrices(list,price){
 export async function financeSnapshot(list,price,days=30,at=Date.now()){
  const start=Math.floor(at/DAY)-days+1;
  const [subs,txs]=await Promise.all([subscriptionsForPrices(list,price),pages(list,"balance_transactions",{"created[gte]":String(start*86400),"created[lte]":String(Math.floor(at/1000))})]);
- const currencies=new Map(),periodStart=start*86400;
+ const currencies=new Map(),plans=new Map(),periodStart=start*86400;
  const get=c=>{if(!currencies.has(c))currencies.set(c,{currency:c,gross:0,refunds:0,fees:0,net:0,mrr:0,days:Array.from({length:days},(_,i)=>({label:new Date((start+i)*DAY).toISOString().slice(0,10),value:0}))});return currencies.get(c);};
  let paid=0,trials=0,scheduled=0,ended=0,opening=0,newSubs=0,openingClosed=0;
  for(const s of subs.rows){
@@ -59,15 +59,23 @@ export async function financeSnapshot(list,price,days=30,at=Date.now()){
   if(s.start_date>=periodStart)newSubs++;
   if(s.ended_at>=periodStart&&s.status==="canceled")ended++;
   if(s.pause_collection||!["active","trialing"].includes(s.status))continue;
-  if(s.status==="trialing"){trials++;continue;}paid++;if(s.cancel_at_period_end)scheduled++;
-  for(const i of items){const p=i.price,f={day:365.25/12,week:52/12,month:1,year:1/12}[p.recurring?.interval];if(f&&Number.isFinite(p.unit_amount)&&/^[a-z]{3}$/.test(p.currency))get(p.currency).mrr+=p.unit_amount*(i.quantity||1)*f/(p.recurring?.interval_count||1);}
+  const trial=s.status==="trialing";if(trial)trials++;else{paid++;if(s.cancel_at_period_end)scheduled++;}
+  const seen=new Set();
+  for(const i of items){
+   const p=i.price,f={day:365.25/12,week:52/12,month:1,year:1/12}[p.recurring?.interval],count=p.recurring?.interval_count||1;
+   if(!f||!Number.isFinite(p.unit_amount)||!(/^[a-z]{3}$/.test(p.currency)))continue;
+   const key=p.id+":"+p.currency,amount=p.unit_amount*(i.quantity||1)*f/count;
+   if(!plans.has(key))plans.set(key,{priceId:p.id,currency:p.currency,amount:p.unit_amount,interval:p.recurring.interval,intervalCount:count,paid:0,trials:0,mrr:0});
+   const row=plans.get(key);if(!seen.has(key)){row[trial?"trials":"paid"]++;seen.add(key);}
+   if(!trial){row.mrr+=amount;get(p.currency).mrr+=amount;}
+  }
  }
  for(const tx of txs.rows){
   if(!["charge","payment","refund","payment_refund"].includes(tx.type)||!/^[a-z]{3}$/.test(tx.currency||"")||![tx.amount,tx.fee,tx.net,tx.created].every(Number.isFinite))continue;
   const r=get(tx.currency);if(tx.amount>0)r.gross+=tx.amount;else r.refunds-=tx.amount;r.fees+=tx.fee;r.net+=tx.net;
   const i=Math.floor(tx.created/86400)-start;if(i>=0&&i<days)r.days[i].value+=tx.net;
  }
- return {at,days,partial:subs.partial||txs.partial,paid,trials,scheduled,ended,opening,newSubs,openingClosed,closureRatio:!subs.partial&&opening?openingClosed/opening:null,currencies:[...currencies.values()]};
+ return {at,days,partial:subs.partial||txs.partial,paid,trials,scheduled,ended,opening,newSubs,openingClosed,closureRatio:!subs.partial&&opening?openingClosed/opening:null,currencies:[...currencies.values()],plans:[...plans.values()].sort((a,b)=>a.currency.localeCompare(b.currency)||a.intervalCount-b.intervalCount||a.amount-b.amount)};
 }
 export async function rankedAnalytics(db,days,at=Date.now()){
  const end=Math.floor(at/DAY),start=end-days+1,w=" WHERE deleted=0 AND submitted_at IS NOT NULL AND day>=? AND day<=?";

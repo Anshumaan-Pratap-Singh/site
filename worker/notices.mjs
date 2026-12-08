@@ -9,7 +9,8 @@ export function formatLondon(ms,time=true){
   return new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/London",weekday:"long",day:"numeric",month:"long",year:"numeric",...(time?{hour:"2-digit",minute:"2-digit",timeZoneName:"short"}:{})}).format(new Date(ms));
 }
 export function money(amount,currency){
-  return Number.isInteger(amount)&&typeof currency==="string"?new Intl.NumberFormat("en-GB",{style:"currency",currency:currency.toUpperCase()}).format(amount/100):null;
+  if(!Number.isInteger(amount)||typeof currency!=="string")return null;
+  const fmt=new Intl.NumberFormat("en-GB",{style:"currency",currency:currency.toUpperCase()});return fmt.format(amount/10**fmt.resolvedOptions().maximumFractionDigits);
 }
 const test=t=>t?["TEST MODE - no real payment is involved."]:[];
 const join=parts=>[...parts,FOOTER].join("\n\n");
@@ -35,9 +36,9 @@ export function endedText({endedAt,reason,isTest=false}){
 export function coolingOffText({amount,chargedAt,until,managed=false,isTest=false}){
   return join([...test(isTest),
     "Your free trial has ended and your OrbiTrading Premium subscription has started. We took your first payment"+(amount?" of "+amount:"")+" on "+formatLondon(chargedAt)+".",
-    "Your right to cancel: you have 14 days, until "+formatLondon(until)+", to cancel and get a refund for the days of this month you have not used.",
+    "Your right to cancel: you have 14 days, until "+formatLondon(until)+", to cancel and get a refund for the days of your first paid billing period you have not used.",
     managed?"To use it, reply to this email or write to support@orbitrading.org.":"To use it, sign in at https://orbitrading.org/dashboard/, open your profile menu, choose Manage subscription and select Cancel and refund. You can also reply to this email.",
-    "If you do nothing, your subscription continues and renews every month until you cancel. To stop future payments without a refund, "+CANCEL_STEPS+".",
+    "If you do nothing, your subscription continues and renews at your selected billing interval until you cancel. To stop future payments without a refund, "+CANCEL_STEPS+".",
     "Full details: "+POLICY]);
 }
 
@@ -52,7 +53,7 @@ export function refundText({refund,paid,usedDays,totalDays,endedAt,isTest=false}
 export function renewalReminderText({amount,dueAt,isTest=false}){
   return join([...test(isTest),
     "This is your regular reminder about your OrbiTrading Premium subscription.",
-    "Your next payment"+(amount?" of "+amount:"")+" will be taken on "+formatLondon(dueAt,false)+". Your subscription renews automatically every month until you cancel. There is no minimum term.",
+    "Your next payment"+(amount?" of "+amount:"")+" will be taken on "+formatLondon(dueAt,false)+". Your subscription renews automatically at your selected billing interval until you cancel. You keep access for the period you have paid for.",
     "To cancel, "+CANCEL_STEPS+" before that date. You keep access until the end of the period you have paid for.",
     "We send this reminder at least every 6 months. Your rights are explained in the Subscription and refund policy: "+POLICY]);
 }
