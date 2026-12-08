@@ -324,6 +324,6 @@ test("quarterly and annual recurring revenue is normalised by plan and excludes 
  assert.equal(f.paid,3);assert.equal(f.trials,1);
  assert.equal(f.plans.find(p=>p.priceId==="price_Q").mrr,2599/3);
  assert.equal(f.plans.find(p=>p.priceId==="price_Q").trials,1);
- assert.equal(f.plans.find(p=>p.priceId==="price_Y").mrr,7999/12);
+ assert.ok(Math.abs(f.plans.find(p=>p.priceId==="price_Y").mrr-7999/12)<1e-8);
  assert.ok(Math.abs(f.currencies[0].mrr-(999+2599/3+7999/12))<1e-8);
 });
