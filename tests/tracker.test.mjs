@@ -684,8 +684,18 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
     assert.equal(q.rows[0].id,campus.id);
     for(const route of ["opportunities","history?id=deshaw-london-insight-2027","audit","discovery"])
       assert.equal((await get("/api/tracker-admin/"+route,mint("admin"))).status,200,route);
-    assert.equal((await get("/tracker-admin/",null)).status,200);
-    assert.equal((await get("/tracker-admin/",null,{})).status,404);
+    for(const legacy of ["/tracker-admin","/tracker-admin/"]){
+      const redirect=await get(legacy,null);
+      assert.equal(redirect.status,302);
+      assert.equal(redirect.headers.get("location"),"https://preview.example.com/admin/#tracker");
+      assert.equal((await get(legacy,null,{})).status,404);
+    }
+    const shell=await get("/admin/",null);
+    assert.equal(shell.status,200);
+    const markup=await shell.text();
+    assert.match(markup,/href="\/admin\/#tracker"/);
+    assert.match(markup,/id="admin-tracker" hidden/);
+    assert.equal((await get("/admin/",null,{})).status,404);
     assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/overview"),{TRACKER_DB:sql})).status,404);
     assert.equal((await worker.fetch(new Request("https://tracker.internal/admin/overview",{headers:{authorization:"Bearer forged"}}),{TRACKER_DB:sql})).status,404);
     assert.equal((await admin(new Request("https://tracker.internal/admin/overview",{method:"POST"}),{TRACKER_DB:sql})).status,405);
