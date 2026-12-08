@@ -1,3 +1,5 @@
+# RETIRED 8 Dec 2026: targets the old app.js, which is no longer shipped. Edit app-orbital-v21.js instead (src/README.md).
+import sys; sys.exit("retired: edit app-orbital-v21.js (see src/README.md)")
 """Accounts and sync plumbing (27 Nov 2026): hooks app.js's storage layer (n5) to window.tipCloud (cloud.js).
 The same patches are in build.py (section 9). Because the live app.js has patches that build.py does not reproduce
 (see build notes), this script applies them to the live app.js in place:  python3 src/patch_cloud.py.txt [app.js]"""

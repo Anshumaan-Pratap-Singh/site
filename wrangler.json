@@ -69,7 +69,7 @@
           "database_id": "d8ac834c-815f-45b9-924f-21e35df4f0cc"
         }
       ],
-      "r2_buckets": [{"binding":"CODING_CONTENT","bucket_name":"orbitrading-coding-private"}],
+      "r2_buckets": [{"binding":"CODING_CONTENT","bucket_name":"orbitrading-coding-sandbox"}],
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,

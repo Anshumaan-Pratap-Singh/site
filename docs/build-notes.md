@@ -1,3 +1,5 @@
+> Retired 8 Dec 2026: `app-orbital-v21.js` is the source of truth. See `src/README.md`.
+
 # Trading Interview Practice: build notes
 
 Artifact: https://claude.ai/artifact/UUx8zPYjNSyUsGsGBxeTRv (renamed from Tradermath, 18 Nov 2026)
