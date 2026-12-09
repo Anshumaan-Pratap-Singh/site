@@ -103,6 +103,8 @@ export function diagnostic(metrics, error, extras = {}) {
     sizeLimit: error?.limit || null,
     network: error?.network || null,
     retryAfterMs: error?.retry || null,
+    ...(error?.mitigated ? { mitigated: error.mitigated } : {}),
+    ...(metrics.robots_stale ? { robotsStale: true } : {}),
     ...extras,
   };
 }

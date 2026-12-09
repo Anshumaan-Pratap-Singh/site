@@ -30,6 +30,19 @@ test("sandbox explicitly clears inherited production routes and uses separate bi
 });
 
 
+test("previews (Workers Builds on branches and PRs) use only sandbox billing, data and Coding Bank resources",()=>{
+ const c=require("../wrangler.json"),p=c.previews,s=c.env.sandbox;
+ assert.ok(p,"Workers Builds preview command requires a previews block");
+ assert.equal(p.vars.STRIPE_MODE,"test");
+ assert.equal(p.vars.LIVE_CHECKOUT_ENABLED,"false");
+ assert.match(p.vars.STRIPE_PUBLISHABLE_KEY,/^pk_test_/);
+ assert.equal(p.vars.STRIPE_PRICE_ID,s.vars.STRIPE_PRICE_ID);
+ assert.equal(p.d1_databases[0].database_id,s.d1_databases[0].database_id);
+ assert.notEqual(p.d1_databases[0].database_id,c.d1_databases[0].database_id);
+ assert.equal(p.r2_buckets[0].bucket_name,s.r2_buckets[0].bucket_name);
+ for(const k of ["routes","services","triggers","queues"])assert.equal(p[k],undefined,k+" must not target production from a preview");
+});
+
 test("offline service worker serves the correct nested entry and does not substitute dashboard for unknown pages",async()=>{
  const vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
  const scope="https://example.invalid/site/",handlers={};

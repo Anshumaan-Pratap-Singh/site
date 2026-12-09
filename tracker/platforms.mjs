@@ -144,7 +144,8 @@ export function registrable(host) {
 async function listThenDetail(source, validators, ctx, { list, detail, detailBudget = 5, refreshDays = 7 }) {
   const previous = validators.metadata ? safeJson(validators.metadata) : {};
   const cache = new Map((previous.rows || []).map(row => [row.id, row]));
-  const { postings, complete, count } = await list();
+  const { postings, complete, count, rateLimited: listLimited } = await list();
+  let rateLimited = listLimited || null;
   const present = [];
   const seen = new Set();
   for (const posting of postings) {
@@ -158,17 +159,24 @@ async function listThenDetail(source, validators, ctx, { list, detail, detailBud
     const cached = cache.get(posting.id);
     return !cached?.detail || cached.title !== posting.title || cached.checked < checkedAt - refreshDays * day;
   }).sort((a, b) => (cache.get(a.id)?.checked || 0) - (cache.get(b.id)?.checked || 0) || String(a.id).localeCompare(String(b.id)));
-  for (const posting of due.slice(0, detailBudget)) {
-    const info = await detail(posting);
+  for (const posting of rateLimited ? [] : due.slice(0, detailBudget)) {
+    let info;
+    // A rate-limited platform (Workday answers bot challenges as 429) can refuse part-way through.
+    // Keep the listing and the details already cached instead of discarding the whole check.
+    try { info = await detail(posting); }
+    catch (e) { if (e?.code !== "rate_limit") throw e; rateLimited = e; break; }
     cache.set(posting.id, { id: posting.id, title: posting.title, checked: checkedAt, detail: info });
   }
   const rows = relevant.map(posting => cache.get(posting.id)).filter(row => row?.detail);
   if (rows.length > 400) throw new SourceError("candidate_limit");
   const jobs = unique(rows.map(row => ({ id: row.id, ...row.detail })));
-  const metadata = JSON.stringify({ rows: rows.map(({ id, title, checked, detail: d }) => ({ id, title, checked, detail: d })) });
+  if (rateLimited && !jobs.length) throw rateLimited; // nothing usable: fail as rate limited, as before
+  // A partial listing keeps earlier details for postings it did not reach, so they are not fetched again.
+  const kept = listLimited ? (previous.rows || []).filter(row => row?.detail && !seen.has(row.id)) : [];
+  const metadata = JSON.stringify({ rows: [...rows, ...kept].map(({ id, title, checked, detail: d }) => ({ id, title, checked, detail: d })) });
   if (metadata.length > 900_000) throw new SourceError("candidate_limit");
-  return { jobs, count, presentIds: present.map(posting => String(posting.id)), complete, partial: !complete,
-    more: due.length > detailBudget, metadata };
+  return { jobs, count, presentIds: present.map(posting => String(posting.id)), complete: complete && !rateLimited, partial: !complete || !!rateLimited,
+    more: due.length > detailBudget || !!rateLimited, metadata, ...(rateLimited ? { rateLimited } : {}) };
 }
 
 function safeJson(text) { try { return JSON.parse(text); } catch { return {}; } }
@@ -187,14 +195,21 @@ export async function workday(source, validators, fetcher, verify) {
     detailBudget: source.scope?.detailBudget || 5,
     async list() {
       const postings = [];
-      let complete = true, union = 0;
-      for (const searchText of queries) {
+      let complete = true, union = 0, rateLimited = null;
+      queries: for (const searchText of queries) {
         let total = null;
         for (let page = 0; ; page++) {
-          const { response } = await read(api, {}, fetcher, verify, "board", undefined, {
-            method: "POST", headers: workdayHeaders,
-            body: JSON.stringify({ appliedFacets: {}, limit: size, offset: page * size, searchText }),
-          });
+          let response;
+          try {
+            ({ response } = await read(api, {}, fetcher, verify, "board", undefined, {
+              method: "POST", headers: workdayHeaders,
+              body: JSON.stringify({ appliedFacets: {}, limit: size, offset: page * size, searchText }),
+            }));
+          } catch (e) {
+            // Nothing read yet: let the check fail as rate limited. Otherwise keep what was read.
+            if (e?.code !== "rate_limit" || (!postings.length && page === 0 && searchText === queries[0])) throw e;
+            rateLimited = e; complete = false; break queries;
+          }
           const data = await jsonData(response, 1_000_000);
           if (!Array.isArray(data?.jobPostings) || (page === 0 && !Number.isSafeInteger(data.total))) throw new SourceError("format");
           if (page === 0) total = data.total; // Workday only reports the total on the first page
@@ -210,7 +225,7 @@ export async function workday(source, validators, fetcher, verify) {
         }
         union += total || 0;
       }
-      return { postings: postings.map(p => ({ ...p, id: p.id.replace(/[^\w.:-]/g, "_") })), complete, count: union };
+      return { postings: postings.map(p => ({ ...p, id: p.id.replace(/[^\w.:-]/g, "_") })), complete, count: union, ...(rateLimited ? { rateLimited } : {}) };
     },
     async detail(posting) {
       const target = new URL(base + posting.path);

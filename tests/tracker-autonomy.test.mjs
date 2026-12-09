@@ -550,3 +550,30 @@ test("strict registry refresh fails safely without clearing loaded routes",async
     assert.ok(sourceById.has("greenhouse:acmequant"));
   }finally{resetRoutes();}
 });
+
+test("Workday keeps what it read when the platform rate-limits part-way, and fails only when nothing was read", async () => {
+  const challenge = () => new Response("<!DOCTYPE html>", { status: 429, headers: { "cf-mitigated": "challenge" } });
+  // Second query refused: the first query's postings and details are kept as a partial snapshot.
+  const { fetcher } = workdayFetcher();
+  const listLimited = async (url, init) => url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText !== "intern" ? challenge() : fetcher(url, init);
+  await assert.rejects(snapshot(workdaySource, { checkedAt: at }, listLimited, allow), /rate_limit/, "no details yet: nothing usable");
+  const full = await snapshot(workdaySource, { checkedAt: at }, fetcher, allow);
+  const first = await snapshot(workdaySource, { checkedAt: at + hour, metadata: full.metadata }, listLimited, allow);
+  assert.equal(first.partial, true);assert.equal(first.complete, false);
+  assert.equal(first.rateLimited.code, "rate_limit");assert.equal(first.rateLimited.mitigated, "challenge");
+  assert.equal(first.jobs.length, 2);
+  // Details refused: listing kept, cached details kept, no detail lost from the cache.
+  const detailLimited = async (url, init) => url.pathname.endsWith("/jobs") ? fetcher(url, init) : challenge();
+  const second = await snapshot(workdaySource, { checkedAt: at + 8 * 24 * hour, metadata: first.metadata }, detailLimited, allow);
+  assert.equal(second.partial, true);assert.ok(second.rateLimited);
+  assert.equal(second.jobs.length, 2, "previous details stay published");
+  // A partial listing keeps cached details for postings it did not reach.
+  const spring = (await snapshot(workdaySource, { checkedAt: at + 2 * hour, metadata: full.metadata },
+    async (url, init) => url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText === "spring" ? challenge()
+      : url.pathname.endsWith("/jobs") && JSON.parse(init.body).searchText === "intern" ? Response.json({ total: 1, jobPostings: [{ title: "Technology Summer Internship 2027", externalPath: "/job/London/Technology-Summer-Internship-2027_R1" }] })
+      : fetcher(url, init), allow));
+  assert.equal(spring.jobs.length, 1);
+  assert.equal(JSON.parse(spring.metadata).rows.length, 2, "the unseen posting's cached detail is kept for next time");
+  // Nothing read at all: the check fails as rate limited, so the platform cooldown applies.
+  await assert.rejects(snapshot(workdaySource, { checkedAt: at }, async () => challenge(), allow), e => e.code === "rate_limit" && e.mitigated === "challenge");
+});

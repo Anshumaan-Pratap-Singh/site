@@ -33,10 +33,10 @@ export function endedText({endedAt,reason,isTest=false}){
     "Your refund rights are explained in the Subscription and refund policy: "+POLICY]);
 }
 
-export function coolingOffText({amount,chargedAt,until,managed=false,isTest=false}){
+export function coolingOffText({amount,chargedAt,until,renewal=false,managed=false,isTest=false}){
   return join([...test(isTest),
-    "Your free trial has ended and your OrbiTrading Premium subscription has started. We took your first payment"+(amount?" of "+amount:"")+" on "+formatLondon(chargedAt)+".",
-    "Your right to cancel: you have 14 days, until "+formatLondon(until)+", to cancel and get a refund for the days of your first paid billing period you have not used.",
+    renewal?"Your annual OrbiTrading Premium subscription has renewed for another year. We took your renewal payment"+(amount?" of "+amount:"")+" on "+formatLondon(chargedAt)+".":"Your free trial has ended and your OrbiTrading Premium subscription has started. We took your first payment"+(amount?" of "+amount:"")+" on "+formatLondon(chargedAt)+".",
+    "Your right to cancel: you have 14 days, until "+formatLondon(until)+", to cancel and get a refund for the days of "+(renewal?"this new year":"your first paid billing period")+" you have not used.",
     managed?"To use it, reply to this email or write to support@orbitrading.org.":"To use it, sign in at https://orbitrading.org/workspace/, open your profile menu, choose Manage subscription and select Cancel and refund. You can also reply to this email.",
     "If you do nothing, your subscription continues and renews at your selected billing interval until you cancel. To stop future payments without a refund, "+CANCEL_STEPS+".",
     "Full details: "+POLICY]);
@@ -50,7 +50,12 @@ export function refundText({refund,paid,usedDays,totalDays,endedAt,isTest=false}
     "We keep invoices, payment and refund records for 6 years after the end of the UK tax year they relate to, because tax and consumer law require them."]);
 }
 
-export function renewalReminderText({amount,dueAt,isTest=false}){
+export function renewalReminderText({amount,dueAt,annual=false,isTest=false}){
+  if(annual)return join([...test(isTest),
+    "This is your advance reminder that your annual OrbiTrading Premium subscription renews for another year on "+formatLondon(dueAt,false)+".",
+    "On that date we will take your annual payment"+(amount?" of "+amount:"")+". Your subscription renews automatically every year until you cancel. We will remind you again about 3 days before.",
+    "To stop the renewal, "+CANCEL_STEPS+" before that date. You keep access until the end of the year you have paid for.",
+    "If the renewal goes ahead, you have 14 days from the renewal payment to cancel and get a refund for the unused part of the new year. Your rights are explained in the Subscription and refund policy: "+POLICY]);
   return join([...test(isTest),
     "This is your regular reminder about your OrbiTrading Premium subscription.",
     "Your next payment"+(amount?" of "+amount:"")+" will be taken on "+formatLondon(dueAt,false)+". Your subscription renews automatically at your selected billing interval until you cancel. You keep access for the period you have paid for.",

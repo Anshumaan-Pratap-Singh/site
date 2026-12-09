@@ -2,13 +2,13 @@ import {readFileSync} from "node:fs";
 import {DatabaseSync} from "node:sqlite";
 import test from "node:test";
 import assert from "node:assert/strict";
-import {subscriptionNotices,coolingOffOffer,coolingOffCancel,sendRenewalReminders,runNotifications,deleteAccountRecords} from "../worker/billing.mjs";
+import {subscriptionNotices,coolingOffOffer,coolingOffCancel,sendRenewalReminders,sendEarlyAnnualReminders,runNotifications,deleteAccountRecords} from "../worker/billing.mjs";
 import {proRataRefund,cancellationText,endedText,coolingOffText,refundText,renewalReminderText,DAY} from "../worker/notices.mjs";
 
 const KEY="re_test_fake",PRICE="price_Test";
 function database(){
   const db=new DatabaseSync(":memory:");
-  for(const f of ["0001_billing","0002_contract_confirmations","0003_rankings","0004_trial_cards","0005_trial_reminders","0006_subscription_notices"])db.exec(readFileSync(new URL("../migrations/"+f+".sql",import.meta.url),"utf8"));
+  for(const f of ["0001_billing","0002_contract_confirmations","0003_rankings","0004_trial_cards","0005_trial_reminders","0006_subscription_notices","0013_annual_renewal_notices"])db.exec(readFileSync(new URL("../migrations/"+f+".sql",import.meta.url),"utf8"));
   db.prepare("INSERT INTO customers(uid,stripe_customer,updated_at) VALUES('u1','cus_1',0)").run();
   const bound=(sql,args)=>{const q=db.prepare(sql);return {first:async()=>q.get(...args),run:async()=>q.run(...args),all:async()=>({results:q.all(...args)})};};
   return {db,BILLING_DB:{prepare(sql){return {...bound(sql,[]),bind:(...args)=>bound(sql,args)};},batch:async list=>{for(const s of list)await s.run();}}};
@@ -156,4 +156,60 @@ test("Cancel and refund refunds the unused days once, then ends the subscription
   assert.deepEqual(order.slice(0,3),["POST refunds","POST subscriptions/sub_1","DELETE subscriptions/sub_1"]);
   assert.match(calls.find(c=>c.method==="POST"&&c.path==="subscriptions/sub_1").body,/orbi_end_notice%5D=sent/);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM email_outbox WHERE key='orbi-refund-in_1'").get().n,1);
+});
+
+test("annual renewal sends a renewal cooling-off notice; monthly renewals do not",async()=>{
+  const {BILLING_DB}=database(),env=envFor(BILLING_DB),{sent,fetcher}=resend();
+  const start=1798761600,year=365*86400;
+  fakeStripe([[/^subscriptions\/sub_1$/,{id:"sub_1",object:"subscription",trial_end:null,start_date:start,metadata:{},...item(start+year,start+2*year,9900)}]]);
+  const inv=(id,s,e,amount)=>({type:"invoice.paid",data:{object:{object:"invoice",id,billing_reason:"subscription_cycle",amount_paid:amount,currency:"gbp",customer:"cus_1",customer_email:"buyer@example.com",parent:{subscription_details:{subscription:"sub_1"}},lines:{data:[{period:{start:s,end:e}}]},status_transitions:{paid_at:s}}}});
+  await subscriptionNotices(env,inv("in_m",start,start+31*86400,999),fetcher);
+  await subscriptionNotices(env,inv("in_y",start+year,start+2*year,9900),fetcher);
+  assert.equal(sent.length,1);
+  assert.match(sent[0].subject,/renewed: your right to cancel/);
+  assert.match(sent[0].text,/renewed for another year/);assert.match(sent[0].text,/£99\.00/);assert.match(sent[0].text,/this new year/);
+});
+
+test("annual renewal opens a 14-day pro-rata cooling-off; the first annual period without a trial does not",async()=>{
+  const {BILLING_DB}=database(),env=envFor(BILLING_DB);
+  const start=1798761600,year=365*86400,renewed=start+year;
+  fakeStripe([[/^invoices\?/,{data:[{id:"in_y",billing_reason:"subscription_cycle",amount_paid:36500,currency:"gbp",customer_email:"buyer@example.com",lines:{data:[{period:{start:renewed,end:renewed+year}}]},payments:{data:[{payment:{payment_intent:"pi_y"}}]}}]}]]);
+  const sub={id:"sub_1",status:"active",trial_end:null,start_date:start,metadata:{},...item(renewed,renewed+year,36500)};
+  const offer=await coolingOffOffer(env,sub,renewed*1000+9*DAY+1);
+  assert.equal(offer.totalDays,365);assert.equal(offer.usedDays,10);assert.equal(offer.refund,35500);assert.equal(offer.until,renewed*1000+14*DAY);
+  assert.equal(await coolingOffOffer(env,sub,renewed*1000+14*DAY),null,"ends after 14 days");
+  assert.equal(await coolingOffOffer(env,{...sub,...item(start,start+year,36500)},start*1000+DAY),null,"first year is covered by the initial right");
+  assert.equal(await coolingOffOffer(env,{...sub,metadata:{orbi_managed:"true"}},renewed*1000+DAY),null,"Onelink handles non-UK refunds");
+});
+
+test("annual plans get an extra reminder about 30 days before renewal, once",async()=>{
+  const {db,BILLING_DB}=database(),env=envFor(BILLING_DB),{sent,fetcher}=resend();
+  const start=1798761600,year=365*86400,next=start+year;
+  const sub={object:"subscription",id:"sub_1",customer:{id:"cus_1",email:"buyer@example.com"},status:"active",start_date:start,cancel_at_period_end:false,metadata:{},...item(start,next,9900)};
+  fakeStripe([[/^subscriptions\/sub_1/,sub]]);
+  await subscriptionNotices(env,{type:"customer.subscription.updated",data:{object:{...sub,customer:"cus_1"},previous_attributes:{}}},fetcher);
+  assert.equal(db.prepare("SELECT period_ms FROM renewal_reminders").get().period_ms,year*1000);
+  assert.equal(await sendEarlyAnnualReminders(env,next*1000-40*DAY,fetcher),0,"too early");
+  assert.equal(await sendEarlyAnnualReminders(env,next*1000-29*DAY,fetcher),1);
+  assert.equal(await sendEarlyAnnualReminders(env,next*1000-20*DAY,fetcher),0,"never twice");
+  assert.match(sent[0].subject,/annual OrbiTrading subscription renews on/);
+  assert.match(sent[0].text,/advance reminder/);assert.match(sent[0].text,/£99\.00/);assert.match(sent[0].text,/14 days from the renewal payment/);
+  // The usual reminder still follows about 3 days before.
+  assert.equal(await sendRenewalReminders(env,next*1000-2*DAY,fetcher),1);
+  assert.equal(sent.length,2);
+});
+
+test("monthly plans get no early annual reminder, and a database without migration 0013 is tolerated",async()=>{
+  const {BILLING_DB}=database(),env=envFor(BILLING_DB),{sent,fetcher}=resend();
+  const start=1798761600,next=start+182*86400;
+  const sub={object:"subscription",id:"sub_1",customer:"cus_1",status:"active",start_date:start,metadata:{},...item(next-30*86400,next)};
+  fakeStripe([]);
+  await subscriptionNotices(env,{type:"customer.subscription.updated",data:{object:sub,previous_attributes:{}}},fetcher);
+  assert.equal(await sendEarlyAnnualReminders(env,next*1000-20*DAY,fetcher),0);
+  const old=new DatabaseSync(":memory:");
+  for(const f of ["0001_billing","0002_contract_confirmations","0003_rankings","0004_trial_cards","0005_trial_reminders","0006_subscription_notices"])old.exec(readFileSync(new URL("../migrations/"+f+".sql",import.meta.url),"utf8"));
+  const bound=(sql,args)=>{const q=old.prepare(sql);return {first:async()=>q.get(...args),run:async()=>q.run(...args),all:async()=>({results:q.all(...args)})};};
+  const oldDb={prepare(sql){return {...bound(sql,[]),bind:(...args)=>bound(sql,args)};}};
+  assert.equal(await sendEarlyAnnualReminders(envFor(oldDb),Date.now(),fetcher),0);
+  assert.equal(sent.length,0);
 });
