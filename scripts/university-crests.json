@@ -1,0 +1,101 @@
+{
+ "bournemouth": {
+  "search": "Bournemouth University"
+ },
+ "polytechnique": {
+  "search": "École polytechnique"
+ },
+ "dauphine": {
+  "search": "Paris Dauphine University"
+ },
+ "mines-paris": {
+  "search": "Mines ParisTech"
+ },
+ "ensimag": {
+  "search": "Ensimag"
+ },
+ "uc3m": {
+  "search": "Universidad Carlos III de Madrid"
+ },
+ "ljubljana": {
+  "search": "University of Ljubljana"
+ },
+ "ntua": {
+  "search": "National Technical University of Athens"
+ },
+ "luxembourg": {
+  "search": "University of Luxembourg"
+ },
+ "_only": [
+  "aberdeen",
+  "bangor",
+  "bath",
+  "birkbeck",
+  "birmingham",
+  "bristol",
+  "cambridge",
+  "cardiff",
+  "cranfield",
+  "durham",
+  "east-anglia",
+  "glasgow",
+  "goldsmiths",
+  "hertfordshire",
+  "hull",
+  "imperial",
+  "keele",
+  "kcl",
+  "lancaster",
+  "leeds",
+  "leicester",
+  "lse",
+  "loughborough",
+  "newcastle",
+  "northumbria",
+  "nottingham",
+  "oxford",
+  "plymouth",
+  "qmul",
+  "queens-belfast",
+  "reading",
+  "salford",
+  "sheffield",
+  "southampton",
+  "st-andrews",
+  "stirling",
+  "surrey",
+  "sussex",
+  "swansea",
+  "ucl",
+  "ulster",
+  "warwick",
+  "york",
+  "tcd",
+  "hec",
+  "sciences-po",
+  "ponts",
+  "ensimag",
+  "epfl",
+  "tum",
+  "tu-berlin",
+  "maastricht",
+  "ghent",
+  "ulb",
+  "ie",
+  "uc3m",
+  "ucm",
+  "upm",
+  "upc",
+  "lund",
+  "copenhagen",
+  "dtu",
+  "oslo",
+  "warsaw",
+  "jagiellonian",
+  "vse",
+  "bucharest",
+  "cyprus",
+  "malta",
+  "luxembourg"
+ ]
+}

@@ -182,3 +182,21 @@ textarea.pw-support-field{min-height:112px;max-height:40dvh}
 .pw-support-toggle input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--orbi-dark-accent)}
 .pw-support-toggle input:disabled+span{opacity:.7}
 .pw-billing-note:empty{display:none}
+
+/* University badge dialog (auth.js, 9 Dec 2026): searchable list in the shared dialog style. */
+.au-uni-section{gap:10px}
+.au-uni-current{font-size:13px;color:var(--orbi-dark-text)}
+.au-uni-list{display:grid;gap:4px;max-height:min(300px,38dvh);overflow:auto;overscroll-behavior:contain;padding:2px;margin:0 -2px}
+.au-uni-option{appearance:none;display:flex;align-items:baseline;justify-content:space-between;gap:10px;width:100%;min-width:0;text-align:left;border:1px solid transparent;background:transparent;color:var(--orbi-dark-text);border-radius:10px;padding:8px 10px;font:500 13px/1.35 Inter,system-ui,sans-serif;cursor:pointer}
+.au-uni-option:hover{background:var(--orbi-dark-surface-2)}
+.au-uni-option[aria-selected="true"]{border-color:var(--orbi-dark-accent);background:var(--orbi-dark-surface-2)}
+.au-uni-option:focus-visible{outline:2px solid var(--orbi-dark-accent);outline-offset:1px}
+.au-uni-name{min-width:0;overflow-wrap:anywhere}
+.au-uni-meta{flex:none;font-size:11.5px;color:var(--orbi-dark-text-2);white-space:nowrap}
+.au-uni .pw-billing-actions{grid-template-columns:1fr 1fr}
+@media(max-width:380px){.au-uni .pw-billing-actions{grid-template-columns:1fr}.au-uni-meta{max-width:42%;overflow:hidden;text-overflow:ellipsis}}
+.au-uni-option{justify-content:flex-start;align-items:center}
+.au-uni-crest{flex:0 0 40px;height:26px;display:flex;align-items:center;justify-content:center}
+.au-uni-crest img{max-height:26px;max-width:40px;width:auto;height:auto;display:block}
+.au-uni-name{flex:1 1 auto}
+html[data-theme="light"] .au-uni-crest img[data-tone="2"]{filter:brightness(0) opacity(.8)}

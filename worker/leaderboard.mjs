@@ -1,4 +1,5 @@
 // Server-scored daily benchmark. Never accepts a client-provided score.
+import {ensureProfiles,badge} from "./profile.mjs";
 const DAY=86400000, LIMIT=60000, N=20;
 const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff"}});
 const random=(min,max)=>min+crypto.getRandomValues(new Uint32Array(1))[0]%(max-min+1);
@@ -16,7 +17,10 @@ export async function leaderboard(req,env,user,action){
  const db=env.BILLING_DB,now=Date.now(),day=Math.floor(now/DAY),q=(sql,...values)=>db.prepare(sql).bind(...values);
  if(action==="delete"){await q("DELETE FROM ranked_attempts WHERE uid=? AND day<?",user.uid,day).run();await q("UPDATE ranked_attempts SET alias='',score=NULL,correct=NULL,wrong=NULL,elapsed_ms=NULL,submitted_at=NULL,questions='[]',deleted=1 WHERE uid=? AND day=?",user.uid,day).run();return respond({ok:true});}
  if(action==="list"){
-  const {results}=await q("SELECT alias,score,correct,wrong,elapsed_ms FROM ranked_attempts WHERE day=? AND submitted_at IS NOT NULL AND deleted=0 ORDER BY score DESC,elapsed_ms ASC,alias ASC LIMIT 100",day).all();
+  await ensureProfiles(db);
+  const {results:list}=await q("SELECT r.alias,r.score,r.correct,r.wrong,r.elapsed_ms,p.university FROM ranked_attempts r LEFT JOIN user_profiles p ON p.uid=r.uid WHERE r.day=? AND r.submitted_at IS NOT NULL AND r.deleted=0 ORDER BY r.score DESC,r.elapsed_ms ASC,r.alias ASC LIMIT 100",day).all();
+  // Only the badge text and full name leave the Worker, never the uid.
+  const results=list.map(({university,...row})=>({...row,university:badge(university)}));
   const mine=await q("SELECT alias,score,correct,wrong,elapsed_ms,submitted_at,started_at,deleted FROM ranked_attempts WHERE uid=? AND day=?",user.uid,day).first();
   let canResume=remaining(mine,now)>0;
   if(!canResume&&now%DAY<LIMIT){

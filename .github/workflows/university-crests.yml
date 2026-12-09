@@ -1,0 +1,28 @@
+name: Fetch university crests
+# Push scripts/university-crests.json to tools/university-crests; this fetches the images from
+# Wikimedia Commons, converts them to small transparent WebP and commits them back to that branch.
+# Review the sheets, then copy only legible crests into the feature branch and worker/university-crests.mjs.
+on:
+  push:
+    branches: [tools/university-crests]
+    paths: [scripts/university-crests.json, scripts/fetch-university-crests.mjs, .github/workflows/university-crests.yml]
+permissions:
+  contents: write
+concurrency: university-crests
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --no-save --no-package-lock sharp@0.33.5 svgo@3.3.2
+      - run: node scripts/fetch-university-crests.mjs
+      - name: Commit images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A logos/universities scripts/university-crests-review-*.png
+          git diff --cached --quiet || git commit -m "Fetch university crests from Wikimedia Commons"
+          git push

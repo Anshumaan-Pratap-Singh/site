@@ -265,6 +265,7 @@
           typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : externalShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/workspace/?account=subscription");}):null,
           !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/workspace/?account=support");return;}subscriberSupportDialog();}):null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);}),
+          action("University badge",billingIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=university");return;}universityDialog();}),
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
           typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=delete");return;}deleteAccountDialog();}) : null,inf);
@@ -283,6 +284,8 @@
       if(externalShell){if(signIn)signIn.hidden=true;publicAccount=wrap;publicAccountCleanup=()=>{listeners.abort();wrap.remove();if(signIn)signIn.hidden=false;};}
       else if(new URL(location.href).searchParams.get("account")==="support"){
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);subscriberSupportDialog();
+      }else if(new URL(location.href).searchParams.get("account")==="university"){
+        const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);universityDialog();
       }else if(new URL(location.href).searchParams.get("account")==="delete"){
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);deleteAccountDialog();
       }
@@ -323,6 +326,63 @@
       form.reset();feedback.hidden=false;feedback.classList.remove("is-error");feedback.textContent="Support ticket submitted.";
     }catch(error){feedback.hidden=false;feedback.classList.add("is-error");feedback.textContent=error.message||"Could not send ticket.";}finally{send.disabled=false;}};
   }
+  /* ---------- university badge (9 Dec 2026) ---------- */
+  // Optional: shown as a small text badge beside the user's alias on the global leaderboards.
+  let universityOpen=null;
+  function universityDialog() {
+    if(universityOpen?.isConnected)return;
+    const dialog=H("dialog",{class:"pw-billing-dialog au-uni","aria-labelledby":"au-uni-title"});
+    universityOpen=dialog;
+    const closeBtn=H("button",{type:"button",class:"pw-billing-close","aria-label":"Close"},"×");
+    const note=H("p",{class:"pw-billing-feedback",role:"status",hidden:""});
+    const current=H("p",{class:"pw-billing-note au-uni-current"},"Loading…");
+    const search=H("input",{type:"search",class:"pw-support-field au-uni-search",placeholder:"Search UK and European universities","aria-label":"Search universities",autocomplete:"off",disabled:""});
+    const list=H("div",{class:"au-uni-list",role:"listbox","aria-label":"Universities"});
+    const save=H("button",{type:"button",class:"pw-billing-button primary",disabled:""},"Save badge");
+    const clear=H("button",{type:"button",class:"pw-billing-button secondary",disabled:""},"Remove badge");
+    let options=[],crests={},saved=null,chosen=null,busy=false;
+    const fold=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+    const label=id=>{const o=options.find(x=>x[0]===id);return o?o[2]+(o[1]!==o[2]?" ("+o[1]+")":""):"";};
+    const sync=()=>{
+      current.textContent=saved?"Your badge: "+label(saved):"No badge. Your alias shows on its own.";
+      save.disabled=busy||!chosen||chosen===saved;clear.disabled=busy||!saved;search.disabled=busy||!options.length;
+    };
+    const render=()=>{
+      const q=fold(search.value.trim());
+      const rows=options.filter(o=>!q||fold(o[1]+" "+o[2]+" "+o[3]).includes(q)).slice(0,60);
+      list.replaceChildren(...rows.map(o=>{
+        const c=crests[o[0]];
+        const b=H("button",{type:"button",class:"au-uni-option",role:"option","aria-selected":String(o[0]===chosen)},H("span",{class:"au-uni-crest"},c?H("img",{src:"/logos/universities/"+o[0]+"."+(c[3]||"webp"),alt:"",width:String(c[0]),height:String(c[1]),"data-tone":String(c[2]||0),loading:"lazy",decoding:"async"}):null),H("span",{class:"au-uni-name"},o[2]),H("span",{class:"au-uni-meta"},o[3]?o[1]+" · "+o[3]:o[1]));
+        b.onclick=()=>{chosen=o[0];render();sync();};
+        return b;
+      }));
+      if(!rows.length)list.append(H("p",{class:"pw-billing-note"},"No match. Choose “Another university” to show “Other”."));
+    };
+    const call=async(action,body)=>{
+      const u=C()?.user;if(!u)throw Error("Sign in first.");
+      const r=await fetch("/api/profile/"+action,{method:"POST",credentials:"same-origin",headers:{authorization:"Bearer "+await u.getIdToken(),"content-type":"application/json"},body:JSON.stringify(body||{}),signal:AbortSignal.timeout(8000),cache:"no-store"});
+      const x=await r.json().catch(()=>({}));if(!r.ok)throw Error(x.error||"University badge unavailable.");return x;
+    };
+    const store=async id=>{
+      busy=true;sync();note.hidden=true;
+      try{const x=await call("set",{university:id});saved=x.university;chosen=saved;render();window.dispatchEvent(new CustomEvent("orbi-university",{detail:{university:saved}}));note.hidden=false;note.classList.remove("is-error");note.textContent=saved?"Badge saved. It shows beside your alias on the global leaderboards.":"Badge removed.";}
+      catch(e){note.hidden=false;note.classList.add("is-error");note.textContent=msg(e);}
+      finally{busy=false;sync();}
+    };
+    save.onclick=()=>store(chosen);clear.onclick=()=>store(null);
+    search.addEventListener("input",render);
+    closeBtn.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>{dialog.remove();if(universityOpen===dialog)universityOpen=null;},{once:true});
+    dialog.append(H("div",{class:"pw-billing-content"},
+      H("header",{class:"pw-billing-head"},H("h2",{id:"au-uni-title"},"University badge"),closeBtn),
+      H("div",{class:"pw-billing-body"},H("section",{class:"pw-billing-section au-uni-section"},
+        H("p",{class:"pw-billing-note"},"Optional. Your university's crest (or its short name, where we have no crest) appears beside your anonymous alias on the global leaderboards. You can remove it at any time."),
+        current,search,list,note,H("div",{class:"pw-billing-actions"},save,clear)))));
+    doc.body.append(dialog);dialog.showModal();
+    call("get").then(x=>{if(!dialog.isConnected)return;options=Array.isArray(x.options)?x.options:[];crests=x.crests&&typeof x.crests==="object"?x.crests:{};saved=x.university||null;chosen=saved;render();sync();search.focus();})
+      .catch(e=>{if(!dialog.isConnected)return;current.textContent=msg(e);});
+  }
+  window.OrbiUniversity={open:()=>universityDialog()};
   function deleteAccountDialog() {
     const dialog = H("dialog", { class: "pw-billing-dialog au-delete", "aria-labelledby": "au-delete-title" });
     const closeBtn = H("button", { type: "button", class: "pw-billing-close", "aria-label": "Close" }, "×");
