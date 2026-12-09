@@ -4,6 +4,7 @@
 // scripts/university-crests.json can pin a Commons file ("file") or drop one ("skip": true).
 import {readFileSync,writeFileSync,mkdirSync} from "node:fs";
 import sharp from "sharp";
+import {optimize} from "svgo";
 import {UNIVERSITIES} from "../worker/universities.mjs";
 const overrides=JSON.parse(readFileSync(new URL("./university-crests.json",import.meta.url),"utf8"));
 const out=new URL("../logos/universities/",import.meta.url);mkdirSync(out,{recursive:true});
@@ -21,6 +22,23 @@ async function get(url,as="json"){
 const api=p=>get("https://www.wikidata.org/w/api.php?format=json&"+p);
 const claim=(e,p)=>e?.claims?.[p]?.[0]?.mainsnak?.datavalue?.value||"";
 const usable=f=>f&&!/\.(jpe?g|gif)$/i.test(f);
+async function vectorCrest(file){
+   // Vector: keep the original drawing (optimised), cropped to the visible artwork.
+   const raw=(await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file),"buffer")).toString("utf8");
+   let svg=optimize(raw,{multipass:true,plugins:[{name:"preset-default",params:{overrides:{removeViewBox:false}}},"removeDimensions",{name:"removeAttrs",params:{attrs:["data-.*"]}}]}).data;
+   if(/<script|\son\w+=|<foreignObject|href="(?!#)/i.test(svg))throw Error("unsafe SVG content");
+   const vb=svg.match(/viewBox="([-\d.e]+)[ ,]+([-\d.e]+)[ ,]+([-\d.e]+)[ ,]+([-\d.e]+)"/);
+   if(!vb)throw Error("SVG without viewBox");
+   const [x0,y0,vw,vh]=vb.slice(1).map(Number),R=1024/Math.max(vw,vh);
+   const t=await sharp(Buffer.from(svg),{density:72*R}).ensureAlpha().trim({threshold:6}).toBuffer({resolveWithObject:true});
+   const fullW=Math.round(vw*R),fullH=Math.round(vh*R);
+   const left=-(t.info.trimOffsetLeft||0),top=-(t.info.trimOffsetTop||0);
+   const nx=x0+left/R,ny=y0+top/R,nw=t.info.width/R,nh=t.info.height/R;
+   const r=v=>+v.toFixed(2);
+   svg=svg.replace(vb[0],`viewBox="${r(nx)} ${r(ny)} ${r(nw)} ${r(nh)}"`);
+   if(svg.length>400000)throw Error("SVG too large: "+svg.length);
+   return [Buffer.from(svg),Math.round(192*nw/nh),192];
+}
 const manifest={},failed=[],tiles=[];
 for(const [id,,name] of UNIVERSITIES){
  if(id==="other"||overrides._only&&!overrides._only.includes(id))continue;
@@ -36,13 +54,20 @@ for(const [id,,name] of UNIVERSITIES){
    [file,kind]=usable(crest)?[crest,"crest"]:usable(seal)&&/\.svg$/i.test(seal)?[seal,"seal"]:usable(logo)?[logo,"logo"]:[];
    if(!file)throw Error("no usable image on "+qid);
   }
-  const input=await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=1024","buffer");
-  const trimmed=await sharp(input).ensureAlpha().trim({threshold:6}).png().toBuffer();
-  const img=await sharp(trimmed).resize({height:192,width:576,fit:"inside",kernel:"lanczos3"}).webp({quality:96,alphaQuality:100,smartSubsample:true,effort:6}).toBuffer({resolveWithObject:true});
-  writeFileSync(new URL(id+".webp",out),img.data);
-  manifest[id]={w:img.info.width,h:img.info.height,kind,file};
-  tiles.push({id,buf:img.data,w:img.info.width,h:img.info.height});
-  console.log(id,kind,img.info.width+"x"+img.info.height,img.data.length+"B",file);
+  let data,w,h,ext,vector=null;
+  if(/\.svg$/i.test(file))try{vector=await vectorCrest(file);}catch(e){console.log("raster fallback",id,String(e.message||e));}
+  if(vector){[data,w,h]=vector;ext="svg";}
+  if(!vector){
+   const input=await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=1024","buffer");
+   const trimmed=await sharp(input).ensureAlpha().trim({threshold:6}).png().toBuffer();
+   const img=await sharp(trimmed).resize({height:192,width:576,fit:"inside",kernel:"lanczos3"}).webp({quality:96,alphaQuality:100,smartSubsample:true,effort:6}).toBuffer({resolveWithObject:true});
+   data=img.data;w=img.info.width;h=img.info.height;ext="webp";
+  }
+  writeFileSync(new URL(id+"."+ext,out),data);
+  manifest[id]={w,h,ext,kind,file,bytes:data.length};
+  const preview=ext==="svg"?await sharp(data,{density:300}).resize({height:192,width:576,fit:"inside"}).png().toBuffer({resolveWithObject:true}):{data,info:{width:w,height:h}};
+  tiles.push({id,buf:preview.data,w:preview.info.width,h:preview.info.height});
+  console.log(id,kind,ext,w+"x"+h,data.length+"B",file);
  }catch(e){failed.push(id);console.log("FAILED",id,String(e.message||e));}
  await sleep(200);
 }

@@ -1,7 +1,7 @@
 # University crests
 
 Fetched from Wikimedia Commons via Wikidata (coat of arms, else seal, else logo) by
-`scripts/fetch-university-crests.mjs`, trimmed and resized to 192 px high WebP (sharp on 3x screens at the 28 px badge size). Only reviewed,
+`scripts/fetch-university-crests.mjs`, trimmed and kept as optimised SVG cropped to the artwork, or (when the SVG is over 400 KB or unreadable) resized to 192 px high WebP. Only reviewed,
 legible marks are kept; the rest fall back to text badges. Marks belong to their universities and
 identify a user's chosen university only.
 

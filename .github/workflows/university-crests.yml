@@ -17,12 +17,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22}
-      - run: npm install --no-save --no-package-lock sharp@0.33.5
+      - run: npm install --no-save --no-package-lock sharp@0.33.5 svgo@3.3.2
       - run: node scripts/fetch-university-crests.mjs
       - name: Commit images
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add logos/universities scripts/university-crests-review-*.png
+          git add -A logos/universities scripts/university-crests-review-*.png
           git diff --cached --quiet || git commit -m "Fetch university crests from Wikimedia Commons"
           git push

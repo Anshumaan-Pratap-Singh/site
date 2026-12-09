@@ -352,7 +352,7 @@
       const rows=options.filter(o=>!q||fold(o[1]+" "+o[2]+" "+o[3]).includes(q)).slice(0,60);
       list.replaceChildren(...rows.map(o=>{
         const c=crests[o[0]];
-        const b=H("button",{type:"button",class:"au-uni-option",role:"option","aria-selected":String(o[0]===chosen)},H("span",{class:"au-uni-crest"},c?H("img",{src:"/logos/universities/"+o[0]+".webp",alt:"",width:String(c[0]),height:String(c[1]),"data-tone":String(c[2]||0),loading:"lazy",decoding:"async"}):null),H("span",{class:"au-uni-name"},o[2]),H("span",{class:"au-uni-meta"},o[3]?o[1]+" · "+o[3]:o[1]));
+        const b=H("button",{type:"button",class:"au-uni-option",role:"option","aria-selected":String(o[0]===chosen)},H("span",{class:"au-uni-crest"},c?H("img",{src:"/logos/universities/"+o[0]+"."+(c[3]||"webp"),alt:"",width:String(c[0]),height:String(c[1]),"data-tone":String(c[2]||0),loading:"lazy",decoding:"async"}):null),H("span",{class:"au-uni-name"},o[2]),H("span",{class:"au-uni-meta"},o[3]?o[1]+" · "+o[3]:o[1]));
         b.onclick=()=>{chosen=o[0];render();sync();};
         return b;
       }));
