@@ -7,12 +7,18 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 6
     steps:
       - run: |
-          for t in aig.wd1:aig/early_careers archgroup.wd1:archgroup/Careers td.wd3:td/TD_Bank_Careers shell.wd3:shell/ShellCareers cibc.wd3:cibc/campus bbva.wd3:bbva/BBVA; do
-            host=${t%%:*}.myworkdayjobs.com; path=${t#*:}
-            r=$(curl -s -o /dev/null -w '%{http_code}' -H 'user-agent: OrbiTradingTracker' https://$host/robots.txt); sleep 2
-            a=$(curl -s -o /tmp/b -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'accept: application/json' -H 'user-agent: OrbiTradingTracker' --data '{"appliedFacets":{},"limit":20,"offset":0,"searchText":"intern"}' https://$host/wday/cxs/$path/jobs); sleep 2
-            echo "$host robots=$r api=$a $(head -c 60 /tmp/b)"
+          probe(){ # host path ua
+            curl -s -D /tmp/h -o /tmp/b -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'accept: application/json' ${3:+-H "user-agent: $3"} --data '{"appliedFacets":{},"limit":20,"offset":0,"searchText":"intern"}' https://$1/wday/cxs/$2/jobs > /tmp/c
+            echo "$1 ua=[${3:-curl}] status=$(cat /tmp/c) mitigated=$(grep -i '^cf-mitigated' /tmp/h | tr -d '\r') ra=$(grep -i '^retry-after' /tmp/h | tr -d '\r') title=$(grep -o '<title>[^<]*' /tmp/b | head -1) body=$(head -c 50 /tmp/b | tr -d '\n')"
+            sleep 6
+          }
+          for t in td.wd3:td/TD_Bank_Careers cibc.wd3:cibc/campus; do
+            h=${t%%:*}.myworkdayjobs.com; p=${t#*:}
+            probe $h $p "OrbiTradingTracker"
+            probe $h $p "OrbiTradingTracker/1.0 (+https://orbitrading.org/; job-board aggregator)"
+            probe $h $p ""
           done
+          echo "--- html body sample"; head -c 1500 /tmp/b; echo; cat /tmp/h
