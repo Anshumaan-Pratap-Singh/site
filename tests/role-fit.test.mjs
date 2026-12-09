@@ -211,7 +211,7 @@ test("line by line is exhaustive: keeps every distinct weak line the model lists
   const raw={...MODEL,lines:[...many,many[0]].map(q=>({doc:"cv",criterion:"impact",quote:q,rewrite:q.replace("without any result","with a [x]% result"),why:"w"}))};
   const r=shapeReview(raw,{...body,cv,letter:""});
   assert.equal(r.lines.length,40);
-  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).instructions,/EVERY line/);
+  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).instructions,/EACH line listed under LINES TO REVIEW/);
 });
 test("recheck: rewrites already taken aren't flagged again, and the model is anchored on its earlier scores",async()=>{
   const {e}=env();
@@ -237,4 +237,22 @@ test("a line list cut off by the output limit keeps its complete lines",async()=
   const full=JSON.stringify(MODEL),cut=full.slice(0,full.lastIndexOf('{"doc":"letter"')+20);
   const r=parseReview(cut);assert.equal(r.lines.length,2);assert.equal(r.cv.length,6);
   assert.throws(()=>parseReview('{"verdict":"x","cv":['));
+});
+test("lines are numbered for the model, wrapped PDF lines are joined, and numbers map back to the text",async()=>{
+  const {docUnits}=await import("../worker/role-fit.mjs");
+  const cv="Alex\nEXPERIENCE\nSelected as one of three first-years; networked with traders on market\nmaking\nActivities: Robotics Club, Debate Club,\nModel UN\nStrategies ranged from -24.3% to -77.4%";
+  assert.deepEqual(docUnits(cv,false),["Alex","EXPERIENCE","Selected as one of three first-years; networked with traders on market making","Activities: Robotics Club, Debate Club, Model UN","Strategies ranged from -24.3% to -77.4%"]);
+  assert.deepEqual(docUnits("Dear team,\nI love markets. I led a society!",true),["Dear team,","I love markets.","I led a society!"]);
+  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).input,/\[3\] Selected as one of three/);
+  const raw={...MODEL,lines:[{doc:"cv",n:3,criterion:"fit",rewrite:"Selected as one of 3 of [number] first-years; discussed market making with traders.",why:"w"},{doc:"cv",n:99,criterion:"fit",rewrite:"x y z",why:"w"}]};
+  const r=shapeReview(raw,{...body,cv,letter:""});
+  assert.deepEqual(r.lines.map(l=>l.quote),["Selected as one of three first-years; networked with traders on market making"]);
+});
+test("every content line is put to the model for review; kept lines are dropped",async()=>{
+  const {reviewable}=await import("../worker/role-fit.mjs");
+  const cv="Alex Example\nalex@example.ac.uk | +44 7000 000000\nEDUCATION\nUniversity of Warwick | Coventry, UK\nSept. 2026\nRelevant modules: Probability, Statistics\nBuilt a Python backtester for ten US equities";
+  assert.deepEqual(reviewable(cv,false),[6,7]);
+  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).input,/LINES TO REVIEW \(cv\): 6, 7/);
+  const raw={...MODEL,lines:[{doc:"cv",n:6,keep:true},{doc:"cv",n:7,criterion:"code",rewrite:"Built a Python backtester for ten US equities, reaching Sharpe [x].",why:"w"}]};
+  assert.deepEqual(shapeReview(raw,{...body,cv,letter:""}).lines.map(l=>l.quote),["Built a Python backtester for ten US equities"]);
 });
