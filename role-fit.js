@@ -89,9 +89,15 @@ const CSS=`
 .rf-used{font-size:12.5px;font-weight:600;color:var(--rf-4)}
 .rf-redo{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:10px}
 .rf-redo h3{margin:0}
-.rf-redo details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
-.rf-redo summary{cursor:pointer;font-weight:600;font-size:13.5px}
-.rf-redo textarea{margin-top:10px;min-height:220px;font-size:13px}
+.rf .btn.ghost{border-color:var(--line);background:transparent}
+.rf .btn.ghost:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.rf-text{border:1px solid var(--line);border-radius:12px;min-width:0;overflow:hidden}
+.rf-text-head{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;padding:11px 12px;color:var(--text);font:inherit;font-weight:600;font-size:13.5px;text-align:left;cursor:pointer}
+.rf-text-head svg{flex:none;transition:transform .15s}
+.rf-text-head[aria-expanded=true] svg{transform:rotate(90deg)}
+.rf-text textarea{display:block;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;min-height:260px;font-size:13px}
+.rf-dl{display:flex;flex-wrap:wrap;gap:8px 10px}
+@media (prefers-reduced-motion:reduce){.rf-text-head svg{transition:none}}
 .rf-delta{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;vertical-align:middle}
 .rf-delta.up{color:var(--rf-4)}.rf-delta.down{color:var(--rf-1)}.rf-delta.same{color:var(--muted)}
 .rf-row em .rf-delta{margin-left:0;display:block;font-size:11.5px;font-weight:600}
@@ -141,10 +147,24 @@ function looseFind(text,quote){
   const m=re.exec(text);return m?{at:m.index,len:m[0].length}:null;
 }
 function fillBlanks(rewrite,vals){let i=0;return rewrite.replace(BLANK,m=>{const v=(vals||[])[i++];return v&&v.trim()?(m.endsWith("%")&&!/%$/.test(v.trim())?v.trim()+"%":v.trim()):m;});}
+// Writing edits back into the original PDF or Word file (role-fit-edit.mjs, pdf-lib), loaded only when needed.
+let editLib=null;
+function loadEdit(withPdf){
+  const base=document.baseURI;
+  editLib=editLib||import(new URL("role-fit-edit.mjs",base).href);
+  return Promise.all([editLib,withPdf?import(new URL("pdfjs/pdf-lib.min.mjs",base).href):null]).then(([edit,pdf])=>({edit,pdf})).catch(e=>{editLib=null;throw e;});
+}
+const b64=bytes=>{let s="";for(let i=0;i<bytes.length;i+=32768)s+=String.fromCharCode(...bytes.subarray(i,i+32768));return btoa(s);};
+const unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+// The same per-segment text that role-fit-edit.mjs edits (kept here so the draft appears without loading it).
+const layoutLines=l=>(l?.pages||[]).flatMap(p=>p.lines.flatMap(x=>x.segs.map(s=>s.t))).join("\n");
+const kindOf=d=>d?.docx?"docx":d?.layout&&d?.pdf?"pdf":"text";
+function save(blob,name){const a=h("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+const stem=n=>String(n||"document").replace(/\.[a-z0-9]+$/i,"").slice(0,60);
 function mount(root,opts){
   ensureStyle();
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{}};
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{}};
   let alive=true,controller=null;
   const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
@@ -161,11 +181,19 @@ function mount(root,opts){
   const company=()=>state.firm&&state.firm!=="other"?firms.find(f=>f.id===state.firm)?.name||"":state.other.trim();
 
   function docPicker(kind,label,required){
-    const cur=state[kind],input=h("input",{type:"file",accept:"application/pdf,.pdf",hidden:true,onchange:async e=>{
+    const cur=state[kind],input=h("input",{type:"file",accept:"application/pdf,.pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document",hidden:true,onchange:async e=>{
       const f=e.target.files[0];e.target.value="";if(!f)return;
-      if(f.size>2e6)return fail("PDFs must be under 2 MB. Paste the text instead.");
-      if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name))return fail("Upload a PDF, or paste the text instead.");
-      try{const [pdf,layout]=await Promise.all([readFile(f),readLayout(f)]);state[kind]={name:f.name,pdf,layout};fail("");render();}catch(err){fail(err.message);}
+      if(f.size>2e6)return fail("Files must be under 2 MB. Paste the text instead.");
+      const docx=/\.docx$/i.test(f.name)||/wordprocessingml/.test(f.type);
+      if(!docx&&!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name))return fail("Upload a PDF or Word (.docx) file, or paste the text instead.");
+      try{
+        if(docx){
+          const {edit}=await loadEdit(false),d=await edit.readDocx(new Uint8Array(await f.arrayBuffer()));
+          if(d.text.replace(/\s/g,"").length<150)return fail("We couldn't read enough text from that Word file. Paste the text instead.");
+          state[kind]={name:f.name,docx:d};
+        }else{const [pdf,layout]=await Promise.all([readFile(f),readLayout(f)]);state[kind]={name:f.name,pdf,layout};}
+        fail("");render();
+      }catch(err){fail(docx?"That Word file couldn't be read. Save it as .docx or PDF, or paste the text.":err.message);}
     }});
     const pick=()=>input.click();
     let body;
@@ -173,15 +201,15 @@ function mount(root,opts){
       const area=h("textarea",{"aria-label":label+" text",placeholder:"Paste your "+label.toLowerCase()+" here",maxlength:"14000",oninput:e=>{state[kind].paste=e.target.value;}});area.value=cur.paste;
       body=h("div",{class:"rf-field",style:"margin:0"},area,h("div",null,h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Upload a PDF instead")));
     }else if(cur){
-      body=h("div",{class:"rf-drop has"},h("div",{class:"rf-icon"},svgIcon(DOC)),h("div",{class:"rf-drop-text"},h("b",null,cur.name),h("span",{class:"rf-small"},"PDF ready")),h("button",{type:"button",class:"rf-link",onclick:pick},"Replace"),h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Remove"),input);
+      body=h("div",{class:"rf-drop has"},h("div",{class:"rf-icon"},svgIcon(DOC)),h("div",{class:"rf-drop-text"},h("b",null,cur.name),h("span",{class:"rf-small"},cur.docx?"Word document ready":"PDF ready")),h("button",{type:"button",class:"rf-link",onclick:pick},"Replace"),h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Remove"),input);
     }else{
       body=h("div",{class:"rf-drop",ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);input.files=dt.files;input.dispatchEvent(new Event("change"));}}},
         h("div",{class:"rf-icon"},svgIcon(required?DOC:PLUS)),
-        h("div",{class:"rf-drop-text"},h("b",null,required?"Upload your CV":"Add a cover letter"),h("span",{class:"rf-small"},"PDF up to 2 MB")),
-        h("button",{type:"button",class:"btn sm",onclick:pick},"Choose PDF"),
+        h("div",{class:"rf-drop-text"},h("b",null,required?"Upload your CV":"Add a cover letter"),h("span",{class:"rf-small"},"PDF or Word, up to 2 MB")),
+        h("button",{type:"button",class:"btn sm",onclick:pick},"Choose file"),
         h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]={paste:""};render();}},"Paste text"),input);
     }
-    return h("div",{class:"rf-field"},h("span",{class:"rf-lbl"},label,h("em",null,required?" · PDF or pasted text, up to 2 pages":" · optional, adds a letter score and cross-checks")),body);
+    return h("div",{class:"rf-field"},h("span",{class:"rf-lbl"},label,h("em",null,required?" · PDF, Word or pasted text, up to 2 pages":" · optional, adds a letter score and cross-checks")),body);
   }
   let errNode=null;
   function fail(msg){if(errNode)errNode.textContent=msg||"";}
@@ -217,7 +245,10 @@ function mount(root,opts){
   }
   function show(r){
     state.result=r;state.tab="cv";state.used={};state.fills={};
-    state.draft=r.docs&&r.id?{cv:r.docs.cv||"",letter:r.docs.letter||"",base:{cv:r.docs.cv||"",letter:r.docs.letter||""}}:null;
+    // A PDF read in the browser, or a Word file, is edited in its own format; otherwise the extracted text is.
+    const text=k=>{const d=state[k];return kindOf(d)==="pdf"?layoutLines(d.layout):kindOf(d)==="docx"?d.docx.text:r.docs?.[k]||"";};
+    state.draft=r.docs&&r.id?{cv:text("cv"),letter:r.docs.letter||state.letter?text("letter"):"",base:{cv:text("cv"),letter:r.docs.letter||state.letter?text("letter"):""}}:null;
+    state.showText={};
     if(state.status)state.status={...state.status,remaining:r.remaining};
   }
   async function recheck(){
@@ -225,14 +256,31 @@ function mount(root,opts){
     const f=firms.find(x=>x.id===state.firm);
     state.busy=true;render();
     try{
-      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:{text:d.cv},letter:d.letter.trim()?{text:d.letter}:null,recheckOf:r.id});
+      const next={},body={};
+      for(const k of ["cv","letter"]){
+        const src=state[k],same=d[k]===d.base[k];
+        if(k==="letter"&&!d[k].trim()){body[k]=null;continue;}
+        if(same&&src){body[k]=docBody(src);continue;}
+        const kind=kindOf(src);
+        if(kind==="pdf"){
+          const {edit,pdf}=await loadEdit(true),out=await edit.editPdf(pdf,unb64(src.pdf),src.layout,d[k]);
+          const layout=await readLayout(new Blob([out.bytes]));
+          next[k]={name:src.name,pdf:b64(out.bytes),layout};body[k]=layout?{layout}:{pdf:next[k].pdf};
+        }else if(kind==="docx"){
+          const {edit}=await loadEdit(false),bytes=await edit.editDocx(src.docx,d[k]),docx=await edit.readDocx(bytes);
+          next[k]={name:src.name,docx};body[k]={text:docx.text};
+        }else{next[k]={paste:d[k]};body[k]={text:d[k]};}
+      }
+      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id});
+      // The edited file becomes the one the next recheck starts from.
+      Object.assign(state,next);
       show(n);remember(n,n.cached);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();redoErr(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
   let redoNode=null;
   function redoErr(msg){if(redoNode)redoNode.textContent=msg||"";}
-  function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:d.layout?{layout:d.layout}:{pdf:d.pdf};}
+  function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:d.docx?{text:d.docx.text}:d.layout?{layout:d.layout}:{pdf:d.pdf};}
   async function run(){
     if(state.busy)return;
     if(state.role.trim().length<2)return fail("Add the role you're applying for.");
@@ -286,8 +334,14 @@ function mount(root,opts){
   function redo(r){
     const d=state.draft;
     if(!d)return r.id?h("p",{class:"rf-small rf-sec"},"To fix and recheck an earlier review, run the check again with your CV."):null;
-    const changed=d.cv!==d.base.cv||d.letter!==d.base.letter,open=Object.keys(state.used).length>0;
-    const area=(key,label)=>{const t=h("textarea",{"aria-label":label+" text",maxlength:"14000",oninput:e=>{d[key]=e.target.value;sync();}});t.value=d[key];return h("details",{open:open?true:null},h("summary",null,label+" text"),t);};
+    const changed=d.cv!==d.base.cv||d.letter!==d.base.letter,used=Object.keys(state.used).length>0;
+    const chev=svgIcon(["M9 6l6 6-6 6"],14);
+    // A plain toggle rather than <details>, which some browsers animate and collapse while it re-renders.
+    const area=(key,label)=>{
+      const open=!!state.showText[key],id="rf-text-"+key;
+      const t=open?h("textarea",{id,"aria-label":label+" text",maxlength:"14000",spellcheck:"true",oninput:e=>{d[key]=e.target.value;sync();}}):null;if(t)t.value=d[key];
+      return h("div",{class:"rf-text"},h("button",{type:"button",class:"rf-text-head","aria-expanded":String(open),"aria-controls":open?id:null,onclick:()=>{state.showText[key]=!open;render();if(!open)setTimeout(()=>document.getElementById(id)?.focus({preventScroll:true}),0);}},chev.cloneNode(true),"Edit "+(label==="CV"?label:label.toLowerCase())+" text"),t);
+    };
     redoNode=h("p",{class:"rf-err",role:"alert"});
     const go=h("button",{type:"button",class:"btn primary",onclick:()=>{
       if(HAS_BLANK.test(d.cv)||HAS_BLANK.test(d.letter)){return redoErr("Replace the [number], [x]% or [name] blanks with your real figures first.");}
@@ -297,15 +351,36 @@ function mount(root,opts){
     const note=h("span",{class:"rf-small"});
     const sync=()=>{const c=d.cv!==d.base.cv||d.letter!==d.base.letter;go.disabled=!c||state.busy||(state.status&&!state.status.remaining);note.textContent=c?"Uses one of today's reviews":"Use a rewrite or edit the text first";};
     sync();
-    const download=h("button",{type:"button",class:"btn ghost",onclick:()=>{
-      const blob=new Blob([d.cv.replace(/\n/g,"\r\n")],{type:"text/plain;charset=utf-8"}),a=h("a",{href:URL.createObjectURL(blob),download:"cv-edited.txt"});
-      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
-    }},"Download CV text");
+    // Downloads come back in the format that was uploaded: PDF, Word, or text for pasted documents.
+    const download=(key,label)=>{
+      const src=state[key],kind=kindOf(src);if(!src&&key==="letter")return null;
+      const what=kind==="pdf"?"PDF":kind==="docx"?"Word file":"text";
+      const b=h("button",{type:"button",class:"btn ghost",onclick:async()=>{
+        b.disabled=true;redoErr("");
+        try{
+          if(kind==="pdf"){
+            const {edit,pdf}=await loadEdit(true),out=await edit.editPdf(pdf,unb64(src.pdf),src.layout,d[key],bytes=>readLayout(new Blob([bytes])));
+            save(new Blob([out.bytes],{type:"application/pdf"}),stem(src.name)+"-edited.pdf");
+            if(out.long.length||out.covered.length)redoErr((out.long.length?"A rewrite is longer than the lines it replaces and runs past them. ":"")+(out.covered.length?"Some old text could only be covered, not removed. ":"")+"Check the PDF before sending it.");
+          }else if(kind==="docx"){
+            const {edit}=await loadEdit(false),bytes=await edit.editDocx(src.docx,d[key]);
+            save(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}),stem(src.name)+"-edited.docx");
+          }else save(new Blob([d[key].replace(/\n/g,"\r\n")],{type:"text/plain;charset=utf-8"}),key==="cv"?"cv-edited.txt":"cover-letter-edited.txt");
+        }catch(e){redoErr("That file couldn't be written. Download the text instead, or edit your own copy.");}
+        finally{b.disabled=false;}
+      }},"Download edited "+label+(what==="text"?" text":" ("+what+")"));
+      return b;
+    };
+    const kind=kindOf(state.cv);
+    const how=kind==="pdf"?"Your edits are written into your own PDF, so its layout and formatting are rescored too. Edited lines use a standard typeface matched to yours.":
+      kind==="docx"?"Your edits are written into your Word file, keeping each paragraph's style. Formatting keeps its earlier score.":
+      "Formatting keeps its earlier score, since pasted text has no layout.";
     return h("div",{class:"rf-redo"},
       h("h3",null,"Fix and recheck"),
-      h("p",{class:"rf-small",style:"margin:0"},"Use the rewrites you agree with, fill in your real figures, or edit the text directly, then rescore it against the same bar. Formatting keeps its earlier score, since edited text has no layout. Copy your final wording back into your own CV file."),
+      h("p",{class:"rf-small",style:"margin:0"},"Use the rewrites you agree with, fill in your real figures, or edit the text directly, then rescore it against the same bar. "+how),
       area("cv","CV"),d.base.letter?area("letter","Cover letter"):null,redoNode,
-      h("div",{class:"rf-go"},go,note),changed||open?h("div",{class:"rf-go"},download):null);
+      h("div",{class:"rf-go"},go,note),
+      changed||used?h("div",{class:"rf-dl"},download("cv","CV"),d.letter!==d.base.letter?download("letter","cover letter"):null):null);
   }
   function results(){
     const r=state.result,f=firms.find(x=>x.id===state.firm),lvl=LEVELS.find(l=>l[0]===state.level)[1];

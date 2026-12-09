@@ -338,7 +338,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
     const before=await priorReview(db,user.uid,body.recheckOf);
     if(!before)throw Object.assign(Error("The review you're rechecking has been deleted. Run a fresh check instead."),{status:404});
     const f=before.cv?.criteria?.find(c=>c.id==="format");
-    if(f)x.keepFormat={score:f.score,reason:clip("Kept from the earlier check: "+(f.reason||""),140)};
+    if(f&&!x.cvLayout)x.keepFormat={score:f.score,reason:clip("Kept from the earlier check: "+(f.reason||""),140)};
     x.prev={id:before.id,at:before.at,overall:before.overall,cv:before.cv?.score??null,letter:before.letter?.score??null,
       criteria:Object.fromEntries([...(before.cv?.criteria||[]).map(c=>["cv:"+c.id,c.score]),...(before.letter?.criteria||[]).map(c=>["letter:"+c.id,c.score])])};
   }
