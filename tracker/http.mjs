@@ -50,7 +50,9 @@ export function requireOK(response, phase = "board") {
   throw new SourceError(status === 429 ? "rate_limit" : status === 401 ? "authentication_required" :
     status === 403 ? "restricted" : status === 404 || status === 410 ? "endpoint_missing" :
     status >= 500 ? "upstream" : status >= 300 && status < 400 ? "redirect" : "http_" + status,
-  retryAfter(response.headers.get("retry-after")), { phase, status });
+  retryAfter(response.headers.get("retry-after")), { phase, status,
+    // Cloudflare-fronted platforms (Workday) answer automated clients with a bot challenge, not a quota.
+    ...(response.headers.get("cf-mitigated") === "challenge" ? { mitigated: "challenge" } : {}) });
 }
 
 const measurement = new WeakMap();

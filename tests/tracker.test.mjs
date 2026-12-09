@@ -1559,3 +1559,27 @@ test("a rate-limited shared platform gets one probe per cycle and recovers on it
     assert.equal(sources().filter(id=>ids.has(id)).length,tenants.length);
   }finally{db.close();}
 });
+
+test("an expired robots.txt that is temporarily refused keeps its cached rules (RFC 9309) instead of failing the check", async () => {
+  const { db, sql } = local();
+  addSource(db, greenhouse);
+  const origin = new URL(greenhouse.url).origin;
+  db.prepare("INSERT INTO robots(origin,rules,expires) VALUES(?,?,?)").run(origin, "User-agent: *\nAllow: /", at - hour);
+  let robotsCalls = 0;
+  const fetcher = async url => {
+    if (new URL(url).pathname === "/robots.txt") { robotsCalls++; return new Response("", { status: 429, headers: { "cf-mitigated": "challenge" } }); }
+    return board(raw(3));
+  };
+  assert.equal(await checkSource(sql, greenhouse, () => at, fetcher), true);
+  assert.equal(robotsCalls, 1);
+  assert.ok(db.prepare("SELECT expires FROM robots WHERE origin=?").get(origin).expires > at, "retries robots.txt later, not on every check");
+  // Cached rules older than 30 days are not trusted.
+  db.prepare("UPDATE robots SET expires=? WHERE origin=?").run(at - 31 * day, origin);
+  db.prepare("UPDATE source_health SET next_at=0,lease_until=0 WHERE id=?").run(greenhouse.id);
+  assert.equal(await checkSource(sql, greenhouse, () => at + 2 * hour, fetcher), false);
+  // A cached disallow still applies while robots.txt is unreachable.
+  db.prepare("UPDATE robots SET rules=?,expires=? WHERE origin=?").run("User-agent: *\nDisallow: /", at - hour, origin);
+  db.prepare("UPDATE source_health SET next_at=0,lease_until=0,paused_until=0 WHERE id=?").run(greenhouse.id);
+  assert.equal(await checkSource(sql, greenhouse, () => at + 4 * day, fetcher), false);
+  assert.equal(db.prepare("SELECT error FROM source_health WHERE id=?").get(greenhouse.id).error, "robots_disallowed");
+});
