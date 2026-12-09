@@ -188,3 +188,20 @@ test("a review with a browser-read layout uses its text, not Workers AI conversi
   assert.equal(converted,0);const f=r.cv.criteria.find(x=>x.id==="format");assert.ok(/page/.test(f.reason)&&f.score>0,f.reason);
   await assert.rejects(roleFitReview(e,user,{...body,cv:{layout:{pages:"nope"}}},0),x=>x.status===422);
 });
+test("fix and recheck: scores edited text against the earlier review, keeps formatting, counts unless identical",async()=>{
+  const {e,db,calls}=env();
+  const first=await roleFitReview(e,user,body,0);
+  assert.equal(first.docs.cv.includes("Students improved their grades."),true,"extracted text comes back for editing");
+  const saved=db.db.prepare("SELECT result FROM role_fit_reviews WHERE id=?").get(first.id).result;
+  assert.ok(!saved.includes("Students improved their grades")||JSON.parse(saved).lines.some(l=>l.quote==="Students improved their grades."),"only quotes are stored, not the documents");
+  assert.equal(JSON.parse(saved).docs,undefined);
+  const edited=first.docs.cv.replace("Students improved their grades.","Tutored 15 students, raising grades by 12%.");
+  const again=await roleFitReview(e,user,{...body,cv:{text:edited},letter:{text:first.docs.letter},recheckOf:first.id},0);
+  assert.equal(again.prev.overall,first.overall);assert.equal(again.prev.id,first.id);
+  assert.equal(again.cv.criteria.find(c=>c.id==="format").score,first.cv.criteria.find(c=>c.id==="format").score);
+  assert.equal(again.remaining,first.remaining-1);assert.equal(calls(),2);
+  const same=await roleFitReview(e,user,{...body,cv:{text:edited},letter:{text:first.docs.letter},recheckOf:first.id},0);
+  assert.equal(same.cached,true);assert.equal(same.remaining,again.remaining);assert.equal(calls(),2);
+  await assert.rejects(roleFitReview(e,{uid:"someone-else"},{...body,recheckOf:first.id},0),x=>x.status===404);
+  await assert.rejects(roleFitReview(e,user,{...body,recheckOf:"nope"},0),x=>x.status===400);
+});

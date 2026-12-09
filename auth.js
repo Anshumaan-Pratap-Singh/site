@@ -256,6 +256,7 @@
           return b;
         };
         const billingIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>';
+        const giftIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M12 8C10.5 4.5 7 4 7 6.5S10 8 12 8zM12 8c1.5-3.5 5-4 5-1.5S14 8 12 8z"/></svg>';
         const lockIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
         const trashIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
         const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
@@ -266,6 +267,7 @@
           !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/workspace/?account=support");return;}subscriberSupportDialog();}):null,
           action("Legal information",billingIcon,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);}),
           action("University badge",billingIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=university");return;}universityDialog();}),
+          !publicShell?action("Refer a friend",giftIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=referral");return;}referralDialog();}):null,
           pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
           action("Sign out",exitIcon,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
           typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=delete");return;}deleteAccountDialog();}) : null,inf);
@@ -286,6 +288,8 @@
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);subscriberSupportDialog();
       }else if(new URL(location.href).searchParams.get("account")==="university"){
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);universityDialog();
+      }else if(new URL(location.href).searchParams.get("account")==="referral"){
+        const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);referralDialog();
       }else if(new URL(location.href).searchParams.get("account")==="delete"){
         const url=new URL(location.href);url.searchParams.delete("account");history.replaceState(history.state,"",url);deleteAccountDialog();
       }
@@ -326,6 +330,10 @@
       form.reset();feedback.hidden=false;feedback.classList.remove("is-error");feedback.textContent="Support ticket submitted.";
     }catch(error){feedback.hidden=false;feedback.classList.add("is-error");feedback.textContent=error.message||"Could not send ticket.";}finally{send.disabled=false;}};
   }
+  /* ---------- referral link capture ---------- */
+  // ?ref=CODE is kept for 30 days and claimed after sign-in (paywall.js), before the first checkout.
+  try{const u=new URL(location.href),ref=(u.searchParams.get("ref")||"").toUpperCase();
+    if(/^[A-HJ-NP-Z2-9]{8}$/.test(ref)){localStorage.setItem("orbi_ref",JSON.stringify({code:ref,at:Date.now()}));u.searchParams.delete("ref");history.replaceState(history.state,"",u);}}catch{}
   /* ---------- university badge (9 Dec 2026) ---------- */
   // Optional: shown as a small text badge beside the user's alias on the global leaderboards.
   let universityOpen=null;
@@ -383,6 +391,48 @@
       .catch(e=>{if(!dialog.isConnected)return;current.textContent=msg(e);});
   }
   window.OrbiUniversity={open:()=>universityDialog()};
+  /* ---------- refer a friend (9 Dec 2026) ---------- */
+  // Give a month, get a month: the friend's trial is 30 days; the referrer earns a month once the friend has paid.
+  let referralOpen=null;
+  function referralDialog() {
+    if(referralOpen?.isConnected)return;
+    const dialog=H("dialog",{class:"pw-billing-dialog au-ref","aria-labelledby":"au-ref-title"});
+    referralOpen=dialog;
+    const closeBtn=H("button",{type:"button",class:"pw-billing-close","aria-label":"Close"},"×");
+    const note=H("p",{class:"pw-billing-feedback",role:"status",hidden:""});
+    const status=H("p",{class:"pw-billing-note au-ref-status"},"Loading your link…");
+    const link=H("input",{type:"text",class:"pw-support-field au-ref-link",readonly:"","aria-label":"Your referral link",value:""});
+    const copy=H("button",{type:"button",class:"pw-billing-button primary",disabled:""},"Copy link");
+    const share=navigator.share?H("button",{type:"button",class:"pw-billing-button secondary",disabled:""},"Share"):null;
+    const stats=H("dl",{class:"au-ref-stats",hidden:""});
+    const stat=(label,value)=>H("div",null,H("dt",null,label),H("dd",null,String(value)));
+    copy.onclick=async()=>{
+      try{await navigator.clipboard.writeText(link.value);note.hidden=false;note.classList.remove("is-error");note.textContent="Link copied.";}
+      catch{link.select();note.hidden=false;note.textContent="Select the link and copy it.";}
+    };
+    if(share)share.onclick=()=>navigator.share({title:"OrbiTrading",text:"Practise for quant trading interviews on OrbiTrading. Your first month is free with my link.",url:link.value}).catch(()=>{});
+    closeBtn.onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>{dialog.remove();if(referralOpen===dialog)referralOpen=null;},{once:true});
+    dialog.append(H("div",{class:"pw-billing-content"},
+      H("header",{class:"pw-billing-head"},H("h2",{id:"au-ref-title"},"Refer a friend"),closeBtn),
+      H("div",{class:"pw-billing-body"},H("section",{class:"pw-billing-section au-ref-section"},
+        H("p",{class:"pw-billing-note"},"Give a month, get a month. A friend who joins through your link gets their first month free (a 30-day trial; a card is needed, one trial per card). Once they have paid for their first month and 14 days have passed without a refund, you get one month free on your next payment."),
+        status,link,H("div",{class:"pw-billing-actions"},copy,share),stats,note,
+        H("p",{class:"pw-billing-note au-ref-terms"},"Up to 12 free months a year. A friend paying with one of your cards doesn't count. ",H("a",{href:"/legal/terms/#referrals"},"Referral terms"))))));
+    doc.body.append(dialog);dialog.showModal();
+    (async()=>{
+      const u=C()?.user;if(!u)throw Error("Sign in first.");
+      const r=await fetch("/api/referral/get",{method:"POST",credentials:"same-origin",headers:{authorization:"Bearer "+await u.getIdToken()},signal:AbortSignal.timeout(8000),cache:"no-store"});
+      const x=await r.json().catch(()=>({}));if(!r.ok)throw Error(x.error||"Referrals are unavailable right now.");return x;
+    })().then(x=>{
+      if(!dialog.isConnected)return;
+      link.value=x.link;copy.disabled=false;if(share)share.disabled=false;
+      status.textContent=x.capLeft>0?"Your link":"You've reached 12 free months this year. Your link still gives friends a free month.";
+      stats.replaceChildren(stat("Friends joined",x.joined),stat("Waiting to clear",x.waiting),stat("Months earned",x.earned),stat("Still to use",x.banked));
+      stats.hidden=false;
+    }).catch(e=>{if(!dialog.isConnected)return;status.textContent=msg(e);link.hidden=true;copy.hidden=true;if(share)share.hidden=true;});
+  }
+  window.OrbiReferral={open:()=>referralDialog()};
   function deleteAccountDialog() {
     const dialog = H("dialog", { class: "pw-billing-dialog au-delete", "aria-labelledby": "au-delete-title" });
     const closeBtn = H("button", { type: "button", class: "pw-billing-close", "aria-label": "Close" }, "×");
