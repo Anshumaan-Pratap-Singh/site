@@ -109,7 +109,7 @@ function prompt(x){
 }
 export function aiRequest(x){
   const letter=x.letter?'"letter":[{"id":"<letter criterion id>","score":0-10,"reason":"max 12 words"} x6],"crosschecks":[{"letter_quote":"exact","cv_quote":"exact","issue":"max 20 words"}] (0 to 2 items),':"";
-  return {instructions:INSTRUCTIONS.replace("LEVEL_BAR",LEVEL_BAR[x.level]||LEVEL_BAR.graduate).replace("LETTER",letter).replace("DOC",x.letter?'"cv"|"letter"':'"cv"'),input:prompt(x),reasoning:{effort:"low"},temperature:0.2,max_output_tokens:1800};
+  return {instructions:INSTRUCTIONS.replace("LEVEL_BAR",LEVEL_BAR[x.level]||LEVEL_BAR.graduate).replace("LETTER",letter).replace("DOC",x.letter?'"cv"|"letter"':'"cv"'),input:prompt(x),reasoning:{effort:"low"},temperature:0,max_output_tokens:1800};
 }
 export function outputText(r){
   if(typeof r?.response==="string")return r.response;
@@ -150,7 +150,8 @@ const tableReady=new WeakMap();
 function ensureTable(db){
   if(!tableReady.has(db))tableReady.set(db,Promise.all([
     db.prepare("CREATE TABLE IF NOT EXISTS role_fit_usage (k TEXT NOT NULL, day TEXT NOT NULL, n REAL NOT NULL DEFAULT 0, PRIMARY KEY (k, day))").run(),
-    db.prepare("CREATE TABLE IF NOT EXISTS role_fit_reviews (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, meta TEXT NOT NULL, result TEXT NOT NULL)").run()
+    db.prepare("CREATE TABLE IF NOT EXISTS role_fit_reviews (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, meta TEXT NOT NULL, result TEXT NOT NULL, h TEXT)").run()
+      .then(()=>db.prepare("ALTER TABLE role_fit_reviews ADD COLUMN h TEXT").run().catch(e=>{if(!/duplicate column/i.test(String(e?.message)))throw e;}))
       .then(()=>db.prepare("CREATE INDEX IF NOT EXISTS role_fit_reviews_uid_at ON role_fit_reviews (uid, at)").run())
   ]).catch(e=>{tableReady.delete(db);throw e;}));
   return tableReady.get(db);
@@ -199,12 +200,16 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   if(x.role.length<2)throw Object.assign(Error("Add the role you're applying for."),{status:400});
   if(x.company.length<2)throw Object.assign(Error("Add the company."),{status:400});
   const db=env.BILLING_DB,day=today(at),l=limits(env);
-  // Check allowance before reading PDFs so refused requests cost nothing.
   const status=await roleFitStatus(env,user.uid,at);
-  if(!status.remaining)throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
   if(status.busy||!status.enabled)throw Object.assign(Error("Role Fit has reached today's limit. Please try again tomorrow."),{status:503});
   x.cv=await docText(env,body?.cv,"CV",true);
   x.letter=await docText(env,body?.letter,"cover letter",false);
+  // The same inputs always get the same answer: return the saved review instead of asking the model again.
+  // A cached answer is free, even after today's limit.
+  x.h=await inputHash(x);
+  const prior=await findReview(db,user.uid,x.h);
+  if(prior)return {...prior,cached:true,remaining:status.remaining};
+  if(!status.remaining)throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
   x.cvFacts=docFacts(x.cv);if(x.letter)x.letterFacts=docFacts(x.letter);
   if(!await take(db,user.uid,day,l.perUser))throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
   let raw;
@@ -226,11 +231,25 @@ export async function roleFitReview(env,user,body,at=Date.now()){
 // Only the review is kept (scores, advice and the short quotes it comments on), never the CV, letter
 // or job ad. Each person keeps their newest KEEP reviews; they can delete any, and account deletion removes all.
 export const KEEP=30;
+// Bump when the prompt, weights or shaping change so older answers are not reused.
+export const REVIEW_VERSION="3";
+async function inputHash(x){
+  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||"")]);
+  const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
+  return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+async function findReview(db,uid,h){
+  try{
+    await ensureTable(db);
+    const r=await db.prepare("SELECT id,at,result FROM role_fit_reviews WHERE uid=? AND h=? ORDER BY at DESC LIMIT 1").bind(uid,h).first();
+    return r?{...JSON.parse(r.result),id:r.id,at:r.at}:null;
+  }catch{return null;}
+}
 const metaOf=x=>({role:x.role,company:x.company,level:x.level,office:x.office,firmId:x.firmId});
 async function saveReview(db,uid,x,review,at){
   const id=crypto.randomUUID();
   try{
-    await db.prepare("INSERT INTO role_fit_reviews (id,uid,at,meta,result) VALUES (?,?,?,?,?)").bind(id,uid,at,JSON.stringify(metaOf(x)),JSON.stringify(review)).run();
+    await db.prepare("INSERT INTO role_fit_reviews (id,uid,at,meta,result,h) VALUES (?,?,?,?,?,?)").bind(id,uid,at,JSON.stringify(metaOf(x)),JSON.stringify(review),x.h||null).run();
     await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id NOT IN (SELECT id FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?)").bind(uid,uid,KEEP).run();
     return id;
   }catch{return null;}
