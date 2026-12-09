@@ -1,0 +1,18 @@
+name: Probe Workday from runner
+on:
+  push:
+    branches: [probe/workday-egress]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - run: |
+          for t in aig.wd1:aig/early_careers archgroup.wd1:archgroup/Careers td.wd3:td/TD_Bank_Careers shell.wd3:shell/ShellCareers cibc.wd3:cibc/campus bbva.wd3:bbva/BBVA; do
+            host=${t%%:*}.myworkdayjobs.com; path=${t#*:}
+            r=$(curl -s -o /dev/null -w '%{http_code}' -H 'user-agent: OrbiTradingTracker' https://$host/robots.txt); sleep 2
+            a=$(curl -s -o /tmp/b -w '%{http_code}' -X POST -H 'content-type: application/json' -H 'accept: application/json' -H 'user-agent: OrbiTradingTracker' --data '{"appliedFacets":{},"limit":20,"offset":0,"searchText":"intern"}' https://$host/wday/cxs/$path/jobs); sleep 2
+            echo "$host robots=$r api=$a $(head -c 60 /tmp/b)"
+          done
