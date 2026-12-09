@@ -18,7 +18,7 @@
     "STRIPE_PRICE_ID": "price_1UkFLv3q0YxabAGfyLc7aPbs",
     "STRIPE_INDIA_PRICE_ID": "price_1UjeNg3q0YxabAGfmmcAIjsX",
     "BILLING_MARKETS_ENABLED": "true",
-    "LEGAL_READY": "false",
+    "LEGAL_READY": "true",
     "LIVE_CHECKOUT_ENABLED": "true"
   },
   "d1_databases": [
