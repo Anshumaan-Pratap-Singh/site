@@ -1,0 +1,223 @@
+/* Role Fit: CV and optional cover letter review for a specific role (subscribers only).
+   Loaded on demand from the Firms tab. Documents go to the Worker once and are never stored. */
+(function(){
+"use strict";
+if(window.OrbiRoleFit)return;
+const CSS=`
+.rf{--rf-1:#ef6b6b;--rf-2:#f29a5c;--rf-3:#f0c36d;--rf-4:#77d6a2;--rf-5:#6aa5ff;display:grid;gap:16px;min-width:0}
+:root[data-theme=light] .rf{--rf-1:#c94545;--rf-2:#c46a26;--rf-3:#a87d0c;--rf-4:#2c8659;--rf-5:#3f6fb5}
+.rf *{box-sizing:border-box}
+.rf-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius,20px);padding:clamp(16px,2vw,22px);min-width:0}
+.rf-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
+.rf-field{display:grid;gap:8px;margin:0 0 16px;min-width:0}
+.rf-field:last-child{margin-bottom:0}
+.rf-lbl{font-weight:600;font-size:13px;color:var(--text)}
+.rf-lbl em{font-style:normal;font-weight:400;color:var(--muted)}
+.rf input[type=text],.rf select,.rf textarea{width:100%;min-width:0;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.rf input[type=text],.rf select,.rf textarea{margin:0;box-shadow:none}
+.rf input[type=text],.rf select{height:42px;padding-top:0;padding-bottom:0}
+.rf select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238d92a5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;cursor:pointer}
+.rf textarea{resize:vertical;min-height:112px;line-height:1.45}
+.rf input:focus-visible,.rf select:focus-visible,.rf textarea:focus-visible,.rf button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rf-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.rf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rf-chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
+.rf-chip[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
+.rf-drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:14px;padding:14px;min-width:0}
+.rf-drop.has{border-style:solid}
+.rf-icon{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
+.rf-drop-text{flex:1;min-width:140px;display:grid;gap:2px}
+.rf-drop-text b{font-weight:600;font-size:14px;overflow-wrap:anywhere}
+.rf-small{font-size:12.5px;color:var(--muted)}
+.rf-link{background:none;border:0;padding:0;color:var(--text-2);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
+.rf-foot{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+.rf-go{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.rf-notes{display:grid;gap:4px;max-width:520px;font-size:12.5px;color:var(--text-2)}
+.rf-err{color:var(--rf-1);font-size:13px;margin:10px 0 0}
+.rf-err:empty{display:none}
+.rf-res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}
+.rf-score{display:flex;align-items:center;gap:18px;margin-bottom:6px}
+.rf-ring{position:relative;width:88px;height:88px;flex:none}
+.rf-ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.rf-ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:24px;font-weight:700}
+.rf-big{font-size:28px;font-weight:700;line-height:1.1}
+.rf-big small{font-size:14px;font-weight:600;color:var(--text-2)}
+.rf-verdict{font-weight:600;margin:2px 0}
+.rf-tabs{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;margin:14px 0 4px}
+.rf-tab{flex:1;border:0;background:none;color:var(--text-2);font:inherit;font-weight:600;font-size:13.5px;border-radius:999px;padding:7px 10px;cursor:pointer}
+.rf-tab[aria-selected=true]{background:var(--accent-soft);color:var(--text)}
+.rf-tab span{margin-left:6px}
+.rf-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(70px,1fr) 34px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}
+.rf-row:last-child{border-bottom:0}
+.rf-row b{display:block;font-weight:600;font-size:14px}
+.rf-row span{color:var(--muted);font-size:12px}
+.rf-bar{height:6px;border-radius:9px;background:var(--empty,var(--line));overflow:hidden}
+.rf-bar i{display:block;height:100%;border-radius:9px}
+.rf-row em{font-style:normal;font-weight:700;text-align:right}
+.rf h3{font-size:15px;font-weight:600;margin:0 0 10px}
+.rf-fix{margin-top:14px}
+.rf-fix ol{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--text-2);display:grid;gap:5px}
+.rf-line{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+.rf-line:last-of-type{border-bottom:0}
+.rf-tag{display:block;font-size:11.5px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:var(--accent);margin-bottom:6px}
+.rf-was,.rf-now{padding-left:10px;border-left:2px solid var(--rf-1);color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+.rf-now{border-color:var(--rf-4);color:var(--text)}
+.rf-now mark{background:none;color:var(--rf-3);font-weight:600}
+.rf-why{color:var(--text-2);font-size:12.5px}
+.rf-kw{display:flex;flex-wrap:wrap;gap:7px}
+.rf-kw span{font-size:12.5px;border-radius:999px;padding:4px 10px;background:var(--surface-2);color:var(--text-2)}
+.rf-kw span.miss{background:transparent;border:1px dashed var(--rf-3);color:var(--rf-3)}
+.rf-sec{margin-top:18px}
+.rf-busy{display:flex;align-items:center;gap:14px;padding:28px 6px}
+.rf-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite;flex:none}
+@keyframes rf-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rf-spin{animation:none}}
+@media (max-width:760px){.rf-cols,.rf-res{grid-template-columns:1fr}.rf-two{grid-template-columns:1fr;gap:0}
+.rf-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t s" "b b";gap:8px 12px}.rf-row>div:first-child{grid-area:t}.rf-row .rf-bar{grid-area:b}.rf-row em{grid-area:s;align-self:start}
+.rf-ring{width:76px;height:76px}.rf-ring b{font-size:21px}.rf-big{font-size:25px}.rf-score{align-items:flex-start;gap:14px}}
+`;
+const LEVELS=[["spring","Spring week"],["internship","Internship"],["graduate","Graduate"]];
+const tone=v=>v<3?1:v<5?2:v<7?3:v<8.5?4:5;
+const col=v=>"var(--rf-"+tone(v)+")";
+function h(tag,attrs,...kids){
+  const n=document.createElement(tag);
+  for(const [k,v] of Object.entries(attrs||{})){
+    if(v==null||v===false)continue;
+    if(k==="class")n.className=v;else if(k==="style")n.style.cssText=v;else if(k.startsWith("on"))n.addEventListener(k.slice(2),v);else n.setAttribute(k,v===true?"":v);
+  }
+  for(const k of kids.flat()){if(k==null||k===false)continue;n.append(k.nodeType?k:document.createTextNode(String(k)));}
+  return n;
+}
+const svgIcon=d=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("width","20");s.setAttribute("height","20");s.setAttribute("fill","none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width","2");s.setAttribute("stroke-linecap","round");s.setAttribute("aria-hidden","true");for(const p of d){const e=document.createElementNS(s.namespaceURI,"path");e.setAttribute("d",p);s.append(e);}return s;};
+const DOC=["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z","M14 3v5h5"],PLUS=["M12 5v14","M5 12h14"];
+function ensureStyle(){if(document.getElementById("rf-style"))return;const s=document.createElement("style");s.id="rf-style";s.textContent=CSS;document.head.append(s);}
+// Gold blanks ([number], [x]%) that the user must fill with real figures.
+function withBlanks(text){const out=[];let last=0;for(const m of text.matchAll(/\[[a-z %]{1,20}\]%?/gi)){out.push(text.slice(last,m.index),h("mark",null,m[0]));last=m.index+m[0].length;}out.push(text.slice(last));return out;}
+function readFile(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(Error("That file couldn't be read."));r.readAsDataURL(file);});}
+
+function mount(root,opts){
+  ensureStyle();
+  const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv"};
+  let alive=true,controller=null;
+  const box=h("div",{class:"rf"});root.replaceChildren(box);
+  async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
+  async function call(path,body){
+    controller=new AbortController();
+    const r=await fetch("/api/role-fit/"+path,{method:"POST",signal:controller.signal,credentials:"same-origin",cache:"no-store",headers:{authorization:"Bearer "+await token(),"content-type":"application/json"},body:JSON.stringify(body||{})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok)throw Object.assign(Error(d.error||(r.status===403?"Role Fit is for subscribers.":"Role Fit is unavailable right now.")),{status:r.status});
+    return d;
+  }
+  call("status").then(s=>{state.status=s;if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
+  const company=()=>state.firm&&state.firm!=="other"?firms.find(f=>f.id===state.firm)?.name||"":state.other.trim();
+
+  function docPicker(kind,label,required){
+    const cur=state[kind],input=h("input",{type:"file",accept:"application/pdf,.pdf",hidden:true,onchange:async e=>{
+      const f=e.target.files[0];e.target.value="";if(!f)return;
+      if(f.size>2e6)return fail("PDFs must be under 2 MB. Paste the text instead.");
+      if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name))return fail("Upload a PDF, or paste the text instead.");
+      try{state[kind]={name:f.name,pdf:await readFile(f)};fail("");render();}catch(err){fail(err.message);}
+    }});
+    const pick=()=>input.click();
+    let body;
+    if(cur?.paste!=null){
+      const area=h("textarea",{"aria-label":label+" text",placeholder:"Paste your "+label.toLowerCase()+" here",maxlength:"14000",oninput:e=>{state[kind].paste=e.target.value;}});area.value=cur.paste;
+      body=h("div",{class:"rf-field",style:"margin:0"},area,h("div",null,h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Upload a PDF instead")));
+    }else if(cur){
+      body=h("div",{class:"rf-drop has"},h("div",{class:"rf-icon"},svgIcon(DOC)),h("div",{class:"rf-drop-text"},h("b",null,cur.name),h("span",{class:"rf-small"},"PDF ready")),h("button",{type:"button",class:"rf-link",onclick:pick},"Replace"),h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Remove"),input);
+    }else{
+      body=h("div",{class:"rf-drop",ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);input.files=dt.files;input.dispatchEvent(new Event("change"));}}},
+        h("div",{class:"rf-icon"},svgIcon(required?DOC:PLUS)),
+        h("div",{class:"rf-drop-text"},h("b",null,required?"Upload your CV":"Add a cover letter"),h("span",{class:"rf-small"},"PDF up to 2 MB")),
+        h("button",{type:"button",class:"btn sm",onclick:pick},"Choose PDF"),
+        h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]={paste:""};render();}},"Paste text"),input);
+    }
+    return h("div",{class:"rf-field"},h("span",{class:"rf-lbl"},label,h("em",null,required?" · PDF or pasted text, up to 2 pages":" · optional, adds a letter score and cross-checks")),body);
+  }
+  let errNode=null;
+  function fail(msg){if(errNode)errNode.textContent=msg||"";}
+
+  function form(){
+    const roleIn=h("input",{type:"text",id:"rf-role",maxlength:"120",placeholder:"e.g. Graduate Trader",autocomplete:"off",oninput:e=>{state.role=e.target.value;}});roleIn.value=state.role;
+    const levels=h("div",{class:"rf-chips",role:"radiogroup","aria-labelledby":"rf-level-l"},LEVELS.map(([v,l])=>h("button",{type:"button",class:"rf-chip",role:"radio","aria-checked":String(state.level===v),onclick:()=>{state.level=v;render();}},l)));
+    const sel=h("select",{id:"rf-firm",onchange:e=>{state.firm=e.target.value;render();}},h("option",{value:""},"Choose a company"),firms.map(f=>h("option",{value:f.id},f.name)),h("option",{value:"other"},"Other company…"));sel.value=state.firm;
+    const other=state.firm==="other"?(()=>{const i=h("input",{type:"text",maxlength:"80","aria-label":"Company name",placeholder:"Company name",oninput:e=>{state.other=e.target.value;}});i.value=state.other;return i;})():null;
+    const office=h("input",{type:"text",id:"rf-office",maxlength:"60",placeholder:"e.g. London",oninput:e=>{state.office=e.target.value;}});office.value=state.office;
+    const ad=h("textarea",{id:"rf-ad",maxlength:"6000",placeholder:"Paste the job description. The more detail, the more tailored the review.",oninput:e=>{state.jobAd=e.target.value;}});ad.value=state.jobAd;
+    const s=state.status;
+    errNode=h("p",{class:"rf-err",role:"alert"});
+    const submit=h("button",{type:"submit",class:"btn primary",disabled:s&&(!s.remaining||s.busy)?true:null},"Check my fit");
+    return h("form",{class:"rf-card",novalidate:true,onsubmit:e=>{e.preventDefault();run();}},
+      h("div",{class:"rf-cols"},
+        h("div",null,
+          h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-role"},"Role",h("em",null," · job title as advertised")),roleIn),
+          h("div",{class:"rf-field"},h("span",{class:"rf-lbl",id:"rf-level-l"},"Level"),levels),
+          h("div",{class:"rf-two"},
+            h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-firm"},"Company"),sel,other),
+            h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-office"},"Office",h("em",null," · optional")),office))),
+        h("div",null,
+          h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-ad"},"Role description",h("em",null," · paste the job ad")),ad),
+          docPicker("cv","CV",true),docPicker("letter","Cover letter",false))),
+      errNode,
+      h("div",{class:"rf-foot"},
+        h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},"Takes about 20 to 30 seconds")),
+        h("div",{class:"rf-notes"},
+          h("span",null,"Your documents are read once to produce the review, then discarded. They're not stored or used for training."),
+          s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":s.remaining+" of "+s.limit+" reviews left today"):null)));
+  }
+  function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:{pdf:d.pdf};}
+  async function run(){
+    if(state.busy)return;
+    if(state.role.trim().length<2)return fail("Add the role you're applying for.");
+    if(!company())return fail("Choose the company, or pick Other and type its name.");
+    if(!state.cv||(state.cv.paste!=null&&state.cv.paste.trim().length<150))return fail("Add your CV as a PDF or pasted text.");
+    if(state.letter?.paste!=null&&!state.letter.paste.trim())state.letter=null;
+    const f=firms.find(x=>x.id===state.firm);
+    state.busy=true;render();
+    try{
+      const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",cv:docBody(state.cv),letter:docBody(state.letter)});
+      state.result=r;state.tab="cv";if(state.status)state.status={...state.status,remaining:r.remaining};
+    }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
+    state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
+  }
+
+  function ring(v){
+    const c=2*Math.PI*40,s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 96 96");s.setAttribute("aria-hidden","true");
+    const mk=(stroke,dash)=>{const e=document.createElementNS(s.namespaceURI,"circle");e.setAttribute("cx","48");e.setAttribute("cy","48");e.setAttribute("r","40");e.setAttribute("fill","none");e.setAttribute("stroke-width","8");e.setAttribute("stroke",stroke);if(dash){e.setAttribute("stroke-linecap","round");e.setAttribute("stroke-dasharray",String(c));e.setAttribute("stroke-dashoffset",String(c*(1-v/100)));}return e;};
+    s.append(mk("var(--empty,var(--line))"),mk(col(v/10),true));
+    return h("div",{class:"rf-ring"},s,h("b",{style:"color:"+col(v/10)},v));
+  }
+  function rows(part){return part.criteria.map(c=>h("div",{class:"rf-row"},h("div",null,h("b",null,c.label),h("span",null,c.reason)),h("div",{class:"rf-bar",role:"img","aria-label":c.label+": "+c.score+" out of 10"},h("i",{style:"width:"+c.score*10+"%;background:"+col(c.score)})),h("em",{style:"color:"+col(c.score)},c.score.toFixed(1))));}
+  function results(){
+    const r=state.result,f=firms.find(x=>x.id===state.firm),lvl=LEVELS.find(l=>l[0]===state.level)[1];
+    const tabs=r.letter?h("div",{class:"rf-tabs",role:"tablist"},[["cv","CV",r.cv.score],["letter","Cover letter",r.letter.score]].map(([k,l,v])=>h("button",{type:"button",role:"tab",class:"rf-tab","aria-selected":String(state.tab===k),onclick:()=>{state.tab=k;render();}},l,h("span",{style:"color:"+col(v/10)},v)))):null;
+    const part=state.tab==="letter"&&r.letter?r.letter:r.cv;
+    const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
+    const left=h("section",{class:"rf-card"},
+      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100")),h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
+      tabs,h("div",{role:tabs?"tabpanel":null},rows(part)),
+      r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
+      h("p",{class:"rf-small",style:"margin:14px 0 0"},"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored."));
+    const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
+      ...r.lines.map(l=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion),h("div",{class:"rf-was"},l.quote),h("div",{class:"rf-now"},withBlanks(l.rewrite)),h("div",{class:"rf-why"},l.why)))];
+    const right=h("section",{class:"rf-card"},
+      h("h3",null,"Line by line"),items.length?items:h("p",{class:"rf-small"},"No line-level changes suggested."),
+      r.lines.some(l=>/\[[a-z %]+\]/i.test(l.rewrite))?h("p",{class:"rf-small",style:"margin:6px 0 0"},"Fill the highlighted blanks with your real figures."):null,
+      r.keywords.length?h("div",{class:"rf-sec"},h("h3",null,"Job ad keywords"),h("div",{class:"rf-kw"},r.keywords.map(k=>h("span",{class:k.present?null:"miss"},k.term))),h("p",{class:"rf-small",style:"margin:6px 0 0"},"Dashed ones are in the ad but in neither document.")):null,
+      links.length?h("div",{class:"rf-sec"},h("h3",null,"Practise for this role"),h("div",{class:"rd-links"},links.map(l=>h("button",{type:"button",class:"btn sm",onclick:()=>opts.go(l.go[0],l.go[1])},l.label)))):null,
+      h("div",{class:"rf-go rf-sec"},h("button",{type:"button",class:"btn ghost",onclick:()=>{state.result=null;render();}},"Edit and re-check"),h("button",{type:"button",class:"btn ghost",onclick:()=>{Object.assign(state,{result:null,role:"",firm:"",other:"",office:"",jobAd:""});render();}},"Try another role")),
+      r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
+    return h("div",{class:"rf-res"},left,right);
+  }
+  function defaultLinks(){const d=opts.defaults||{},r=state.role.toLowerCase();return (/develop|engineer|software|\bdev\b/.test(r)?d.dev:/research|scien|statist/.test(r)?d.research:d.trader)||[];}
+  function render(){
+    if(!alive)return;
+    if(state.busy)box.replaceChildren(h("div",{class:"rf-card"},h("div",{class:"rf-busy",role:"status"},h("div",{class:"rf-spin"}),h("div",null,h("b",null,"Reviewing against "+(company()||"the firm")+"'s bar…"),h("div",{class:"rf-small"},"Reading your documents and checking every suggestion against them.")))));
+    else box.replaceChildren(state.result?results():form());
+  }
+  render();
+  return {destroy(){alive=false;controller?.abort();}};
+}
+window.OrbiRoleFit={mount};
+})();

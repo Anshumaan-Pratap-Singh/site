@@ -1,3 +1,4 @@
+import {roleFitReview,roleFitStatus} from "./role-fit.mjs";
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
@@ -1184,6 +1185,16 @@ async function gateway(req,env){
       if(req.method!=="POST")deny(405,"POST required");originCheck(req);
       const user=await identity(req);if(!await entitled(req,env,user.uid))deny(403,"Subscription required");
       try{return json(await submitTicket(env.BILLING_DB,user,await readJson(req,4000)),200);}catch(e){if(e instanceof HttpError)throw e;if(e.status===400||e.status===429)deny(e.status,e.message);deny(503,"Support temporarily unavailable");}
+    }
+    if(p==="/api/role-fit/review"||p==="/api/role-fit/status"){
+      if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
+      if(req.method!=="POST")deny(405,"POST required");originCheck(req);
+      const user=await identity(req);
+      if(!paywallDisabled(env)&&(!env.BILLING_DB||!await entitled(req,env,user.uid)))deny(403,"Subscription required");
+      try{
+        if(p==="/api/role-fit/status")return json(await roleFitStatus(env,user.uid));
+        return json(await roleFitReview(env,user,await readJson(req,6_000_000)));
+      }catch(e){if(e instanceof HttpError)throw e;if([400,413,422,429,502].includes(e.status))deny(e.status,e.message);console.error("Role Fit failure",e?.name||"Error");deny(503,"Role Fit is temporarily unavailable");}
     }
     if(p==="/admin"||p==="/admin/"){
       if(!adminUids(env).length)deny(404,"Not found");

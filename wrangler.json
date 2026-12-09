@@ -33,6 +33,7 @@
     { "binding": "TRACKER_ADMIN", "service": "orbitrading-tracker", "entrypoint": "TrackerAdminEntrypoint" }
   ],
   "r2_buckets": [{"binding":"CODING_CONTENT","bucket_name":"orbitrading-coding-private"}],
+  "ai": { "binding": "AI" },
   "keep_vars": true,
   "env": {
     "sandbox": {
@@ -70,6 +71,7 @@
         }
       ],
       "r2_buckets": [{"binding":"CODING_CONTENT","bucket_name":"orbitrading-coding-sandbox"}],
+      "ai": { "binding": "AI" },
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
