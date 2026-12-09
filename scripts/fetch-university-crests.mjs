@@ -23,7 +23,7 @@ const claim=(e,p)=>e?.claims?.[p]?.[0]?.mainsnak?.datavalue?.value||"";
 const usable=f=>f&&!/\.(jpe?g|gif)$/i.test(f);
 const manifest={},failed=[],tiles=[];
 for(const [id,,name] of UNIVERSITIES){
- if(id==="other")continue;
+ if(id==="other"||overrides._only&&!overrides._only.includes(id))continue;
  const o=overrides[id]||{};
  if(o.skip){continue;}
  let file=o.file,kind=o.kind||"pinned";
@@ -36,9 +36,9 @@ for(const [id,,name] of UNIVERSITIES){
    [file,kind]=usable(crest)?[crest,"crest"]:usable(seal)&&/\.svg$/i.test(seal)?[seal,"seal"]:usable(logo)?[logo,"logo"]:[];
    if(!file)throw Error("no usable image on "+qid);
   }
-  const input=await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=320","buffer");
+  const input=await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=1024","buffer");
   const trimmed=await sharp(input).ensureAlpha().trim({threshold:6}).png().toBuffer();
-  const img=await sharp(trimmed).resize({height:64,width:192,fit:"inside"}).webp({quality:90,alphaQuality:100,effort:6}).toBuffer({resolveWithObject:true});
+  const img=await sharp(trimmed).resize({height:192,width:576,fit:"inside",kernel:"lanczos3"}).webp({quality:96,alphaQuality:100,smartSubsample:true,effort:6}).toBuffer({resolveWithObject:true});
   writeFileSync(new URL(id+".webp",out),img.data);
   manifest[id]={w:img.info.width,h:img.info.height,kind,file};
   tiles.push({id,buf:img.data,w:img.info.width,h:img.info.height});
@@ -48,12 +48,12 @@ for(const [id,,name] of UNIVERSITIES){
 }
 writeFileSync(new URL("manifest.json",out),JSON.stringify(manifest,null,1)+"\n");
 // Review sheet (not shipped): every image on dark and light backgrounds with its id.
-const cols=8,cw=200,ch=110,rows=Math.ceil(tiles.length/cols);
+const cols=8,cw=600,ch=240,rows=Math.ceil(tiles.length/cols);
 for(const [bg,fg,name] of [["#171820","#c5c7d7","dark"],["#f5f6fa","#171820","light"]]){
  const comps=[];
  tiles.forEach((t,i)=>{const x=(i%cols)*cw,y=Math.floor(i/cols)*ch;
   comps.push({input:t.buf,left:x+Math.round((cw-t.w)/2),top:y+8});
-  comps.push({input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="20"><text x="${cw/2}" y="14" font-family="sans-serif" font-size="12" fill="${fg}" text-anchor="middle">${t.id}</text></svg>`),left:x,top:y+80});});
+  comps.push({input:Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${cw}" height="20"><text x="${cw/2}" y="14" font-family="sans-serif" font-size="12" fill="${fg}" text-anchor="middle">${t.id}</text></svg>`),left:x,top:y+205});});
  await sharp({create:{width:cols*cw,height:rows*ch,channels:4,background:bg}}).composite(comps).png().toFile(new URL("./university-crests-review-"+name+".png",import.meta.url).pathname);
 }
 console.log("done",Object.keys(manifest).length,"failed",failed.join(","));

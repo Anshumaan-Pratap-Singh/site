@@ -3686,11 +3686,11 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orbi-rank-dialog .orbi-rank-uni>.btn{min-width:96px;justify-content:center}
 #root .app .orbi-rank-dialog .orbi-rankings>.btn.primary{width:100%!important;justify-content:center}
 /* University crest badges: transparent images at a fixed height beside the alias. */
-#root .app .orbi-uni-crest{flex:0 0 auto;display:block;height:24px;width:auto;max-width:76px;object-fit:contain;background:transparent}
+#root .app .orbi-uni-crest{flex:0 0 auto;display:block;height:28px;width:auto;max-width:84px;object-fit:contain;background:transparent}
 html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:brightness(0) opacity(.8)}
 #root .app .orbi-rank-dialog .orbi-rank-uni{display:flex;justify-content:space-between;width:100%}
 #root .app .orbi-rank-dialog .orbi-rank-uni>.sp{display:none}
-#root .app .orbi-rank-player{min-height:24px}
+#root .app .orbi-rank-player{min-height:28px}
 #root .app .orbi-rank-dialog .orbi-rank-uni{align-self:stretch}
 #root .app .orbi-rank-dialog .orbi-rank-uni>.btn{margin:0 0 0 auto!important}
 #root .app>.view:has(>.hero) .rd-daily .orbi-rank-dialog .orbi-rank-uni>.btn{margin:0 0 0 auto!important}

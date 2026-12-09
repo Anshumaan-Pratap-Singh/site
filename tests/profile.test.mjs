@@ -3,7 +3,7 @@ import {DatabaseSync} from "node:sqlite";import {readFileSync} from "node:fs";
 import {profile,forgetProfile} from "../worker/profile.mjs";import {leaderboard} from "../worker/leaderboard.mjs";import {UNIVERSITIES} from "../worker/universities.mjs";import {CRESTS} from "../worker/university-crests.mjs";import {existsSync} from "node:fs";
 const d1=db=>({prepare(sql){const run=args=>{const s=db.prepare(sql);return{async first(){return s.get(...args)||null},async all(){return{results:s.all(...args)}},async run(){return{meta:{changes:Number(s.run(...args).changes)}}}}};return{bind:(...a)=>run(a),...run([])}}});
 test("every crest entry is a known university with an image file",()=>{
- for(const [id,[w,h]] of Object.entries(CRESTS)){assert.ok(UNIVERSITIES.some(u=>u[0]===id),id);assert.ok(existsSync(new URL("../logos/universities/"+id+".webp",import.meta.url)),id);assert.ok(w>0&&h===64||w===192,id);}
+ for(const [id,[w,h]] of Object.entries(CRESTS)){assert.ok(UNIVERSITIES.some(u=>u[0]===id),id);assert.ok(existsSync(new URL("../logos/universities/"+id+".webp",import.meta.url)),id);assert.ok(w>0&&h===192||w===576,id);}
 });
 test("university list has unique ids and short badges",()=>{
  const ids=UNIVERSITIES.map(x=>x[0]);assert.equal(new Set(ids).size,ids.length);
