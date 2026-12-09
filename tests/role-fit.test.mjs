@@ -206,11 +206,11 @@ test("fix and recheck: scores edited text against the earlier review, keeps form
   await assert.rejects(roleFitReview(e,user,{...body,recheckOf:"nope"},0),x=>x.status===400);
 });
 test("line by line is exhaustive: keeps every distinct weak line the model lists, once",()=>{
-  const many=Array.from({length:12},(_,i)=>"Bullet number "+i+" describes a task without any result.");
+  const many=Array.from({length:40},(_,i)=>"Bullet number "+i+" describes a task without any result.");
   const cv="Sam Lee\nEXPERIENCE\n"+many.join("\n");
   const raw={...MODEL,lines:[...many,many[0]].map(q=>({doc:"cv",criterion:"impact",quote:q,rewrite:q.replace("without any result","with a [x]% result"),why:"w"}))};
   const r=shapeReview(raw,{...body,cv,letter:""});
-  assert.equal(r.lines.length,12);
+  assert.equal(r.lines.length,40);
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).instructions,/EVERY line/);
 });
 test("recheck: rewrites already taken aren't flagged again, and following the advice can't lower a score",async()=>{
@@ -231,4 +231,10 @@ test("recheck: rewrites already taken aren't flagged again, and following the ad
   const cut=first.docs.cv.replace("Python, Excel, LaTeX.","").replace("Students improved their grades.",rewrite);
   const r2=await roleFitReview(e,user,{...re,cv:{text:cut}},0);
   assert.equal(r2.cv.criteria.find(c=>c.id==="impact").score,2);
+});
+test("a line list cut off by the output limit keeps its complete lines",async()=>{
+  const {parseReview}=await import("../worker/role-fit.mjs");
+  const full=JSON.stringify(MODEL),cut=full.slice(0,full.lastIndexOf('{"doc":"letter"')+20);
+  const r=parseReview(cut);assert.equal(r.lines.length,2);assert.equal(r.cv.length,6);
+  assert.throws(()=>parseReview('{"verdict":"x","cv":['));
 });

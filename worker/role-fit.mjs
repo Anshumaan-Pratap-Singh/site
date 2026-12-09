@@ -81,7 +81,7 @@ The CV and letter were extracted from PDFs as plain text: layout, spacing, fonts
 Rules:
 - Judge ONLY against the role, level, firm notes and job ad provided. Never state facts about the firm beyond them.
 - Every "quote" must be copied exactly, character for character, from the candidate's document.
-- "lines" must be exhaustive: include EVERY line or bullet that falls short of this firm's bar and that a rewrite would genuinely improve, one item per line, in document order. That is often 8 to 20 lines. Do not pad with lines that are already strong, and never quote the same line twice.
+- "lines" must be exhaustive: include EVERY line or bullet that falls short of this firm's bar and that a rewrite would genuinely improve, one item per line, in document order. There is no limit on how many. Do not pad with lines that are already strong, and never quote the same line twice.
 - Rewrites must not invent facts. Where a number, ranking or name is needed that the document does not give, write a blank like [number], [x]% or [name].
 - No generic advice such as "use action verbs" or "tailor your CV" unless tied to a quoted line.
 - Before each fix, check the CV: never ask them to add something it already contains (e.g. results, metrics or skills already listed), and never refer to sections it does not have (e.g. a personal statement or summary).
@@ -117,7 +117,7 @@ function prompt(x){
 }
 export function aiRequest(x){
   const letter=x.letter?'"letter":[{"id":"<letter criterion id>","score":0-10,"reason":"max 12 words"} x6],"crosschecks":[{"letter_quote":"exact","cv_quote":"exact","issue":"max 20 words"}] (0 to 2 items),':"";
-  return {instructions:INSTRUCTIONS.replace("LEVEL_BAR",LEVEL_BAR[x.level]||LEVEL_BAR.graduate).replace("LETTER",letter).replace("DOC",x.letter?'"cv"|"letter"':'"cv"'),input:prompt(x),reasoning:{effort:"low"},temperature:0,max_output_tokens:6000};
+  return {instructions:INSTRUCTIONS.replace("LEVEL_BAR",LEVEL_BAR[x.level]||LEVEL_BAR.graduate).replace("LETTER",letter).replace("DOC",x.letter?'"cv"|"letter"':'"cv"'),input:prompt(x),reasoning:{effort:"low"},temperature:0,max_output_tokens:16000};
 }
 export function outputText(r){
   if(typeof r?.response==="string")return r.response;
@@ -237,6 +237,17 @@ function scored(list,spec,weights){
   const total=Object.values(weights).reduce((a,b)=>a+b,0);
   return {score:Math.round(rows.reduce((a,r)=>a+r.score*10*weights[r.id],0)/total),criteria:rows};
 }
+// The model's JSON; if a very long line list ran out of room, keep the complete lines before the cut.
+export function parseReview(text){
+  const t=String(text||"").trim().replace(/^```(?:json)?\s*|\s*```$/g,"");
+  try{return JSON.parse(t);}catch(e){
+    const at=t.indexOf('"lines"');if(at<0)throw e;
+    for(let end=t.lastIndexOf("}");end>at;end=t.lastIndexOf("}",end-1)){
+      try{return JSON.parse(t.slice(0,end+1)+"]}");}catch{}
+    }
+    throw e;
+  }
+}
 // A quote that overlaps a line the candidate already rewrote from our suggestion is not shown again.
 function alreadyFixed(quote,fixed){
   const q=norm(quote);if(!fixed?.length||!q)return false;
@@ -277,7 +288,7 @@ export function shapeReview(raw,x){
   const letter=withLetter?scored(floor(raw.letter,"letter"),LETTER_CRITERIA,Object.fromEntries(Object.entries(LETTER_CRITERIA).map(([k,v])=>[k,v.w]))):null;
   const overall=letter?Math.round(cv.score*.7+letter.score*.3):cv.score;
   const docOf=d=>d==="letter"&&withLetter?x.letter:x.cv;
-  const lines=(Array.isArray(raw.lines)?raw.lines:[]).filter(l=>l&&typeof l.quote==="string"&&l.quote.trim().length>=8&&norm(docOf(l.doc)).includes(norm(l.quote))&&!alreadyFixed(l.quote,x.recheck?.fixed)).filter((l,i,a)=>a.findIndex(m=>norm(m.quote)===norm(l.quote))===i).slice(0,30).map(l=>({
+  const lines=(Array.isArray(raw.lines)?raw.lines:[]).filter(l=>l&&typeof l.quote==="string"&&l.quote.trim().length>=8&&norm(docOf(l.doc)).includes(norm(l.quote))&&!alreadyFixed(l.quote,x.recheck?.fixed)).filter((l,i,a)=>a.findIndex(m=>norm(m.quote)===norm(l.quote))===i).map(l=>({
     doc:l.doc==="letter"&&withLetter?"letter":"cv",
     criterion:clip((l.doc==="letter"?LETTER_CRITERIA:CV_CRITERIA)[l.criterion]?.label||l.criterion,60),
     quote:clip(l.quote,400),
@@ -392,7 +403,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   try{
     const r=await env.AI.run(ROLE_FIT_MODEL,aiRequest(x));
     await spend(db,day,Number(r?.usage?.neurons)||200);
-    raw=JSON.parse(outputText(r).trim().replace(/^```(?:json)?\s*|\s*```$/g,""));
+    raw=parseReview(outputText(r));
     if(!raw||!Array.isArray(raw.cv))throw Error("shape");
   }catch{
     await give(db,user.uid,day);
@@ -408,7 +419,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
 // or job ad. Each person keeps their newest KEEP reviews; they can delete any, and account deletion removes all.
 export const KEEP=30;
 // Bump when the prompt, weights or shaping change so older answers are not reused.
-export const REVIEW_VERSION="6";
+export const REVIEW_VERSION="7";
 async function inputHash(x){
   const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0,x.keepFormat?.score??null,x.recheck?[x.recheck.scores,x.recheck.fixed.map(norm).sort(),!!x.floor]:null]);
   const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
