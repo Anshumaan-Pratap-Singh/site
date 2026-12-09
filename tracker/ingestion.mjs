@@ -109,7 +109,31 @@ export async function checkRobots(db, rawUrl, clock, fetcher, metrics, cache) {
     return;
   }
   let rule = await bind(db, "SELECT rules,expires,next_at FROM robots WHERE origin=?", url.origin).first();
-  if (!rule || now >= rule.expires) {
+  if (rule && now >= rule.expires) {
+    // RFC 9309 s.2.4: when robots.txt is temporarily unreachable (429, 5xx, network), a crawler may keep
+    // using its cached copy. Shared platforms such as Workday often answer robots.txt with a bot challenge,
+    // which would otherwise fail the whole check before the board is even requested.
+    try { rule = await fetchRobots(db, url, now, metrics, fetcher); }
+    catch (e) {
+      const transient = e instanceof SourceError && ["rate_limit","upstream","timeout","network","response_interrupted"].includes(e.code);
+      if (!transient || now - (rule.expires - day) > staleRobotsMax) throw e;
+      metrics.robots_stale = true;
+      await bind(db, "UPDATE robots SET expires=? WHERE origin=?", now + staleRobotsRetry, url.origin).run();
+    }
+  } else if (!rule) rule = await fetchRobots(db, url, now, metrics, fetcher);
+  const { allow, delay } = robotsAllows(rule.rules, url);
+  metrics.robots = allow ? "allowed" : "disallowed";
+  if (!allow) throw new SourceError("robots_disallowed", 0, { phase: "robots" });
+  if (rule.next_at > now) throw new SourceError("host_cooldown", Math.min(day, rule.next_at - now));
+  cache?.set(url.origin, { rules: rule.rules, last: now });
+  if (delay > 0) {
+    const result = await bind(db, "UPDATE robots SET next_at=? WHERE origin=? AND next_at<=?",
+      now + delay * 1000, url.origin, now).run();
+    if (!changed(result)) throw new SourceError("crawl_delay", Math.max(1000, delay * 1000));
+  }
+}
+const staleRobotsMax = 30 * day, staleRobotsRetry = 6 * hour;
+async function fetchRobots(db, url, now, metrics, fetcher) {
     let target = new URL("/robots.txt", url);
     let response = await request(target, { phase: "robots", metrics }, fetcher);
     if ([301, 302, 307, 308].includes(response.status) && response.headers.has("location")) {
@@ -125,20 +149,9 @@ export async function checkRobots(db, rawUrl, clock, fetcher, metrics, cache) {
       if (response.status !== 204 && !response.headers.get("content-type")?.includes("text/plain")) throw new SourceError("robots_format");
       rules = await body(response, 64_000, metrics);
     }
-    rule = { rules, expires: now + day, next_at: 0 };
     await bind(db, `INSERT INTO robots(origin,rules,expires) VALUES(?,?,?)
-      ON CONFLICT(origin) DO UPDATE SET rules=excluded.rules,expires=excluded.expires`, url.origin, rules, rule.expires).run();
-  }
-  const { allow, delay } = robotsAllows(rule.rules, url);
-  metrics.robots = allow ? "allowed" : "disallowed";
-  if (!allow) throw new SourceError("robots_disallowed", 0, { phase: "robots" });
-  if (rule.next_at > now) throw new SourceError("host_cooldown", Math.min(day, rule.next_at - now));
-  cache?.set(url.origin, { rules: rule.rules, last: now });
-  if (delay > 0) {
-    const result = await bind(db, "UPDATE robots SET next_at=? WHERE origin=? AND next_at<=?",
-      now + delay * 1000, url.origin, now).run();
-    if (!changed(result)) throw new SourceError("crawl_delay", Math.max(1000, delay * 1000));
-  }
+      ON CONFLICT(origin) DO UPDATE SET rules=excluded.rules,expires=excluded.expires`, url.origin, rules, now + day).run();
+    return { rules, expires: now + day, next_at: 0 };
 }
 
 export function backoff(interval, failures, retry = 0) {
@@ -558,6 +571,11 @@ export async function checkSource(db, source, clock = Date.now, fetcher = fetch)
       return false;
     }
     const changes = await storeSnapshot(db, source, job, token, result, candidates, review, now, now - start, metrics.requests);
+    if (result.rateLimited) {
+      // Saved what was read before the platform refused; keep its other tenants quiet as a failed check would.
+      await platformCooldown(db, new URL(source.url).origin, now + Math.max(result.rateLimited.retry || 0, 10 * minute));
+      if (platformLimitKey(source.url)) await record(db, platformLimitKey(source.url), now);
+    }
     try {
       await noteCandidates(db, source, result.jobs, now, result.publisherCandidates);
       await attempt(db, source, start, now, metrics, null, { detected: result.count,
