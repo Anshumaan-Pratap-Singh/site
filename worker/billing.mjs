@@ -1,4 +1,4 @@
-import {roleFitReview,roleFitStatus} from "./role-fit.mjs";
+import {roleFitReview,roleFitStatus,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget} from "./role-fit.mjs";
 import {leaderboard} from "./leaderboard.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
@@ -1128,6 +1128,8 @@ export async function deleteAccountRecords(env,uid){
   try{await removeAnalytics(env.BILLING_DB,uid);}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Remove subscriber support records on account deletion as well.
   try{await stmt(env,"DELETE FROM admin_support WHERE uid=?",uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
+  // Remove saved Role Fit reviews and usage counters.
+  await roleFitForget(env.BILLING_DB,uid);
   await env.BILLING_DB.batch([
     stmt(env,"DELETE FROM sessions WHERE uid=?",uid),
     stmt(env,"DELETE FROM entitlements WHERE uid=?",uid),
@@ -1229,15 +1231,18 @@ async function gateway(req,env){
       const user=await identity(req);if(!await entitled(req,env,user.uid))deny(403,"Subscription required");
       try{return json(await submitTicket(env.BILLING_DB,user,await readJson(req,4000)),200);}catch(e){if(e instanceof HttpError)throw e;if(e.status===400||e.status===429)deny(e.status,e.message);deny(503,"Support temporarily unavailable");}
     }
-    if(p==="/api/role-fit/review"||p==="/api/role-fit/status"){
+    if(/^\/api\/role-fit\/(review|status|history|result|delete)$/.test(p)){
       if(!paywallEnabled(env)&&!paywallDisabled(env))deny(503,"Subscription gateway unavailable");
       if(req.method!=="POST")deny(405,"POST required");originCheck(req);
       const user=await identity(req);
       if(!paywallDisabled(env)&&(!env.BILLING_DB||!await entitled(req,env,user.uid)))deny(403,"Subscription required");
       try{
         if(p==="/api/role-fit/status")return json(await roleFitStatus(env,user.uid));
+        if(p==="/api/role-fit/history")return json(await roleFitHistory(env,user.uid));
+        if(p==="/api/role-fit/result")return json(await roleFitResult(env,user.uid,await readJson(req,512)));
+        if(p==="/api/role-fit/delete")return json(await roleFitDelete(env,user.uid,await readJson(req,512)));
         return json(await roleFitReview(env,user,await readJson(req,6_000_000)));
-      }catch(e){if(e instanceof HttpError)throw e;if([400,413,422,429,502].includes(e.status))deny(e.status,e.message);console.error("Role Fit failure",e?.name||"Error");deny(503,"Role Fit is temporarily unavailable");}
+      }catch(e){if(e instanceof HttpError)throw e;if([400,404,413,422,429,502].includes(e.status))deny(e.status,e.message);console.error("Role Fit failure",e?.name||"Error");deny(503,"Role Fit is temporarily unavailable");}
     }
     if(p==="/admin"||p==="/admin/"){
       if(!adminUids(env).length)deny(404,"Not found");

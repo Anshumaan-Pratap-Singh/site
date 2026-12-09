@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {roleFitReview,roleFitStatus,shapeReview,blankInventedNumbers,keywords,aiRequest} from "../worker/role-fit.mjs";
+import {roleFitReview,roleFitStatus,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget,KEEP,shapeReview,blankInventedNumbers,keywords,aiRequest} from "../worker/role-fit.mjs";
 
 function d1(){
   const db=new DatabaseSync(":memory:");
@@ -93,4 +93,29 @@ test("reads PDF text through Workers AI markdown conversion",async()=>{
   const {e}=env();
   const r=await roleFitReview(e,user,{...body,cv:{pdf:btoa("%PDF-1.4 fake")}},0);
   assert.ok(r.overall>=0);
+});
+test("saves only the review, lists past results per person and deletes them",async()=>{
+  const {e,db}=env({ROLE_FIT_DAILY_LIMIT:"100"});
+  const a=await roleFitReview(e,user,{...body,firmId:"optiver"},1000);
+  await roleFitReview(e,{uid:"other"},body,2000);
+  assert.match(a.id,/^[0-9a-f-]{36}$/);
+  const stored=db.db.prepare("SELECT meta,result FROM role_fit_reviews WHERE id=?").get(a.id);
+  assert.ok(!stored.result.includes("University of Warwick, BSc")&&!stored.meta.includes("Make markets"),"documents and job ad are not stored");
+  const h=await roleFitHistory(e,user.uid);
+  assert.equal(h.items.length,1);
+  assert.deepEqual({...h.items[0],id:0},{id:0,at:1000,role:"Graduate Trader",company:"Optiver",level:"graduate",office:"",firmId:"optiver",overall:a.overall,cv:a.cv.score,letter:a.letter.score});
+  const r=await roleFitResult(e,user.uid,{id:a.id});
+  assert.equal(r.overall,a.overall);assert.equal(r.meta.company,"Optiver");
+  await assert.rejects(roleFitResult(e,"other",{id:a.id}),x=>x.status===404);
+  await roleFitDelete(e,"other",{id:a.id});
+  assert.equal((await roleFitHistory(e,user.uid)).items.length,1,"another person cannot delete it");
+  await roleFitDelete(e,user.uid,{id:a.id});
+  assert.equal((await roleFitHistory(e,user.uid)).items.length,0);
+  for(let i=0;i<KEEP+3;i++)await roleFitReview(e,user,body,5000+i);
+  const kept=(await roleFitHistory(e,user.uid)).items;
+  assert.equal(kept.length,KEEP);assert.equal(kept[0].at,5000+KEEP+2);
+  await roleFitForget(db,user.uid);
+  assert.equal((await roleFitHistory(e,user.uid)).items.length,0);
+  assert.equal((await roleFitHistory(e,"other")).items.length,1);
+  assert.equal((await roleFitStatus(e,user.uid,5000)).remaining,100);
 });
