@@ -302,7 +302,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       await page.locator('.orb-coding-library .orb-question-row').first().click();
       await page.locator('.orb-coding-detail .editor textarea').waitFor();
       await screenshot(page,'smoke-'+width+'-coding-question.png');
-      await page.getByRole('button',{name:'Problems',exact:true}).click();
+      await page.locator('.orb-coding-detail .orb-question-back').click();
       await page.locator('.orb-coding-library .orb-question-row').first().waitFor();
       await page.locator('.orb-coding-library .orb-lesson-back').click();
       await page.locator('.orb-coding-home').waitFor();

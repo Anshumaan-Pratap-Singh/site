@@ -26,11 +26,11 @@ module.exports=function protectCoding(source){
     'status==="All"||(status==="Bookmarked"?!!progress.orbiCodingBookmarks?.[q.id]?.saved:(status==="Solved")===!!progress.solvedC[q.id])');
   replace('options:["All","Solved","Unsolved"],value:status,onChange:setStatus',
     'options:["All","Solved","Unsolved","Bookmarked"],value:status,onChange:setStatus');
-  replace('if(active)return H(Lg,{key:active.id,p:active,onBack:()=>setSelected(null)});',
-    'if(active)return H(CodingQuestionView,{key:active.id+":"+(active.bankVersion||""),question:active,onBack:()=>setSelected(null)});');
-  from=source.indexOf('function Lg({p:e,onBack:t}){');
-  replace('function Lg({p:e,onBack:t}){',readFileSync(join(__dirname,"../src/coding-library.js"),"utf8")+
-  `\nfunction Lg({p:baseQuestion,onBack:t}){
+  replace('if(active)return H(Lg,{key:active.id,p:active,onBack:()=>setSelected(null),crumb:title,color});',
+    'if(active)return H(CodingQuestionView,{key:active.id+":"+(active.bankVersion||""),question:active,onBack:()=>setSelected(null),crumb:title,color});');
+  from=source.indexOf('function Lg({p:e,onBack:t,crumb:qt,color:qc}){');
+  replace('function Lg({p:e,onBack:t,crumb:qt,color:qc}){',readFileSync(join(__dirname,"../src/coding-library.js"),"utf8")+
+  `\nfunction Lg({p:baseQuestion,onBack:t,crumb:qt,color:qc}){
    const [loadedHints,setLoadedHints]=lt.useState(null),[loadedEditorial,setLoadedEditorial]=lt.useState(null);
    const [libraryMessage,setLibraryMessage]=lt.useState("");
    const e=attachCodingParts(baseQuestion,loadedHints,loadedEditorial);
@@ -90,8 +90,8 @@ module.exports=function protectCoding(source){
   replace('onClick:()=>g(w+1)','onClick:nextHint');
   replace('w+1," of ",e.hints.length','w+1," of ",e.hintCount??e.hints.length');
   replace('onClick:()=>x(G=>!G)','onClick:openEditorial');
-  replace('children:[(0,N.jsxs)("div",{className:"row",children:[(0,N.jsxs)("button",{className:"btn sm",onClick:openEditorial',
-    'children:[libraryMessage&&(0,N.jsx)("div",{className:"small muted",role:"status",children:libraryMessage}),(0,N.jsxs)("div",{className:"row",children:[(0,N.jsxs)("button",{className:"btn sm",onClick:openEditorial');
+  replace('children:[(0,N.jsxs)("div",{className:"row",children:[(0,N.jsxs)("button",{className:"btn",onClick:openEditorial',
+    'children:[libraryMessage&&(0,N.jsx)("div",{className:"small muted",role:"status",children:libraryMessage}),(0,N.jsxs)("div",{className:"row",children:[(0,N.jsxs)("button",{className:"btn",onClick:openEditorial');
   replace('disabled:!!D,onClick:RC,children:[(0,N.jsx)(se,{name:"play"}),"Run Tests"]})',
   'disabled:!!D,onClick:()=>RC(!e.cpp.driver),children:[(0,N.jsx)(se,{name:"play"}),e.cpp.driver?"Run Sample Tests":"Run Tests"]}),e.cpp.driver&&(0,N.jsxs)("button",{className:"btn",disabled:!!D,onClick:()=>RC(true),children:[(0,N.jsx)(se,{name:"check"}),"Submit (all tests)"]})');
   replace('n=t.python.tests||[];','n=e.tests||t.python.tests||[];');

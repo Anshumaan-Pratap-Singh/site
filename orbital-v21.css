@@ -3639,3 +3639,30 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app>.view.tip-setup>.orbi-setup-banner p{font-size:clamp(12px,1.12vw,15px);line-height:1.4;margin:5px 0 0;color:var(--text-2);max-width:900px}
  #root .app>.view.tip-setup:has(>.orbi-setup-banner) .tip-grid>.tip-panel>p.lead{display:none}
  @media(max-width:699px){#root .app>.view.tip-setup>.orbi-setup-banner{padding:16px}#root .app>.view.tip-setup>.orbi-setup-banner .orbi-setup-banner-title{font-size:24px}}
+/* 22. Question text matches the rest of the workspace (15px body, like lessons and app.css .prob). */
+#root .app .orb-qdetail-header h3{font-size:clamp(16px,1.3vw,19px)!important;line-height:1.3;font-weight:650}
+#root .app .orb-qdetail-scroll>.prob{font-size:15px;line-height:1.65}
+#root .app .orb-qdetail-scroll :is(.box.hint,.box.sol){font-size:14px;line-height:1.6}
+@media(max-width:699px){#root .app .orb-qdetail-header h3{font-size:17px!important}#root .app .orb-qdetail-scroll>.prob{font-size:15px;line-height:1.6}}
+/* 23. Coding Bank problem: one card like Trading Questions — question, examples, answer, hints, solution. */
+@media(min-width:1000px){#root .app>.view.orb-coding-detail{overflow:hidden!important}}
+#root .app .orb-coding-card .orb-coding-actions{flex:none;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+#root .app .orb-coding-card .orb-coding-actions .btn{border-radius:999px}
+#root .app .orb-coding-card .orb-coding-section{gap:8px;min-width:0}
+#root .app .orb-coding-card .orb-coding-section+.orb-coding-section{border-top:1px solid var(--line);padding-top:clamp(12px,1.8dvh,18px)}
+#root .app .orb-coding-card h4{margin:0;font-size:14px;font-weight:650;line-height:1.3}
+#root .app .orb-coding-card .orb-coding-constraints{line-height:1.6;color:var(--text-2)}
+#root .app .orb-coding-card pre.code{margin:0;max-width:100%;overflow-x:auto;font-size:13px}
+#root .app .orb-coding-card .orb-coding-answer-bar{gap:8px;flex-wrap:wrap;align-items:center;min-width:0}
+#root .app .orb-coding-card .orb-coding-answer .row{flex-wrap:wrap;gap:8px}
+#root .app .orb-coding-card .editor{min-width:0}
+#root .app .orb-coding-card .editor textarea{height:clamp(220px,40dvh,420px);font-size:13.5px;line-height:1.5}
+#root .app .orb-coding-card .orb-coding-answer .card{padding:12px 14px;border-radius:14px;box-shadow:none;background:var(--surface-2,var(--surface))}
+#root .app .orb-coding-card .orb-coding-solution .box.sol{gap:10px;border-radius:14px}
+#root .app .orb-coding-card .orb-coding-solution pre.code{max-height:420px}
+@media(max-width:699px){
+ #root .app .orb-coding-card .orb-coding-actions{justify-content:flex-start;width:100%}
+ #root .app .orb-coding-card .orb-coding-answer-bar>h4{flex:1 0 100%}
+ #root .app .orb-coding-card .orb-coding-answer-bar>.sp{display:none}
+ #root .app .orb-coding-card .editor textarea{height:clamp(240px,46dvh,420px);font-size:14px}
+}

@@ -39,7 +39,7 @@ function fetchCodingPart(question, part) {
   return data;
 }
 
-function CodingQuestionView({question, onBack}) {
+function CodingQuestionView({question, onBack, crumb, color}) {
   const R = TIP.R, H = TIP.TH;
   const [attempt, retry] = R.useState(0);
   const [result, setResult] = R.useState(null);
@@ -53,16 +53,22 @@ function CodingQuestionView({question, onBack}) {
     );
     return () => { active = false; };
   }, [question.id, question.bankVersion, question.protected, attempt]);
-  if (!question.protected) return H(Lg, {p: question, onBack});
-  if (result?.value) return H(Lg, {p: {...question, ...result.value}, onBack});
-  return H("div", {className: "view orb-coding-view orb-coding-detail"},
-    H("div", {className: "row"},
-      H("button", {className: "btn sm", onClick: onBack}, H(se, {name: "left"}), "Back to problems"),
-      H("h2", {style: {fontSize: 18}}, question.title)),
-    result?.error
-      ? H("div", {className: "card col", role: "alert"}, result.error,
-          H("button", {className: "btn sm", onClick: () => retry(n => n+1)}, "Retry"))
-      : H("div", {className: "card", role: "status"}, "Loading question…"));
+  if (!question.protected) return H(Lg, {p: question, onBack, crumb, color});
+  if (result?.value) return H(Lg, {p: {...question, ...result.value}, onBack, crumb, color});
+  // Same crumb, banner and single card as the loaded question, so nothing jumps when it arrives.
+  return H("div", {className: "view orb-coding-view orb-coding-detail", style: {"--question-color": color || "#559ce8"}},
+    H("div", {className: "orb-qcrumb"},
+      H("button", {className: "ghost sm orb-lesson-back orb-question-back", onClick: onBack}, H(se, {name: "left"}), crumb || "Problems"),
+      H("span", {"aria-hidden": true}, "\u203A"),
+      H("span", {className: "orb-qcrumb-current"}, question.title)),
+    H("div", {className: "orb-qbanner"}, H("h2", null, crumb || "Coding Bank"), H("p", null, "Practise interview problems in Python and C++.")),
+    H("section", {className: "orb-qdetail-card orb-coding-card", "aria-label": "Problem"},
+      H("div", {className: "orb-qdetail-header"}, H("h3", {style: {margin: 0}}, question.title)),
+      H("div", {className: "orb-qdetail-scroll"},
+        result?.error
+          ? H("div", {className: "col", role: "alert", style: {gap: 8}}, result.error,
+              H("div", null, H("button", {className: "btn sm", onClick: () => retry(n => n+1)}, "Retry")))
+          : H("div", {className: "small muted", role: "status"}, "Loading question…"))));
 }
 
 function attachCodingParts(question, hints, editorial) {
