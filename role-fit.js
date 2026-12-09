@@ -57,6 +57,13 @@ const CSS=`
 .rf-row em{font-style:normal;font-weight:700;text-align:right}
 .rf h3{font-size:15px;font-weight:600;margin:0 0 10px}
 .rf-fix{margin-top:14px}
+.rf-call{display:flex;align-items:flex-start;gap:8px;margin:12px 0 0;font-size:13px;line-height:1.45}
+.rf-call i{width:9px;height:9px;border-radius:50%;flex:none;margin-top:5px}
+.rf-call span{color:var(--text-2)}
+.rf-read{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.rf-read b{display:block;font-size:13px;margin-bottom:6px}
+.rf-read p,.rf-read ul{margin:0;font-size:13px;color:var(--text-2);line-height:1.45}
+.rf-read ul{padding-left:18px;display:grid;gap:5px}
 .rf-fix ol{margin:8px 0 0;padding-left:18px;font-size:13px;color:var(--text-2);display:grid;gap:5px}
 .rf-line{padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
 .rf-line:last-of-type{border-bottom:0}
@@ -392,7 +399,11 @@ function mount(root,opts){
     const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
     const left=h("section",{class:"rf-card"},
       h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
+      r.call?h("div",{class:"rf-call"},h("i",{style:"background:"+col(r.call==="invite"?8:r.call==="borderline"?6:2)}),h("div",null,h("b",null,CALLS[r.call]||r.call),r.callReason?h("span",null," · "+r.callReason):null)):null,
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part,part===r.letter?"letter":"cv")),
+      r.skim?h("div",{class:"rf-read"},h("b",null,"Recruiter's first read"),h("p",null,r.skim)):null,
+      r.flags?.length?h("div",{class:"rf-read"},h("b",null,"Red flags for this screen"),h("ul",null,r.flags.map(x=>h("li",null,x)))):null,
+      r.missing?.length?h("div",{class:"rf-read"},h("b",null,"What they'll look for that isn't there"),h("ul",null,r.missing.map(x=>h("li",null,x)))):null,
       r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
       h("p",{class:"rf-small",style:"margin:14px 0 0"},r.cached?"You've already checked these exact documents for this role on "+when(r.at)+", so this is that same review. It didn't use one of today's reviews. Change something to get a fresh one.":"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
     const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
@@ -407,6 +418,7 @@ function mount(root,opts){
       r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
     return h("div",{class:"rf-res"},left,right);
   }
+  const CALLS={invite:"Likely invite to the next stage",borderline:"Borderline at the CV screen",reject:"Likely reject at the CV screen"};
   function when(at){return new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}
   async function openPast(item){
     state.busy=true;render();

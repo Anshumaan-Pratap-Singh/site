@@ -77,7 +77,7 @@ test("enforces 10 reviews per subscriber per day and refunds failures",async()=>
   assert.equal((await roleFitStatus(bad.e,user.uid,0)).remaining,10);
 });
 test("stops everyone once the daily neuron budget is near",async()=>{
-  const {e}=env({ROLE_FIT_NEURON_BUDGET:"700"});
+  const {e}=env({ROLE_FIT_NEURON_BUDGET:"1000"});
   await roleFitReview(e,{uid:"a"},body,0);await roleFitReview(e,{uid:"b"},body,0);await roleFitReview(e,{uid:"c"},body,0);
   await assert.rejects(roleFitReview(e,{uid:"d"},body,0),x=>x.status===503);
 });
@@ -255,4 +255,38 @@ test("every content line is put to the model for review; kept lines are dropped"
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).input,/LINES TO REVIEW \(cv\): 6, 7/);
   const raw={...MODEL,lines:[{doc:"cv",n:6,keep:true},{doc:"cv",n:7,criterion:"code",rewrite:"Built a Python backtester for ten US equities, reaching Sharpe [x].",why:"w"}]};
   assert.deepEqual(shapeReview(raw,{...body,cv,letter:""}).lines.map(l=>l.quote),["Built a Python backtester for ten US equities"]);
+});
+test("each firm is read the way its own screen reads a CV",async()=>{
+  const {recruiterProfile,roleFamily,firmType,detectSignals}=await import("../worker/role-fit-firms.mjs");
+  const {weightsFor,stripPercentiles}=await import("../worker/role-fit.mjs");
+  assert.equal(firmType("optiver"),"mm");assert.equal(firmType("goldman"),"bank");assert.equal(firmType("gresearch"),"quantfund");
+  assert.equal(firmType("","Acme Capital","We are a leading options market maker"),"mm");
+  assert.equal(firmType("","Some Co",""),"general");
+  assert.equal(roleFamily("Quantitative Researcher"),"research");assert.equal(roleFamily("Software Engineer"),"dev");
+  assert.equal(roleFamily("Investment Banking Spring Week"),"business");assert.equal(roleFamily("Quant Trader Intern"),"trader");
+  const p=recruiterProfile("optiver","Optiver","Trading Spring Insight","");
+  assert.match(p.note,/mental arithmetic/);assert.equal(p.type,"mm");
+  // A bank's IBD screen weighs motivation and achievements over code.
+  const w=weightsFor({firmId:"goldman",company:"Goldman Sachs",role:"Investment Banking Analyst",level:"internship",jobAd:""});
+  assert.equal(Object.values(w).reduce((a,b)=>a+b,0),100);assert.ok(w.fit>=w.quant&&w.code<=5);
+  const prompt=aiRequest({...body,firmId:"sig",company:"SIG (Susquehanna)",cv:CV,letter:"",cvFacts:{}});
+  assert.match(prompt.input,/HOW THIS FIRM'S SCREEN READS A CV/);assert.match(prompt.input,/poker/);assert.match(prompt.input,/EVIDENCE DETECTED/);
+  assert.deepEqual(detectSignals("A-levels: Maths (A*). Placed 3rd of 40 in the IMC Prosperity trading challenge. Python. Captain of chess team."),["grades","trading, quant or investment competition","strategy games","programming","leadership","results stated"]);
+  assert.equal(stripPercentiles("Selected as 1 of 3 first-years (top 7% of 45+) for the programme"),"Selected as 1 of 3 first-years for the programme");
+  assert.equal(stripPercentiles("BSc Maths (predicted First, top [x]% cohort)"),"BSc Maths (predicted First)");
+});
+test("the recruiter's call, first read, red flags and missing evidence are returned and kept consistent with the score",()=>{
+  const raw={...MODEL,call:"invite",call_reason:"Strong maths.",skim:"A* maths stands out.",flags:["No grades for the degree","Uses a different font size per section"],missing:["A ranked competition result"]};
+  const r=shapeReview(raw,{...body,cv:CV,letter:""});
+  assert.equal(r.call,"borderline","an invite with a low score is downgraded");
+  assert.equal(r.skim,"A* maths stands out.");assert.deepEqual(r.flags,["No grades for the degree"]);assert.deepEqual(r.missing,["A ranked competition result"]);
+  assert.equal(shapeReview({...MODEL},{...body,cv:CV,letter:""}).call,"reject");
+});
+test("advice never points at line numbers, and no-change rewrites are dropped",()=>{
+  const cv="Sam Lee\nEXPERIENCE\nBuilt a Python backtester for ten US equities\nPlaced 19th of 40 teams in the society quant competition";
+  const raw={...MODEL,fixes:["Line 4: add the field size","Quantify the backtester (line 3)"],lines:[{doc:"cv",n:3,criterion:"code",rewrite:"Built a Python backtester for ten US equities.",why:"No change needed"},{doc:"cv",n:4,criterion:"comps",rewrite:"Placed 19th of 40 teams (top 48%) in the society quant competition, as first-years",why:"w"}]};
+  const r=shapeReview(raw,{...body,cv,letter:""});
+  assert.deepEqual(r.fixes,["add the field size","Quantify the backtester"]);
+  assert.deepEqual(r.lines.map(l=>l.rewrite),["Placed 19th of 40 teams in the society quant competition, as first-years"]);
+  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{},effort:"medium"}).reasoning.effort,/medium/);
 });
