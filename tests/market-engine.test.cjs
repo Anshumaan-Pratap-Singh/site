@@ -152,3 +152,21 @@ test("card-sum uncertainty reflects the remaining deck and reaches zero at settl
  assert.ok(Math.abs(cards.sd(state,2)-sd)<1e-12);
  assert.equal(cards.sd(state,4),0);
 });
+test("Market Making Dice settles after the last uncertain quote instead of asking for a fully revealed one",()=>{
+ const h=harness(),region=cut("var TIP_MM =","var TIP_GAMES =");
+ const g=h.compile(region+"return TIP_MM").Game;
+ const n=3;
+ let p=h.start(g,{inst:"dice",mode:"make",title:"test",settings:{n,target:"sum",rounds:1,width:8,time:30,size:1,sharp:0}}).props;
+ assert.equal(p.steps,n-1);
+ let quotes=0;
+ while(p.phase==="quote"){
+  assert.ok(p.k<n,"asked to quote with every die revealed");
+  p.setBid(String(p.k*3.5));p.setAsk(String(p.k*3.5+4));p=h.draw().props;
+  p.submitQuote(false);quotes++;p=h.draw().props;
+  assert.equal(p.phase,"fill");h.timers.shift()();p=h.draw().props;
+ }
+ assert.equal(quotes,n);
+ assert.equal(p.phase,"settle");
+ assert.equal(p.k,n);
+ assert.match(p.tape[0].txt,new RegExp("^Die "+n+" shows"));
+});
