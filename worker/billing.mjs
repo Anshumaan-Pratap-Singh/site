@@ -1,5 +1,6 @@
 import {roleFitReview,roleFitStatus,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget} from "./role-fit.mjs";
 import {leaderboard} from "./leaderboard.mjs";
+import {profile,forgetProfile} from "./profile.mjs";
 import {adminPage} from "./tracker-admin-page.mjs";
 import {adminDashboardPage,readAdminSummary} from "./admin-dashboard.mjs";
 import {subscriberAccounts,financeSnapshot,rankedAnalytics,githubBuilds,paidCohorts,checkoutCohort} from "./admin-data.mjs";
@@ -1110,6 +1111,7 @@ async function api(req,env,p){
     const action=p.split("/").at(-1);if(action==="start"&&(await adminSettings(env.BILLING_DB)).rankedPaused)deny(503,"New ranked attempts are temporarily paused");
     return leaderboard(req,env,user,action);
   }
+  if(p==="/api/profile/get"||p==="/api/profile/set")return profile(req,env,user,p.split("/").at(-1));
   if(["/api/billing/confirmations","/api/billing/confirmation-pdf"].includes(p))return confirmationApi(req,env,user,p);
   if(p==="/api/billing/checkout")return checkout(req,await marketEnv(env),user);
   if(p==="/api/billing/overview")return managementOverview(await marketEnv(env),user);
@@ -1130,6 +1132,8 @@ export async function deleteAccountRecords(env,uid){
   try{await stmt(env,"DELETE FROM admin_support WHERE uid=?",uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   // Remove saved Role Fit reviews and usage counters.
   await roleFitForget(env.BILLING_DB,uid);
+  // Remove the optional leaderboard university badge.
+  await forgetProfile(env.BILLING_DB,uid);
   await env.BILLING_DB.batch([
     stmt(env,"DELETE FROM sessions WHERE uid=?",uid),
     stmt(env,"DELETE FROM entitlements WHERE uid=?",uid),

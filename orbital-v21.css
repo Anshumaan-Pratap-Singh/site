@@ -3666,3 +3666,12 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  #root .app .orb-coding-card .orb-coding-answer-bar>.sp{display:none}
  #root .app .orb-coding-card .editor textarea{height:clamp(240px,46dvh,420px);font-size:14px}
 }
+
+/* University badge on the global leaderboards (9 Dec 2026): text only, compact, never pushes the score off a phone. */
+#root .app .orbi-rank-dialog .orbi-rank-table table{table-layout:fixed}#root .app .orbi-rank-table th:nth-child(3),#root .app .orbi-rank-table td:nth-child(3){width:4em}#root .app .orbi-rank-table th:nth-child(4),#root .app .orbi-rank-table td:nth-child(4){width:4.5em}
+#root .app .orbi-rank-player{display:flex;align-items:center;gap:6px;min-width:0}
+#root .app .orbi-rank-table .orbi-rank-name{flex:0 1 auto;min-width:4ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#root .app .orbi-uni-badge{flex:0 0 auto;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--text);border:1px solid var(--line)}
+#root .app .orbi-rank-table th:first-child,#root .app .orbi-rank-table td:first-child{width:3.8em;white-space:nowrap}
+#root .app .orbi-rank-uni{align-items:center;gap:8px}#root .app .orbi-rank-table th{white-space:nowrap}
+@media(max-width:420px){#root .app .orbi-rank-table td,#root .app .orbi-rank-table th{padding:6px 4px}#root .app .orbi-uni-badge{font-size:10.5px;padding:0 6px;max-width:12ch}#root .app .orbi-rank-table .orbi-rank-name{min-width:6ch}#root .app .orbi-rank-table th:nth-child(3),#root .app .orbi-rank-table td:nth-child(3){width:3.6em}#root .app .orbi-rank-table th:nth-child(4),#root .app .orbi-rank-table td:nth-child(4){width:3.6em}#root .app .orbi-rank-table th:first-child,#root .app .orbi-rank-table td:first-child{width:3.4em}}
