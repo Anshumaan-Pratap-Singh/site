@@ -104,7 +104,7 @@ const trainers=["mmt","seq","frac","scale","options","futures","pred","orderbook
    errors=[];
    await p.evaluate(({type,id})=>{window.OrbiRoute.hash=type+"-"+id},{type,id});
    await p.locator(".tip-setup .tip-go").waitFor({timeout:12000});
-   await p.locator(".orbi-setup-tabs").waitFor({timeout:12000});
+   await p.locator(".orbi-setup-tabs").waitFor({state:"attached",timeout:12000});
    if(difficulty!=="Easy"){const control=p.locator(".tip-setup .tip-seg button").filter({hasText:new RegExp("^"+difficulty+"$")}).first();if(await control.count()&&await control.isEnabled())await control.click();}
    if(id==="mmt"){const mode=p.locator(".tip-wide select.tip-sel").first();const original=await mode.inputValue();const options=await mode.locator("option").evaluateAll(es=>es.map(e=>e.value));const scales=[];for(const value of options){await mode.selectOption(value);await waitForWorkspace(p);scales.push(await p.locator(".tip-setup").evaluate(el=>el.style.getPropertyValue("--setup-fit")));}assert.ok(scales.every(s=>s===scales[0]),"Mental Math mode changes workspace scale: "+scales);await mode.selectOption(original);await waitForWorkspace(p);}
    const settings=await p.evaluate(()=>{const v=document.querySelector(".tip-setup"),g=v.querySelector(".tip-grid");return {bottom:g.getBoundingClientRect().bottom,view:v.getBoundingClientRect().bottom,scrollable:/auto|scroll/.test(getComputedStyle(v).overflowY)&&v.scrollHeight>v.clientHeight,top5:!v.textContent.includes("top 10 sessions")}});

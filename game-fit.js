@@ -145,7 +145,7 @@
    have their own pane; small screens use the same panes for settings. */
 (function(){
  const doc=document,sel='#root .app>.view.tip-setup,#demo-root>.view.tip-setup', mq=matchMedia('(max-width:999px)'), shortLandscape=matchMedia('(max-width:999px) and (max-height:499px) and (orientation:landscape)');
- let active=null,nav=null,pane='overview',raf=0,grid=null,ro=null;const geometry=new WeakMap();
+ let active=null,nav=null,banner=null,pane='overview',raf=0,grid=null,ro=null;const geometry=new WeakMap();
  const tabs=[['settings','Settings'],['overview','Overview'],['progress','Progress'],['history','Recent sessions'],['lessons','Lessons']];
  const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};
  function classify(v){
@@ -159,7 +159,7 @@
  }
  function update(){
    raf=0;const v=doc.querySelector(sel);
-   if(v!==active){nav?.remove();ro?.disconnect();active=v;nav=null;grid=null;pane='overview';}
+   if(v!==active){nav?.remove();banner?.remove();ro?.disconnect();active=v;nav=null;banner=null;grid=null;pane='overview';}
    if(!v)return;
    const side=classify(v),g=v.querySelector(':scope > .tip-grid'),title=v.querySelector(':scope > .tm-titlebar');
    if(!side||!g||!title)return;
@@ -175,6 +175,16 @@
      for(const [id,label] of tabs){const b=doc.createElement('button');b.type='button';b.dataset.pane=id;b.textContent=label;b.onclick=()=>{pane=id;v.scrollTop=0;schedule()};nav.append(b);}
      title.after(nav);
    }
+   // Same title banner as the library pages; the text is copied from the
+   // heading and the settings lead so React keeps owning the originals.
+   if(!banner?.isConnected){
+     banner=doc.createElement('div');banner.className='orb-topic-header orbi-setup-banner';
+     const box=doc.createElement('div'),name=doc.createElement('div'),lead=doc.createElement('p');
+     name.className='orbi-setup-banner-title';name.setAttribute('aria-hidden','true');box.append(name,lead);banner.append(box);
+     title.after(banner);
+   }
+   {const name=title.querySelector('.tm-gname')?.textContent||'',lead=g.querySelector(':scope > .tip-panel > p.lead')?.textContent||'',n=banner.firstChild.firstChild,l=banner.firstChild.lastChild;
+    if(n.textContent!==name)n.textContent=name;if(l.textContent!==lead)l.textContent=lead;l.hidden=!lead;}
    v.dataset.setupPane=pane;v.toggleAttribute('data-setup-narrow',mobile);
    for(const b of nav.children){b.hidden=!has[b.dataset.pane];b.setAttribute('aria-pressed',String(pane===b.dataset.pane));}
    const target=pane==='lessons'?v.querySelector(':scope > .tip-lessons'):g;
@@ -183,7 +193,7 @@
    // Long custom settings retain accessible scrolling.
    const vr=v.getBoundingClientRect();
    const visualBottom=window.visualViewport?window.visualViewport.offsetTop+window.visualViewport.height:innerHeight;
-   const available=Math.min(vr.bottom,visualBottom)-vr.top-title.getBoundingClientRect().height-nav.getBoundingClientRect().height-24;
+   const available=Math.min(vr.bottom,visualBottom)-vr.top-title.getBoundingClientRect().height-banner.getBoundingClientRect().height-nav.getBoundingClientRect().height-34;
    const factor=mobile?1:Math.max(.78,Math.min(1,Math.floor(available/760*1000)/1000));
    if(v.style.getPropertyValue('--setup-fit')!==String(factor))v.style.setProperty('--setup-fit',String(factor));
    const final=target.getBoundingClientRect();

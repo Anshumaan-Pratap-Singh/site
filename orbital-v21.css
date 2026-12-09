@@ -3550,3 +3550,92 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* Controls outside the games keep still under the pointer: colour changes only. */
  .rd-star:hover,.rd-star:focus-visible{transform:none}
  .tip-del:hover svg,.tip-del:focus-visible svg{transform:none}
+
+/* ===== Shared style pass (9 Dec 2026) =====================================================
+   One primary button, one dropdown, one filter bar, one breadcrumb, one banner and one card
+   radius across the workspace. Screens inside a running game or trainer are not touched. */
+/* 1. Firm page "Work on these next": a neutral inset panel, not a coloured block. */
+ #root .app .rd-weak{background:var(--surface-2);border:1px solid var(--line);border-radius:14px}
+/* 3. Primary actions are the solid accent pill everywhere. */
+ #root .app .orb-qstart{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+ #root .app>.view:is(:not(.game-view),.setup-view) :is(.btn.primary,.start){background-image:none;background-color:var(--accent);color:var(--on-accent);border-radius:999px;box-shadow:none}
+ #root .app>.view:is(:not(.game-view),.setup-view) :is(.btn,.ghost){border-radius:999px}
+/* 4. Dropdown carets point down when closed and up when open, as on a native select. */
+ #root .app .tf-car{transform:translateY(0) rotate(0deg)!important}
+ #root .app .tf-btn[aria-expanded="true"] .tf-car{transform:translateY(-1px) rotate(180deg)!important}
+ #root .app .setup-view .tip-tile.edit:has(>select.tip-sel){border-radius:999px;padding-inline:14px 12px;min-height:36px}
+ #root .app .setup-view .tip-tile.edit>select.tip-sel{font-size:13px;font-weight:500}
+/* 5. One filter bar: label above each control, search in the last column. */
+ #root .app>.view.orb-lesson-library>.fbar{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.45fr);align-items:start;gap:10px;padding:0!important;margin:0!important}
+ #root .app>.view.orb-lesson-library>.fbar>.search{grid-column:4;grid-row:1;align-self:end;min-width:0;width:100%}
+ #root .app>.view.orb-lesson-library>.fbar>.tf-row{display:flex;flex-direction:column;align-items:stretch;gap:4px;min-width:0;max-width:100%;margin:0}
+ #root .app>.view.orb-lesson-library>.fbar .flbl{width:auto;font-size:11px;color:var(--muted)}
+ #root .app>.view.orb-lesson-library>.fbar .tf-ctl{width:100%;min-width:0}
+ #root .app>.view.orb-lesson-library>.fbar :is(.tf-btn,.tf-dd){width:100%;min-width:0;max-width:100%}
+ #root .app>.view.orb-lesson-library>.fbar :is(.tf-btn,.search .inp){min-height:36px;border-radius:999px;min-width:0}
+ #root .app :is(.orb-qfilters,.view.rd-view:has(>.rd-head)>.fbar,.view.orb-lesson-library>.fbar){align-items:start!important}
+ #root .app :is(.orb-qfilters,.view.rd-view:has(>.rd-head)>.fbar,.view.orb-lesson-library>.fbar)>.tf-row{justify-content:flex-start}
+ #root .app :is(.orb-qfilters,.view.rd-view:has(>.rd-head)>.fbar,.view.orb-lesson-library>.fbar) .flbl{line-height:16px;min-height:16px;font-size:11px;color:var(--muted)}
+ #root .app :is(.orb-qfilters,.view.rd-view:has(>.rd-head)>.fbar,.view.orb-lesson-library>.fbar) .tf-ctl{min-height:36px;display:flex;align-items:center}
+ #root .app :is(.orb-qfilters,.view.rd-view:has(>.rd-head)>.fbar,.view.orb-lesson-library>.fbar)>.search{align-self:end!important}
+ @media(max-width:999px){
+  #root .app>.view.orb-lesson-library>.fbar{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}
+  #root .app>.view.orb-lesson-library>.fbar>.search{grid-column:1/-1!important;grid-row:auto!important}
+ }
+/* 4b. One dropdown arrow: the same drawn chevron on filter buttons and native selects. */
+ #root .app .tf-car{font-size:0!important;line-height:0!important;width:7px;height:7px;flex:none;box-sizing:border-box;border:solid currentColor;border-width:0 2px 2px 0;border-radius:1px;opacity:.85;transform:translateY(-2px) rotate(45deg)!important}
+ #root .app .tf-btn[aria-expanded="true"] .tf-car{transform:translateY(2px) rotate(225deg)!important}
+/* 6-7. One breadcrumb row: same height, same back button, on every sub-page. */
+ #root .app>.view>:is(.orb-qcrumb,.orb-lesson-breadcrumb,.row.tm-titlebar){min-height:38px!important;align-items:center!important;gap:8px}
+ #root .app>.view>:is(.orb-qcrumb,.orb-lesson-breadcrumb,.row.tm-titlebar)>.orb-lesson-back{font-size:13px!important;font-weight:500;padding:5px 10px!important;min-height:28px;line-height:16px;flex:none}
+/* 8. Titles: 34px in list banners, 22px beside a back button. */
+ #root .app>.view>.row.tm-titlebar>.tm-gname{font-size:22px!important;line-height:1.25!important;font-weight:650;margin:0}
+/* 9. Banners share one inset; trading and coding pages keep the same right edge as the rest. */
+ #root .app>.view.rd-view>.rd-head.rd-head,#root .app>.view.rd-view>.rd-head.trk-head{padding:18px 28px!important}
+ #root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library){gap:14px!important}
+ @media(min-width:1000px){#root .app>.view.view:is(.orb-trading-library,.orb-trading-detail,.orb-coding-library,.orb-coding-detail)>*{margin-right:15px!important}}
+/* 10. Setup tabs use the site's pill switch; a single tab is not shown. */
+ #root .app .tip-setup .orbi-setup-tabs{border-radius:999px;background:var(--surface-2);padding:4px;gap:4px}
+ #root .app .tip-setup .orbi-setup-tabs button{border-radius:999px;color:var(--text-2)}
+ #root .app .tip-setup .orbi-setup-tabs button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+ #root .app .tip-setup .orbi-setup-tabs:not(:has(button:not([hidden])~button:not([hidden]))){display:none!important}
+/* 12. Cards: one 20px corner outside running games. */
+ #root .app>.view:is(:not(.game-view),.setup-view) :is(.card,.tip-panel,.rd-card,.orb-lesson-card){border-radius:20px!important}
+/* 14. Option chips are pills like every other chip. */
+ #root .app .setup-view .tip-mchips button{border-radius:999px}
+ #root .app .setup-view .tip-seg{border-radius:999px}
+/* 15. The favourite star beside a firm title is a normal icon button. */
+ #root .app>.view>.row.tm-titlebar .rd-star{border:1px solid var(--line);background:var(--surface);border-radius:999px;width:32px;height:32px;display:inline-grid;place-items:center;padding:0}
+/* 11. Side navigation labels stay on one line. */
+@media(min-width:1000px){
+ :is(#root .app>.top .tabs,#admin-navigation.admin-orbit:not([hidden])) .tab::after{white-space:nowrap!important;max-width:none!important}
+}
+/* 13. Dashboard shortcut cards: same plain border and surface, content starts at the same line. */
+ #root .app>.view:has(>.hero) .card.tip-act:not(.rd-daily){border-color:var(--line)!important;background:var(--surface)!important;align-items:flex-start!important;align-content:flex-start!important;justify-content:flex-start!important}
+/* 16. Phone: text inside the three small dashboard orbs is large enough to read. */
+@media(max-width:699px){
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.stat:nth-child(n+2)>div:not(.tip-ring):not(.gicon){width:90%!important;max-width:90%!important}
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.stat:nth-child(n+2) .stat-lbl{font-size:calc(.15 * var(--orbi-satellite-d))!important;line-height:1.08!important}
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.stat:nth-child(n+2) .stat-big{font-size:calc(.23 * var(--orbi-satellite-d))!important}
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.stat:nth-child(n+2) .small{height:0!important;min-height:0!important;margin:0!important;padding:0!important;overflow:hidden!important;visibility:hidden}
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.stat:nth-child(n+2)>.gicon{display:none!important}
+}
+/* 8b. Lesson and coding problem titles follow the same two sizes. */
+ #root .app>.view.orb-lesson-detail h2{font-size:34px!important;line-height:1.15!important}
+ #root .app>.view.orb-coding-detail>.row:first-child{min-height:38px!important;align-items:center!important}
+ #root .app>.view.orb-coding-detail>.row:first-child h2{font-size:22px!important;line-height:1.25!important;font-weight:650;margin:0}
+ @media(max-width:699px){#root .app>.view.orb-lesson-detail h2{font-size:26px!important}}
+ @media(max-width:699px){
+  #root .app>.view.rd-view>.row.tm-titlebar>.rd-star{order:1;margin-left:auto}
+  #root .app>.view.rd-view>.row.tm-titlebar>.sp{order:2;flex:0 0 100%;height:0}
+  #root .app>.view.rd-view>.row.tm-titlebar>:is(.rd-logo,.tm-gname){order:3}
+ }
+ @media(min-width:1000px){#root .app>.view.view:is(.orb-trading-library,.orb-coding-library)>.orb-qscroll{margin-right:0!important;padding-right:0!important;scrollbar-gutter:stable}}
+/* Setup pages: the same breadcrumb and title banner as the library pages. */
+ #root .app>.view.tip-setup>.row.tm-titlebar>.tm-gname{font-size:13px!important;line-height:16px!important;font-weight:650;color:var(--accent);letter-spacing:0}
+ #root .app>.view.tip-setup>.row.tm-titlebar>.tm-gname::before{content:"›";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
+ #root .app>.view.tip-setup>.orbi-setup-banner{--tint:var(--lesson-color,var(--orb-purple));flex:none;box-sizing:border-box;width:100%;min-width:0;display:flex;align-items:center;border:1px solid color-mix(in srgb,var(--tint) 32%,var(--line));border-radius:20px;padding:18px 28px;background:color-mix(in srgb,var(--tint) 6%,var(--surface))}
+ #root .app>.view.tip-setup>.orbi-setup-banner .orbi-setup-banner-title{font-size:clamp(22px,2.45vw,34px);font-weight:700;letter-spacing:-.035em;line-height:1.15;color:var(--text)}
+ #root .app>.view.tip-setup>.orbi-setup-banner p{font-size:clamp(12px,1.12vw,15px);line-height:1.4;margin:5px 0 0;color:var(--text-2);max-width:900px}
+ #root .app>.view.tip-setup:has(>.orbi-setup-banner) .tip-grid>.tip-panel>p.lead{display:none}
+ @media(max-width:699px){#root .app>.view.tip-setup>.orbi-setup-banner{padding:16px}#root .app>.view.tip-setup>.orbi-setup-banner .orbi-setup-banner-title{font-size:24px}}

@@ -55,7 +55,7 @@ const site=process.env.ORBI_CODING_TEST_URL||"http://127.0.0.1:8765";
   await page.getByRole("button",{name:"Mark Unsolved",exact:true}).waitFor();
   await page.getByRole("button",{name:"Bookmark",exact:true}).click();
   await page.getByRole("button",{name:"Bookmarked",exact:true}).waitFor();
-  await page.getByRole("button",{name:"Back to problems",exact:true}).click();
+  await page.getByRole("button",{name:"Problems",exact:true}).click();
   await page.locator(".orb-coding-library .orb-question-row").filter({hasText:first.title}).click();
   await editor.waitFor();
   assert.equal(requested.filter(p=>p===detailRoute+"question").length,1);

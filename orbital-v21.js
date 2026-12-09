@@ -307,7 +307,7 @@ window.addEventListener('resize',queueLibraryOrbit);document.fonts?.ready.then(q
  document.addEventListener('scroll',e=>{if(e.target instanceof Element&&e.target.matches('.orb-lesson-topics'))queueLibraryOrbit()},{capture:true,passive:true});
 
 /* Keep the seven tabs on the horizontal orbital rail. */
-const mobileNames=['Home','Trading','Coding','Lessons','Trainers','Games','Firms'];
+const mobileNames=['Dashboard','Trading','Coding','Lessons','Trainers','Games','Firms'];
 let dockApp=null,dockTabs=null;
 function reserveDock(){
  if(!dockApp||!dockTabs)return;
