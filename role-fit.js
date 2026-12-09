@@ -83,6 +83,18 @@ const CSS=`
 .rf-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite;flex:none}
 @keyframes rf-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.rf-spin{animation:none}}
+.rf-use{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:8px}
+.rf-blank{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--text-2)}
+.rf .rf-blank input[type=text]{width:112px;height:34px;font-size:13px;padding:0 10px;border-radius:10px}
+.rf-used{font-size:12.5px;font-weight:600;color:var(--rf-4)}
+.rf-redo{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);display:grid;gap:10px}
+.rf-redo h3{margin:0}
+.rf-redo details{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.rf-redo summary{cursor:pointer;font-weight:600;font-size:13.5px}
+.rf-redo textarea{margin-top:10px;min-height:220px;font-size:13px}
+.rf-delta{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;vertical-align:middle}
+.rf-delta.up{color:var(--rf-4)}.rf-delta.down{color:var(--rf-1)}.rf-delta.same{color:var(--muted)}
+.rf-row em .rf-delta{margin-left:0;display:block;font-size:11.5px;font-weight:600}
 @media (max-width:760px){.rf-form,.rf-res{grid-template-columns:1fr}.rf-form{gap:16px}
 .rf-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t s" "b b";gap:8px 12px}.rf-row>div:first-child{grid-area:t}.rf-row .rf-bar{grid-area:b}.rf-row em{grid-area:s;align-self:start}
 .rf-ring{width:76px;height:76px}.rf-ring b{font-size:21px}.rf-big{font-size:25px}.rf-score{align-items:flex-start;gap:14px}}
@@ -120,10 +132,19 @@ async function readLayout(file){
   }catch(e){pdfLib=null;return null;}
 }
 
+// Fix and recheck: rewrites are placed into the person's own text by matching the quoted line loosely
+// (spacing, quote marks and hyphens differ between the PDF text and the review's quote).
+const BLANK=/\[(?:number|name|x|[a-z ]{1,20})\]%?/gi,HAS_BLANK=/\[(?:number|name|x|[a-z ]{1,20})\]%?/i;
+function looseFind(text,quote){
+  const words=String(quote||"").trim().split(/\s+/).filter(Boolean);if(!words.length)return null;
+  const re=new RegExp(words.map(w=>w.replace(/[.*+?^${}()|[\]\\]/g,"\\$&").replace(/['\u2018\u2019]/g,"['\u2018\u2019]").replace(/["\u201c\u201d]/g,'["\u201c\u201d]').replace(/[-\u2010-\u2015\u2212]/g,"[-\u2010-\u2015\u2212]")).join("\\s+"),"i");
+  const m=re.exec(text);return m?{at:m.index,len:m[0].length}:null;
+}
+function fillBlanks(rewrite,vals){let i=0;return rewrite.replace(BLANK,m=>{const v=(vals||[])[i++];return v&&v.trim()?(m.endsWith("%")&&!/%$/.test(v.trim())?v.trim()+"%":v.trim()):m;});}
 function mount(root,opts){
   ensureStyle();
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null};
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{}};
   let alive=true,controller=null;
   const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
@@ -190,6 +211,27 @@ function mount(root,opts){
           h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
           s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":s.remaining+" of "+s.limit+" reviews left today"):null)));
   }
+  function remember(r,cached){
+    const f=firms.find(x=>x.id===state.firm);
+    if(r.id&&!cached)state.past=[{id:r.id,at:r.at,role:state.role.trim(),company:company(),level:state.level,office:state.office.trim(),firmId:f?.id||"",overall:r.overall,cv:r.cv.score,letter:r.letter?.score??null},...(state.past||[])].slice(0,30);
+  }
+  function show(r){
+    state.result=r;state.tab="cv";state.used={};state.fills={};
+    state.draft=r.docs&&r.id?{cv:r.docs.cv||"",letter:r.docs.letter||"",base:{cv:r.docs.cv||"",letter:r.docs.letter||""}}:null;
+    if(state.status)state.status={...state.status,remaining:r.remaining};
+  }
+  async function recheck(){
+    const d=state.draft,r=state.result;if(state.busy||!d||!r?.id)return;
+    const f=firms.find(x=>x.id===state.firm);
+    state.busy=true;render();
+    try{
+      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:{text:d.cv},letter:d.letter.trim()?{text:d.letter}:null,recheckOf:r.id});
+      show(n);remember(n,n.cached);
+    }catch(e){if(e.name==="AbortError")return;state.busy=false;render();redoErr(e.message);return;}
+    state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
+  }
+  let redoNode=null;
+  function redoErr(msg){if(redoNode)redoNode.textContent=msg||"";}
   function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:d.layout?{layout:d.layout}:{pdf:d.pdf};}
   async function run(){
     if(state.busy)return;
@@ -201,8 +243,7 @@ function mount(root,opts){
     state.busy=true;render();
     try{
       const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter)});
-      state.result=r;state.tab="cv";if(state.status)state.status={...state.status,remaining:r.remaining};
-      if(r.id&&!r.cached)state.past=[{id:r.id,at:r.at,role:state.role.trim(),company:company(),level:state.level,office:state.office.trim(),firmId:f?.id||"",overall:r.overall,cv:r.cv.score,letter:r.letter?.score??null},...(state.past||[])].slice(0,30);
+      show(r);remember(r,r.cached);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
@@ -213,25 +254,78 @@ function mount(root,opts){
     s.append(mk("var(--empty,var(--line))"),mk(col(v/10),true));
     return h("div",{class:"rf-ring"},s,h("b",{style:"color:"+col(v/10)},v));
   }
-  function rows(part){return part.criteria.map(c=>h("div",{class:"rf-row"},h("div",null,h("b",null,c.label),h("span",null,c.reason)),h("div",{class:"rf-bar",role:"img","aria-label":c.label+": "+c.score+" out of 10"},h("i",{style:"width:"+c.score*10+"%;background:"+col(c.score)})),h("em",{style:"color:"+col(c.score)},c.score.toFixed(1))));}
+  function delta(now,before,scale){
+    if(before==null||!Number.isFinite(Number(before)))return null;
+    const d=Math.round((now-before)*10)/10,txt=d>0?"+"+(scale?d.toFixed(1):d):d<0?"\u2212"+(scale?Math.abs(d).toFixed(1):Math.abs(d)):"\u00b10";
+    return h("span",{class:"rf-delta "+(d>0?"up":d<0?"down":"same"),title:"Was "+before},txt);
+  }
+  function rows(part,doc){const prev=state.result?.prev?.criteria||{};return part.criteria.map(c=>h("div",{class:"rf-row"},h("div",null,h("b",null,c.label),h("span",null,c.reason)),h("div",{class:"rf-bar",role:"img","aria-label":c.label+": "+c.score+" out of 10"+(prev[doc+":"+c.id]!=null?", was "+prev[doc+":"+c.id]:"")},h("i",{style:"width:"+c.score*10+"%;background:"+col(c.score)})),h("em",{style:"color:"+col(c.score)},c.score.toFixed(1),delta(c.score,prev[doc+":"+c.id],true))));}
+  function useLine(i,l){
+    const d=state.draft;if(!d)return;
+    const key=l.doc==="letter"?"letter":"cv",used=state.used[i];
+    if(used){
+      const at=d[key].indexOf(used.text);
+      delete state.used[i];
+      if(at<0){render();redoErr("You've edited that line since, so change it back in the text below.");return;}
+      d[key]=d[key].slice(0,at)+used.quote+d[key].slice(at+used.text.length);render();return;
+    }
+    const spot=looseFind(d[key],l.quote);
+    if(!spot){redoErr("That line has changed in your text, so the rewrite couldn't be placed. Edit the text below instead.");return;}
+    const text=fillBlanks(l.rewrite,state.fills[i]),quote=d[key].slice(spot.at,spot.at+spot.len);
+    d[key]=d[key].slice(0,spot.at)+text+d[key].slice(spot.at+spot.len);
+    state.used[i]={text,quote};render();
+  }
+  function lineItem(l,i){
+    const used=state.used[i],blanks=[...l.rewrite.matchAll(BLANK)].map(m=>m[0]);
+    const tools=state.draft?h("div",{class:"rf-use"},
+      !used?blanks.map((b,j)=>{const inp=h("input",{type:"text",maxlength:"40",placeholder:b.replace(/[\[\]]/g,"").trim()||"value","aria-label":"Your figure for "+b,oninput:e=>{(state.fills[i]=state.fills[i]||[])[j]=e.target.value;}});inp.value=(state.fills[i]||[])[j]||"";return h("label",{class:"rf-blank"},inp);}):null,
+      h("button",{type:"button",class:"btn sm"+(used?" ghost":""),"aria-pressed":String(!!used),onclick:()=>useLine(i,l)},used?"Undo":"Use this"),
+      used?h("span",{class:"rf-used"},"Added to your "+(l.doc==="letter"?"letter":"CV")+(HAS_BLANK.test(used.text)?" · fill the blanks in the text below":"")):null):null;
+    return h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion),h("div",{class:"rf-was"},l.quote),h("div",{class:"rf-now"},withBlanks(l.rewrite)),h("div",{class:"rf-why"},l.why),tools);
+  }
+  function redo(r){
+    const d=state.draft;
+    if(!d)return r.id?h("p",{class:"rf-small rf-sec"},"To fix and recheck an earlier review, run the check again with your CV."):null;
+    const changed=d.cv!==d.base.cv||d.letter!==d.base.letter,open=Object.keys(state.used).length>0;
+    const area=(key,label)=>{const t=h("textarea",{"aria-label":label+" text",maxlength:"14000",oninput:e=>{d[key]=e.target.value;sync();}});t.value=d[key];return h("details",{open:open?true:null},h("summary",null,label+" text"),t);};
+    redoNode=h("p",{class:"rf-err",role:"alert"});
+    const go=h("button",{type:"button",class:"btn primary",onclick:()=>{
+      if(HAS_BLANK.test(d.cv)||HAS_BLANK.test(d.letter)){return redoErr("Replace the [number], [x]% or [name] blanks with your real figures first.");}
+      if(d.cv.trim().length<150)return redoErr("Your CV text looks too short to review.");
+      recheck();
+    }},"Recheck");
+    const note=h("span",{class:"rf-small"});
+    const sync=()=>{const c=d.cv!==d.base.cv||d.letter!==d.base.letter;go.disabled=!c||state.busy||(state.status&&!state.status.remaining);note.textContent=c?"Uses one of today's reviews":"Use a rewrite or edit the text first";};
+    sync();
+    const download=h("button",{type:"button",class:"btn ghost",onclick:()=>{
+      const blob=new Blob([d.cv.replace(/\n/g,"\r\n")],{type:"text/plain;charset=utf-8"}),a=h("a",{href:URL.createObjectURL(blob),download:"cv-edited.txt"});
+      document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    }},"Download CV text");
+    return h("div",{class:"rf-redo"},
+      h("h3",null,"Fix and recheck"),
+      h("p",{class:"rf-small",style:"margin:0"},"Use the rewrites you agree with, fill in your real figures, or edit the text directly, then rescore it against the same bar. Formatting keeps its earlier score, since edited text has no layout. Copy your final wording back into your own CV file."),
+      area("cv","CV"),d.base.letter?area("letter","Cover letter"):null,redoNode,
+      h("div",{class:"rf-go"},go,note),changed||open?h("div",{class:"rf-go"},download):null);
+  }
   function results(){
     const r=state.result,f=firms.find(x=>x.id===state.firm),lvl=LEVELS.find(l=>l[0]===state.level)[1];
     const tabs=r.letter?h("div",{class:"rf-tabs",role:"tablist"},[["cv","CV",r.cv.score],["letter","Cover letter",r.letter.score]].map(([k,l,v])=>h("button",{type:"button",role:"tab",class:"rf-tab","aria-selected":String(state.tab===k),onclick:()=>{state.tab=k;render();}},l,h("span",{style:"color:"+col(v/10)},v)))):null;
     const part=state.tab==="letter"&&r.letter?r.letter:r.cv;
     const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
     const left=h("section",{class:"rf-card"},
-      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100")),h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
-      tabs,h("div",{role:tabs?"tabpanel":null},rows(part)),
+      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
+      tabs,h("div",{role:tabs?"tabpanel":null},rows(part,part===r.letter?"letter":"cv")),
       r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
       h("p",{class:"rf-small",style:"margin:14px 0 0"},r.cached?"You've already checked these exact documents for this role on "+when(r.at)+", so this is that same review. It didn't use one of today's reviews. Change something to get a fresh one.":"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
     const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
-      ...r.lines.map(l=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion),h("div",{class:"rf-was"},l.quote),h("div",{class:"rf-now"},withBlanks(l.rewrite)),h("div",{class:"rf-why"},l.why)))];
+      ...r.lines.map(lineItem)];
     const right=h("section",{class:"rf-card"},
       h("h3",null,"Line by line"),items.length?items:h("p",{class:"rf-small"},"No line-level changes suggested."),
       r.lines.some(l=>/\[[a-z %]+\]/i.test(l.rewrite))?h("p",{class:"rf-small",style:"margin:6px 0 0"},"Fill the highlighted blanks with your real figures."):null,
+      redo(r),
       r.keywords.length?h("div",{class:"rf-sec"},h("h3",null,"Job ad keywords"),h("div",{class:"rf-kw"},r.keywords.map(k=>h("span",{class:k.present?null:"miss"},k.term))),h("p",{class:"rf-small",style:"margin:6px 0 0"},"Dashed ones are in the ad but in neither document.")):null,
       links.length?h("div",{class:"rf-sec"},h("h3",null,"Practise for this role"),h("div",{class:"rd-links"},links.map(l=>h("button",{type:"button",class:"btn sm",onclick:()=>opts.go(l.go[0],l.go[1])},l.label)))):null,
-      h("div",{class:"rf-go rf-sec"},h("button",{type:"button",class:"btn ghost",onclick:()=>{state.result=null;render();}},"Edit and re-check"),h("button",{type:"button",class:"btn ghost",onclick:()=>{Object.assign(state,{result:null,role:"",firm:"",other:"",office:"",jobAd:""});render();}},"Try another role")),
+      h("div",{class:"rf-go rf-sec"},h("button",{type:"button",class:"btn ghost",onclick:()=>{state.result=null;state.draft=null;render();}},"Change details"),h("button",{type:"button",class:"btn ghost",onclick:()=>{Object.assign(state,{result:null,draft:null,role:"",firm:"",other:"",office:"",jobAd:""});render();}},"Try another role")),
       r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
     return h("div",{class:"rf-res"},left,right);
   }
@@ -241,7 +335,7 @@ function mount(root,opts){
     try{
       const r=await call("result",{id:item.id}),m=r.meta||item;
       const known=firms.some(x=>x.id===m.firmId);
-      Object.assign(state,{role:m.role||"",level:LEVELS.some(l=>l[0]===m.level)?m.level:"graduate",firm:known?m.firmId:"other",other:known?"":m.company||"",office:m.office||"",result:r,tab:"cv"});
+      Object.assign(state,{role:m.role||"",level:LEVELS.some(l=>l[0]===m.level)?m.level:"graduate",firm:known?m.firmId:"other",other:known?"":m.company||"",office:m.office||"",result:r,tab:"cv",draft:null,used:{},fills:{}});
     }catch(e){state.busy=false;render();if(e.status===404){state.past=(state.past||[]).filter(x=>x.id!==item.id);render();}fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }

@@ -235,7 +235,8 @@ function scored(list,spec,weights){
 const BAD_LINE=/@|linkedin\.com|\+\d{2}\s?\d{3,}|github\.com\/\S+\s*\|/i,PERCENTILE=/percentile|top\s*(\[x\]|\d{1,2})\s*%/i;
 export function shapeReview(raw,x){
   const withLetter=!!x.letter,cvW=cvWeights(x.role,x.level,x.jobAd);
-  const fmt=formatScore(x.cvFacts||docFacts(x.cv),x.cvPages,x.level,x.cvLayout);
+  // A recheck sends edited plain text, which has no layout: it keeps the formatting score of the review it rechecks.
+  const fmt=x.keepFormat||formatScore(x.cvFacts||docFacts(x.cv),x.cvPages,x.level,x.cvLayout);
   const cvList=(Array.isArray(raw.cv)?raw.cv:[]).filter(c=>c&&c.id!=="format").concat([{id:"format",...fmt}]);
   const cv=scored(cvList,CV_CRITERIA,cvW);
   const letter=withLetter?scored(raw.letter,LETTER_CRITERIA,Object.fromEntries(Object.entries(LETTER_CRITERIA).map(([k,v])=>[k,v.w]))):null;
@@ -253,7 +254,8 @@ export function shapeReview(raw,x){
     overall,verdict:clip(raw.verdict,160),cv,letter,
     fixes:(Array.isArray(raw.fixes)?raw.fixes:[]).map(f=>clip(f,220)).filter(f=>f&&!PERCENTILE.test(f)&&!/\b(header|contact details|spacing|font|layout|margins?)\b/i.test(f)).slice(0,3),
     lines,crosschecks:cross,
-    keywords:keywords(x.jobAd||"",x.cv+"\n"+(x.letter||""))
+    keywords:keywords(x.jobAd||"",x.cv+"\n"+(x.letter||"")),
+    ...(x.prev?{prev:x.prev}:{})
   };
 }
 
@@ -330,11 +332,23 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const cvMeta={};
   x.cv=await docText(env,body?.cv,"CV",true,cvMeta);x.cvPages=cvMeta.pages||null;x.cvLayout=cvMeta.layout||null;
   x.letter=await docText(env,body?.letter,"cover letter",false);
+  // Fix and recheck (9 Dec 2026): edited text is scored against the earlier review, which must be this user's.
+  if(body?.recheckOf!=null){
+    if(!validId(body.recheckOf))throw Object.assign(Error("Unknown review."),{status:400});
+    const before=await priorReview(db,user.uid,body.recheckOf);
+    if(!before)throw Object.assign(Error("The review you're rechecking has been deleted. Run a fresh check instead."),{status:404});
+    const f=before.cv?.criteria?.find(c=>c.id==="format");
+    if(f)x.keepFormat={score:f.score,reason:clip("Kept from the earlier check: "+(f.reason||""),140)};
+    x.prev={id:before.id,at:before.at,overall:before.overall,cv:before.cv?.score??null,letter:before.letter?.score??null,
+      criteria:Object.fromEntries([...(before.cv?.criteria||[]).map(c=>["cv:"+c.id,c.score]),...(before.letter?.criteria||[]).map(c=>["letter:"+c.id,c.score])])};
+  }
   // The same inputs always get the same answer: return the saved review instead of asking the model again.
   // A cached answer is free, even after today's limit.
   x.h=await inputHash(x);
   const prior=await findReview(db,user.uid,x.h);
-  if(prior)return {...prior,cached:true,remaining:status.remaining};
+  // The extracted text goes back to this browser only, so the person can edit it and recheck; it is never saved.
+  const docs={cv:x.cv,letter:x.letter||""};
+  if(prior)return {...prior,cached:true,remaining:status.remaining,docs};
   if(!status.remaining)throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
   x.cvFacts=docFacts(x.cv);if(x.letter)x.letterFacts=docFacts(x.letter);
   if(!await take(db,user.uid,day,l.perUser))throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
@@ -350,7 +364,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   }
   const review=shapeReview(raw,x);
   const id=await saveReview(db,user.uid,x,review,at);
-  return {...review,id,at,remaining:Math.max(0,status.remaining-1)};
+  return {...review,id,at,remaining:Math.max(0,status.remaining-1),docs};
 }
 
 // --- Past results ------------------------------------------------------------------------------
@@ -360,7 +374,7 @@ export const KEEP=30;
 // Bump when the prompt, weights or shaping change so older answers are not reused.
 export const REVIEW_VERSION="5";
 async function inputHash(x){
-  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0]);
+  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0,x.keepFormat?.score??null]);
   const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
   return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
@@ -368,6 +382,13 @@ async function findReview(db,uid,h){
   try{
     await ensureTable(db);
     const r=await db.prepare("SELECT id,at,result FROM role_fit_reviews WHERE uid=? AND h=? ORDER BY at DESC LIMIT 1").bind(uid,h).first();
+    return r?{...JSON.parse(r.result),id:r.id,at:r.at}:null;
+  }catch{return null;}
+}
+async function priorReview(db,uid,id){
+  try{
+    await ensureTable(db);
+    const r=await db.prepare("SELECT id,at,result FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,id).first();
     return r?{...JSON.parse(r.result),id:r.id,at:r.at}:null;
   }catch{return null;}
 }

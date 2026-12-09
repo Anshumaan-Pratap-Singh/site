@@ -7,8 +7,21 @@
  let telemetry=null;
  let opened=false,busy=false,timer=null,account=null,paymentOpen=false,stripeLoad=null,paymentElement=null,expressElement=null,confirming=false,checkoutThemeObserver=null;
  const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;};
+ // A referral link opened before sign-in (auth.js keeps it) is claimed once, before the session reports the trial length.
+ let referralTried=false;
+ async function claimReferral(u){
+   if(referralTried)return;referralTried=true;
+   let ref=null;try{ref=JSON.parse(localStorage.getItem("orbi_ref")||"null");}catch{}
+   if(!ref?.code)return;
+   if(!(Date.now()-ref.at<30*86400000)){localStorage.removeItem("orbi_ref");return;}
+   try{
+     const r=await fetch("/api/referral/claim",{method:"POST",headers:{authorization:"Bearer "+await u.getIdToken(),"content-type":"application/json"},body:JSON.stringify({code:ref.code}),credentials:"same-origin",cache:"no-store",signal:AbortSignal.timeout(8000)});
+     if(r.ok||(r.status>=400&&r.status<500&&r.status!==429))localStorage.removeItem("orbi_ref");
+   }catch{}
+ }
  async function call(action,body){
    const u=C()?.user;if(!u)throw Error("Sign in first.");
+   if(action==="session")await claimReferral(u);
    const token=await u.getIdToken(action!=="session");
    const r=await fetch("/api/billing/"+action,{method:"POST",headers:{authorization:"Bearer "+token,...(action==="session"&&!opened?{"x-orbi-workspace-bootstrap":"1"}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined,credentials:"same-origin",cache:"no-store",...(action==="session"?{signal:AbortSignal.timeout(20000)}:{})});
    const d=await r.json();if(!r.ok){const e=Error(d.error||"Billing is unavailable.");e.status=r.status;throw e;}return d;
@@ -88,7 +101,7 @@ function panel(state,error,preserveShell=false){
    if(state?.price?.amount!=null){
      const p=state.price,amount=planTotal(p);monthly=planCharge(p);
      if(!planCards(state,card)){const price=el("p","","pw-price");price.append(el("strong",amount),el("span"," / "+periodWords(p)));card.append(price);}
-     if(state.trialDays>0&&!state.existing)card.append(el("p",state.trialDays+" days free, then "+amount+" every "+periodWords(p)+". Cancel before the trial ends and you won't be charged. One free trial per person and card.","pw-status"));
+     if(state.trialDays>0&&!state.existing)card.append(el("p",(state.trialDays>=30?"Referred by a friend: your first month is free. ":"")+state.trialDays+" days free, then "+amount+" every "+periodWords(p)+". Cancel before the trial ends and you won't be charged. One free trial per person and card.","pw-status"));
    }
    const features=el("ul","","pw-features");for(const label of ["Full access to trading and coding question banks","Structured lessons and interactive trainers","Realistic market games and interview practice"]){const li=el("li"),check=el("span","✓","pw-check");check.setAttribute("aria-hidden","true");li.append(check,el("span",label));features.append(li);}card.append(features);
    const msg=el("p",error||"","pw-error");msg.dataset.billingMessage="";msg.setAttribute("role","alert");msg.hidden=!error;card.append(msg);
@@ -106,7 +119,7 @@ function panel(state,error,preserveShell=false){
      const terms=checkbox("I agree to the Terms of service and Subscription and refund policy.","acceptTerms");
      const immediate=checkbox("I expressly request immediate access to the digital content and acknowledge that, where the law permits, I lose my initial 14-day cancellation right once digital content is supplied. Statutory rights for services, faulty content and other legally required refunds remain unaffected.","immediateAccess");
      const notice=el("p","Read the legal policies below before subscribing. Contact support@orbitrading.org if you prefer not to request immediate supply.","pw-secure-note");checks.append(notice);card.append(checks);
-     const consent=()=>({policyVersion:state.policyVersion||"2026-12-09-v12",priceId:state.priceId,adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked,theme:document.documentElement.getAttribute("data-theme")==="light"?"light":"dark",...(state.mode==="test"&&new URLSearchParams(location.search).get("mp")==="1"?{region:"managed"}:{})});
+     const consent=()=>({policyVersion:state.policyVersion||"2026-12-09-v13",priceId:state.priceId,adultUk:adult.checked,acceptTerms:terms.checked,immediateAccess:immediate.checked,theme:document.documentElement.getAttribute("data-theme")==="light"?"light":"dark",...(state.mode==="test"&&new URLSearchParams(location.search).get("mp")==="1"?{region:"managed"}:{})});
      const subscribe=button(state.trialDays>0?"Start free trial – then "+monthly:"Subscribe – pay "+monthly,()=>showPayment(state,card,consent()),"primary","Loading secure payment…");
      subscribe.disabled=true;
      const update=()=>{subscribe.disabled=state.paymentFormReady===false||!adult.checked||!terms.checked||!immediate.checked;};
