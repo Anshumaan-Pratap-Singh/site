@@ -68,8 +68,8 @@ function env(overrides={}){
 }
 test("enforces 10 reviews per subscriber per day and refunds failures",async()=>{
   const {e,calls}=env();
-  for(let i=0;i<10;i++){const r=await roleFitReview(e,user,body,0);assert.equal(r.remaining,9-i);}
-  await assert.rejects(roleFitReview(e,user,body,0),x=>x.status===429);
+  for(let i=0;i<10;i++){const r=await roleFitReview(e,user,{...body,role:"Graduate Trader "+i},0);assert.equal(r.remaining,9-i);}
+  await assert.rejects(roleFitReview(e,user,{...body,role:"Graduate Trader X"},0),x=>x.status===429);
   assert.equal(calls(),10);
   const next=await roleFitStatus(e,user.uid,86400000);assert.equal(next.remaining,10);
   const bad=env({AI:{run:async()=>{throw Error("down");}}});
@@ -111,7 +111,7 @@ test("saves only the review, lists past results per person and deletes them",asy
   assert.equal((await roleFitHistory(e,user.uid)).items.length,1,"another person cannot delete it");
   await roleFitDelete(e,user.uid,{id:a.id});
   assert.equal((await roleFitHistory(e,user.uid)).items.length,0);
-  for(let i=0;i<KEEP+3;i++)await roleFitReview(e,user,body,5000+i);
+  for(let i=0;i<KEEP+3;i++)await roleFitReview(e,user,{...body,role:"Graduate Trader "+i},5000+i);
   const kept=(await roleFitHistory(e,user.uid)).items;
   assert.equal(kept.length,KEEP);assert.equal(kept[0].at,5000+KEEP+2);
   await roleFitForget(db,user.uid);
@@ -132,4 +132,18 @@ test("spring weeks and investing roles are not weighted like a developer screen"
   const x={...body,level:"spring",cv:CV,letter:"",cvFacts:{}};
   assert.ok(aiRequest(x).instructions.includes("SPRING WEEK")&&!aiRequest(x).instructions.includes("LEVEL_BAR"));
   assert.ok(aiRequest({...x,level:"graduate"}).instructions.includes("GRADUATE"));
+});
+test("identical inputs return the saved review without spending a review",async()=>{
+  const {e,calls}=env({ROLE_FIT_DAILY_LIMIT:"2"});
+  const a=await roleFitReview(e,user,body,0);
+  const b=await roleFitReview(e,user,{...body,role:"graduate trader ",cv:{text:CV+"\n"}},10);
+  assert.equal(calls(),1);assert.equal(b.cached,true);assert.equal(b.id,a.id);assert.equal(b.overall,a.overall);
+  assert.equal(b.remaining,1);
+  await roleFitReview(e,user,{...body,jobAd:body.jobAd+" C++ a plus."},20);
+  assert.equal(calls(),2);
+  const again=await roleFitReview(e,user,body,30);
+  assert.equal(again.cached,true,"cached answers are free even at the daily limit");
+  assert.equal((await roleFitHistory(e,user.uid)).items.length,2);
+  const other=await roleFitReview(e,{uid:"u2"},body,40);
+  assert.ok(!other.cached,"never shared between people");
 });

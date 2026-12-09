@@ -189,7 +189,7 @@ function mount(root,opts){
     try{
       const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter)});
       state.result=r;state.tab="cv";if(state.status)state.status={...state.status,remaining:r.remaining};
-      if(r.id)state.past=[{id:r.id,at:r.at,role:state.role.trim(),company:company(),level:state.level,office:state.office.trim(),firmId:f?.id||"",overall:r.overall,cv:r.cv.score,letter:r.letter?.score??null},...(state.past||[])].slice(0,30);
+      if(r.id&&!r.cached)state.past=[{id:r.id,at:r.at,role:state.role.trim(),company:company(),level:state.level,office:state.office.trim(),firmId:f?.id||"",overall:r.overall,cv:r.cv.score,letter:r.letter?.score??null},...(state.past||[])].slice(0,30);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
@@ -210,7 +210,7 @@ function mount(root,opts){
       h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100")),h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part)),
       r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
-      h("p",{class:"rf-small",style:"margin:14px 0 0"},"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
+      h("p",{class:"rf-small",style:"margin:14px 0 0"},r.cached?"You've already checked these exact documents for this role on "+when(r.at)+", so this is that same review. It didn't use one of today's reviews. Change something to get a fresh one.":"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
     const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
       ...r.lines.map(l=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion),h("div",{class:"rf-was"},l.quote),h("div",{class:"rf-now"},withBlanks(l.rewrite)),h("div",{class:"rf-why"},l.why)))];
     const right=h("section",{class:"rf-card"},
