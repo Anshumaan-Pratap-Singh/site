@@ -8,19 +8,20 @@ const CSS=`
 :root[data-theme=light] .rf{--rf-1:#c94545;--rf-2:#c46a26;--rf-3:#a87d0c;--rf-4:#2c8659;--rf-5:#3f6fb5}
 .rf *{box-sizing:border-box}
 .rf-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius,20px);padding:clamp(16px,2vw,22px);min-width:0}
-.rf-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 28px}
+.rf-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;align-items:start}
+.rf-form>.rf-field{margin:0}
+.rf-wide{grid-column:1/-1}
 .rf-field{display:grid;gap:8px;margin:0 0 16px;min-width:0}
 .rf-field:last-child{margin-bottom:0}
-.rf-lbl{font-weight:600;font-size:13px;color:var(--text)}
+.rf-lbl{display:block;font-weight:600;font-size:13px;line-height:18px;color:var(--text)}
 .rf-lbl em{font-style:normal;font-weight:400;color:var(--muted)}
 .rf input[type=text],.rf select,.rf textarea{width:100%;min-width:0;font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .rf input[type=text],.rf select,.rf textarea{margin:0;box-shadow:none}
-.rf input[type=text],.rf select{height:42px;padding-top:0;padding-bottom:0}
+.rf input[type=text],.rf select{display:block;height:42px;padding-top:0;padding-bottom:0;line-height:normal;vertical-align:top}
 .rf select{appearance:none;-webkit-appearance:none;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%238d92a5' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;cursor:pointer}
 .rf textarea{resize:vertical;min-height:112px;line-height:1.45}
 .rf input:focus-visible,.rf select:focus-visible,.rf textarea:focus-visible,.rf button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.rf-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.rf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rf-chips{display:flex;flex-wrap:wrap;gap:8px;min-height:42px;align-items:center}
 .rf-chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
 .rf-chip[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
 .rf-drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:14px;padding:14px;min-width:0}
@@ -68,11 +69,22 @@ const CSS=`
 .rf-kw span{font-size:12.5px;border-radius:999px;padding:4px 10px;background:var(--surface-2);color:var(--text-2)}
 .rf-kw span.miss{background:transparent;border:1px dashed var(--rf-3);color:var(--rf-3)}
 .rf-sec{margin-top:18px}
+.rf-past-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:4px}
+.rf-past-head h3{margin:0}
+.rf-past{display:grid}
+.rf-item{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);min-width:0}
+.rf-item:last-child{border-bottom:0}
+.rf-pick{flex:1;display:flex;align-items:center;gap:14px;min-width:0;background:none;border:0;padding:12px 0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.rf-badge{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;border:3px solid currentColor}
+.rf-item-text{display:grid;gap:2px;min-width:0}
+.rf-item-text b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rf-del{flex:none;background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;padding:8px 4px;cursor:pointer;text-decoration:underline}
+.rf-del:hover{color:var(--rf-1)}
 .rf-busy{display:flex;align-items:center;gap:14px;padding:28px 6px}
 .rf-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite;flex:none}
 @keyframes rf-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.rf-spin{animation:none}}
-@media (max-width:760px){.rf-cols,.rf-res{grid-template-columns:1fr}.rf-two{grid-template-columns:1fr;gap:0}
+@media (max-width:760px){.rf-form,.rf-res{grid-template-columns:1fr}.rf-form{gap:16px}
 .rf-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"t s" "b b";gap:8px 12px}.rf-row>div:first-child{grid-area:t}.rf-row .rf-bar{grid-area:b}.rf-row em{grid-area:s;align-self:start}
 .rf-ring{width:76px;height:76px}.rf-ring b{font-size:21px}.rf-big{font-size:25px}.rf-score{align-items:flex-start;gap:14px}}
 `;
@@ -98,7 +110,7 @@ function readFile(file){return new Promise((ok,no)=>{const r=new FileReader();r.
 function mount(root,opts){
   ensureStyle();
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv"};
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null};
   let alive=true,controller=null;
   const box=h("div",{class:"rf"});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
@@ -110,6 +122,8 @@ function mount(root,opts){
     return d;
   }
   call("status").then(s=>{state.status=s;if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
+  const loadPast=()=>call("history").then(d=>{state.past=d.items||[];if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
+  loadPast();
   const company=()=>state.firm&&state.firm!=="other"?firms.find(f=>f.id===state.firm)?.name||"":state.other.trim();
 
   function docPicker(kind,label,required){
@@ -149,21 +163,18 @@ function mount(root,opts){
     errNode=h("p",{class:"rf-err",role:"alert"});
     const submit=h("button",{type:"submit",class:"btn primary",disabled:s&&(!s.remaining||s.busy)?true:null},"Check my fit");
     return h("form",{class:"rf-card",novalidate:true,onsubmit:e=>{e.preventDefault();run();}},
-      h("div",{class:"rf-cols"},
-        h("div",null,
-          h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-role"},"Role",h("em",null," · job title as advertised")),roleIn),
-          h("div",{class:"rf-field"},h("span",{class:"rf-lbl",id:"rf-level-l"},"Level"),levels),
-          h("div",{class:"rf-two"},
-            h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-firm"},"Company"),sel,other),
-            h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-office"},"Office",h("em",null," · optional")),office))),
-        h("div",null,
-          h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-ad"},"Role description",h("em",null," · paste the job ad")),ad),
-          docPicker("cv","CV",true),docPicker("letter","Cover letter",false))),
+      h("div",{class:"rf-form"},
+        h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-role"},"Role",h("em",null," · job title as advertised")),roleIn),
+        h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-firm"},"Company"),sel,other),
+        h("div",{class:"rf-field"},h("span",{class:"rf-lbl",id:"rf-level-l"},"Level"),levels),
+        h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-office"},"Office",h("em",null," · optional")),office),
+        h("div",{class:"rf-field rf-wide"},h("label",{class:"rf-lbl",for:"rf-ad"},"Role description",h("em",null," · paste the job ad")),ad),
+        docPicker("cv","CV",true),docPicker("letter","Cover letter",false)),
       errNode,
       h("div",{class:"rf-foot"},
         h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},"Takes about 20 to 30 seconds")),
         h("div",{class:"rf-notes"},
-          h("span",null,"Your documents are read once to produce the review, then discarded. They're not stored or used for training."),
+          h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
           s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":s.remaining+" of "+s.limit+" reviews left today"):null)));
   }
   function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:{pdf:d.pdf};}
@@ -176,8 +187,9 @@ function mount(root,opts){
     const f=firms.find(x=>x.id===state.firm);
     state.busy=true;render();
     try{
-      const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",cv:docBody(state.cv),letter:docBody(state.letter)});
+      const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter)});
       state.result=r;state.tab="cv";if(state.status)state.status={...state.status,remaining:r.remaining};
+      if(r.id)state.past=[{id:r.id,at:r.at,role:state.role.trim(),company:company(),level:state.level,office:state.office.trim(),firmId:f?.id||"",overall:r.overall,cv:r.cv.score,letter:r.letter?.score??null},...(state.past||[])].slice(0,30);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
@@ -198,7 +210,7 @@ function mount(root,opts){
       h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100")),h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part)),
       r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
-      h("p",{class:"rf-small",style:"margin:14px 0 0"},"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored."));
+      h("p",{class:"rf-small",style:"margin:14px 0 0"},"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
     const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
       ...r.lines.map(l=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion),h("div",{class:"rf-was"},l.quote),h("div",{class:"rf-now"},withBlanks(l.rewrite)),h("div",{class:"rf-why"},l.why)))];
     const right=h("section",{class:"rf-card"},
@@ -210,11 +222,37 @@ function mount(root,opts){
       r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
     return h("div",{class:"rf-res"},left,right);
   }
+  function when(at){return new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}
+  async function openPast(item){
+    state.busy=true;render();
+    try{
+      const r=await call("result",{id:item.id}),m=r.meta||item;
+      const known=firms.some(x=>x.id===m.firmId);
+      Object.assign(state,{role:m.role||"",level:LEVELS.some(l=>l[0]===m.level)?m.level:"graduate",firm:known?m.firmId:"other",other:known?"":m.company||"",office:m.office||"",result:r,tab:"cv"});
+    }catch(e){state.busy=false;render();if(e.status===404){state.past=(state.past||[]).filter(x=>x.id!==item.id);render();}fail(e.message);return;}
+    state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
+  }
+  async function removePast(item){
+    const before=state.past;state.past=before.filter(x=>x.id!==item.id);render();
+    try{await call("delete",{id:item.id});}catch(e){state.past=before;render();fail(e.message);}
+  }
+  function past(){
+    if(!state.past)return null;
+    const lvl=v=>(LEVELS.find(l=>l[0]===v)||[,""])[1];
+    return h("section",{class:"rf-card","aria-labelledby":"rf-past-h"},
+      h("div",{class:"rf-past-head"},h("h3",{id:"rf-past-h"},"Past results"),h("span",{class:"rf-small"},"Your newest 30 are kept")),
+      state.past.length?h("div",{class:"rf-past"},state.past.map(it=>h("div",{class:"rf-item"},
+        h("button",{type:"button",class:"rf-pick",onclick:()=>openPast(it),"aria-label":"Open "+it.role+" at "+it.company+", scored "+it.overall},
+          h("span",{class:"rf-badge",style:"color:"+col(it.overall/10)},it.overall),
+          h("span",{class:"rf-item-text"},h("b",null,it.role+" · "+it.company),h("span",{class:"rf-small"},[lvl(it.level),it.office,when(it.at),"CV "+it.cv,it.letter!=null?"Letter "+it.letter:null].filter(Boolean).join(" · ")))),
+        h("button",{type:"button",class:"rf-del","aria-label":"Delete "+it.role+" at "+it.company,onclick:()=>removePast(it)},"Delete")))):
+        h("p",{class:"rf-small",style:"margin:6px 0 0"},"Your reviews will appear here, so you can compare drafts over time."));
+  }
   function defaultLinks(){const d=opts.defaults||{},r=state.role.toLowerCase();return (/develop|engineer|software|\bdev\b/.test(r)?d.dev:/research|scien|statist/.test(r)?d.research:d.trader)||[];}
   function render(){
     if(!alive)return;
     if(state.busy)box.replaceChildren(h("div",{class:"rf-card"},h("div",{class:"rf-busy",role:"status"},h("div",{class:"rf-spin"}),h("div",null,h("b",null,"Reviewing against "+(company()||"the firm")+"'s bar…"),h("div",{class:"rf-small"},"Reading your documents and checking every suggestion against them.")))));
-    else box.replaceChildren(state.result?results():form());
+    else box.replaceChildren(...(state.result?[results()]:[form(),past()].filter(Boolean)));
   }
   render();
   return {destroy(){alive=false;controller?.abort();}};

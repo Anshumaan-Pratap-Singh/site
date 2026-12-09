@@ -132,7 +132,11 @@ export function shapeReview(raw,x){
 // Rows: (uid, day) -> reviews used; ("*neurons", day) -> Workers AI neurons spent across everyone.
 const tableReady=new WeakMap();
 function ensureTable(db){
-  if(!tableReady.has(db))tableReady.set(db,db.prepare("CREATE TABLE IF NOT EXISTS role_fit_usage (k TEXT NOT NULL, day TEXT NOT NULL, n REAL NOT NULL DEFAULT 0, PRIMARY KEY (k, day))").run().catch(e=>{tableReady.delete(db);throw e;}));
+  if(!tableReady.has(db))tableReady.set(db,Promise.all([
+    db.prepare("CREATE TABLE IF NOT EXISTS role_fit_usage (k TEXT NOT NULL, day TEXT NOT NULL, n REAL NOT NULL DEFAULT 0, PRIMARY KEY (k, day))").run(),
+    db.prepare("CREATE TABLE IF NOT EXISTS role_fit_reviews (id TEXT PRIMARY KEY, uid TEXT NOT NULL, at INTEGER NOT NULL, meta TEXT NOT NULL, result TEXT NOT NULL)").run()
+      .then(()=>db.prepare("CREATE INDEX IF NOT EXISTS role_fit_reviews_uid_at ON role_fit_reviews (uid, at)").run())
+  ]).catch(e=>{tableReady.delete(db);throw e;}));
   return tableReady.get(db);
 }
 const GLOBAL="*neurons";
@@ -173,7 +177,8 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const x={
     role:clip(body?.role,LIMITS.role),level:LEVELS[body?.level]?body.level:"graduate",
     company:clip(body?.company,LIMITS.company),office:clip(body?.office,LIMITS.office),
-    jobAd:clip(body?.jobAd,LIMITS.jobAd),firm:clip(body?.firm,LIMITS.firm)
+    jobAd:clip(body?.jobAd,LIMITS.jobAd),firm:clip(body?.firm,LIMITS.firm),
+    firmId:/^[a-z0-9-]{1,40}$/.test(body?.firmId||"")?body.firmId:""
   };
   if(x.role.length<2)throw Object.assign(Error("Add the role you're applying for."),{status:400});
   if(x.company.length<2)throw Object.assign(Error("Add the company."),{status:400});
@@ -197,5 +202,44 @@ export async function roleFitReview(env,user,body,at=Date.now()){
     throw Object.assign(Error("The review couldn't be completed and didn't count towards your limit. Please try again."),{status:502});
   }
   const review=shapeReview(raw,x);
-  return {...review,remaining:Math.max(0,status.remaining-1)};
+  const id=await saveReview(db,user.uid,x,review,at);
+  return {...review,id,at,remaining:Math.max(0,status.remaining-1)};
+}
+
+// --- Past results ------------------------------------------------------------------------------
+// Only the review is kept (scores, advice and the short quotes it comments on), never the CV, letter
+// or job ad. Each person keeps their newest KEEP reviews; they can delete any, and account deletion removes all.
+export const KEEP=30;
+const metaOf=x=>({role:x.role,company:x.company,level:x.level,office:x.office,firmId:x.firmId});
+async function saveReview(db,uid,x,review,at){
+  const id=crypto.randomUUID();
+  try{
+    await db.prepare("INSERT INTO role_fit_reviews (id,uid,at,meta,result) VALUES (?,?,?,?,?)").bind(id,uid,at,JSON.stringify(metaOf(x)),JSON.stringify(review)).run();
+    await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id NOT IN (SELECT id FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?)").bind(uid,uid,KEEP).run();
+    return id;
+  }catch{return null;}
+}
+const validId=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);
+export async function roleFitHistory(env,uid){
+  const db=env.BILLING_DB;await ensureTable(db);
+  const {results}=await db.prepare("SELECT id,at,meta,json_extract(result,'$.overall') AS overall,json_extract(result,'$.cv.score') AS cv,json_extract(result,'$.letter.score') AS letter FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?").bind(uid,KEEP).all();
+  return {items:(results||[]).map(r=>({id:r.id,at:r.at,...JSON.parse(r.meta),overall:r.overall,cv:r.cv,letter:r.letter??null}))};
+}
+export async function roleFitResult(env,uid,body){
+  if(!validId(body?.id))throw Object.assign(Error("Unknown review."),{status:400});
+  const db=env.BILLING_DB;await ensureTable(db);
+  const r=await db.prepare("SELECT id,at,meta,result FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,body.id).first();
+  if(!r)throw Object.assign(Error("That review has been deleted."),{status:404});
+  return {...JSON.parse(r.result),id:r.id,at:r.at,meta:JSON.parse(r.meta)};
+}
+export async function roleFitDelete(env,uid,body){
+  if(!validId(body?.id))throw Object.assign(Error("Unknown review."),{status:400});
+  const db=env.BILLING_DB;await ensureTable(db);
+  await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,body.id).run();
+  return {ok:true};
+}
+export async function roleFitForget(db,uid){
+  for(const q of ["DELETE FROM role_fit_reviews WHERE uid=?","DELETE FROM role_fit_usage WHERE k=?"]){
+    try{await db.prepare(q).bind(uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
+  }
 }
