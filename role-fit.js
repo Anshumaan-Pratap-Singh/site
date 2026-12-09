@@ -271,7 +271,10 @@ function mount(root,opts){
           next[k]={name:src.name,docx};body[k]={text:docx.text};
         }else{next[k]={paste:d[k]};body[k]={text:d[k]};}
       }
-      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id});
+      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id,
+        // What changed: the earlier text and the rewrites taken from the review, so it doesn't flag them again.
+        base:{cv:r.docs?.cv||"",letter:r.docs?.letter||""},
+        applied:Object.entries(state.used).map(([i,u])=>({doc:r.lines[i]?.doc||"cv",text:u.text})).filter(a=>d[a.doc==="letter"?"letter":"cv"].includes(a.text))});
       // The edited file becomes the one the next recheck starts from.
       Object.assign(state,next);
       show(n);remember(n,n.cached);

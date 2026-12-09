@@ -205,3 +205,30 @@ test("fix and recheck: scores edited text against the earlier review, keeps form
   await assert.rejects(roleFitReview(e,{uid:"someone-else"},{...body,recheckOf:first.id},0),x=>x.status===404);
   await assert.rejects(roleFitReview(e,user,{...body,recheckOf:"nope"},0),x=>x.status===400);
 });
+test("line by line is exhaustive: keeps every distinct weak line the model lists, once",()=>{
+  const many=Array.from({length:12},(_,i)=>"Bullet number "+i+" describes a task without any result.");
+  const cv="Sam Lee\nEXPERIENCE\n"+many.join("\n");
+  const raw={...MODEL,lines:[...many,many[0]].map(q=>({doc:"cv",criterion:"impact",quote:q,rewrite:q.replace("without any result","with a [x]% result"),why:"w"}))};
+  const r=shapeReview(raw,{...body,cv,letter:""});
+  assert.equal(r.lines.length,12);
+  assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).instructions,/EVERY line/);
+});
+test("recheck: rewrites already taken aren't flagged again, and following the advice can't lower a score",async()=>{
+  const {e}=env();
+  const first=await roleFitReview(e,user,body,0);
+  const rewrite="Tutored 15 students, raising grades by 12%.";
+  const edited=first.docs.cv.replace("Students improved their grades.",rewrite);
+  // The model now quotes the rewritten line again and marks impact lower than before.
+  const worse={...MODEL,cv:MODEL.cv.map(c=>c.id==="impact"?{...c,score:2}:c),lines:[{doc:"cv",criterion:"impact",quote:rewrite,rewrite:"Tutored 15 students weekly, raising grades by 12%.",why:"w"},{doc:"cv",criterion:"fit",quote:"Helped run the university trading society's mock trading competition.",rewrite:"Co-ran the society's mock market-making competition.",why:"w"}]};
+  let seen="";e.AI.run=async(m,req)=>{seen=req.input;return {output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(worse)}]}],usage:{neurons:100}};};
+  const re={...body,cv:{text:edited},letter:{text:first.docs.letter},recheckOf:first.id,base:first.docs,applied:[{doc:"cv",text:rewrite}]};
+  const again=await roleFitReview(e,user,re,0);
+  assert.match(seen,/RECHECK/);assert.ok(seen.includes(rewrite),"the model is told which lines were already rewritten");
+  assert.deepEqual(again.lines.map(l=>l.quote),["Helped run the university trading society's mock trading competition."]);
+  assert.equal(again.cv.criteria.find(c=>c.id==="impact").score,first.cv.criteria.find(c=>c.id==="impact").score,"floored at the earlier score");
+  assert.ok(again.overall>=first.overall);
+  // Removing lines the review never flagged is a real edit: no floor.
+  const cut=first.docs.cv.replace("Python, Excel, LaTeX.","").replace("Students improved their grades.",rewrite);
+  const r2=await roleFitReview(e,user,{...re,cv:{text:cut}},0);
+  assert.equal(r2.cv.criteria.find(c=>c.id==="impact").score,2);
+});
