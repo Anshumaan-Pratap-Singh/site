@@ -135,8 +135,8 @@ const assert=require("node:assert/strict");
    }
    await nav("Firms").click();
    await p.locator(".orb-firms-map .orb-lesson-topics").waitFor();
-   assert.equal(await p.locator(".orb-firms-map .orb-lesson-topics .orb-lesson-topic").count(),5);
-   assert.equal(await p.locator(".orb-firms-map .orb-lesson-hub").count(),1,"Firms must share the library hub");assert.equal(await p.locator(".orb-firms-map .orb-lesson-connectors path").count(),5);
+   assert.equal(await p.locator(".orb-firms-map .orb-lesson-topics .orb-lesson-topic").count(),6);
+   assert.equal(await p.locator(".orb-firms-map .orb-lesson-hub").count(),1,"Firms must share the library hub");assert.equal(await p.locator(".orb-firms-map .orb-lesson-connectors path").count(),6);
    await p.getByRole("button",{name:/Market makers/}).click();
    await p.locator(".firm-category-library .rd-card").first().waitFor({timeout:5000});
    assert.match(await p.evaluate(()=>window.OrbiRoute.hash),/^#firms-.+-.+/,"full firm subroute");

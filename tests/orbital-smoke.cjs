@@ -310,7 +310,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       // Firms retain real names and animations, with the banner and cards sharing one scrollport.
       await page.locator('.top .tabs .tab').filter({hasText:'Firms'}).click();
       await page.locator('.orb-firms-map .orb-lesson-topics').waitFor();
-      if(await page.locator('.orb-firms-map .orb-lesson-topic').count()!==5)throw Error('Missing Firms categories');
+      if(await page.locator('.orb-firms-map .orb-lesson-topic').count()!==6)throw Error('Missing Firms categories');
       const panelPalette=await page.locator('.orb-firms-map').evaluate(view=>{
         const root=document.documentElement,original=root.getAttribute('data-theme'),errors=[];
         const tokens={'prop-trading':'--k3','hedge-funds':'--k5','banks':'--k6','tracker':'--k2'};
@@ -329,7 +329,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
         return errors;
       });
       if(panelPalette.length)throw Error('Firm category palette mismatch '+JSON.stringify(panelPalette));
-      if(await page.locator('.orb-firms-map .orb-lesson-hub').count()!==1||await page.locator('.orb-firms-map .orb-lesson-connectors path').count()!==5||await page.locator('.firm-orbit-tabs').count())throw Error('Firms must use the shared library hub and five connectors');
+      if(await page.locator('.orb-firms-map .orb-lesson-hub').count()!==1||await page.locator('.orb-firms-map .orb-lesson-connectors path').count()!==6||await page.locator('.firm-orbit-tabs').count())throw Error('Firms must use the shared library hub and six connectors');
       await page.getByRole('button',{name:/Market makers/}).click();
       await page.locator('.firm-category-library .rd-card').first().waitFor();
       if(await page.locator('.firm-category-library .rd-card .tbody p').evaluateAll(rows=>rows.some(p=>!p.textContent.startsWith('Market maker'))))throw Error('Wrong firm category');
@@ -497,7 +497,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
         const topic=page.locator('.orb-lesson-topic').first();
         if(await topic.count()){
           const orbit=await page.evaluate(()=>{const svg=document.querySelector('.orb-lesson-connectors'),rows=[...document.querySelectorAll('.orb-lesson-topic')];return {visible:!!svg&&getComputedStyle(svg).display!=='none',paths:svg?.querySelectorAll('path').length,rows:rows.length};});
-          if(tab==='Firms'&&orbit.rows!==5)throw Error('Firms must retain its five categories '+JSON.stringify(orbit));
+          if(tab==='Firms'&&orbit.rows!==6)throw Error('Firms must retain its six categories '+JSON.stringify(orbit));
           if(!orbit.visible||orbit.paths!==orbit.rows)throw Error('Missing mobile orbital connectors '+JSON.stringify(orbit));
           await topic.click();
           await page.waitForFunction(()=>!document.querySelector('.orb-lesson-topic'));
