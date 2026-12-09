@@ -170,3 +170,19 @@ test("Market Making Dice settles after the last uncertain quote instead of askin
  assert.equal(p.k,n);
  assert.match(p.tape[0].txt,new RegExp("^Die "+n+" shows"));
 });
+test("Card-sum Trading Game settles once the last card turns instead of opening a fully revealed window",()=>{
+ const h=harness(),region=cut("var TIP_MM =","var TIP_GAMES =");
+ const g=h.compile(region+"return TIP_MM").Game;
+ const n=4;
+ let p=h.start(g,{inst:"cards",mode:"take",title:"test",settings:{n,rounds:1,time:30,size:1,limit:10,bots:4}}).props;
+ assert.equal(p.steps,n-1);
+ let windows=0;
+ while(p.phase==="quote"){
+  assert.ok(p.k<n,"trading window opened with every card face up");
+  windows++;p.afterFill();p=h.draw().props;h.timers.shift()();p=h.draw().props;
+ }
+ assert.equal(windows,n);
+ assert.equal(p.phase,"settle");
+ assert.equal(p.k,n);
+ assert.match(p.tape[0].txt,new RegExp("^Card "+n+" is"));
+});
