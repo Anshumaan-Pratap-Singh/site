@@ -3206,7 +3206,8 @@ var TIP_MM = (function() {
     id: "dice",
     unit: "",
     tick: 0.5,
-    steps: (s) => s.n,
+    steps: (s) => s.n - 1, /* quote before each die is revealed; once the last die shows the value is certain, so it settles instead of asking for one more quote */
+    revealAtSettle: true,
     start: (r, s) => ({ d: Array.from({ length: s.n }, () => r.int(1, 6)), prod: s.target === "product" }),
     ev: (st, k) => st.prod ? st.d.slice(0, k).reduce((a, b) => a * b, 1) * Math.pow(3.5, st.d.length - k) : st.d.slice(0, k).reduce((a, b) => a + b, 0) + 3.5 * (st.d.length - k),
     sd: (st, k) => st.prod ? Math.max(1, 0.6 * dice.ev(st, k)) : Math.sqrt((st.d.length - k) * PIPS),
@@ -3450,7 +3451,13 @@ var TIP_MM = (function() {
           setTape((t) => [{ txt: I.reveal(st, nk), tone: "info" }, ...t].slice(0, 12));
           setK(nk);
           openQuote(nk, true);
-        } else settle();
+        } else {
+          if (I.revealAtSettle) {
+            setTape((t) => [{ txt: I.reveal(st, k + 1), tone: "info" }, ...t].slice(0, 12));
+            setK(k + 1);
+          }
+          settle();
+        }
       }, I === dice ? (take ? 0 : 50) : take ? 300 : 1100); /* dice: the reply line slides in, then 50 ms later the next die drops */
     }
     function settle() {
@@ -3949,7 +3956,7 @@ var TIP_GAMES = (function() {
       id: "dice",
       name: "Market Making Dice",
       icon: "dice",
-      blurb: "The classic market-making interview: make a two-way price on the sum (or product) of hidden dice inside the interviewer's maximum width. They trade on your quote, sometimes knowing more, then reveal a die and you requote.",
+      blurb: "The classic market-making interview: make a two-way price on the sum (or product) of hidden dice inside the interviewer's maximum width. They trade on your quote, sometimes knowing more, then reveal a die and you requote. Once the last die shows, the round settles.",
       fields: [num("n", "Dice", 2, 6), sel("target", "Contract", [["sum", "Sum"], ["product", "Product"]]), num("rounds", "Rounds", 1, 8), num("width", "Max width", 1, 8), num("time", "Time per quote", 6, 60, "s"), SHARP, sel("tighten", "Tighter-market requests", [[0, "Off"], [0.25, "Sometimes"], [0.45, "Often"]]), { key: "showFair", label: "Show fair value", type: "bool" }],
       presets: { Easy: { n: 3, target: "sum", rounds: 3, width: 3, time: 30, sharp: 0, tighten: 0, showFair: true, size: 1 }, Medium: { n: 4, target: "sum", rounds: 4, width: 2, time: 20, sharp: 0.25, tighten: 0.25, showFair: false, size: 1 }, Hard: { n: 5, target: "sum", rounds: 5, width: 1.5, time: 12, sharp: 0.45, tighten: 0.45, showFair: false, size: 1 } },
       note: "Enter a bid and an ask (multiples of 0.5). If you don't quote in time, the interviewer moves on and you miss the round's edge.",
