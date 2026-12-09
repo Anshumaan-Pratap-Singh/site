@@ -78,8 +78,7 @@ const CSS=`
 .rf-badge{width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:15px;border:3px solid currentColor}
 .rf-item-text{display:grid;gap:2px;min-width:0}
 .rf-item-text b{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rf-del{flex:none;background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;padding:8px 4px;cursor:pointer;text-decoration:underline}
-.rf-del:hover{color:var(--rf-1)}
+.rf-item .tip-del{flex:none}
 .rf-busy{display:flex;align-items:center;gap:14px;padding:28px 6px}
 .rf-spin{width:22px;height:22px;border-radius:50%;border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite;flex:none}
 @keyframes rf-spin{to{transform:rotate(360deg)}}
@@ -100,7 +99,8 @@ function h(tag,attrs,...kids){
   for(const k of kids.flat()){if(k==null||k===false)continue;n.append(k.nodeType?k:document.createTextNode(String(k)));}
   return n;
 }
-const svgIcon=d=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("width","20");s.setAttribute("height","20");s.setAttribute("fill","none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width","2");s.setAttribute("stroke-linecap","round");s.setAttribute("aria-hidden","true");for(const p of d){const e=document.createElementNS(s.namespaceURI,"path");e.setAttribute("d",p);s.append(e);}return s;};
+const svgIcon=(d,size=20)=>{const s=document.createElementNS("http://www.w3.org/2000/svg","svg");s.setAttribute("viewBox","0 0 24 24");s.setAttribute("width",String(size));s.setAttribute("height",String(size));s.setAttribute("fill","none");s.setAttribute("stroke","currentColor");s.setAttribute("stroke-width",size<16?"1.9":"2");s.setAttribute("stroke-linecap","round");s.setAttribute("aria-hidden","true");for(const p of d){const e=document.createElementNS(s.namespaceURI,"path");e.setAttribute("d",p);s.append(e);}return s;};
+const X=["M18 6 6 18","M6 6l12 12"];
 const DOC=["M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z","M14 3v5h5"],PLUS=["M12 5v14","M5 12h14"];
 function ensureStyle(){if(document.getElementById("rf-style"))return;const s=document.createElement("style");s.id="rf-style";s.textContent=CSS;document.head.append(s);}
 // Gold blanks ([number], [x]%) that the user must fill with real figures.
@@ -232,6 +232,22 @@ function mount(root,opts){
     }catch(e){state.busy=false;render();if(e.status===404){state.past=(state.past||[]).filter(x=>x.id!==item.id);render();}fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
+  // Same confirm dialog as deleting a session in the trainers' setup page.
+  function askDelete(item){
+    const lvl=(LEVELS.find(l=>l[0]===item.level)||[,""])[1];
+    let scrim;
+    const close=()=>{document.removeEventListener("keydown",onKey,true);scrim.remove();};
+    const onKey=e=>{if(e.key==="Escape"){e.preventDefault();close();}};
+    const del=h("button",{type:"button",class:"start danger-btn",onclick:()=>{close();removePast(item);}},"Delete");
+    scrim=h("div",{class:"tm-scrim",onclick:close},
+      h("div",{class:"modal-in danger",role:"dialog","aria-modal":"true","aria-label":"Delete this review?",onclick:e=>e.stopPropagation()},
+        h("h3",{class:"h small"},"Delete this review?"),
+        h("div",{class:"del-summary"},h("div",null,[when(item.at),item.company,lvl].filter(Boolean).join(" · ")),h("div",{class:"big-line"},item.role+" · "+item.overall)),
+        h("p",{class:"note"},"This permanently removes the review from your past results. It can't be undone."),
+        h("div",{class:"start-row"},del,h("button",{type:"button",class:"ghost",onclick:close},"Cancel"),h("span",{class:"hint"},h("kbd",null,"Esc")," cancels"))));
+    document.addEventListener("keydown",onKey,true);
+    document.body.append(scrim);del.focus();
+  }
   async function removePast(item){
     const before=state.past;state.past=before.filter(x=>x.id!==item.id);render();
     try{await call("delete",{id:item.id});}catch(e){state.past=before;render();fail(e.message);}
@@ -245,7 +261,7 @@ function mount(root,opts){
         h("button",{type:"button",class:"rf-pick",onclick:()=>openPast(it),"aria-label":"Open "+it.role+" at "+it.company+", scored "+it.overall},
           h("span",{class:"rf-badge",style:"color:"+col(it.overall/10)},it.overall),
           h("span",{class:"rf-item-text"},h("b",null,it.role+" · "+it.company),h("span",{class:"rf-small"},[lvl(it.level),it.office,when(it.at),"CV "+it.cv,it.letter!=null?"Letter "+it.letter:null].filter(Boolean).join(" · ")))),
-        h("button",{type:"button",class:"rf-del","aria-label":"Delete "+it.role+" at "+it.company,onclick:()=>removePast(it)},"Delete")))):
+        h("button",{type:"button",class:"tip-del","aria-label":"Delete this review",title:"Delete this review",onclick:()=>askDelete(it)},svgIcon(X,14))))):
         h("p",{class:"rf-small",style:"margin:6px 0 0"},"Your reviews will appear here, so you can compare drafts over time."));
   }
   function defaultLinks(){const d=opts.defaults||{},r=state.role.toLowerCase();return (/develop|engineer|software|\bdev\b/.test(r)?d.dev:/research|scien|statist/.test(r)?d.research:d.trader)||[];}
