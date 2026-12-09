@@ -213,7 +213,7 @@ test("line by line is exhaustive: keeps every distinct weak line the model lists
   assert.equal(r.lines.length,40);
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).instructions,/EVERY line/);
 });
-test("recheck: rewrites already taken aren't flagged again, and following the advice can't lower a score",async()=>{
+test("recheck: rewrites already taken aren't flagged again, and the model is anchored on its earlier scores",async()=>{
   const {e}=env();
   const first=await roleFitReview(e,user,body,0);
   const rewrite="Tutored 15 students, raising grades by 12%.";
@@ -225,12 +225,12 @@ test("recheck: rewrites already taken aren't flagged again, and following the ad
   const again=await roleFitReview(e,user,re,0);
   assert.match(seen,/RECHECK/);assert.ok(seen.includes(rewrite),"the model is told which lines were already rewritten");
   assert.deepEqual(again.lines.map(l=>l.quote),["Helped run the university trading society's mock trading competition."]);
-  assert.equal(again.cv.criteria.find(c=>c.id==="impact").score,first.cv.criteria.find(c=>c.id==="impact").score,"floored at the earlier score");
-  assert.ok(again.overall>=first.overall);
-  // Removing lines the review never flagged is a real edit: no floor.
+  // Scores are the model's own (no clamp); the model is anchored on its earlier scores and told only flagged lines changed.
+  assert.equal(again.cv.criteria.find(c=>c.id==="impact").score,2);
+  assert.match(seen,/"cv:impact":3/);assert.match(seen,/changed only lines you flagged/);
   const cut=first.docs.cv.replace("Python, Excel, LaTeX.","").replace("Students improved their grades.",rewrite);
-  const r2=await roleFitReview(e,user,{...re,cv:{text:cut}},0);
-  assert.equal(r2.cv.criteria.find(c=>c.id==="impact").score,2);
+  await roleFitReview(e,user,{...re,cv:{text:cut}},0);
+  assert.doesNotMatch(seen,/changed only lines you flagged/);
 });
 test("a line list cut off by the output limit keeps its complete lines",async()=>{
   const {parseReview}=await import("../worker/role-fit.mjs");
