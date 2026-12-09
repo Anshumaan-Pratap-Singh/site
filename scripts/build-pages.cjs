@@ -31,7 +31,7 @@ new Script(adminMath,{filename:"admin-math.js"});write("admin-math.js",adminMath
 const optimizedApp=require("./optimise-app.cjs")(rawApp);
 const demoDice=require("./optimise-dice.cjs")(read("dice3d.js"));
 const workspaceApp=require("./practice-presets.cjs")(require("./lesson-overlays.cjs")(optimizedApp,write));
-for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js","role-fit.js"])){
+for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js","role-fit.js","role-fit-pdf.mjs"])){
  if(!file.endsWith(".js")){
   fs.copyFileSync(path.join(root,file),path.join(out,file));
   continue;
@@ -101,7 +101,7 @@ write("index.html",entry("dashboard",false));
 for(const file of ["landing/index.html","demo/index.html","public-site.css","public-site.js","demo-games.css","theme-control.js","theme-control.css","robots.txt","sitemap.xml"])write(file,read(file));
 check("public-site.js");
 stage("Workspace CSS");
-for(const dir of ["data","cards","icons","logos","clang","pyodide","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,mode:fs.constants.COPYFILE_FICLONE,filter:p=>!p.endsWith("SOURCES.md")});
+for(const dir of ["data","cards","icons","logos","clang","pyodide","pdfjs","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,mode:fs.constants.COPYFILE_FICLONE,filter:p=>!p.endsWith("SOURCES.md")});
 // Keep website wordmarks tied to the actual Android launcher asset.
 fs.copyFileSync(path.join(root,"android/app/src/main/res/drawable-nodpi/ic_launcher_legacy.png"),path.join(out,"icons/icon-192.png"));
 // Derive the transparent in-page mark from the existing launcher vector.
@@ -149,7 +149,7 @@ write(".nojekyll","");
 const all=[];
 function walk(dir){for(const f of fs.readdirSync(dir,{withFileTypes:true})){const p=path.join(dir,f.name);if(f.isDirectory())walk(p);else if(!f.name.startsWith("."))all.push(path.relative(out,p).split(path.sep).join("/"));}}
 walk(out);
-const isBig=p=>/^(clang|pyodide|sections)\//.test(p)||p==="dice3d.js";
+const isBig=p=>/^(clang|pyodide|pdfjs|sections)\//.test(p)||p==="dice3d.js";
 const big=all.filter(isBig).sort(),core=["./",...all.filter(p=>!isBig(p)).sort()];
 const crypto=require("node:crypto"),digest=files=>{const h=crypto.createHash("sha256");for(const f of files){h.update(f);h.update(fs.readFileSync(path.join(out,f)))}return h.digest("hex").slice(0,12)};
 let sw=read("src/sw.template.js.txt").replace("__CORE__",JSON.stringify(core)).replace("__BIG__",JSON.stringify(big)).replace("__CORE_V__",digest(core.slice(1))).replace("__BIG_V__",digest(big));

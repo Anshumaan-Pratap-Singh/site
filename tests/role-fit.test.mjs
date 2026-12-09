@@ -164,3 +164,27 @@ test("formatting is scored from measured facts, not the model, and layout advice
   assert.deepEqual(r.fixes,["Add one investing project."]);
   assert.ok(!aiRequest({...body,cv,letter:"",cvFacts:{}}).input.includes("format = "));
 });
+
+test("a PDF read with pdf.js is scored on its real layout and read in column order",async()=>{
+  const {cleanLayout,layoutText,formatScore,docFacts}=await import("../worker/role-fit.mjs");
+  const {readPdfLayout}=await import("../role-fit-pdf.mjs");
+  const lib=await import("../pdfjs/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc=new URL("../pdfjs/pdf.worker.min.mjs",import.meta.url).href;
+  const fs=await import("node:fs");
+  const read=async name=>cleanLayout(await readPdfLayout(lib,new Uint8Array(fs.readFileSync(new URL("./fixtures/role-fit/"+name+".pdf",import.meta.url)))));
+  const score=L=>formatScore(docFacts(layoutText(L)),null,"spring",L);
+  const clean=await read("clean"),cramped=await read("cramped"),twocol=await read("twocol");
+  const c=score(clean);assert.ok(c.score>=8.5,c.reason);assert.match(c.reason,/1 page/);assert.equal(c.measured.families,1);
+  const k=score(cramped);assert.ok(k.score<=5,k.reason);assert.match(k.reason,/too small/);assert.match(k.reason,/cramped/);assert.match(k.reason,/3 typefaces/);
+  const t=score(twocol);assert.ok(t.measured.columns);assert.match(t.reason,/two columns/);
+  const text=layoutText(twocol);assert.ok(text.indexOf("Education")<text.indexOf("Projects"),"left column first");
+  // The same file always gets the same score.
+  assert.deepEqual(score(await read("clean")),c);
+});
+test("a review with a browser-read layout uses its text, not Workers AI conversion",async()=>{
+  const {e}=env({});let converted=0;e.AI.toMarkdown=async()=>{converted++;return {format:"text",data:CV};};
+  const lines=CV.split("\n").filter(Boolean).map((t,i)=>({y:60+i*13,size:10.5,font:0,segs:[{x0:50,x1:50+t.length*5,t}]}));
+  const r=await roleFitReview(e,user,{...body,cv:{layout:{numPages:1,fonts:["ABCDEF+CMR10"],pages:[{w:595,h:842,lines}]}}},0);
+  assert.equal(converted,0);const f=r.cv.criteria.find(x=>x.id==="format");assert.ok(/page/.test(f.reason)&&f.score>0,f.reason);
+  await assert.rejects(roleFitReview(e,user,{...body,cv:{layout:{pages:"nope"}}},0),x=>x.status===422);
+});

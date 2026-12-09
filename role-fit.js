@@ -106,6 +106,19 @@ function ensureStyle(){if(document.getElementById("rf-style"))return;const s=doc
 // Gold blanks ([number], [x]%) that the user must fill with real figures.
 function withBlanks(text){const out=[];let last=0;for(const m of text.matchAll(/\[[a-z %]{1,20}\]%?/gi)){out.push(text.slice(last,m.index),h("mark",null,m[0]));last=m.index+m[0].length;}out.push(text.slice(last));return out;}
 function readFile(file){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]||"");r.onerror=()=>no(Error("That file couldn't be read."));r.readAsDataURL(file);});}
+// Read the PDF's layout in the browser (pdf.js, loaded only when a PDF is chosen). On any failure the
+// PDF itself is sent and the Worker extracts plain text instead.
+let pdfLib=null;
+async function readLayout(file){
+  try{
+    const base=document.baseURI;
+    pdfLib=pdfLib||Promise.all([import(new URL("pdfjs/pdf.min.mjs",base).href),import(new URL("role-fit-pdf.mjs",base).href)]).then(([lib,mod])=>{lib.GlobalWorkerOptions.workerSrc=new URL("pdfjs/pdf.worker.min.mjs",base).href;return {lib,mod};});
+    const {lib,mod}=await pdfLib;
+    const layout=await mod.readPdfLayout(lib,new Uint8Array(await file.arrayBuffer()));
+    const chars=layout.pages.reduce((a,p)=>a+p.lines.reduce((b,l)=>b+l.segs.reduce((c,g)=>c+g.t.length,0),0),0);
+    return chars>=200?layout:null;
+  }catch(e){pdfLib=null;return null;}
+}
 
 function mount(root,opts){
   ensureStyle();
@@ -131,7 +144,7 @@ function mount(root,opts){
       const f=e.target.files[0];e.target.value="";if(!f)return;
       if(f.size>2e6)return fail("PDFs must be under 2 MB. Paste the text instead.");
       if(!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name))return fail("Upload a PDF, or paste the text instead.");
-      try{state[kind]={name:f.name,pdf:await readFile(f)};fail("");render();}catch(err){fail(err.message);}
+      try{const [pdf,layout]=await Promise.all([readFile(f),readLayout(f)]);state[kind]={name:f.name,pdf,layout};fail("");render();}catch(err){fail(err.message);}
     }});
     const pick=()=>input.click();
     let body;
@@ -177,7 +190,7 @@ function mount(root,opts){
           h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
           s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":s.remaining+" of "+s.limit+" reviews left today"):null)));
   }
-  function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:{pdf:d.pdf};}
+  function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:d.layout?{layout:d.layout}:{pdf:d.pdf};}
   async function run(){
     if(state.busy)return;
     if(state.role.trim().length<2)return fail("Add the role you're applying for.");
