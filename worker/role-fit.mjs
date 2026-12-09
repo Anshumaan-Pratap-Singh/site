@@ -119,16 +119,112 @@ export function outputText(r){
   if(typeof r?.output_text==="string")return r.output_text;
   return (r?.output||[]).filter(o=>o.type==="message").flatMap(o=>o.content||[]).map(c=>c.text||"").join("");
 }
-// Layout cannot be judged from extracted text, so length and format are scored here from measured facts.
-export function formatScore(facts,pages,level){
-  const w=facts.words,ratio=facts.bullets?facts.bulletsWithNumbers/facts.bullets:0,notes=[];let s=8.5;
-  if(pages>2){s-=3;notes.push(pages+" pages, too long");}
-  else if(pages===2){if(level==="graduate")notes.push("2 pages");else{s-=1;notes.push("2 pages; 1 is usual at this stage");}}
-  else if(pages===1)notes.push("1 page");
-  if(w>900){s-=2.5;notes.push(w+" words, too dense");}else if(w>700){s-=1;notes.push(w+" words, a little dense");}
-  else if(w<220){s-=2.5;notes.push("only "+w+" words");}else notes.push(w+" words");
-  if(ratio<.25){s-=1.5;notes.push("few bullets with numbers");}else if(ratio>=.45){s+=.5;notes.push("most bullets quantified");}
-  return {score:Math.max(0,Math.min(10,Math.round(s*2)/2)),reason:clip(notes.join(", "),140)};
+// --- Formatting ---------------------------------------------------------------------------------
+// With a PDF, the browser sends positioned lines read by pdf.js (role-fit-pdf.mjs): fonts, sizes and
+// coordinates in points. Formatting is scored here by fixed rules, so the same file always scores the same.
+const num=(v,lo,hi)=>{const n=Number(v);return Number.isFinite(n)?Math.max(lo,Math.min(hi,n)):lo;};
+export function cleanLayout(raw){
+  if(!raw||typeof raw!=="object"||!Array.isArray(raw.pages)||!raw.pages.length)return null;
+  let chars=0;
+  const pages=raw.pages.slice(0,4).map(p=>{
+    const w=num(p?.w,100,2000),h=num(p?.h,100,3000);
+    const lines=(Array.isArray(p?.lines)?p.lines:[]).slice(0,220).map(l=>({
+      y:num(l?.y,0,h),size:num(l?.size,1,96),font:Math.round(num(l?.font,0,99)),
+      segs:(Array.isArray(l?.segs)?l.segs:[]).slice(0,12).map(g=>{const t=String(g?.t??"").replace(/[\u0000-\u001f]/g," ").replace(/\s+/g," ").trim().slice(0,400);chars+=t.length;return {x0:num(g?.x0,-50,w+50),x1:num(g?.x1,-50,w+50),t};}).filter(g=>g.t)
+    })).filter(l=>l.segs.length);
+    return {w,h,lines};
+  });
+  if(chars>LIMITS.doc*1.5||!pages.some(p=>p.lines.length))return null;
+  const fonts=(Array.isArray(raw.fonts)?raw.fonts:[]).slice(0,100).map(f=>String(f??"").slice(0,60));
+  return {numPages:Math.round(num(raw.numPages,pages.length,99)),fonts,pages};
+}
+// A page splits into two columns when a vertical gutter in the middle third is crossed by almost no
+// text and has text on both sides of it on many lines.
+function gutter(p){
+  const lines=p.lines;if(lines.length<16)return null;
+  for(let x=p.w*.35;x<=p.w*.65;x+=3){
+    const cross=lines.filter(l=>l.segs.some(g=>g.x0<x-2&&g.x1>x+2)).length;
+    const left=lines.filter(l=>l.segs.some(g=>g.x1<=x)).length,right=lines.filter(l=>l.segs.some(g=>g.x0>=x)).length;
+    if(cross<=lines.length*.15&&left>=Math.max(8,lines.length*.3)&&right>=Math.max(8,lines.length*.3))return x;
+  }
+  return null;
+}
+// Columns of a page as lists of lines: full-width lines stay with the left column, in order.
+function columns(p){
+  const g=gutter(p);if(g==null)return [p.lines];
+  const L=[],R=[];
+  for(const l of p.lines){
+    if(l.segs.some(s=>s.x0<g-2&&s.x1>g+2)){L.push(l);continue;}
+    const a=l.segs.filter(s=>s.x1<=g+2),b=l.segs.filter(s=>s.x0>=g-2&&s.x1>g+2);
+    if(a.length)L.push({...l,segs:a});if(b.length)R.push({...l,segs:b});
+  }
+  return [L,R];
+}
+// Text in reading order: per page, the left column (with full-width lines) then the right column.
+export function layoutText(layout){
+  return layout.pages.flatMap(p=>columns(p).flatMap(c=>c.map(l=>l.segs.map(s=>s.t).join(" | ")))).join("\n");
+}
+const MM=25.4/72,BULLET=/^[•·▪◦●○■□➢►✓–\-*]\s?/,DATE=/\b((19|20)\d\d|present|current|now)\b\s*$/i;
+const SYMBOL_FONT=/symbol|dingbat|wingding|cmsy|msam|msbm|fontawesome|icons?$/i;
+const family=n=>String(n||"").replace(/^[A-Z]{6}\+/,"").replace(/[-,].*$/,"").replace(/(MT|PS|Std|Pro)$/,"").replace(/(Bold|Italic|Oblique|Regular|Medium|Light|Semibold|Black|Book)+$/i,"").replace(/^(CM|LM)[A-Z]*\d*$/,"Computer Modern").replace(/\d+$/,"").toLowerCase();
+export function measureLayout(layout){
+  const all=layout.pages.flatMap(p=>p.lines.map(l=>({...l,p})));
+  const chars=l=>l.segs.reduce((a,g)=>a+g.t.length,0),total=all.reduce((a,l)=>a+chars(l),0)||1;
+  const tally=key=>{const m=new Map();for(const l of all)m.set(key(l),(m.get(key(l))||0)+chars(l));return [...m].sort((a,b)=>b[1]-a[1]);};
+  const sizes=tally(l=>Math.round(l.size*2)/2),body=sizes[0][0];
+  const families=new Set(tally(l=>family(layout.fonts[l.font])).filter(([f,n])=>f&&n/total>=.03&&!SYMBOL_FONT.test(f)).map(([f])=>f));
+  const unnamed=!layout.fonts.some(Boolean);
+  const margins=layout.pages.filter(p=>p.lines.length).map(p=>{
+    const x0=Math.min(...p.lines.map(l=>l.segs[0].x0)),x1=Math.max(...p.lines.map(l=>l.segs[l.segs.length-1].x1));
+    const top=Math.min(...p.lines.map(l=>l.y-l.size)),bottom=Math.max(...p.lines.map(l=>l.y));
+    return {left:x0*MM,right:(p.w-x1)*MM,top:top*MM,bottom:(p.h-bottom)*MM,fill:bottom/p.h};
+  });
+  const side=Math.min(...margins.map(m=>Math.min(m.left,m.right))),widest=Math.max(...margins.map(m=>Math.max(m.left,m.right)));
+  // Indentation: left edges of body-size lines that are not centred, grouped to 2pt.
+  const bodyLines=all.filter(l=>Math.abs(l.size-body)<=.6);
+  const lefts=new Map();
+  for(const l of bodyLines){const s=l.segs[0],mid=(s.x0+l.segs[l.segs.length-1].x1)/2;if(Math.abs(mid-l.p.w/2)<4&&s.x0>l.p.w*.15)continue;const k=Math.round(s.x0/2);lefts.set(k,(lefts.get(k)||0)+1);}
+  const stray=[...lefts.values()].filter(n=>n<=2).reduce((a,n)=>a+n,0)/Math.max(1,bodyLines.length);
+  // Dates placed at the right edge should line up.
+  let dateSpread=0;
+  for(const p of layout.pages)for(const c of columns(p)){
+    const right=Math.max(...c.map(l=>l.segs[l.segs.length-1].x1));
+    const dated=c.map(l=>l.segs[l.segs.length-1]).filter(g=>DATE.test(g.t)&&g.x1>right-80&&g.x0>(c[0].segs[0].x0+right)/2).map(g=>g.x1);
+    if(dated.length>=3)dateSpread=Math.max(dateSpread,Math.max(...dated)-Math.min(...dated));
+  }
+  // Line spacing: baseline gaps between consecutive body lines on a page, relative to the font size.
+  const gaps=[];for(const p of layout.pages){const ls=p.lines.filter(l=>Math.abs(l.size-body)<=.6).sort((a,b)=>a.y-b.y);for(let i=1;i<ls.length;i++){const g=(ls[i].y-ls[i-1].y)/body;if(g>.8&&g<1.9)gaps.push(g);}}
+  gaps.sort((a,b)=>a-b);const leading=gaps.length?gaps[gaps.length>>1]:null;
+  return {pages:layout.numPages,body,sizes:sizes.filter(([,n])=>n/total>=.02).length,families:unnamed?null:families.size,
+    side,widest,top:Math.min(...margins.map(m=>m.top)),fill:margins[0]?.fill||0,lastFill:margins[margins.length-1]?.fill||0,
+    columns:layout.pages.some(p=>gutter(p)!=null),stray,dateSpread,leading,bullets:bodyLines.filter(l=>BULLET.test(l.segs[0].t)).length};
+}
+const fmt1=n=>String(Math.round(n*10)/10);
+export function formatScore(facts,pages,level,layout){
+  const w=facts.words,ratio=facts.bullets?facts.bulletsWithNumbers/facts.bullets:0,bad=[],good=[];let s=layout?9:8.5;
+  const m=layout?measureLayout(layout):null;if(m)pages=m.pages;
+  if(pages>2){s-=3;bad.push(pages+" pages, too long");}
+  else if(pages===2){if(level==="graduate")good.push("2 pages");else{s-=1;bad.push("2 pages; 1 is usual at this stage");}}
+  else if(pages===1)good.push("1 page");
+  if(m){
+    if(m.body<9){s-=1.5;bad.push("body text "+fmt1(m.body)+"pt, too small");}else if(m.body<9.8){s-=.5;bad.push("body text "+fmt1(m.body)+"pt, small");}
+    else if(m.body>12.5){s-=.5;bad.push("body text "+fmt1(m.body)+"pt, large");}else good.push(fmt1(m.body)+"pt text");
+    if(m.side<8){s-=1.5;bad.push("margins "+Math.round(m.side)+" mm, cramped");}else if(m.side<10){s-=.5;bad.push("narrow "+Math.round(m.side)+" mm margins");}
+    else if(m.widest>32){s-=.5;bad.push("wide "+Math.round(m.widest)+" mm margins");}else good.push(Math.round(m.side)+" mm margins");
+    if(m.families!=null&&m.families>2){s-=1;bad.push(m.families+" typefaces");}
+    if(m.sizes>5){s-=.5;bad.push(m.sizes+" text sizes");}
+    if(m.leading!=null&&m.leading<1.1){s-=.5;bad.push("tight line spacing");}else if(m.leading!=null&&m.leading>1.65){s-=.5;bad.push("loose line spacing");}
+    if(m.stray>.15){s-=.5;bad.push("uneven indentation");}else good.push("aligned indents");
+    if(m.dateSpread>6){s-=.5;bad.push("dates not lined up");}
+    if(m.columns){s-=.5;bad.push("two columns, harder for screening software");}
+    if(pages===1&&m.fill<.62){s-=1;bad.push("page only "+Math.round(m.fill*100)+"% full");}
+    else if(pages>1&&m.lastFill<.25){s-=.5;bad.push("last page "+Math.round(m.lastFill*100)+"% full");}
+  }
+  if(w>900){s-=2.5;bad.push(w+" words, too dense");}else if(w>700){s-=1;bad.push(w+" words, a little dense");}
+  else if(w<220){s-=2.5;bad.push("only "+w+" words");}else good.push(w+" words");
+  if(ratio<.25){s-=1.5;bad.push("few bullets with numbers");}else if(ratio>=.45){s+=.5;good.push("most bullets quantified");}
+  const notes=bad.length?bad.concat(good.slice(0,Math.max(0,3-bad.length))):good;
+  return {score:Math.max(0,Math.min(10,Math.round(s*2)/2)),reason:clip(notes.join(", "),140),measured:m};
 }
 function scored(list,spec,weights){
   const rows=Object.keys(spec).map(id=>{const m=(Array.isArray(list)?list:[]).find(c=>c&&c.id===id);const s=Math.max(0,Math.min(10,Math.round(Number(m?.score)*2)/2||0));return {id,label:spec[id].label,score:s,reason:clip(m?.reason,140)};});
@@ -139,7 +235,7 @@ function scored(list,spec,weights){
 const BAD_LINE=/@|linkedin\.com|\+\d{2}\s?\d{3,}|github\.com\/\S+\s*\|/i,PERCENTILE=/percentile|top\s*(\[x\]|\d{1,2})\s*%/i;
 export function shapeReview(raw,x){
   const withLetter=!!x.letter,cvW=cvWeights(x.role,x.level,x.jobAd);
-  const fmt=formatScore(x.cvFacts||docFacts(x.cv),x.cvPages,x.level);
+  const fmt=formatScore(x.cvFacts||docFacts(x.cv),x.cvPages,x.level,x.cvLayout);
   const cvList=(Array.isArray(raw.cv)?raw.cv:[]).filter(c=>c&&c.id!=="format").concat([{id:"format",...fmt}]);
   const cv=scored(cvList,CV_CRITERIA,cvW);
   const letter=withLetter?scored(raw.letter,LETTER_CRITERIA,Object.fromEntries(Object.entries(LETTER_CRITERIA).map(([k,v])=>[k,v.w]))):null;
@@ -206,8 +302,13 @@ async function pdfText(env,b64,label,meta){
   return cleanDoc(text);
 }
 async function docText(env,input,label,required,meta){
-  if(!input||(input.text==null&&input.pdf==null)){if(required)throw Object.assign(Error("Add your CV."),{status:400});return "";}
-  const text=typeof input.pdf==="string"&&input.pdf?await pdfText(env,input.pdf,label,meta):cleanDoc(input.text);
+  if(!input||(input.text==null&&input.pdf==null&&input.layout==null)){if(required)throw Object.assign(Error("Add your CV."),{status:400});return "";}
+  // A PDF read in the browser arrives as positioned lines; its text is used in reading order.
+  const layout=input.layout!=null?cleanLayout(input.layout):null;
+  if(input.layout!=null&&!layout&&!input.pdf)throw Object.assign(Error("We couldn't read that "+label+" PDF. Paste the text instead."),{status:422});
+  let text;
+  if(layout&&layoutText(layout).replace(/\s/g,"").length>=200){text=cleanDoc(layoutText(layout));if(meta){meta.layout=layout;meta.pages=layout.numPages;}}
+  else text=typeof input.pdf==="string"&&input.pdf?await pdfText(env,input.pdf,label,meta):cleanDoc(input.text);
   if(text.replace(/\s/g,"").length<150)throw Object.assign(Error("That "+label+" looks too short to review."),{status:400});
   return text;
 }
@@ -227,7 +328,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const status=await roleFitStatus(env,user.uid,at);
   if(status.busy||!status.enabled)throw Object.assign(Error("Role Fit has reached today's limit. Please try again tomorrow."),{status:503});
   const cvMeta={};
-  x.cv=await docText(env,body?.cv,"CV",true,cvMeta);x.cvPages=cvMeta.pages||null;
+  x.cv=await docText(env,body?.cv,"CV",true,cvMeta);x.cvPages=cvMeta.pages||null;x.cvLayout=cvMeta.layout||null;
   x.letter=await docText(env,body?.letter,"cover letter",false);
   // The same inputs always get the same answer: return the saved review instead of asking the model again.
   // A cached answer is free, even after today's limit.
@@ -257,9 +358,9 @@ export async function roleFitReview(env,user,body,at=Date.now()){
 // or job ad. Each person keeps their newest KEEP reviews; they can delete any, and account deletion removes all.
 export const KEEP=30;
 // Bump when the prompt, weights or shaping change so older answers are not reused.
-export const REVIEW_VERSION="4";
+export const REVIEW_VERSION="5";
 async function inputHash(x){
-  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||"")]);
+  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0]);
   const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
   return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
