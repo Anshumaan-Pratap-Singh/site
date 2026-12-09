@@ -112,7 +112,7 @@ function mount(root,opts){
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
   const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null};
   let alive=true,controller=null;
-  const box=h("div",{class:"rf"});root.replaceChildren(box);
+  const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
   async function call(path,body){
     controller=new AbortController();

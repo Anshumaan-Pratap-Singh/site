@@ -147,3 +147,20 @@ test("identical inputs return the saved review without spending a review",async(
   const other=await roleFitReview(e,{uid:"u2"},body,40);
   assert.ok(!other.cached,"never shared between people");
 });
+test("formatting is scored from measured facts, not the model, and layout advice is dropped",async()=>{
+  const {formatScore,pdfPages}=await import("../worker/role-fit.mjs");
+  assert.equal(formatScore({words:475,bullets:29,bulletsWithNumbers:16},1,"spring").score,9);
+  assert.ok(formatScore({words:1100,bullets:30,bulletsWithNumbers:3},3,"spring").score<=3);
+  assert.equal(pdfPages(new TextEncoder().encode("%PDF-1.4 1 0 obj <</Type /Pages /Kids [2 0 R]>> 2 0 obj <</Type /Page>> 3 0 obj <</Type/Page>>")),2);
+  const cv="Alex Chen+44 7380 615158 | alex@uni.ac.uk | linkedin.com/in/alex\n"+CV;
+  const raw={...MODEL,letter:undefined,crosschecks:undefined,cv:MODEL.cv.map(c=>c.id==="format"?{...c,score:1}:c),
+    fixes:["Quantify the competition result as a percentile.","Fix the header spacing.","Add one investing project."],
+    lines:[{doc:"cv",criterion:"format",quote:"Alex Chen+44 7380 615158 | alex@uni.ac.uk",rewrite:"Alex Chen | +44 7380 615158",why:"w"},
+      {doc:"cv",criterion:"comps",quote:"Helped run the university trading society's mock trading competition.",rewrite:"Placed in the top [x]% of the society competition",why:"w"},
+      {doc:"cv",criterion:"impact",quote:"Students improved their grades.",rewrite:"Tutored [number] students, raising grades.",why:"w"}]};
+  const r=shapeReview(raw,{...body,level:"spring",cv,letter:"",cvFacts:{words:475,bullets:29,bulletsWithNumbers:16},cvPages:1});
+  assert.equal(r.cv.criteria.find(c=>c.id==="format").score,9,"model's format score is ignored");
+  assert.deepEqual(r.lines.map(l=>l.quote),["Students improved their grades."]);
+  assert.deepEqual(r.fixes,["Add one investing project."]);
+  assert.ok(!aiRequest({...body,cv,letter:"",cvFacts:{}}).input.includes("format = "));
+});
