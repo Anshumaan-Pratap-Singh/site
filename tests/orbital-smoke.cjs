@@ -215,6 +215,8 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
       await screenshot(page,'smoke-'+width+'-lessons-overview-light.png');
 
       // Refined shared orbital artwork: all navigator and hub glyphs are custom.
+      // Hub glyphs are painted on the next animation frame after a DOM change, so wait for them before checking.
+      await page.waitForFunction(()=>!!document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon'),null,{timeout:5000}).catch(()=>{});
       const iconCheck=await page.evaluate(()=>({nav:[...document.querySelectorAll('.top .tabs .tab svg')].filter(s=>s.getAttribute('data-orb-art')==='aero-32-v8'&&s.getAttribute('viewBox')==='0 0 32 32'&&s.querySelectorAll('path').length>=2&&!!s.querySelector('path[fill="currentColor"]')).length,hub:!!document.querySelector('.orb-lesson-hub-text>.orb-refined-hub-icon'),dots:[...document.querySelectorAll('.orb-lesson-topic>.orb-topic-dot')].every(d=>getComputedStyle(d).display==='none'),guide:getComputedStyle(document.querySelector('.top .tabs'),'::after').backgroundImage}));
       if(iconCheck.nav!==7||!iconCheck.hub||!iconCheck.dots||iconCheck.guide.includes('%3Ccircle'))throw Error('Refined orbital artwork missing '+JSON.stringify(iconCheck));
       const backplates=await page.locator('.top .tabs .tab').evaluateAll(nodes=>nodes.every(b=>{const s=getComputedStyle(b.querySelector('svg')),p=getComputedStyle(b,'::before');return s.backgroundImage==='none'&&s.backgroundColor==='rgba(0, 0, 0, 0)'&&s.boxShadow==='none'&&s.filter==='none'&&p.borderRadius==='50%'}));if(!backplates)throw Error('Navigation glyph has non-circular backplate');
