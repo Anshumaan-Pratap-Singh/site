@@ -1,0 +1,11 @@
+{
+ "bournemouth":{"search":"Bournemouth University"},
+ "polytechnique":{"search":"École polytechnique"},
+ "dauphine":{"search":"Paris Dauphine University"},
+ "mines-paris":{"search":"Mines ParisTech"},
+ "ensimag":{"search":"Ensimag"},
+ "uc3m":{"search":"Universidad Carlos III de Madrid"},
+ "ljubljana":{"search":"University of Ljubljana"},
+ "ntua":{"search":"National Technical University of Athens"},
+ "luxembourg":{"search":"University of Luxembourg"}
+}

@@ -340,7 +340,7 @@
     const list=H("div",{class:"au-uni-list",role:"listbox","aria-label":"Universities"});
     const save=H("button",{type:"button",class:"pw-billing-button primary",disabled:""},"Save badge");
     const clear=H("button",{type:"button",class:"pw-billing-button secondary",disabled:""},"Remove badge");
-    let options=[],saved=null,chosen=null,busy=false;
+    let options=[],crests={},saved=null,chosen=null,busy=false;
     const fold=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
     const label=id=>{const o=options.find(x=>x[0]===id);return o?o[2]+(o[1]!==o[2]?" ("+o[1]+")":""):"";};
     const sync=()=>{
@@ -351,7 +351,8 @@
       const q=fold(search.value.trim());
       const rows=options.filter(o=>!q||fold(o[1]+" "+o[2]+" "+o[3]).includes(q)).slice(0,60);
       list.replaceChildren(...rows.map(o=>{
-        const b=H("button",{type:"button",class:"au-uni-option",role:"option","aria-selected":String(o[0]===chosen)},H("span",{class:"au-uni-name"},o[2]),H("span",{class:"au-uni-meta"},o[3]?o[1]+" · "+o[3]:o[1]));
+        const c=crests[o[0]];
+        const b=H("button",{type:"button",class:"au-uni-option",role:"option","aria-selected":String(o[0]===chosen)},H("span",{class:"au-uni-crest"},c?H("img",{src:"/logos/universities/"+o[0]+".webp",alt:"",width:String(c[0]),height:String(c[1]),"data-tone":String(c[2]||0),loading:"lazy",decoding:"async"}):null),H("span",{class:"au-uni-name"},o[2]),H("span",{class:"au-uni-meta"},o[3]?o[1]+" · "+o[3]:o[1]));
         b.onclick=()=>{chosen=o[0];render();sync();};
         return b;
       }));
@@ -375,10 +376,10 @@
     dialog.append(H("div",{class:"pw-billing-content"},
       H("header",{class:"pw-billing-head"},H("h2",{id:"au-uni-title"},"University badge"),closeBtn),
       H("div",{class:"pw-billing-body"},H("section",{class:"pw-billing-section au-uni-section"},
-        H("p",{class:"pw-billing-note"},"Optional. Your university's short name appears as a text badge beside your anonymous alias on the global leaderboards. You can remove it at any time."),
+        H("p",{class:"pw-billing-note"},"Optional. Your university's crest (or its short name, where we have no crest) appears beside your anonymous alias on the global leaderboards. You can remove it at any time."),
         current,search,list,note,H("div",{class:"pw-billing-actions"},save,clear)))));
     doc.body.append(dialog);dialog.showModal();
-    call("get").then(x=>{if(!dialog.isConnected)return;options=Array.isArray(x.options)?x.options:[];saved=x.university||null;chosen=saved;render();sync();search.focus();})
+    call("get").then(x=>{if(!dialog.isConnected)return;options=Array.isArray(x.options)?x.options:[];crests=x.crests&&typeof x.crests==="object"?x.crests:{};saved=x.university||null;chosen=saved;render();sync();search.focus();})
       .catch(e=>{if(!dialog.isConnected)return;current.textContent=msg(e);});
   }
   window.OrbiUniversity={open:()=>universityDialog()};

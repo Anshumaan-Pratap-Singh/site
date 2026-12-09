@@ -3671,7 +3671,27 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orbi-rank-dialog .orbi-rank-table table{table-layout:fixed}#root .app .orbi-rank-table th:nth-child(3),#root .app .orbi-rank-table td:nth-child(3){width:4em}#root .app .orbi-rank-table th:nth-child(4),#root .app .orbi-rank-table td:nth-child(4){width:4.5em}
 #root .app .orbi-rank-player{display:flex;align-items:center;gap:6px;min-width:0}
 #root .app .orbi-rank-table .orbi-rank-name{flex:0 1 auto;min-width:4ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#root .app .orbi-uni-badge{flex:0 0 auto;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:var(--accent-soft);color:var(--text);border:1px solid var(--line)}
+#root .app .orbi-uni-badge{flex:0 0 auto;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;font-weight:600;line-height:18px;padding:0 7px;border-radius:999px;background:transparent;color:var(--text);border:1px solid var(--line)}
 #root .app .orbi-rank-table th:first-child,#root .app .orbi-rank-table td:first-child{width:3.8em;white-space:nowrap}
 #root .app .orbi-rank-uni{align-items:center;gap:8px}#root .app .orbi-rank-table th{white-space:nowrap}
 @media(max-width:420px){#root .app .orbi-rank-table td,#root .app .orbi-rank-table th{padding:6px 4px}#root .app .orbi-uni-badge{font-size:10.5px;padding:0 6px;max-width:12ch}#root .app .orbi-rank-table .orbi-rank-name{min-width:6ch}#root .app .orbi-rank-table th:nth-child(3),#root .app .orbi-rank-table td:nth-child(3){width:3.6em}#root .app .orbi-rank-table th:nth-child(4),#root .app .orbi-rank-table td:nth-child(4){width:3.6em}#root .app .orbi-rank-table th:first-child,#root .app .orbi-rank-table td:first-child{width:3.4em}}
+/* Rankings dialog controls follow the shared dialog pattern: round close, equal-width pill actions, no glow. */
+#root .app .orbi-rank-dialog .orbi-rank-head{align-items:center;gap:12px}
+#root .app .orbi-rank-dialog .orbi-rank-close{appearance:none;flex:none;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2,var(--surface));color:var(--text);font:400 22px/1 Inter,system-ui,sans-serif;cursor:pointer;display:grid;place-items:center;padding:0}
+#root .app .orbi-rank-dialog .orbi-rank-close:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#root .app .orbi-rank-dialog .orbi-rank-close:disabled{opacity:.5;cursor:default}
+#root .app .orbi-rank-dialog .btn{box-shadow:none!important;font-size:13px!important}
+#root .app .orbi-rank-dialog .orbi-rank-actions{display:flex;gap:8px;width:100%}
+#root .app .orbi-rank-dialog .orbi-rank-actions>.btn{flex:1 1 0!important;min-width:0!important;justify-content:center;white-space:nowrap}
+#root .app .orbi-rank-dialog .orbi-rank-uni>.btn{min-width:96px;justify-content:center}
+#root .app .orbi-rank-dialog .orbi-rankings>.btn.primary{width:100%!important;justify-content:center}
+/* University crest badges: transparent images at a fixed height beside the alias. */
+#root .app .orbi-uni-crest{flex:0 0 auto;display:block;height:24px;width:auto;max-width:76px;object-fit:contain;background:transparent}
+html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:brightness(0) opacity(.8)}
+#root .app .orbi-rank-dialog .orbi-rank-uni{display:flex;justify-content:space-between;width:100%}
+#root .app .orbi-rank-dialog .orbi-rank-uni>.sp{display:none}
+#root .app .orbi-rank-player{min-height:24px}
+#root .app .orbi-rank-dialog .orbi-rank-uni{align-self:stretch}
+#root .app .orbi-rank-dialog .orbi-rank-uni>.btn{margin:0 0 0 auto!important}
+#root .app>.view:has(>.hero) .rd-daily .orbi-rank-dialog .orbi-rank-uni>.btn{margin:0 0 0 auto!important}
+#root .app>.view:has(>.hero) .rd-daily .orbi-rank-dialog .orbi-rank-actions>.btn{margin:0!important}

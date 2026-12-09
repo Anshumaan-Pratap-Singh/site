@@ -1,6 +1,7 @@
 // Optional public profile details shown on the global leaderboards (9 Dec 2026).
 // Only a university id from the fixed list is stored; users can clear it at any time.
 import {UNIVERSITIES,university} from "./universities.mjs";
+import {CRESTS} from "./university-crests.mjs";
 const respond=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"private, no-store","x-content-type-options":"nosniff"}});
 const ready=new WeakMap();
 // The Worker creates the table on first use (migration 0016 does the same for fresh databases).
@@ -8,12 +9,13 @@ export function ensureProfiles(db){
  if(!ready.has(db))ready.set(db,db.prepare("CREATE TABLE IF NOT EXISTS user_profiles (uid TEXT PRIMARY KEY, university TEXT, updated_at INTEGER NOT NULL)").bind().run().catch(e=>{ready.delete(db);throw e;}));
  return ready.get(db);
 }
-export const badge=id=>{const u=university(id);return u?{id:u.id,short:u.short,name:u.name}:null;};
+// crest: [width, height] of logos/universities/<id>.webp when one exists; otherwise the client shows the short name.
+export const badge=id=>{const u=university(id);return u?{id:u.id,short:u.short,name:u.name,crest:CRESTS[u.id]||null}:null;};
 export async function profile(req,env,user,action){
  const db=env.BILLING_DB;await ensureProfiles(db);
  if(action==="get"){
   const row=await db.prepare("SELECT university FROM user_profiles WHERE uid=?").bind(user.uid).first();
-  return respond({university:badge(row?.university)?.id||null,options:UNIVERSITIES});
+  return respond({university:badge(row?.university)?.id||null,options:UNIVERSITIES,crests:CRESTS});
  }
  if(action==="set"){
   if(Number(req.headers.get("content-length")||0)>512)return respond({error:"Request too large"},413);

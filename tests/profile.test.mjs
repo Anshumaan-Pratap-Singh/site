@@ -1,7 +1,10 @@
 import test from "node:test";import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";import {readFileSync} from "node:fs";
-import {profile,forgetProfile} from "../worker/profile.mjs";import {leaderboard} from "../worker/leaderboard.mjs";import {UNIVERSITIES} from "../worker/universities.mjs";
+import {profile,forgetProfile} from "../worker/profile.mjs";import {leaderboard} from "../worker/leaderboard.mjs";import {UNIVERSITIES} from "../worker/universities.mjs";import {CRESTS} from "../worker/university-crests.mjs";import {existsSync} from "node:fs";
 const d1=db=>({prepare(sql){const run=args=>{const s=db.prepare(sql);return{async first(){return s.get(...args)||null},async all(){return{results:s.all(...args)}},async run(){return{meta:{changes:Number(s.run(...args).changes)}}}}};return{bind:(...a)=>run(a),...run([])}}});
+test("every crest entry is a known university with an image file",()=>{
+ for(const [id,[w,h]] of Object.entries(CRESTS)){assert.ok(UNIVERSITIES.some(u=>u[0]===id),id);assert.ok(existsSync(new URL("../logos/universities/"+id+".webp",import.meta.url)),id);assert.ok(w>0&&h===64||w===192,id);}
+});
 test("university list has unique ids and short badges",()=>{
  const ids=UNIVERSITIES.map(x=>x[0]);assert.equal(new Set(ids).size,ids.length);
  for(const [id,short,name] of UNIVERSITIES){assert.match(id,/^[a-z0-9-]+$/);assert.ok(short.length<=11,short);assert.ok(name.length>0);}
@@ -22,6 +25,7 @@ test("university badge: optional, validated, shown on the leaderboard without ui
  r=await call(leaderboard,"list",{},b);
  assert.deepEqual(r.body.rows.map(x=>[x.alias,x.university?.short??null]),[["Trader-aaaa","Imperial"],["Trader-bbbb",null]]);
  assert.ok(!JSON.stringify(r.body.rows).includes("fixture-"));
+ assert.deepEqual(r.body.rows[0].university.crest?.slice(0,2).length,2);
  assert.equal((await call(profile,"set",{university:null},a)).body.university,null);
  r=await call(leaderboard,"list",{},b);assert.equal(r.body.rows[0].university,null);
  await call(profile,"set",{university:"lse"},a);await forgetProfile(env.BILLING_DB,"fixture-a");
