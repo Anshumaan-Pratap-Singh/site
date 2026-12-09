@@ -119,3 +119,17 @@ test("saves only the review, lists past results per person and deletes them",asy
   assert.equal((await roleFitHistory(e,"other")).items.length,1);
   assert.equal((await roleFitStatus(e,user.uid,5000)).remaining,100);
 });
+test("quotes still match when the model swaps in non-breaking or Unicode hyphens",()=>{
+  const cv="- Built a Python backtesting framework for trend-following and RSI\nmean-reversion strategies across ten US equities";
+  const raw={...MODEL,letter:undefined,crosschecks:undefined,lines:[{doc:"cv",criterion:"code",quote:"Built a Python backtesting framework for trend‑following and RSI mean‑reversion strategies",rewrite:"Built a Python backtester for two strategies",why:"w"}]};
+  assert.equal(shapeReview(raw,{...body,cv,letter:""}).lines.length,1);
+});
+test("spring weeks and investing roles are not weighted like a developer screen",async()=>{
+  const {cvWeights}=await import("../worker/role-fit.mjs");
+  const insight=cvWeights("Insight Programme","spring","Discretionary Investing and Strategy");
+  assert.equal(insight.code,10);assert.equal(insight.fit,30);
+  assert.equal(cvWeights("Software Engineer","spring").code,25);
+  const x={...body,level:"spring",cv:CV,letter:"",cvFacts:{}};
+  assert.ok(aiRequest(x).instructions.includes("SPRING WEEK")&&!aiRequest(x).instructions.includes("LEVEL_BAR"));
+  assert.ok(aiRequest({...x,level:"graduate"}).instructions.includes("GRADUATE"));
+});
