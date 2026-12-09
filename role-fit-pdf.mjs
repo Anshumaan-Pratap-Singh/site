@@ -17,14 +17,15 @@ export async function readPdfLayout(lib,data){
         if(!(size>1)||Math.abs(b)>Math.abs(a)*.2)continue; // skip rotated text
         const [x,y]=vp.convertToViewportPoint(e,f);
         if(!fonts.has(t.fontName))fonts.set(t.fontName,fonts.size);
-        items.push({x,y,w:Math.max(0,t.width||0),size,font:fonts.get(t.fontName),t:t.str});
+        items.push({x,y,w:Math.max(0,t.width||0),size,font:fonts.get(t.fontName),it:Math.abs(c)>Math.abs(d)*.12,t:t.str});
       }
       pages.push({w:r1(vp.width),h:r1(vp.height),lines:toLines(items)});
     }
     // Real font names (e.g. "ABCDEF+CMBX10") need the operator list, which loads each font.
-    const names=[];
-    for(const [id,ix] of fonts){let n="";try{const p=await doc.getPage(1);n=p.commonObjs.has(id)?String(p.commonObjs.get(id)?.name||""):"";}catch{}names[ix]=n.slice(0,60);}
-    return {numPages:doc.numPages,fonts:names,pages};
+    // Style flags are kept for "fix and recheck", which redraws edited lines in a matching standard typeface.
+    const names=[],styles=[];
+    for(const [id,ix] of fonts){let n="",o=null;try{const p=await doc.getPage(1);o=p.commonObjs.has(id)?p.commonObjs.get(id):null;n=String(o?.name||"");}catch{}names[ix]=n.slice(0,60);styles[ix]={serif:!!o?.isSerifFont,mono:!!o?.isMonospace,bold:!!o?.bold,italic:!!o?.italic};}
+    return {numPages:doc.numPages,fonts:names,styles,pages};
   }finally{(doc.destroy||doc.cleanup)?.call(doc);}
 }
 // Items on one baseline form a line; a gap wider than ~2.5 em splits it into segments
@@ -41,12 +42,13 @@ export function toLines(items){
     const its=r.items.sort((p,q)=>p.x-q.x),segs=[];
     for(const it of its){
       const s=segs[segs.length-1];
-      if(s&&it.x-s.x1<=it.size*2.5){const gap=it.x-s.x1;s.t+=(gap>it.size*.12&&!/\s$/.test(s.t)&&!/^\s/.test(it.t)?" ":"")+it.t;s.x1=Math.max(s.x1,it.x+it.w);}
-      else segs.push({x0:it.x,x1:it.x+it.w,t:it.t});
+      if(s&&it.x-s.x1<=it.size*2.5){const gap=it.x-s.x1;s.t+=(gap>it.size*.12&&!/\s$/.test(s.t)&&!/^\s/.test(it.t)?" ":"")+it.t;s.x1=Math.max(s.x1,it.x+it.w);s.items.push(it);}
+      else segs.push({x0:it.x,x1:it.x+it.w,t:it.t,items:[it]});
     }
     // Size and font that cover most characters on the line.
-    const tally=(key)=>{const m=new Map();for(const it of its)m.set(key(it),(m.get(key(it))||0)+it.t.length);return [...m].sort((p,q)=>q[1]-p[1])[0][0];};
+    const tally=(key,list=its)=>{const m=new Map();for(const it of list)m.set(key(it),(m.get(key(it))||0)+it.t.length);return [...m].sort((p,q)=>q[1]-p[1])[0][0];};
+    // Per segment: f = font index, sz = size, it = slanted (synthetic italic).
     return {y:r1(r.y),size:r1(tally(it=>r1(it.size))),font:tally(it=>it.font),
-      segs:segs.slice(0,MAX_SEGS).map(s=>({x0:r1(s.x0),x1:r1(s.x1),t:s.t.replace(/\s+/g," ").trim()})).filter(s=>s.t)};
+      segs:segs.slice(0,MAX_SEGS).map(s=>({x0:r1(s.x0),x1:r1(s.x1),t:s.t.replace(/\s+/g," ").trim(),f:tally(it=>it.font,s.items),sz:r1(tally(it=>r1(it.size),s.items)),...(tally(it=>it.it,s.items)?{it:true}:{})})).filter(s=>s.t)};
   }).filter(l=>l.segs.length);
 }

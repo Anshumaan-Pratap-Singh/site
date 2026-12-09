@@ -31,7 +31,7 @@ new Script(adminMath,{filename:"admin-math.js"});write("admin-math.js",adminMath
 const optimizedApp=require("./optimise-app.cjs")(rawApp);
 const demoDice=require("./optimise-dice.cjs")(read("dice3d.js"));
 const workspaceApp=require("./practice-presets.cjs")(require("./lesson-overlays.cjs")(optimizedApp,write));
-for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js","role-fit.js","role-fit-pdf.mjs"])){
+for(const file of new Set([...scripts,"dice3d.js","manifest.webmanifest","routing.js","paywall.js","role-fit.js","role-fit-pdf.mjs","role-fit-edit.mjs"])){
  if(!file.endsWith(".js")){
   fs.copyFileSync(path.join(root,file),path.join(out,file));
   continue;
