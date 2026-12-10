@@ -35,7 +35,7 @@ async function probe(base,fetcher=fetch,expectedVersion,{allowStaleBilling=false
  // Candidate and post-promotion checks always require working live billing.
  const staleBilling=allowStaleBilling&&!expectedVersion&&billing.status===503&&billingState.ready===false&&["plan_unavailable","plan_mismatch","resource_missing"].includes(billingState.reason);
  if(health.status!==200||(!billingReady&&!staleBilling)||
-    landing.status!==200||!landing.text.includes("Prepare with")||demo.status!==200||
+    landing.status!==200||!landing.text.includes('class="landing-main"')||demo.status!==200||
     !demo.text.includes('id="demo-root"')||bank.status!==403||app.status!==403||firm.status!==403||coding.status!==403)
    throw Error("Production health, live billing or premium-asset isolation failed");
  const status=JSON.parse(health.text);

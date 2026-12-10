@@ -99,6 +99,7 @@ function entry(tab,folder){
 }
 write("index.html",entry("dashboard",false));
 for(const file of ["landing/index.html","demo/index.html","public-site.css","public-site.js","demo-games.css","theme-control.js","theme-control.css","robots.txt","sitemap.xml"])write(file,read(file));
+for(const file of ["landing/dash-dark.webp","landing/dash-light.webp"])write(file,fs.readFileSync(path.join(root,file)));
 check("public-site.js");
 stage("Workspace CSS");
 for(const dir of ["data","cards","icons","logos","clang","pyodide","pdfjs","legal"])fs.cpSync(path.join(root,dir),path.join(out,dir),{recursive:true,mode:fs.constants.COPYFILE_FICLONE,filter:p=>!p.endsWith("SOURCES.md")});

@@ -8,7 +8,7 @@ test("deployment probes verify live billing, candidate version and premium isola
  const responses={
   "/healthz":JSON.stringify({ok:true,mode:"live",paywall:"enforced",version}),
   "/api/billing/preflight":JSON.stringify({ready:true}),
-  "/":"Prepare with",
+  "/":'<main class="landing-main">',
   "/demo/":'id="demo-root"'
  };
  const f=async u=>Object.hasOwn(responses,u.pathname)?new Response(responses[u.pathname]):new Response("forbidden",{status:403});
@@ -146,7 +146,7 @@ test("cold cloud sign-in never overwrites progress before the workspace merger i
 
 test("pricing recovery permits only the old serving version's known billing failure, never a broken candidate",async()=>{
  const url="https://orbitrading.example",version="01234567-1234-1234-1234-123456789012";
- const f=async u=>u.pathname==="/healthz"?Response.json({ok:true,mode:"live",paywall:"enforced",version}):u.pathname==="/api/billing/preflight"?Response.json({ready:false,reason:"plan_unavailable"},{status:503}):u.pathname==="/"?new Response("Prepare with"):u.pathname==="/demo/"?new Response('id="demo-root"'):new Response("forbidden",{status:403});
+ const f=async u=>u.pathname==="/healthz"?Response.json({ok:true,mode:"live",paywall:"enforced",version}):u.pathname==="/api/billing/preflight"?Response.json({ready:false,reason:"plan_unavailable"},{status:503}):u.pathname==="/"?new Response('<main class="landing-main">'):u.pathname==="/demo/"?new Response('id="demo-root"'):new Response("forbidden",{status:403});
  await probe(url,f,undefined,{allowStaleBilling:true});
  await assert.rejects(()=>probe(url,f,version,{allowStaleBilling:true}));
  await assert.rejects(()=>probe(url,f));
