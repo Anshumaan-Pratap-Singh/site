@@ -26,7 +26,7 @@ const MODEL={
   crosschecks:[{letter_quote:"I led the Trading Society's mock trading competition",cv_quote:"Helped run the university trading society's mock trading competition.",issue:"Overstates"},{letter_quote:"I founded a hedge fund",cv_quote:"Python, Excel, LaTeX.",issue:"Invented quote"}],
   fixes:["Quantify bullets."],
   lines:[
-    {doc:"cv",criterion:"impact",quote:"Students improved their grades.",rewrite:"Tutored 15 students, raising grades by 12 %.",why:"Impact"},
+    {doc:"cv",criterion:"impact",quote:"Students improved their grades.",rewrite:"Raised grades of 15 students by 12 %.",why:"Impact"},
     {doc:"cv",criterion:"impact",quote:"Won the Putnam competition outright.",rewrite:"x",why:"Not in the CV"},
     {doc:"letter",criterion:"firm",quote:"I am excited to apply to Optiver because it is a leading global trading firm",rewrite:"Optiver's options market making is the work I want to do.",why:"Specific"}
   ]
@@ -38,7 +38,7 @@ test("drops quotes that are not in the documents and blanks invented numbers",()
   const r=shapeReview(MODEL,{...body,cv:CV,letter:LETTER});
   assert.equal(r.lines.length,2);
   assert.ok(r.lines.every(l=>!l.quote.includes("Putnam")));
-  assert.equal(r.lines[0].rewrite,"Tutored [number] students, raising grades by [x]%.");
+  assert.equal(r.lines[0].rewrite,"Raised grades of [number] students by [x]%.");
   assert.equal(r.crosschecks.length,1);
   assert.equal(r.overall,Math.round(r.cv.score*.7+r.letter.score*.3));
   assert.ok(r.cv.criteria.every(c=>c.score>=0&&c.score<=10));
@@ -175,7 +175,7 @@ test("formatting is scored from measured facts, not the model, and layout advice
     fixes:["Quantify the competition result as a percentile.","Fix the header spacing.","Add one investing project."],
     lines:[{doc:"cv",criterion:"format",quote:"Alex Chen+44 7380 615158 | alex@uni.ac.uk",rewrite:"Alex Chen | +44 7380 615158",why:"w"},
       {doc:"cv",criterion:"comps",quote:"Helped run the university trading society's mock trading competition.",rewrite:"Placed in the top [x]% of the society competition",why:"w"},
-      {doc:"cv",criterion:"impact",quote:"Students improved their grades.",rewrite:"Tutored [number] students, raising grades.",why:"w"}]};
+      {doc:"cv",criterion:"impact",quote:"Students improved their grades.",rewrite:"Raised grades of [number] students.",why:"w"}]};
   const r=shapeReview(raw,{...body,level:"spring",cv,letter:"",cvFacts:{words:475,bullets:29,bulletsWithNumbers:16},cvPages:1});
   assert.equal(r.cv.criteria.find(c=>c.id==="format").score,9,"model's format score is ignored");
   assert.deepEqual(r.lines.map(l=>l.quote),["Students improved their grades."]);
@@ -234,10 +234,10 @@ test("line by line is exhaustive: keeps every distinct weak line the model lists
 test("recheck: rewrites already taken aren't flagged again, and the model is anchored on its earlier scores",async()=>{
   const {e}=env();
   const first=await roleFitReview(e,user,body,0);
-  const rewrite="Tutored 15 students, raising grades by 12%.";
+  const rewrite="Raised grades of 15 students by 12%.";
   const edited=first.docs.cv.replace("Students improved their grades.",rewrite);
   // The model now quotes the rewritten line again and marks impact lower than before.
-  const worse={...MODEL,cv:MODEL.cv.map(c=>c.id==="impact"?{...c,score:2}:c),lines:[{doc:"cv",criterion:"impact",quote:rewrite,rewrite:"Tutored 15 students weekly, raising grades by 12%.",why:"w"},{doc:"cv",criterion:"fit",quote:"Helped run the university trading society's mock trading competition.",rewrite:"Co-ran the society's mock market-making competition.",why:"w"}]};
+  const worse={...MODEL,cv:MODEL.cv.map(c=>c.id==="impact"?{...c,score:2}:c),lines:[{doc:"cv",criterion:"impact",quote:rewrite,rewrite:"Raised grades of 15 students weekly by 12%.",why:"w"},{doc:"cv",criterion:"fit",quote:"Helped run the university trading society's mock trading competition.",rewrite:"Co-ran the society's mock market-making competition.",why:"w"}]};
   let seen="";e.AI.run=async(m,req)=>{seen=req.input;return {output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(worse)}]}],usage:{neurons:100}};};
   const re={...body,cv:{text:edited},letter:{text:first.docs.letter},recheckOf:first.id,base:first.docs,applied:[{doc:"cv",text:rewrite}]};
   const again=await roleFitReview(e,user,re,0);
@@ -271,8 +271,21 @@ test("every content line is put to the model for review; kept lines are dropped"
   const cv="Alex Example\nalex@example.ac.uk | +44 7000 000000\nEDUCATION\nUniversity of Warwick | Coventry, UK\nSept. 2026\nRelevant modules: Probability, Statistics\nBuilt a Python backtester for ten US equities";
   assert.deepEqual(reviewable(cv,false),[6,7]);
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{}}).input,/LINES TO REVIEW \(cv\): 6, 7/);
-  const raw={...MODEL,lines:[{doc:"cv",n:6,keep:true},{doc:"cv",n:7,criterion:"code",rewrite:"Built a Python backtester for ten US equities, reaching Sharpe [x].",why:"w"}]};
+  const raw={...MODEL,lines:[{doc:"cv",n:6,keep:true},{doc:"cv",n:7,criterion:"code",rewrite:"Built a Python backtester, covering ten US equities.",why:"w"}]};
   assert.deepEqual(shapeReview(raw,{...body,cv,letter:""}).lines.map(l=>l.quote),["Built a Python backtester for ten US equities"]);
+});
+test("rewrites that add facts the documents don't contain are dropped, and the name line is never rewritten",async()=>{
+  const {inventsFacts}=await import("../worker/role-fit.mjs");
+  const src="Anshumaan Singh\nBachelor of Science in Mathematics and Statistics | Sept. 2026 – July 2029\nRelevant modules: Probability, Linear Algebra\nDa Vinci Trading Insight Programme\nSelected as one of three first-years in a cohort of 45+; networked with traders on market making\nBuilt an Excel pension model for three income brackets, estimating lifetime savings targets of £750k–£1.3M\nStudents improved their grades after weekly tutoring sessions I ran in probability and statistics.";
+  for(const r of ["BSc Mathematics and Statistics (expected [number]:1), Sep 2026 – Jul 2029","Relevant modules (Grade A/A*): Probability, Linear Algebra",
+    "Selected as 1 of 3 first-year participants (out of 45+) in Da Vinci Trading Insight Programme; completed market-making case study",
+    "Built Excel pension model for three income brackets, projecting lifetime savings £750k–£1.3M (accuracy improved by [x]%)",
+    "Selected as one of three first-years at Goldman Sachs"])assert.equal(inventsFacts(r,"",src),true,r);
+  for(const r of ["Tutored [number] students weekly in probability and statistics, raising average grades by [x]%.",
+    "Selected as one of three first-years from a cohort of 45+ for the Da Vinci Trading Insight Programme; networked with traders on market making"])assert.equal(inventsFacts(r,"",src),false,r);
+  const raw={...MODEL,letter:undefined,crosschecks:undefined,lines:[{doc:"cv",n:1,criterion:"fit",rewrite:"Anshumaan Singh – Aspiring Quantitative Trader",why:"w"},{doc:"cv",n:3,criterion:"quant",rewrite:"Relevant modules (Grade A/A*): Probability, Linear Algebra",why:"w"},{doc:"cv",n:5,criterion:"fit",keep:true,why:"Selective programme with the cohort size stated"},{doc:"cv",n:7,criterion:"impact",rewrite:"Tutored [number] students weekly in probability and statistics, raising average grades by [x]%.",why:"w"}]};
+  assert.deepEqual(shapeReview(raw,{...body,cv:src,letter:""}).lines.map(l=>(l.keep?"keep: ":"")+l.quote),["keep: Selected as one of three first-years in a cohort of 45+; networked with traders on market making","Students improved their grades after weekly tutoring sessions I ran in probability and statistics."]);
+  const {reviewable}=await import("../worker/role-fit.mjs");assert.ok(!reviewable(src,false).includes(1)&&!reviewable(src,false).includes(4));
 });
 test("each firm is read the way its own screen reads a CV",async()=>{
   const {recruiterProfile,roleFamily,firmType,detectSignals}=await import("../worker/role-fit-firms.mjs");
@@ -300,11 +313,12 @@ test("the recruiter's call, first read, red flags and missing evidence are retur
   assert.equal(r.skim,"A* maths stands out.");assert.deepEqual(r.flags,["No grades for the degree"]);assert.deepEqual(r.missing,["A ranked competition result"]);
   assert.equal(shapeReview({...MODEL},{...body,cv:CV,letter:""}).call,"reject");
 });
-test("advice never points at line numbers, and no-change rewrites are dropped",()=>{
+test("advice never points at line numbers, and no-change rewrites become lines to keep",()=>{
   const cv="Sam Lee\nEXPERIENCE\nBuilt a Python backtester for ten US equities\nPlaced 19th of 40 teams in the society quant competition";
   const raw={...MODEL,fixes:["Line 4: add the field size","Quantify the backtester (line 3)"],lines:[{doc:"cv",n:3,criterion:"code",rewrite:"Built a Python backtester for ten US equities.",why:"No change needed"},{doc:"cv",n:4,criterion:"comps",rewrite:"Placed 19th of 40 teams (top 48%) in the society quant competition, as first-years",why:"w"}]};
   const r=shapeReview(raw,{...body,cv,letter:""});
   assert.deepEqual(r.fixes,["add the field size","Quantify the backtester"]);
-  assert.deepEqual(r.lines.map(l=>l.rewrite),["Placed 19th of 40 teams in the society quant competition, as first-years"]);
+  // "No change needed" is shown as a line to keep, not as a rewrite.
+  assert.deepEqual(r.lines.map(l=>l.keep?"keep":l.rewrite),["keep","Placed 19th of 40 teams in the society quant competition, as first-years"]);
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{},effort:"medium"}).reasoning.effort,/medium/);
 });
