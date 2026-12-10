@@ -240,7 +240,8 @@
             const token = await u.getIdToken();
             if (C()?.user?.uid !== u.uid || !token) return false;
             const res = await fetch("/api/admin/access", {headers:{authorization:"Bearer "+token},cache:"no-store",signal:controller.signal});
-            return res.ok && (await res.json()).admin === true && C()?.user?.uid === u.uid;
+            /* 428: an administrator still to pass two-step verification; the panel itself asks for the code. */
+            return (res.status === 428 || res.ok && (await res.json()).admin === true) && C()?.user?.uid === u.uid;
           } catch { return false; } finally { clearTimeout(timeout); }
         })().finally(() => { roleCheck = null; });
         return roleCheck;

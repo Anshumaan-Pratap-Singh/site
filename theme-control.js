@@ -54,7 +54,8 @@
     const token=await user.getIdToken();
     if(version!==sequence||currentUser()!==user||controller.signal.aborted||!token)throw Error("Identity changed");
     const response=await fetch("/api/admin/access",{headers:{authorization:"Bearer "+token},cache:"no-store",signal:controller.signal});
-    allowed=response.ok&&(await response.json()).admin===true;
+    // 428 = an administrator who has not passed two-step verification yet: still show the Admin Panel link.
+    allowed=response.status===428||response.ok&&(await response.json()).admin===true;
    }catch{}
    finally{clearTimeout(timeout);}
    if(version!==sequence)return false;
