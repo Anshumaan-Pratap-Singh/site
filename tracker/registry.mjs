@@ -115,12 +115,18 @@ export const competitionSources = [
     "Trading Competition",["Cambridge, MA"]),
   competitionSource("uchicago-trading","uchicago-trading","https://tradingcompetition.uchicago.edu/","UChicago Trading Competition",
     "UChicago Trading Competition",["Chicago"]),
-  competitionSource("traders-berkeley","berkeley-trading","https://traders.studentorg.berkeley.edu/competition",
-    "Berkeley Trading Competition","Berkeley Trading Competition",["Berkeley, CA"]),
-  competitionSource("icmc","icmc","https://icmathscomp.org/","Imperial–Cambridge Mathematics Competition",
+  competitionSource("imperial-college-london","icmc","https://icmathscomp.org/","Imperial–Cambridge Mathematics Competition",
     "ICMC|Imperial.{0,3}Cambridge Mathematics Competition",["London","Online"]),
   competitionSource("imc-math","imc-math","https://imc-math.org.uk/","International Mathematics Competition for University Students",
-    "International Mathematics Competition",["Blagoevgrad"]),
+    "International Mathematics Competition",[]),
+  competitionSource("imperial-college-london","imperial-algothon","https://algosoc.com/programmes/algothon/","Algothon","Algothon",["London"]),
+  competitionSource("rotman","rotman-ritc",
+    "https://www.rotman.utoronto.ca/faculty-and-research/education-labs/bmo-financial-group-finance-research-and-trading-lab/rotman-international-trading-competition/",
+    "Rotman International Trading Competition","Rotman International Trading Competition|RITC",["Toronto"]),
+  competitionSource("yale","yale-trading","https://yutc.org/","Yale Undergraduate Trading Competition","Yale",["New Haven, CT"]),
+  competitionSource("stevens","stevens-hftc","https://fsc.stevens.edu/hftc/","Stevens High Frequency Trading Competition",
+    "High Frequency Trading Competition|HFTC",["Online"]),
+  competitionSource("sig","sig-predictions-cup","https://predictionscup.com/","Susquehanna Predictions Cup","Predictions Cup",["Online"]),
 ];
 
 // Employer-branded public boards. Private, hidden, invite-only and unadvertised boards are excluded.

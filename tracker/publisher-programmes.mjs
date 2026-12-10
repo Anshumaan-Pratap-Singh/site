@@ -158,19 +158,46 @@ export function competitionPage(html, source, now = Date.now()) {
   const text = plain(page, 30_000);
   const match = new RegExp(spec.match || spec.label || "", "i");
   if (!spec.label || !match.test(`${title} ${heading} ${text.slice(0, 4000)}`)) throw new SourceError("campus_format");
-  const thisYear = new Date(now).getUTCFullYear();
-  const years = [...`${title} ${heading}`.matchAll(/\b(20\d{2})\b/g)].map(m => Number(m[1]))
-    .filter(year => year >= thisYear - 1 && year <= thisYear + 2);
-  // Without a year in the title or heading, use the latest plausible year near the name.
-  if (!years.length) {
-    const near = text.slice(0, 6000);
-    for (const m of near.matchAll(/\b(20\d{2})\b/g)) {
-      const year = Number(m[1]);
-      if (year >= thisYear && year <= thisYear + 2) years.push(year);
+  // Edition: the year of the event dates on the page; otherwise the nearest upcoming year it
+  // mentions (later years are usually graduation years).
+  // A current-year edition counts only in the first half of the year, so a page still showing
+  // last spring's finished edition reports nothing (no stale entry) until it is updated.
+  const thisYear = new Date(now).getUTCFullYear(), lateInYear = new Date(now).getUTCMonth() >= 6;
+  const head = `${title} ${heading} ${text.slice(0, 6000)}`;
+  const mentioned = [...head.matchAll(/\b(20\d{2})\b/g)].map(m => Number(m[1]))
+    .filter(year => year > thisYear || (year === thisYear && !lateInYear)).filter(year => year <= thisYear + 2);
+  let dates = {};
+  for (const year of [...new Set(mentioned)].sort((a, b) => b - a)) {
+    dates = eventDates(text.slice(0, 12_000), year);
+    if (dates.programmeDate) break;
+  }
+  const edition = dates.programmeDate ? dates.programmeDate.slice(0, 4) : mentioned.length ? String(Math.min(...mentioned)) : null;
+  if (!edition) return [];
+  return [{ id: edition, title: `${spec.label} ${edition}`, description: text.slice(0, 9000),
+    locations: spec.locations || [], url: source.url, competition: true, ...dates }];
+}
+
+const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
+const DASH = "\\s*(?:[–—-]|to|and|&)\\s*(?:(?:mon|tues|wednes|thurs|fri|satur|sun)day,?\\s+)?";
+// Event dates as written on competition pages (10 Dec 2026), in the edition year:
+// "9–10 April 2027", "April 9-10, 2027", "February 27–28, 2027", "5 to 7 March 2027",
+// "Friday, April 9, and Saturday, April 10, 2027", "30 March – 1 April 2027".
+const RANGES = [
+  [new RegExp(`\\b${DAY}${DASH}${DAY}\\s+${MONTH}\\b,?\\s+(20\\d{2})`, "gi"), m => [[m[1], m[3]], [m[2], m[3]], m[4]]],
+  [new RegExp(`\\b${MONTH}\\s+${DAY}${DASH}${DAY},?\\s+(20\\d{2})`, "gi"), m => [[m[2], m[1]], [m[3], m[1]], m[4]]],
+  [new RegExp(`\\b${DAY}\\s+${MONTH}${DASH}${DAY}\\s+${MONTH},?\\s+(20\\d{2})`, "gi"), m => [[m[1], m[2]], [m[3], m[4]], m[5]]],
+  [new RegExp(`\\b${MONTH}\\s+${DAY},?${DASH}${MONTH}\\s+${DAY},?\\s+(20\\d{2})`, "gi"), m => [[m[2], m[1]], [m[4], m[3]], m[5]]],
+  [new RegExp(`\\b${MONTH}\\s+${DAY},?\\s+(20\\d{2})${DASH}${MONTH}\\s+${DAY},?\\s+\\3\\b`, "gi"), m => [[m[2], m[1]], [m[5], m[4]], m[3]]],
+];
+export function eventDates(text, edition) {
+  for (const [pattern, parts] of RANGES) {
+    for (const m of String(text || "").matchAll(pattern)) {
+      const [[d1, m1], [d2, m2], year] = parts(m);
+      if (year !== String(edition)) continue;
+      const start = writtenDate(`${d1} ${m1} ${year}`), end = writtenDate(`${d2} ${m2} ${year}`);
+      if (start && end && end >= start && Date.parse(end) - Date.parse(start) <= 62 * 86_400_000) return { programmeDate: start, programmeEnd: end };
     }
   }
-  if (!years.length) throw new SourceError("campus_window_unverified");
-  const edition = String(Math.max(...years));
-  return [{ id: edition, title: `${spec.label} ${edition}`, description: text.slice(0, 9000),
-    locations: spec.locations || [], url: source.url, competition: true }];
+  return {};
 }
