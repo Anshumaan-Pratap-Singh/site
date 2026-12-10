@@ -1,4 +1,4 @@
-import {roleFitReview,roleFitStatus,roleFitTips,roleFitSaveDocs,roleFitDoc,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget} from "./role-fit.mjs";
+import {roleFitReview,roleFitStatus,roleFitTips,roleFitSaveDocs,roleFitDoc,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget,workersAiReport} from "./role-fit.mjs";
 import {leaderboard} from "./leaderboard.mjs";
 import {profile,forgetProfile} from "./profile.mjs";
 import {referralSummary,claimReferral,referredTrial,referralPaid,processReferrals,forgetReferrals,REFERRAL_TRIAL_DAYS} from "./referrals.mjs";
@@ -910,7 +910,7 @@ async function adminSecondFactor(req,env,action){
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
-  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets","connections","stripe-live","markets"].includes(view))deny(404,"Not found");
+  if(!["access","summary","accounts","manage","finance","analytics","content","question","operations","infrastructure","builds","usage","health-history","subscriber-practice","promotions","access-policies","roles","cohorts","campaigns","checkout-funnel","practice-presets","connections","stripe-live","markets","workers-ai"].includes(view))deny(404,"Not found");
   if(req.method!==(writes.includes(view)?"POST":"GET"))deny(405,"Method not allowed");
   if(writes.includes(view))originCheck(req);
   const admin=await requireAdmin(req,env),headers={"vary":"Authorization"};
@@ -961,6 +961,7 @@ async function platformAdmin(req,env,view) {
       return json({at:x.at,configured:x.configured,missingSecrets:x.missingSecrets||[],problems:x.problems||{},usageByCategory:x.usageByCategory||null,reconciliation,d1:x.d1?{reads:x.d1.reads,writes:x.d1.writes,databases:x.d1.databases,projectedReads:x.d1.projectedReads,projectedWrites:x.d1.projectedWrites}:null,workers:x.workers||null,r2:x.r2||null,queues:x.queues||null,delivery:x.delivery?{cacheHitRate:x.delivery.cacheHitRate,requests:x.delivery.requests}:null,storage:storageData,trackerD1,budgets:{reads:settings?.configured?settings.d1ReadBudget:null,writes:settings?.configured?settings.d1WriteBudget:null,cost:settings?.configured?settings.monthlyCostBudgetPence:null},loggedGBP:logged?logged.filter(e=>e.currency==="gbp").reduce((n,e)=>n+e.amount,0):null},200,headers);
     }
     if(view==="builds")return json(await githubBuilds(fetch,env.GITHUB_TOKEN),200,headers);
+    if(view==="workers-ai")return json(await workersAiReport(env),200,headers);
     if(view==="connections"){
       let lastWebhook=null;try{lastWebhook=(await db.prepare("SELECT MAX(processed_at) AS latest FROM webhook_events").first())?.latest??null;}catch{}
       return json(await connectionReport(env,{issues:billingConfigIssues(env),list:path=>stripe(env,path),lastWebhook}),200,headers);

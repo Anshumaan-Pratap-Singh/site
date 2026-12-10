@@ -443,6 +443,19 @@ async function take(db,uid,day,cap){
 }
 const give=(db,k,day)=>db.prepare("UPDATE role_fit_usage SET n=MAX(0,n-1) WHERE k=? AND day=?").bind(k,day).run().catch(()=>{});
 const spend=(db,day,neurons)=>db.prepare("INSERT INTO role_fit_usage (k,day,n) VALUES (?,?,?) ON CONFLICT(k,day) DO UPDATE SET n=n+excluded.n").bind(GLOBAL,day,neurons).run().catch(()=>{});
+const bump=(db,k,day)=>db.prepare("INSERT INTO role_fit_usage (k,day,n) VALUES (?,?,1) ON CONFLICT(k,day) DO UPDATE SET n=n+1").bind(k,day).run().catch(()=>{});
+// Admin Panel > Systems > Workers AI: daily neurons against the budget, reviews by
+// depth, cached answers and failed model calls. Counters only; no personal data.
+export async function workersAiReport(env,at=Date.now(),days=14){
+  const db=env.BILLING_DB,day=Number(today(at)),l=limits(env);await ensureTable(db);
+  const from=String(day-days+1);
+  const {results}=await db.prepare("SELECT day,SUM(CASE WHEN k='*neurons' THEN n ELSE 0 END) AS neurons,SUM(CASE WHEN k='*failed' THEN n ELSE 0 END) AS failed,SUM(CASE WHEN k='*cached' THEN n ELSE 0 END) AS cached,SUM(CASE WHEN k LIKE '%#deep' THEN n ELSE 0 END) AS deep,SUM(CASE WHEN k NOT LIKE '*%' AND k NOT LIKE '%#deep' THEN n ELSE 0 END) AS quick,COUNT(DISTINCT CASE WHEN k NOT LIKE '*%' THEN REPLACE(k,'#deep','') END) AS people FROM role_fit_usage WHERE CAST(day AS INTEGER)>=? GROUP BY day").bind(Number(from)).all();
+  const byDay=new Map(results.map(r=>[String(r.day),r]));
+  const series=[];for(let d=day-days+1;d<=day;d++){const r=byDay.get(String(d))||{};series.push({date:new Date(d*DAY).toISOString().slice(0,10),neurons:Math.round(r.neurons||0),deep:r.deep||0,quick:r.quick||0,cached:r.cached||0,failed:r.failed||0,people:r.people||0});}
+  const t=series[series.length-1];
+  let saved=null;try{saved=(await db.prepare("SELECT COUNT(*) AS n FROM role_fit_reviews WHERE at>=?").bind(at-30*DAY).first())?.n??0;}catch{}
+  return {enabled:!!env.AI&&l.neurons>0,model:ROLE_FIT_MODEL,budget:l.neurons,freeDaily:10000,limits:{deep:l.deep,quick:l.quick},today:t,days:series,savedReviews30:saved};
+}
 export async function roleFitStatus(env,uid,at=Date.now()){
   const db=env.BILLING_DB,day=today(at),l=limits(env);await ensureTable(db);
   const {results}=await db.prepare("SELECT k,n FROM role_fit_usage WHERE day=? AND k IN (?,?,?)").bind(day,uid,keyOf(uid,"deep"),GLOBAL).all();
@@ -516,7 +529,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const prior=await findReview(db,user.uid,x.h);
   // The extracted text goes back to this browser only, so the person can edit it and recheck; it is never saved.
   const docs={cv:x.cv,letter:x.letter||""};
-  if(prior)return {...prior,cached:true,remaining:mine.remaining,left:left(false),docs};
+  if(prior){await bump(db,"*cached",today(at));return {...prior,cached:true,remaining:mine.remaining,left:left(false),docs};}
   if(!mine.remaining)throw Object.assign(Error(LIMIT_MSG[depth](mine.limit)),{status:429});
   x.cvFacts=docFacts(x.cv);if(x.letter)x.letterFacts=docFacts(x.letter);x.effort=DEPTHS[depth].effort;
   if(!await take(db,key,day,mine.limit))throw Object.assign(Error(LIMIT_MSG[depth](mine.limit)),{status:429});
@@ -527,7 +540,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
     raw=parseReview(outputText(r));
     if(!raw||!Array.isArray(raw.cv))throw Error("shape");
   }catch{
-    await give(db,key,day);
+    await give(db,key,day);await bump(db,"*failed",day);
     throw Object.assign(Error("The review couldn't be completed and didn't count towards your limit. Please try again."),{status:502});
   }
   const review={...shapeReview(raw,x),depth};
