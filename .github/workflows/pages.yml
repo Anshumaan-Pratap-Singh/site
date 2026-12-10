@@ -1,12 +1,9 @@
 name: Build OrbiTrading (private)
+# Zoom, 10 Dec 2026: only the pre-release checks on main run. No PR or nightly runs.
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
-  schedule:
-    - cron: '41 3 * * *'
 permissions:
   contents: read
 concurrency:
