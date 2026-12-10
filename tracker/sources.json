@@ -1029,6 +1029,235 @@
     "liveState": "unverified"
   },
   {
+    "id": "competition-page:imc-prosperity",
+    "firm": "imc",
+    "adapter": "competition-page",
+    "url": "https://prosperity.imc.com/",
+    "evidence": "https://prosperity.imc.com/",
+    "policy": "https://prosperity.imc.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "imc-prosperity",
+      "label": "IMC Prosperity",
+      "match": "Prosperity",
+      "locations": [
+        "Online"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:worldquant-iqc",
+    "firm": "worldquant",
+    "adapter": "competition-page",
+    "url": "https://www.worldquant.com/iqc/",
+    "evidence": "https://www.worldquant.com/iqc/",
+    "policy": "https://www.worldquant.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "worldquant-iqc",
+      "label": "International Quant Championship",
+      "match": "International Quant Championship",
+      "locations": [
+        "Online"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:citadel-central-bank-challenge",
+    "firm": "citadel",
+    "adapter": "competition-page",
+    "url": "https://www.citadel.com/careers/programs-and-events/the-fixed-income-macro-central-bank-challenge/",
+    "evidence": "https://www.citadel.com/careers/programs-and-events/the-fixed-income-macro-central-bank-challenge/",
+    "policy": "https://www.citadel.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "citadel-central-bank-challenge",
+      "label": "Fixed Income and Macro Central Bank Challenge",
+      "match": "Central Bank Challenge",
+      "locations": [
+        "London"
+      ]
+    },
+    "enabled": false,
+    "blocked": "permission",
+    "permission": "commercial-reuse-permission-required",
+    "terms": "https://www.citadel.com/terms-of-use/",
+    "liveState": "permission-review",
+    "restriction": "Publisher site terms restrict the proposed automated commercial use. Written permission or an authorised replacement feed is needed."
+  },
+  {
+    "id": "competition-page:citsec-quant-invitational",
+    "firm": "citsec",
+    "adapter": "competition-page",
+    "url": "https://www.citadelsecurities.com/careers/programs-and-events/the-citadel-securities-quant-invitational/",
+    "evidence": "https://www.citadelsecurities.com/careers/programs-and-events/the-citadel-securities-quant-invitational/",
+    "policy": "https://www.citadelsecurities.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "citsec-quant-invitational",
+      "label": "Citadel Securities EMEA Quant Invitational",
+      "match": "Quant Invitational",
+      "locations": [
+        "London"
+      ]
+    },
+    "enabled": false,
+    "blocked": "permission",
+    "permission": "commercial-reuse-permission-required",
+    "terms": "https://www.citadelsecurities.com/terms-of-use/",
+    "liveState": "permission-review",
+    "restriction": "Publisher site terms restrict the proposed automated commercial use. Written permission or an authorised replacement feed is needed."
+  },
+  {
+    "id": "competition-page:rotman-european-trading",
+    "firm": "luiss",
+    "adapter": "competition-page",
+    "url": "https://retc.luiss.it/",
+    "evidence": "https://retc.luiss.it/",
+    "policy": "https://retc.luiss.it/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "rotman-european-trading",
+      "label": "Rotman European Trading Competition",
+      "match": "Rotman European Trading Competition|RETC",
+      "locations": [
+        "Rome"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:mit-trading",
+    "firm": "traders-mit",
+    "adapter": "competition-page",
+    "url": "https://traders.mit.edu/competition",
+    "evidence": "https://traders.mit.edu/competition",
+    "policy": "https://traders.mit.edu/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "mit-trading",
+      "label": "Traders@MIT Trading Competition",
+      "match": "Trading Competition",
+      "locations": [
+        "Cambridge, MA"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:uchicago-trading",
+    "firm": "uchicago-trading",
+    "adapter": "competition-page",
+    "url": "https://tradingcompetition.uchicago.edu/",
+    "evidence": "https://tradingcompetition.uchicago.edu/",
+    "policy": "https://tradingcompetition.uchicago.edu/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "uchicago-trading",
+      "label": "UChicago Trading Competition",
+      "match": "UChicago Trading Competition",
+      "locations": [
+        "Chicago"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:berkeley-trading",
+    "firm": "traders-berkeley",
+    "adapter": "competition-page",
+    "url": "https://traders.studentorg.berkeley.edu/competition",
+    "evidence": "https://traders.studentorg.berkeley.edu/competition",
+    "policy": "https://traders.studentorg.berkeley.edu/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "berkeley-trading",
+      "label": "Berkeley Trading Competition",
+      "match": "Berkeley Trading Competition",
+      "locations": [
+        "Berkeley, CA"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:icmc",
+    "firm": "icmc",
+    "adapter": "competition-page",
+    "url": "https://icmathscomp.org/",
+    "evidence": "https://icmathscomp.org/",
+    "policy": "https://icmathscomp.org/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "icmc",
+      "label": "Imperial–Cambridge Mathematics Competition",
+      "match": "ICMC|Imperial.{0,3}Cambridge Mathematics Competition",
+      "locations": [
+        "London",
+        "Online"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:imc-math",
+    "firm": "imc-math",
+    "adapter": "competition-page",
+    "url": "https://imc-math.org.uk/",
+    "evidence": "https://imc-math.org.uk/",
+    "policy": "https://imc-math.org.uk/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "imc-math",
+      "label": "International Mathematics Competition for University Students",
+      "match": "International Mathematics Competition",
+      "locations": [
+        "Blagoevgrad"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
     "id": "greenhouse:optiver",
     "firm": "optiver",
     "adapter": "greenhouse",

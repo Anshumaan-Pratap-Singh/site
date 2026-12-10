@@ -144,3 +144,33 @@ export function optiverFutureFocus(html, source) {
     eligibility:graduation ? "For students graduating in "+graduation+" at a UK, Irish or European university. See the regional dates." : null,
     graduationYears:graduation?[graduation]:[],applicationWindows,programmeScoped:true,url:[...targets][0]}];
 }
+
+// Generic reader for a competition's own page (added 10 Dec 2026). It reports one
+// competition per edition: the page must name the competition (source.programme.match),
+// and the edition year comes from the page title or main heading. Dates are only taken
+// when the page states them next to "deadline", "register" or "apply" (deadlines()).
+// A page that no longer names the competition fails with campus_format, so a moved or
+// rewritten page is reported in the Admin Panel instead of publishing guesses.
+export function competitionPage(html, source, now = Date.now()) {
+  const page = visible(html), spec = source.programme || {};
+  const heading = plain(page.match(/<h1\b[^>]*>([\s\S]{1,600}?)<\/h1\s*>/i)?.[1], 200);
+  const title = plain(html.match(/<title\b[^>]*>([\s\S]{1,400}?)<\/title\s*>/i)?.[1], 200);
+  const text = plain(page, 30_000);
+  const match = new RegExp(spec.match || spec.label || "", "i");
+  if (!spec.label || !match.test(`${title} ${heading} ${text.slice(0, 4000)}`)) throw new SourceError("campus_format");
+  const thisYear = new Date(now).getUTCFullYear();
+  const years = [...`${title} ${heading}`.matchAll(/\b(20\d{2})\b/g)].map(m => Number(m[1]))
+    .filter(year => year >= thisYear - 1 && year <= thisYear + 2);
+  // Without a year in the title or heading, use the latest plausible year near the name.
+  if (!years.length) {
+    const near = text.slice(0, 6000);
+    for (const m of near.matchAll(/\b(20\d{2})\b/g)) {
+      const year = Number(m[1]);
+      if (year >= thisYear && year <= thisYear + 2) years.push(year);
+    }
+  }
+  if (!years.length) throw new SourceError("campus_window_unverified");
+  const edition = String(Math.max(...years));
+  return [{ id: edition, title: `${spec.label} ${edition}`, description: text.slice(0, 9000),
+    locations: spec.locations || [], url: source.url, competition: true }];
+}

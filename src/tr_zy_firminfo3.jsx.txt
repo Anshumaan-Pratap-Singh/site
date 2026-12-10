@@ -12,7 +12,7 @@
   TIP_FIRMINFO.HAVE.push("citadel", "capula", "goldman", "jpmorgan", "morganstanley", "bofa", "citi", "wellsfargo", "barclays", "deutsche", "ubs", "bnp", "socgen", "hsbc", "nomura", "natwest", "lloyds", "rbc", "macquarie", "stanchart", "jefferies");
   Object.assign(TIP_FIRMINFO.INFO, {
     citadel: { checked: "29 Nov 2026",
-      programmes: [{"id": "p0", "name": "Discover Citadel – EMEA", "who": "See the posting", "when": "Two days, end of March 2027; first- and second-years.", "apply": "Closes 29 Jan 2027. Citadel tells applicants the outcome by 5 Feb 2027.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{"l": "Applications", "at": "2027-01-29T23:59:00+00:00"}]}],
+      programmes: [{"id": "p0", "name": "Discover Citadel & Citadel Securities – EMEA", "who": "First- and second-year undergraduates in Europe graduating between Dec 2028 and Jun 2030", "when": "Two days in London, end of March 2027.", "apply": "Closes 29 Jan 2027. Citadel tells applicants the outcome by 5 Feb 2027. One joint programme for Citadel and Citadel Securities, covering quant research, software engineering and trading.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{"l": "Applications", "at": "2027-01-29T23:59:00+00:00"}]}],
       stages: [
         { name: "Discover Citadel – EMEA", detail: "A two-day London event for first- and second-years; the application deadline is 29 Jan 2027.", links: [BANK] },
         { name: "First interview", detail: "Candidates for London internships describe a mainly behavioural first round about motivation and fit.", links: [BANK] },

@@ -19,10 +19,6 @@
     citsec: { checked: "30 Nov 2026",
       programmes: [
         { id: "qinv27", name: "Quant Invitational (EMEA)", who: "Students interested in quant trading and research; may be invite-only", deadlines: [{ l: "Applications", at: "2027-02-25T23:59:00+00:00" }], when: "London, mid-April 2027", apply: "Open; closes 25 Feb 2027 (date from a student tracker site).", url: "https://www.citadelsecurities.com/careers/students/" }, 
-        { id: "disc27", name: "Discover Citadel Securities – EMEA (London)", who: "First- and second-year undergraduates in Europe graduating between Dec 2028 and Jun 2030",
-          deadlines: [{ l: "Applications", at: "2027-01-29T23:59:00+00:00" }], when: "In person in London, end of March 2027 (two days)",
-          apply: "Deadline 29 Jan 2027; selected attendees are told by 5 Feb 2027. Covers quant research, software engineering and trading.",
-          url: "https://www.citadelsecurities.com/careers/students/discover-citadel-securities/emea-apply/" },
         { id: "spark27", name: "Citadel Securities Spark (London)", who: "Students early in their degree aiming for the 2028 quantitative trading internship",
           deadlines: [{ l: "Applications", at: "2027-02-19T23:59:00+00:00" }], when: "London, 30 March – 1 April 2027 (three days)",
           apply: "Deadline 19 Feb 2027. A hands-on introduction to quant trading with an electronic trading simulation; strong participants can earn a fast-tracked offer.",
@@ -41,8 +37,7 @@
         { name: "Expected value of games and bets", links: [L("ev", "Expected value"), G("oddsbet", "Odds Betting")] },
         why("Citadel Securities"),
       ],
-      sources: [S("Citadel Securities: Discover EMEA", "https://www.citadelsecurities.com/careers/students/discover-citadel-securities/emea-apply/"),
-        S("Citadel Securities: Spark London", "https://www.citadelsecurities.com/careers/programs-and-events/citadel-securities-spark/apply-london/"),
+      sources: [S("Citadel Securities: Spark London", "https://www.citadelsecurities.com/careers/programs-and-events/citadel-securities-spark/apply-london/"),
         S("Bright Network: Quantitative Trading Intern (Europe) 2027", "https://www.brightnetwork.co.uk/graduate-jobs/citadel-securities/quantitative-trading-intern-europe-2027-ajri")] },
 
     sig: { checked: "28 Nov 2026",

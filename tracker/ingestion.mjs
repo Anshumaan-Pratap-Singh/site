@@ -692,7 +692,8 @@ export async function checkLink(db, source, external, clock = Date.now, fetcher 
 
 export async function audit(db, now = Date.now()) {
   const stamp = Math.floor(now / day);
-  const firms = JSON.stringify([...firmById].map(([id, firm]) => ({
+  // Competition organisers (sector "Misc. Competitions") have no spring weeks or internships to audit.
+  const firms = JSON.stringify([...firmById].filter(([, firm]) => firm.sector !== "Misc. Competitions").map(([id, firm]) => ({
     id, name: firm.name, discovery: firm.discovery?.type || "existing-registry",
     permission: firm.portals?.filter(portal => portal.status === "permission").length || 0,
     technical: firm.portals?.filter(portal => portal.status === "technical").length || 0,

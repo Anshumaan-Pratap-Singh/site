@@ -169,8 +169,9 @@ export function normalise(raw, now) {
   // Spring/Summer acceptance is unchanged. The old Spring bucket is split into spring
   // weeks and insights by title; competitions are recognised only when the original
   // rules decline. Everything else (graduate, placement, off-cycle, experienced) is not stored.
-  const legacy = raw.programmeScoped ? "Spring" : category(prog, description);
-  const kind = legacy === "Spring" ? springOrInsight(prog, description, raw.programmeDate, raw.programmeEnd) :
+  // Competition pages (raw.competition) are always competitions, whatever their title says.
+  const legacy = raw.competition ? null : raw.programmeScoped ? "Spring" : category(prog, description);
+  const kind = raw.competition ? "Competition" : legacy === "Spring" ? springOrInsight(prog, description, raw.programmeDate, raw.programmeEnd) :
     legacy || (isCompetition(prog) ? "Competition" : null);
   if (!kind || !prog || !raw.url) return null;
   const dates = deadlines(description, raw.deadline, raw);
@@ -179,7 +180,8 @@ export function normalise(raw, now) {
   const graduation = /\bgraduat(?:e|es|ing|ion date)(?:\s+(?:in|is|of|between|from|by|after|before|expected|no earlier than)){0,3}[^.!?]{0,52}/i.exec(description)?.[0];
   const graduationYears = [...new Set([...(graduation?.match(/\b20\d{2}\b/g) || []),...(raw.graduationYears || [])])].slice(0,5);
   const explicitDegree = description.match(/(?:\b(?:pursuing|enrolled in|students? pursuing|candidates? in|working towards?)\b)[^.!?]{0,110}\b(?:PhD|doctorate|masters?|bachelors?|undergraduate|postgraduate)\b[^.!?]{0,65}/i)?.[0];
-  const duration = /\b(\d{1,2})[ -](?:weeks?|days?)\b(?=.{0,27}\b(?:internship|program(?:me)?|experience)\b)/i.exec(description)?.[0] || null;
+  // Number words count too ("a five-day programme"), so the app can show it as a spring week.
+  const duration = /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[ -](?:weeks?|days?)\b(?=.{0,27}\b(?:internship|program(?:me)?|experience)\b)/i.exec(description)?.[0] || null;
   const closed = raw.state === "closed" || /\bapplications (?:are (?:now |currently )?closed|have closed|are no longer open)\b/i.test(description.slice(0, 5000));
   const future = dates.opens && Date.parse(dates.opens) > now;
   const expired = dates.deadlineAt && now >= dates.deadlineAt;
