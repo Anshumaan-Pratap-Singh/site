@@ -18,7 +18,7 @@
   function metrics(parent,rows){const grid=node("div",null,"admin-metrics",parent);for(const [label,value] of rows){const card=node("div",null,"admin-metric",grid);node("span",label,null,card);node("strong",cap(value),null,card);}}
   function link(parent,label,href,external=false){const a=node("a",label,"button compact",parent);a.href=href;if(external){a.target="_blank";a.rel="noopener noreferrer";}return a;}
   function currentView(){const raw=location.hash.slice(1),v=raw==="billing"?"finance":raw==="system"?"systems":raw;return Object.hasOwn(labels,v)?v:"overview";}
-  function clear(){lastSummary=null;window.OrbiTrackerAdmin?.clear();if(trackerPane)trackerPane.hidden=true;root.hidden=false;controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
+  function clear(){document.body.classList.remove("admin-2fa-mode");lastSummary=null;window.OrbiTrackerAdmin?.clear();if(trackerPane)trackerPane.hidden=true;root.hidden=false;controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
   function denied(message,again=false){clear();status.textContent=message;retry.hidden=!again;}
   async function api(view,signal,body){
     const user=auth?.user;if(!user?.getIdToken)throw Object.assign(Error("Sign in first"),{status:401});
@@ -401,51 +401,80 @@
     const copy=node("button","Copy codes","button compact",bar);copy.type="button";copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent="Copied";}catch{copy.textContent="Copy failed";}};
     const save=node("button","Download .txt","button compact",bar);save.type="button";save.onclick=()=>downloadText("orbitrading-admin-recovery-codes.txt",text);
     const ack=node("label",null,"admin-2fa-ack",parent),box=node("input",null,null,ack);box.type="checkbox";ack.append(" I have saved these recovery codes");
-    const go=node("button",doneLabel,"button primary",parent);go.type="button";go.disabled=true;box.onchange=()=>{go.disabled=!box.checked;};go.onclick=done;
+    const go=node("button",doneLabel,parent.classList.contains("admin-2fa-card")?"button primary admin-2fa-submit":"button primary",parent);go.type="button";go.disabled=true;box.onchange=()=>{go.disabled=!box.checked;};go.onclick=done;
+  }
+  // Centred sign-in card (design A). One real input sits over six digit boxes,
+  // so paste, password managers and iOS/Android code autofill all work.
+  const LOCK='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7"/><circle cx="12" cy="15.5" r="1.3"/></svg>';
+  function digitBoxes(parent,label,onComplete){
+    const wrap=node("div",null,"admin-otp",parent),input=node("input",null,"admin-otp-input",wrap);
+    input.setAttribute("aria-label",label);input.inputMode="numeric";input.autocomplete="one-time-code";input.maxLength=6;input.pattern="[0-9]*";input.spellcheck=false;
+    const cells=[];for(let i=0;i<6;i++){cells.push(node("span",null,"admin-otp-cell",wrap));if(i===2)node("i",null,"admin-otp-gap",wrap);}
+    for(const c of cells)c.setAttribute("aria-hidden","true");
+    const paint=()=>{const v=input.value,focus=document.activeElement===input;cells.forEach((c,i)=>{c.textContent=v[i]||"";c.classList.toggle("on",focus&&i===Math.min(v.length,5));});};
+    input.addEventListener("input",()=>{const clean=input.value.replace(/\D/g,"").slice(0,6);if(clean!==input.value)input.value=clean;wrap.classList.remove("bad");paint();if(clean.length===6)onComplete?.();});
+    input.addEventListener("focus",paint);input.addEventListener("blur",paint);input.addEventListener("keyup",paint);input.addEventListener("click",()=>{const n=input.value.length;input.setSelectionRange(n,n);});
+    paint();
+    return {input,wrap,reset(){input.value="";wrap.classList.add("bad");paint();input.focus();}};
+  }
+  function gateCard(){
+    const card=node("section",null,"admin-2fa-card",root),icon=node("div",null,"admin-2fa-icon",card);icon.innerHTML=LOCK;return card;
   }
   async function secondFactor(user,id){
-    clear();workspace.hidden=false;root.dataset.view="2fa";status.textContent="Two-step verification required";
+    clear();document.body.classList.add("admin-2fa-mode");workspace.hidden=false;root.dataset.view="2fa";status.textContent="Two-step verification required";
     const signal=(controller=new AbortController()).signal;
-    const card=node("section",null,"admin-panel admin-2fa",root);
     let st;
     try{st=await api("2fa/status",signal);}catch(e){if(id!==epoch||signal.aborted)return;denied(e.status===401||e.status===403?"Administrator access is required.":"Two-step verification is temporarily unavailable.",e.status!==401&&e.status!==403);return;}
     if(id!==epoch||auth.user!==user)return;
-    const submit=(form,input,run)=>{form.onsubmit=async ev=>{ev.preventDefault();const b=form.querySelector("button[type=submit]");if(b.disabled)return;b.disabled=true;try{await run(input.value.trim());}catch(e){if(e.status===401||e.status===403){denied("Administrator access is required.");return;}feedback(form,e.message||"Verification failed.");input.select();}finally{b.disabled=false;}};};
+    const card=gateCard();
+    const form=node("form",null,"admin-2fa-body",null);
+    const fail=(e,field)=>{if(e.status===401||e.status===403){denied("Administrator access is required.");return;}feedback(form,e.message||"Verification failed.");const msg=form.querySelector(".admin-feedback"),btn=form.querySelector("button[type=submit]");if(msg&&btn)form.insertBefore(msg,btn);field.reset?field.reset():(field.select(),field.focus());};
+    const run=async(button,field,task)=>{if(button.disabled)return;button.disabled=true;form.querySelector(".admin-feedback")?.remove();try{await task();}catch(e){fail(e,field);}finally{button.disabled=false;}};
     if(!st.enrolled){
-      node("h2","Set up Google Authenticator",null,card);
-      node("p","Admin Panel access now needs a code from your phone as well as your Google or Microsoft sign-in.","admin-note",card);
-      const steps=node("div",null,"admin-2fa-setup",card),qr=node("div",null,"admin-2fa-qr",steps),info=node("div",null,"admin-2fa-steps",steps);
-      node("p","Loading QR code…","admin-note",qr);
+      node("h2","Protect the Admin Panel",null,card);
+      node("p","Scan this code with Google Authenticator, then enter the 6 digits it shows.","admin-2fa-lead",card);
+      const qr=node("div",null,"admin-2fa-qr",card);node("p","Loading QR code…","admin-note",qr);
       let setup;
-      try{setup=await api("2fa/enroll",signal,{});}catch(e){if(id!==epoch||signal.aborted)return;qr.replaceChildren();feedback(card,e.message||"Setup unavailable.");return;}
+      try{setup=await api("2fa/enroll",signal,{});}catch(e){if(id!==epoch||signal.aborted)return;qr.remove();feedback(card,e.message||"Setup unavailable.");return;}
       if(id!==epoch||auth.user!==user)return;
-      qr.replaceChildren();const img=node("img",null,null,qr);img.alt="QR code for Google Authenticator";img.width=196;img.height=196;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(setup.qr);
-      const ol=node("ol",null,"admin-2fa-list",info);
-      node("li","Open Google Authenticator on your phone and tap + then Scan a QR code.",null,ol);
-      const manual=node("li",null,null,ol);manual.append("Can't scan it? Choose Enter a setup key, type this key and pick Time based:");const key=node("code",setup.secret,"admin-2fa-key",manual);key.title="Setup key";
-      node("li","Enter the 6-digit code the app shows for OrbiTrading Admin.",null,ol);
-      const form=node("form",null,"admin-2fa-form",info),input=codeInput(form,"6-digit code");const b=node("button","Turn on","button primary",form);b.type="submit";
-      submit(form,input,async code=>{
-        const r=await api("2fa/confirm",signal,{code});if(id!==epoch)return;
-        card.replaceChildren();node("h2","Save your recovery codes",null,card);status.textContent="Google Authenticator is on";
+      qr.replaceChildren();const img=node("img",null,null,qr);img.alt="QR code for Google Authenticator";img.width=168;img.height=168;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(setup.qr);
+      node("div","or enter key","admin-2fa-divider",card);
+      const key=node("code",setup.secret,"admin-2fa-key",card);key.title="Setup key (time based)";
+      card.append(form);
+      const button=node("button","Turn on two-step verification","button primary admin-2fa-submit",null);button.type="submit";
+      const boxes=digitBoxes(form,"6-digit code from Google Authenticator",()=>form.requestSubmit(button));form.append(button);
+      form.onsubmit=ev=>{ev.preventDefault();run(button,boxes,async()=>{
+        if(boxes.input.value.length!==6)throw Error("Enter all 6 digits.");
+        const r=await api("2fa/confirm",signal,{code:boxes.input.value});if(id!==epoch)return;
+        card.replaceChildren(card.querySelector(".admin-2fa-icon"));
+        node("h2","Save your recovery codes",null,card);status.textContent="Google Authenticator is on";
         recoveryCodes(card,r.recoveryCodes,()=>refresh());
-      });
-      input.focus();
+      });};
+      boxes.input.focus();
       return;
     }
-    const heading=node("h2","Enter your authenticator code",null,card);
-    const lead=node("p","Open Google Authenticator and enter the 6-digit code for OrbiTrading Admin.","admin-note",card);
-    const form=node("form",null,"admin-2fa-form",card);let recovery=false,input=codeInput(form,"6-digit code");const b=node("button","Verify","button primary",form);b.type="submit";
-    const swap=node("button","Use a recovery code instead","admin-2fa-link",card);swap.type="button";
-    swap.onclick=()=>{recovery=!recovery;const next=codeInput(document.createDocumentFragment(),recovery?"Recovery code":"6-digit code",recovery);input.closest("label").replaceWith(next.closest("label"));input=next;form.querySelector(".admin-feedback")?.remove();
-      lead.textContent=recovery?"Enter one of the recovery codes you saved when you set up Google Authenticator. Each code works once.":"Open Google Authenticator and enter the 6-digit code for OrbiTrading Admin.";
-      heading.textContent=recovery?"Enter a recovery code":"Enter your authenticator code";swap.textContent=recovery?"Use Google Authenticator instead":"Use a recovery code instead";bind();input.focus();};
-    const bind=()=>submit(form,input,async code=>{
+    const heading=node("h2","Two-step verification",null,card);
+    const lead=node("p","Enter the 6-digit code from Google Authenticator for OrbiTrading Admin.","admin-2fa-lead",card);
+    card.append(form);
+    let recovery=false,field=null;
+    const button=node("button","Verify","button primary admin-2fa-submit",null);button.type="submit";
+    const swap=node("button","Use a recovery code","admin-2fa-link",card);swap.type="button";
+    const mount=()=>{
+      form.replaceChildren();
+      if(recovery){const l=node("label",null,"admin-2fa-recovery-field",form),e=node("input",null,"admin-2fa-code",l);e.setAttribute("aria-label","Recovery code");e.maxLength=11;e.placeholder="XXXXX-XXXXX";e.autocapitalize="characters";e.autocomplete="off";e.spellcheck=false;field=e;}
+      else field=digitBoxes(form,"6-digit code from Google Authenticator",()=>form.requestSubmit(button));
+      form.append(button);(field.input||field).focus();
+    };
+    swap.onclick=()=>{recovery=!recovery;heading.textContent=recovery?"Use a recovery code":"Two-step verification";
+      lead.textContent=recovery?"Enter one of the recovery codes you saved when you set up Google Authenticator. Each code works once.":"Enter the 6-digit code from Google Authenticator for OrbiTrading Admin.";
+      swap.textContent=recovery?"Use Google Authenticator instead":"Use a recovery code";mount();};
+    form.onsubmit=ev=>{ev.preventDefault();run(button,field,async()=>{
+      const code=(field.input||field).value.trim();if(!code)throw Error(recovery?"Enter a recovery code.":"Enter all 6 digits.");
       const r=await api("2fa/verify",signal,{code});if(id!==epoch)return;
-      if(r.method==="recovery"){card.replaceChildren();node("h2","Recovery code accepted",null,card);node("p",(r.recoveryRemaining??0)+" recovery codes left. Set up a new phone or make new codes from Operations → Two-step verification.","admin-note",card);const go=node("button","Continue to Admin Panel","button primary",card);go.type="button";go.onclick=()=>refresh();go.focus();return;}
+      if(r.method==="recovery"){card.replaceChildren(card.querySelector(".admin-2fa-icon"));node("h2","Recovery code accepted",null,card);node("p",(r.recoveryRemaining??0)+" recovery codes left. You can make new ones or move to a new phone in Operations → Two-step verification.","admin-2fa-lead",card);const go=node("button","Continue to Admin Panel","button primary admin-2fa-submit",card);go.type="button";go.onclick=()=>refresh();go.focus();return;}
       refresh();
-    });
-    bind();input.focus();
+    });};
+    mount();
   }
   function twoStepSettings(signal){
     const sec=section("Two-step verification"),target=node("div",null,null,sec);
@@ -481,7 +510,7 @@
     try{
       const d=await api("summary",request.signal);
       if(id!==epoch||request.signal.aborted||auth.user!==user)return;
-      lastSummary=d;renderSummary(d,currentView(),request.signal);
+      document.body.classList.remove("admin-2fa-mode");lastSummary=d;renderSummary(d,currentView(),request.signal);
       root.removeAttribute("aria-busy");workspace.hidden=false;nav.hidden=false;
       status.textContent="Updated "+date(d.at);
     }catch(e){
