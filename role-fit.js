@@ -129,7 +129,7 @@ const CSS=`
 .rf-steps li.now{color:var(--text);font-weight:600}
 .rf-steps li.now i{border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite}
 .rf-steps li small{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}
-.rf-tip{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);min-height:100%}
+.rf-tip{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
 .rf-tip .rf-tag{margin-bottom:8px}
 .rf-tip p{margin:0;font-size:14px;line-height:1.5;color:var(--text)}
 .rf-dots{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:12px;color:var(--muted)}
