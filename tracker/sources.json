@@ -1191,30 +1191,8 @@
     "liveState": "publisher-page-reviewed"
   },
   {
-    "id": "competition-page:berkeley-trading",
-    "firm": "traders-berkeley",
-    "adapter": "competition-page",
-    "url": "https://traders.studentorg.berkeley.edu/competition",
-    "evidence": "https://traders.studentorg.berkeley.edu/competition",
-    "policy": "https://traders.studentorg.berkeley.edu/robots.txt",
-    "interval": 1440,
-    "priority": 104,
-    "exhaustive": false,
-    "relevance": 2,
-    "programme": {
-      "slug": "berkeley-trading",
-      "label": "Berkeley Trading Competition",
-      "match": "Berkeley Trading Competition",
-      "locations": [
-        "Berkeley, CA"
-      ]
-    },
-    "permission": "publisher-public-facts",
-    "liveState": "publisher-page-reviewed"
-  },
-  {
     "id": "competition-page:icmc",
-    "firm": "icmc",
+    "firm": "imperial-college-london",
     "adapter": "competition-page",
     "url": "https://icmathscomp.org/",
     "evidence": "https://icmathscomp.org/",
@@ -1250,8 +1228,116 @@
       "slug": "imc-math",
       "label": "International Mathematics Competition for University Students",
       "match": "International Mathematics Competition",
+      "locations": []
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:imperial-algothon",
+    "firm": "imperial-college-london",
+    "adapter": "competition-page",
+    "url": "https://algosoc.com/programmes/algothon/",
+    "evidence": "https://algosoc.com/programmes/algothon/",
+    "policy": "https://algosoc.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "imperial-algothon",
+      "label": "Algothon",
+      "match": "Algothon",
       "locations": [
-        "Blagoevgrad"
+        "London"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:rotman-ritc",
+    "firm": "rotman",
+    "adapter": "competition-page",
+    "url": "https://www.rotman.utoronto.ca/faculty-and-research/education-labs/bmo-financial-group-finance-research-and-trading-lab/rotman-international-trading-competition/",
+    "evidence": "https://www.rotman.utoronto.ca/faculty-and-research/education-labs/bmo-financial-group-finance-research-and-trading-lab/rotman-international-trading-competition/",
+    "policy": "https://www.rotman.utoronto.ca/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "rotman-ritc",
+      "label": "Rotman International Trading Competition",
+      "match": "Rotman International Trading Competition|RITC",
+      "locations": [
+        "Toronto"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:yale-trading",
+    "firm": "yale",
+    "adapter": "competition-page",
+    "url": "https://yutc.org/",
+    "evidence": "https://yutc.org/",
+    "policy": "https://yutc.org/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "yale-trading",
+      "label": "Yale Undergraduate Trading Competition",
+      "match": "Yale",
+      "locations": [
+        "New Haven, CT"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:stevens-hftc",
+    "firm": "stevens",
+    "adapter": "competition-page",
+    "url": "https://fsc.stevens.edu/hftc/",
+    "evidence": "https://fsc.stevens.edu/hftc/",
+    "policy": "https://fsc.stevens.edu/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "stevens-hftc",
+      "label": "Stevens High Frequency Trading Competition",
+      "match": "High Frequency Trading Competition|HFTC",
+      "locations": [
+        "Online"
+      ]
+    },
+    "permission": "publisher-public-facts",
+    "liveState": "publisher-page-reviewed"
+  },
+  {
+    "id": "competition-page:sig-predictions-cup",
+    "firm": "sig",
+    "adapter": "competition-page",
+    "url": "https://predictionscup.com/",
+    "evidence": "https://predictionscup.com/",
+    "policy": "https://predictionscup.com/robots.txt",
+    "interval": 1440,
+    "priority": 104,
+    "exhaustive": false,
+    "relevance": 2,
+    "programme": {
+      "slug": "sig-predictions-cup",
+      "label": "Susquehanna Predictions Cup",
+      "match": "Predictions Cup",
+      "locations": [
+        "Online"
       ]
     },
     "permission": "publisher-public-facts",
