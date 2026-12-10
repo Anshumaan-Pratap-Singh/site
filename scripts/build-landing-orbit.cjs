@@ -35,7 +35,7 @@ module.exports=function(root,out){
   return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
    (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
    '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+sharedFooter)+
-   pane("demo",active==="demo",element(finalDemo,"main")+'<section class="demo-main-cta" aria-label="Premium"><div><h2>Want harder rounds and the full workspace?</h2><p>Premium unlocks Medium and Hard on every game, the Superday Simulation, the question banks, lessons and firm guides.</p></div><div class="demo-main-cta-actions"><a class="button secondary" href="/workspace/?from=demo">Sign in</a><a class="button primary" href="/landing/#pricing">Explore Premium <span aria-hidden="true">→</span></a></div></section>'+sharedFooter.replace('class="site-footer"','class="site-footer" data-public-demo-footer'))+
+   pane("demo",active==="demo",element(finalDemo,"main")+'<section class="demo-main-cta" aria-label="Premium"><div><h2>Want harder rounds and the full workspace?</h2><p>Premium unlocks Medium and Hard on every game, the Superday Simulation, the question banks, lessons and firm guides.</p></div><div class="demo-main-cta-actions"><a class="button primary" href="/landing/#pricing">Explore Premium <span aria-hidden="true">→</span></a></div></section>'+sharedFooter.replace('class="site-footer"','class="site-footer" data-public-demo-footer'))+
    '</div></div></body></html>';
  }
  fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));

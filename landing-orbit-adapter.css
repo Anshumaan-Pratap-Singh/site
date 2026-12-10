@@ -11,7 +11,7 @@
  .orbi-public .landing-orbit .tab:nth-of-type(3){--nav-x:42.484%;--nav-y:50%}
  .orbi-public .landing-orbit .tab:nth-of-type(4){--nav-x:38.484%;--nav-y:65%}
  .orbi-public .landing-orbit .tab:nth-of-type(5){--nav-x:26.084%;--nav-y:80%}
- .orbi-public .landing-main,.orbi-public .site-footer,.orbi-public #demo-root,.orbi-public .demo-app-footer{width:min(1200px,calc(100% - var(--landing-rail-space) - 32px));margin-left:max(var(--landing-rail-space),calc((100% - 1200px + var(--landing-rail-space) - 32px)/2));margin-right:auto}
+ .orbi-public .landing-main,.orbi-public .site-footer,.orbi-public #demo-root,.orbi-public .demo-app-footer,.orbi-public .demo-main-cta{width:min(1200px,calc(100% - var(--landing-rail-space) - 32px));margin-left:max(var(--landing-rail-space),calc((100% - 1200px + var(--landing-rail-space) - 32px)/2));margin-right:auto}
  .orbi-public{--landing-rail-space:max(220px,min(25vw,34dvh))}
  .orbi-public .hero h1{font-size:clamp(40px,5.2vw,70px)}
  .orbi-public .landing-orbit .tab::after{max-width:120px;white-space:normal}
