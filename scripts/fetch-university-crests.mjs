@@ -64,7 +64,7 @@ for(const [id,,name] of UNIVERSITIES){
     // Fallback: the lead (infobox) image of the English Wikipedia article, usually the current crest, seal or logo.
     const title=e?.sitelinks?.enwiki?.title;
     if(title){
-     const q=await get("https://en.wikipedia.org/w/api.php?format=json&action=query&prop=pageimages&piprop=name&redirects=1&titles="+encodeURIComponent(title));
+     const q=await get("https://en.wikipedia.org/w/api.php?format=json&action=query&prop=pageimages&piprop=name&pilicense=any&redirects=1&titles="+encodeURIComponent(title));
      const page=Object.values(q?.query?.pages||{})[0];
      if(usable(page?.pageimage)){file=page.pageimage;kind="enwiki";}
     }
