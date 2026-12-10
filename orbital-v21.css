@@ -3749,19 +3749,21 @@ html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:bright
  #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .btn{width:20px!important}
  #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .btn{grid-row:1 / span 2!important;align-self:center!important}
 }
-/* Dashboard centre circle reads like the section hubs: nav icon, title, one line, then "x / y completed". */
-#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:clamp(5px,1.2dvh,10px);width:74%!important;max-width:74%!important;color:var(--text)}
+/* Dashboard centre circle reads like the section hubs: nav icon, title, one line, then "x / y completed".
+   Sizes match the Coding Bank and Trading Questions hub text exactly. */
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:12px!important;width:80%!important;max-width:80%!important;color:var(--text)}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text::before{display:none!important;content:none!important}
-#root .app .orb-dash-hub-text>.orb-refined-hub-icon{flex:none;aspect-ratio:1;width:clamp(30px,3.6vw,52px);height:auto;color:var(--orb-purple);filter:drop-shadow(0 0 9px color-mix(in srgb,var(--orb-purple) 40%,transparent))}
-#root .app .orb-dash-hub-text h1.orb-dash-title{font-size:clamp(20px,2.5vw,34px);letter-spacing:-.045em;line-height:1.1;margin:0;font-weight:700}
-#root .app .orb-dash-hub-text p.orb-dash-sub{font-size:clamp(11px,1.05vw,15px);line-height:1.45;color:var(--text-2);margin:0}
-#root .app .orb-dash-hub-text .orb-dash-count{font-size:clamp(10px,.95vw,13px);color:var(--muted)}
+#root .app .orb-dash-hub-text>.orb-refined-hub-icon{flex:none;aspect-ratio:1;width:clamp(42px,4.6vw,66px);height:auto;color:var(--orb-purple);filter:drop-shadow(0 0 9px color-mix(in srgb,var(--orb-purple) 40%,transparent))}
+#root .app .orb-dash-hub-text h1.orb-dash-title{font-size:clamp(23px,2.65vw,38px);letter-spacing:-.045em;line-height:1.1;margin:0;font-weight:700}
+#root .app .orb-dash-hub-text p.orb-dash-sub{font-size:clamp(12px,1.18vw,17px);line-height:1.5;color:var(--text-2);margin:0}
+#root .app .orb-dash-hub-text .orb-dash-count{font-size:clamp(10px,1vw,14px);line-height:1.45;color:var(--muted)}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring>div{display:none!important}
 @media(max-width:699px){
- #root .app .orb-dash-hub-text>.orb-refined-hub-icon{width:26px}
- #root .app .orb-dash-hub-text h1.orb-dash-title{font-size:20px}
- #root .app .orb-dash-hub-text p.orb-dash-sub{font-size:11px;line-height:1.3}
- #root .app .orb-dash-hub-text .orb-dash-count{font-size:10px}
+ #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text{gap:4px!important;width:81%!important;max-width:81%!important}
+ #root .app .orb-dash-hub-text>.orb-refined-hub-icon{width:28px}
+ #root .app .orb-dash-hub-text h1.orb-dash-title{font-size:clamp(21px,6vw,27px);line-height:1.1}
+ #root .app .orb-dash-hub-text p.orb-dash-sub{font-size:clamp(11px,3.05vw,12px);line-height:1.25}
+ #root .app .orb-dash-hub-text .orb-dash-count{font-size:10.5px;line-height:1.2}
 }
 
 /* Hub section pills, "arc" style (10 Dec 2026): slim pills with a coloured dot, done / total
