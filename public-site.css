@@ -234,7 +234,7 @@ html body,html .orbi-public-scroll{background-image:url("data:image/svg+xml,%3Cs
 .demo-main-cta .button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 17%,transparent)}
 .demo-main-cta .button:hover{text-decoration:none;border-color:var(--accent);background:var(--surface-2)}
 .demo-main-cta .button.primary:hover{box-shadow:0 0 25px color-mix(in srgb,var(--accent) 30%,transparent)}
-@media (max-width:999px){.demo-main-cta{width:auto;margin:24px 18px 0}}
+@media (max-width:999px){.demo-main-cta{width:auto;margin:24px 18px 28px}html body.orbi-public .orbi-public-pane{padding-bottom:0!important}html body.orbi-public .orbi-public-pane .site-footer{margin-bottom:0!important;padding-bottom:8px!important}}
 @media (max-width:860px){.demo-main-cta{flex-direction:column;align-items:stretch;gap:16px;padding:20px}.demo-main-cta h2{font-size:19px}.demo-main-cta p{font-size:14px}.demo-main-cta-actions>.button{flex:1}}
 html body #demo-root:not(:has(>.orb-practice-home))~.demo-main-cta{display:none}
 /* With the Premium card below it, the demo hub no longer fills the whole screen height. */
