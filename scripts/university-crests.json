@@ -26,76 +26,106 @@
  "luxembourg": {
   "search": "University of Luxembourg"
  },
- "_only": [
-  "aberdeen",
-  "bangor",
-  "bath",
-  "birkbeck",
-  "birmingham",
-  "bristol",
-  "cambridge",
-  "cardiff",
-  "cranfield",
-  "durham",
-  "east-anglia",
-  "glasgow",
-  "goldsmiths",
-  "hertfordshire",
-  "hull",
-  "imperial",
-  "keele",
-  "kcl",
-  "lancaster",
-  "leeds",
-  "leicester",
-  "lse",
-  "loughborough",
-  "newcastle",
-  "northumbria",
-  "nottingham",
-  "oxford",
-  "plymouth",
-  "qmul",
-  "queens-belfast",
-  "reading",
-  "salford",
-  "sheffield",
-  "southampton",
-  "st-andrews",
-  "stirling",
-  "surrey",
-  "sussex",
-  "swansea",
-  "ucl",
-  "ulster",
-  "warwick",
-  "york",
-  "tcd",
-  "hec",
-  "sciences-po",
-  "ponts",
-  "ensimag",
-  "epfl",
-  "tum",
-  "tu-berlin",
-  "maastricht",
-  "ghent",
-  "ulb",
-  "ie",
-  "uc3m",
-  "ucm",
-  "upm",
-  "upc",
-  "lund",
-  "copenhagen",
-  "dtu",
-  "oslo",
-  "warsaw",
-  "jagiellonian",
-  "vse",
-  "bucharest",
-  "cyprus",
-  "malta",
-  "luxembourg"
- ]
+ "queens-canada": {
+  "search": "Queen's University at Kingston"
+ },
+ "western": {
+  "search": "University of Western Ontario"
+ },
+ "korea": {
+  "search": "Korea University"
+ },
+ "delhi": {
+  "search": "University of Delhi"
+ },
+ "los-andes": {
+  "search": "University of the Andes (Colombia)"
+ },
+ "miami": {
+  "search": "University of Miami"
+ },
+ "canterbury-nz": {
+  "search": "University of Canterbury"
+ },
+ "um-malaysia": {
+  "search": "University of Malaya"
+ },
+ "up-diliman": {
+  "search": "University of the Philippines"
+ },
+ "lisbon": {
+  "search": "University of Lisbon"
+ },
+ "cuny": {
+  "search": "City University of New York"
+ },
+ "insper": {
+  "search": "Insper"
+ },
+ "tec-monterrey": {
+  "search": "Monterrey Institute of Technology and Higher Education"
+ },
+ "indiana": {
+  "search": "Indiana University Bloomington"
+ },
+ "washington": {
+  "search": "University of Washington"
+ },
+ "uw-seattle": {
+  "search": "University of Washington"
+ },
+ "york-canada": {
+  "search": "York University"
+ },
+ "itu": {
+  "search": "Istanbul Technical University"
+ },
+ "kaist": {
+  "search": "Korea Advanced Institute of Science and Technology"
+ },
+ "psl": {
+  "search": "PSL Research University"
+ },
+ "uva-virginia": {
+  "search": "University of Virginia"
+ },
+ "wustl": {
+  "search": "Washington University in St. Louis"
+ },
+ "ntu-taiwan": {
+  "search": "National Taiwan University"
+ },
+ "ntu-singapore": {
+  "search": "Nanyang Technological University"
+ },
+ "hit": {
+  "search": "Harbin Institute of Technology"
+ },
+ "hse-moscow": {
+  "search": "Higher School of Economics"
+ },
+ "isi-kolkata": {
+  "search": "Indian Statistical Institute"
+ },
+ "cmi": {
+  "search": "Chennai Mathematical Institute"
+ },
+ "aub": {
+  "search": "American University of Beirut"
+ },
+ "auc": {
+  "search": "American University in Cairo"
+ },
+ "cityu": {
+  "search": "City University of Hong Kong"
+ },
+ "smu": {
+  "search": "Singapore Management University"
+ },
+ "science-tokyo": {
+  "search": "Institute of Science Tokyo"
+ },
+ "uba": {
+  "search": "University of Buenos Aires"
+ }
 }

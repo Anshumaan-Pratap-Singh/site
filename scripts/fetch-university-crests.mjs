@@ -20,8 +20,15 @@ async function get(url,as="json"){
  throw Error("failed "+url);
 }
 const api=p=>get("https://www.wikidata.org/w/api.php?format=json&"+p);
-const claim=(e,p)=>e?.claims?.[p]?.[0]?.mainsnak?.datavalue?.value||"";
-const usable=f=>f&&!/\.(jpe?g|gif)$/i.test(f);
+// Most recent image: preferred-rank statement first, then the latest start time (P580), then the last listed.
+const claim=(e,p)=>{
+ const all=(e?.claims?.[p]||[]).filter(c=>c.rank!=="deprecated"&&c.mainsnak?.datavalue?.value);
+ if(!all.length)return "";
+ const when=c=>{const t=c.qualifiers?.P580?.[0]?.datavalue?.value?.time;return t?Date.parse(t.replace(/^\+/,"").replace(/-00/g,"-01"))||0:0;};
+ const pref=all.filter(c=>c.rank==="preferred"),pool=pref.length?pref:all;
+ return pool.map((c,i)=>[c,when(c),i]).sort((a,b)=>b[1]-a[1]||b[2]-a[2])[0][0].mainsnak.datavalue.value;
+};
+const usable=f=>f&&!/\.gif$/i.test(f);
 async function vectorCrest(file){
    // Vector: keep the original drawing (optimised), cropped to the visible artwork.
    const raw=(await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file),"buffer")).toString("utf8");
@@ -51,7 +58,7 @@ for(const [id,,name] of UNIVERSITIES){
    if(!qid)throw Error("no Wikidata item");
    const e=(await api("action=wbgetentities&props=claims&ids="+qid)).entities[qid];
    const crest=claim(e,"P94"),seal=claim(e,"P158"),logo=claim(e,"P154");
-   [file,kind]=usable(crest)?[crest,"crest"]:usable(seal)&&/\.svg$/i.test(seal)?[seal,"seal"]:usable(logo)?[logo,"logo"]:[];
+   [file,kind]=usable(crest)?[crest,"crest"]:usable(logo)?[logo,"logo"]:usable(seal)?[seal,"seal"]:[];
    if(!file)throw Error("no usable image on "+qid);
   }
   let data,w,h,ext,vector=null;
