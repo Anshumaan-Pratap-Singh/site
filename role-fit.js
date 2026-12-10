@@ -24,6 +24,10 @@ const CSS=`
 .rf-chips{display:flex;flex-wrap:wrap;gap:8px;min-height:42px;align-items:center}
 .rf-chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
 .rf-chip[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
+.rf-depth{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;padding:8px 14px;text-align:left;min-width:150px}
+.rf-depth b{font-weight:600}.rf-depth span{font-size:12px;color:var(--muted)}
+.rf-chip:disabled{opacity:.5;cursor:not-allowed}
+.rf-redo>.rf-chips{margin-top:12px}
 .rf-drop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1.5px dashed var(--line);border-radius:14px;padding:14px;min-width:0}
 .rf-drop.has{border-style:solid}
 .rf-icon{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent)}
@@ -171,7 +175,7 @@ const stem=n=>String(n||"document").replace(/\.[a-z0-9]+$/i,"").slice(0,60);
 function mount(root,opts){
   ensureStyle();
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{}};
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,depth:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{}};
   let alive=true,controller=null;
   const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
@@ -185,6 +189,17 @@ function mount(root,opts){
   call("status").then(s=>{state.status=s;if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
   const loadPast=()=>call("history").then(d=>{state.past=d.items||[];if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
   loadPast();
+  // Deep (more thinking, 2 a day) or quick (5 a day). Defaults to deep while any are left.
+  const can=d=>{const p=state.status?.[d];return !p||(p.remaining>0&&p.available!==false);};
+  const depth=()=>state.depth&&can(state.depth)?state.depth:can("deep")?"deep":"quick";
+  const leftText=s=>s.deep?s.deep.remaining+" of "+s.deep.limit+" deep and "+s.quick.remaining+" of "+s.quick.limit+" quick reviews left today":s.remaining+" of "+s.limit+" reviews left today";
+  function depthPicker(){
+    const s=state.status,cur=depth();
+    const opt=(v,name,hint)=>{const p=s?.[v],off=!can(v);
+      return h("button",{type:"button",class:"rf-chip rf-depth",role:"radio","aria-checked":String(cur===v),disabled:off?true:null,onclick:()=>{state.depth=v;render();}},
+        h("b",null,name),h("span",null,off&&p?.available===false?"Busy today":p?p.remaining+" of "+p.limit+" left today":hint));};
+    return h("div",{class:"rf-chips",role:"radiogroup","aria-label":"Thinking"},opt("deep","Deep","Sharper, slower"),opt("quick","Quick","Faster"));
+  }
   const company=()=>state.firm&&state.firm!=="other"?firms.find(f=>f.id===state.firm)?.name||"":state.other.trim();
 
   function docPicker(kind,label,required){
@@ -230,7 +245,7 @@ function mount(root,opts){
     const ad=h("textarea",{id:"rf-ad",maxlength:"6000",placeholder:"Paste the job description. The more detail, the more tailored the review.",oninput:e=>{state.jobAd=e.target.value;}});ad.value=state.jobAd;
     const s=state.status;
     errNode=h("p",{class:"rf-err",role:"alert"});
-    const submit=h("button",{type:"submit",class:"btn primary",disabled:s&&(!s.remaining||s.busy)?true:null},"Check my fit");
+    const submit=h("button",{type:"submit",class:"btn primary",disabled:s&&(!can(depth())||s.busy)?true:null},"Check my fit");
     return h("form",{class:"rf-card",novalidate:true,onsubmit:e=>{e.preventDefault();run();}},
       h("div",{class:"rf-form"},
         h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-role"},"Role",h("em",null," · job title as advertised")),roleIn),
@@ -238,13 +253,14 @@ function mount(root,opts){
         h("div",{class:"rf-field"},h("span",{class:"rf-lbl",id:"rf-level-l"},"Level"),levels),
         h("div",{class:"rf-field"},h("label",{class:"rf-lbl",for:"rf-office"},"Office",h("em",null," · optional")),office),
         h("div",{class:"rf-field rf-wide"},h("label",{class:"rf-lbl",for:"rf-ad"},"Role description",h("em",null," · paste the job ad")),ad),
-        docPicker("cv","CV",true),docPicker("letter","Cover letter",false)),
+        docPicker("cv","CV",true),docPicker("letter","Cover letter",false),
+        h("div",{class:"rf-field rf-wide"},h("span",{class:"rf-lbl"},"Thinking",h("em",null," · deep reads more carefully and gives sharper advice")),depthPicker())),
       errNode,
       h("div",{class:"rf-foot"},
-        h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},"Takes about 20 to 30 seconds")),
+        h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},depth()==="deep"?"Takes about 40 to 60 seconds":"Takes about 15 to 30 seconds")),
         h("div",{class:"rf-notes"},
           h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
-          s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":s.remaining+" of "+s.limit+" reviews left today"):null)));
+          s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":leftText(s)):null)));
   }
   function remember(r,cached){
     const f=firms.find(x=>x.id===state.firm);
@@ -256,7 +272,7 @@ function mount(root,opts){
     const text=k=>{const d=state[k];return kindOf(d)==="pdf"?layoutLines(d.layout):kindOf(d)==="docx"?d.docx.text:r.docs?.[k]||"";};
     state.draft=r.docs&&r.id?{cv:text("cv"),letter:r.docs.letter||state.letter?text("letter"):"",base:{cv:text("cv"),letter:r.docs.letter||state.letter?text("letter"):""}}:null;
     state.showText={};
-    if(state.status)state.status={...state.status,remaining:r.remaining};
+    if(state.status&&r.left)state.status={...state.status,deep:{...state.status.deep,remaining:r.left.deep},quick:{...state.status.quick,remaining:r.left.quick},remaining:r.left.deep+r.left.quick};
   }
   async function recheck(){
     const d=state.draft,r=state.result;if(state.busy||!d||!r?.id)return;
@@ -278,7 +294,7 @@ function mount(root,opts){
           next[k]={name:src.name,docx};body[k]={text:docx.text};
         }else{next[k]={paste:d[k]};body[k]={text:d[k]};}
       }
-      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id,
+      const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id,depth:depth(),
         // What changed: the earlier text and the rewrites taken from the review, so it doesn't flag them again.
         base:{cv:r.docs?.cv||"",letter:r.docs?.letter||""},
         applied:Object.entries(state.used).map(([i,u])=>({doc:r.lines[i]?.doc||"cv",text:u.text})).filter(a=>d[a.doc==="letter"?"letter":"cv"].includes(a.text))});
@@ -300,7 +316,7 @@ function mount(root,opts){
     const f=firms.find(x=>x.id===state.firm);
     state.busy=true;render();
     try{
-      const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter)});
+      const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter),depth:depth()});
       show(r);remember(r,r.cached);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
@@ -359,7 +375,7 @@ function mount(root,opts){
       recheck();
     }},"Recheck");
     const note=h("span",{class:"rf-small"});
-    const sync=()=>{const c=d.cv!==d.base.cv||d.letter!==d.base.letter;go.disabled=!c||state.busy||(state.status&&!state.status.remaining);note.textContent=c?"Uses one of today's reviews":"Use a rewrite or edit the text first";};
+    const sync=()=>{const c=d.cv!==d.base.cv||d.letter!==d.base.letter;go.disabled=!c||state.busy||!can(depth());note.textContent=!can(depth())?"No "+depth()+" reviews left today":c?"Uses one of today's "+depth()+" reviews":"Use a rewrite or edit the text first";};
     sync();
     // Downloads come back in the format that was uploaded: PDF, Word, or text for pasted documents.
     const download=(key,label)=>{
@@ -389,6 +405,7 @@ function mount(root,opts){
       h("h3",null,"Fix and recheck"),
       h("p",{class:"rf-small",style:"margin:0"},"Use the rewrites you agree with, fill in your real figures, or edit the text directly, then rescore it against the same bar. "+how),
       area("cv","CV"),d.base.letter?area("letter","Cover letter"):null,redoNode,
+      depthPicker(),
       h("div",{class:"rf-go"},go,note),
       changed||used?h("div",{class:"rf-dl"},download("cv","CV"),d.letter!==d.base.letter?download("letter","cover letter"):null):null);
   }
@@ -398,7 +415,7 @@ function mount(root,opts){
     const part=state.tab==="letter"&&r.letter?r.letter:r.cv;
     const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
     const left=h("section",{class:"rf-card"},
-      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl].filter(Boolean).join(" · ")))),
+      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl,r.depth==="deep"?"Deep review":r.depth==="quick"?"Quick review":""].filter(Boolean).join(" · ")))),
       r.call?h("div",{class:"rf-call"},h("i",{style:"background:"+col(r.call==="invite"?8:r.call==="borderline"?6:2)}),h("div",null,h("b",null,CALLS[r.call]||r.call),r.callReason?h("span",null," · "+r.callReason):null)):null,
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part,part===r.letter?"letter":"cv")),
       r.skim?h("div",{class:"rf-read"},h("b",null,"Recruiter's first read"),h("p",null,r.skim)):null,
@@ -415,7 +432,7 @@ function mount(root,opts){
       r.keywords.length?h("div",{class:"rf-sec"},h("h3",null,"Job ad keywords"),h("div",{class:"rf-kw"},r.keywords.map(k=>h("span",{class:k.present?null:"miss"},k.term))),h("p",{class:"rf-small",style:"margin:6px 0 0"},"Dashed ones are in the ad but in neither document.")):null,
       links.length?h("div",{class:"rf-sec"},h("h3",null,"Practise for this role"),h("div",{class:"rd-links"},links.map(l=>h("button",{type:"button",class:"btn sm",onclick:()=>opts.go(l.go[0],l.go[1])},l.label)))):null,
       h("div",{class:"rf-go rf-sec"},h("button",{type:"button",class:"btn ghost",onclick:()=>{state.result=null;state.draft=null;render();}},"Change details"),h("button",{type:"button",class:"btn ghost",onclick:()=>{Object.assign(state,{result:null,draft:null,role:"",firm:"",other:"",office:"",jobAd:""});render();}},"Try another role")),
-      r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
+      state.status?.deep?h("p",{class:"rf-small",style:"margin:10px 0 0"},leftText(state.status)):r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
     return h("div",{class:"rf-res"},left,right);
   }
   const CALLS={invite:"Likely invite to the next stage",borderline:"Borderline at the CV screen",reject:"Likely reject at the CV screen"};
