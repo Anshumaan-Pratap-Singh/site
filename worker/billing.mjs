@@ -1316,6 +1316,7 @@ async function gateway(req,env){
     if(p==="/healthz")return json({ok:true,mode:env.STRIPE_MODE,paywall:paywallEnabled(env)?"enforced":"disabled",version:env.ORBI_VERSION?.id,release:env.ORBI_VERSION?.tag});
     if((p==="/"||p==="/index.html")&&!u.searchParams.has("billing")&&!u.searchParams.has("app")){const landing=new URL("/landing/",u);return revalidate(await env.ASSETS.fetch(new Request(landing,{method:req.method,headers:req.headers})));}
     if(/^\/(?:landing|demo)(?:\/(?:index\.html)?)?$/.test(p)||["/public-site.css","/public-site.js","/landing-orbit.css","/landing-orbit.js","/demo-games.css","/demo-shared.css","/demo/games.js","/demo/dice3d.js","/theme-control.js","/theme-control.css","/game-fit.js","/robots.txt","/sitemap.xml"].includes(p))return revalidate(await env.ASSETS.fetch(req));
+    if(/^\/landing\/dash-(?:dark|light)\.webp$/.test(p))return revalidate(await env.ASSETS.fetch(req));
     if(/^\/cards\/court\/[JQK][SHDC]\.svg$/.test(p))return await env.ASSETS.fetch(req);
     if(/^\/study(?:\/|\/index\.html)?$/.test(p))return new Response("Not found",{status:404,headers:{"cache-control":"no-store"}});
     if(p==="/workspace"){u.pathname=WORKSPACE;return Response.redirect(u.href,308);}

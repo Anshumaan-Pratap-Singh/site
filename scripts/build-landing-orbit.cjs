@@ -35,7 +35,7 @@ module.exports=function(root,out){
   return head+sheetMarkup+scripts+'</head><body class="landing orbi-game-demo orbi-public" data-orbi-shared-shell data-public-view="'+active+'">'+
    (active==="demo"?demoNav:nav)+'<div class="orbi-public-scroll">'+sharedHeader+
    '<div class="orbi-public-view-stack">'+pane("landing",active==="landing",element(landing,"main")+sharedFooter)+
-   pane("demo",active==="demo",element(finalDemo,"main")+sharedFooter.replace('class="site-footer"','class="site-footer" data-public-demo-footer'))+
+   pane("demo",active==="demo",element(finalDemo,"main")+'<section class="demo-main-cta" aria-label="Premium"><div><h2>Want harder rounds and the full workspace?</h2><p>Premium unlocks Medium and Hard on every game, the Superday Simulation, the question banks, lessons and firm guides.</p></div><div class="demo-main-cta-actions"><a class="button secondary" href="/workspace/?from=demo">Sign in</a><a class="button primary" href="/landing/#pricing">Explore Premium <span aria-hidden="true">→</span></a></div></section>'+sharedFooter.replace('class="site-footer"','class="site-footer" data-public-demo-footer'))+
    '</div></div></body></html>';
  }
  fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));
@@ -50,6 +50,13 @@ module.exports=function(root,out){
    .replace('<body class="legal-page">','<body class="legal-page orbi-public">'+landingHeader)
    .replace(/<div class="legal-brand">[\s\S]*?<\/div>/,'')
    .replace('<footer>OrbiTrading · Legal information</footer></main>','</main>'+sharedFooter);
+  // Redesign (approved 10 Dec 2026): numbered section cards, an "On this
+  // page" contents rail and site links in the header. Policy text is untouched.
+  let n=0;const toc=[];
+  page=page.replace(/<article>([\s\S]*?)<\/article>/,(m,body)=>'<div class="legal-grid">'+'@@TOC@@'+'<article>'+body.replace(/<section(?: id="([^"]+)")?>\s*<h2>([\s\S]*?)<\/h2>/g,(x,id,h)=>{n++;const sid=id||"section-"+n,num=h.match(/^(\d+)\.\s+/);toc.push('<a href="#'+sid+'">'+h+'</a>');return '<section id="'+sid+'"><h2>'+(num?'<span class="legal-n" aria-hidden="true">'+num[1].padStart(2,"0")+'</span><span class="legal-num">'+num[1]+'. </span>'+h.slice(num[0].length):h)+'</h2>';})+'</article></div>');
+  if(!n)throw Error("Legal sections missing: "+slug);
+  page=page.replace('@@TOC@@','<aside class="legal-toc" aria-label="On this page"><b>On this page</b>'+toc.join("")+'<div class="legal-toc-help"><b>Questions?</b><p>Email <a href="mailto:support@orbitrading.org">support@orbitrading.org</a></p></div></aside>');
+  page=page.replace('<div class="header-actions">','<nav class="legal-site-links" aria-label="Site"><a href="/landing/#why">Features</a><a href="/landing/#pricing">Pricing</a><a href="/landing/#faq">FAQ</a><a href="/demo/">Demo</a><a href="/legal/terms/" aria-current="true">Legal</a></nav><div class="header-actions">');
   const links={terms:'../terms/',privacy:'../privacy/',subscriptions:'../subscriptions/'};
   page=page.replace(new RegExp('<a href="'+links[slug].replaceAll('.','\\.')+'">','g'),'<a href="'+links[slug]+'" aria-current="page">');
   fs.writeFileSync(file,page);

@@ -24,3 +24,54 @@ body.legal-page.orbi-public{display:flex;flex-direction:column;min-height:100dvh
 @media(max-width:650px){.legal-page .site-header{height:64px;min-height:64px}.legal-page .legal-wrap{padding-inline:14px}}
 
 .legal-page .legal-back.orbi-back{display:inline-flex;justify-self:start;align-items:center;justify-content:center;gap:7px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);font-size:13px;font-weight:500;line-height:1.2;text-decoration:none;width:max-content;max-width:100%;box-sizing:border-box}.legal-page .legal-back.orbi-back:hover{background:var(--surface-2);text-decoration:none}.legal-back.orbi-back svg{width:16px;height:16px;flex:none;display:block}.legal-page .site-header :is(a,button),.legal-page .legal-nav a{align-items:center;line-height:1.3}
+
+/* Redesign (approved 10 Dec 2026): glass header, pill switcher, numbered
+   section cards and an "On this page" rail. Shared tokens only. */
+.legal-page.orbi-public{--legal-glass:color-mix(in srgb,var(--surface) 72%,transparent);--legal-line:color-mix(in srgb,var(--line) 70%,transparent);--legal-mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.legal-page.orbi-public::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(1000px 560px at 80% -10%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 62%),linear-gradient(color-mix(in srgb,var(--line) 22%,transparent) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,color-mix(in srgb,var(--line) 22%,transparent) 1px,transparent 1px) 0 0/44px 44px;-webkit-mask:linear-gradient(#000,transparent 70%);mask:linear-gradient(#000,transparent 70%)}
+.legal-page .site-header{position:sticky;top:12px;z-index:20;box-sizing:border-box;width:min(1200px,calc(100% - 32px));height:60px!important;min-height:60px!important;margin:12px auto 0!important;padding:0 10px 0 18px!important;border:1px solid var(--legal-line)!important;border-radius:999px;background:var(--legal-glass);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:0 18px 40px -24px rgba(0,0,0,.55)}
+.legal-site-links{display:flex;gap:4px;margin:0 auto}
+.legal-site-links a{padding:8px 14px;border-radius:999px;font-size:14px;font-weight:500;color:var(--text-2)!important;text-decoration:none!important}
+.legal-site-links a:hover,.legal-site-links a[aria-current]{color:var(--text)!important;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.legal-page .site-header .header-actions{margin-left:0}
+.legal-page .legal-wrap{max-width:none;width:min(1200px,calc(100% - 48px));margin:0 auto;padding-top:48px}
+.legal-page .legal-header{gap:8px;margin-bottom:26px}
+.legal-page .legal-back{width:max-content;text-decoration:none;background:var(--legal-glass);border:1px solid var(--legal-line);color:var(--text-2)}
+.legal-page .legal-header h1{font-size:clamp(36px,5vw,64px);font-weight:650;line-height:1.02;margin-top:14px}
+.legal-page .legal-sub{font-size:17px;color:var(--text-2)}
+.legal-page .legal-updated{font:500 12px var(--legal-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-top:4px}
+.legal-page .legal-nav{display:inline-flex;flex-wrap:nowrap;gap:4px;width:max-content;max-width:100%;box-sizing:border-box;overflow-x:auto;padding:5px;margin:0 0 34px;border:1px solid var(--legal-line);border-radius:999px;background:var(--legal-glass)}
+.legal-page .legal-nav a{padding:8px 16px;border-radius:999px;font-size:14px;font-weight:500;white-space:nowrap;color:var(--text-2);text-decoration:none}
+.legal-page .legal-nav a[aria-current="page"]{background:var(--accent);color:var(--on-accent)}
+.legal-grid~.legal-nav{display:none}
+.legal-grid{display:grid;grid-template-columns:250px minmax(0,1fr);gap:44px;align-items:start}
+.legal-toc{position:sticky;top:96px;display:flex;flex-direction:column;gap:2px;font-size:13.5px;line-height:1.45}
+.legal-toc>b{font:500 11px var(--legal-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.legal-toc>a{padding:8px 12px;border-left:2px solid var(--legal-line);color:var(--text-2);text-decoration:none}
+.legal-toc>a:hover{border-color:var(--accent);color:var(--text)}
+.legal-toc-help{margin-top:20px;padding:14px 16px;border:1px solid var(--legal-line);border-radius:16px;background:var(--surface)}
+.legal-toc-help p{margin:4px 0 0;color:var(--text-2);overflow-wrap:anywhere}
+.legal-page .legal-grid article{display:grid;gap:14px;min-width:0}
+.legal-page .legal-grid article section{scroll-margin-top:96px;padding:28px 32px;border:1px solid var(--legal-line);border-radius:24px;background:var(--surface);box-shadow:0 18px 40px -30px rgba(0,0,0,.5)}
+.legal-page .legal-grid article h2{display:flex;align-items:baseline;gap:12px;font-size:22px;font-weight:600;margin-bottom:14px}
+.legal-n{flex:none;font:500 13px var(--legal-mono);color:var(--accent);padding:3px 8px;border-radius:8px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.legal-num{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.legal-page .legal-grid article p,.legal-page .legal-grid article li{color:var(--text-2)}
+.legal-page .legal-grid article dl{display:grid;grid-template-columns:minmax(160px,240px) 1fr;margin:0;border:1px solid var(--legal-line);border-radius:14px;overflow:hidden}
+.legal-page .legal-grid article dt,.legal-page .legal-grid article dd{margin:0;padding:12px 16px;border-top:1px solid var(--legal-line)}
+.legal-page .legal-grid article dt{background:var(--surface-2);font-size:14px}
+.legal-page .legal-grid article dl>:is(dt,dd):nth-child(-n+2){border-top:0}
+.legal-page .site-footer{width:min(1200px,calc(100% - 48px));box-sizing:border-box;margin:64px auto 0}
+@media (max-width:860px){
+ .legal-site-links{display:none}
+ .legal-page .site-header{width:calc(100% - 20px);margin-top:10px!important;top:10px;padding-left:14px!important}
+ .legal-page .site-header .header-actions{margin-left:auto}
+ .legal-page .legal-wrap{width:calc(100% - 32px);padding-top:28px}
+ .legal-page .legal-header h1{font-size:36px}
+ .legal-grid{grid-template-columns:1fr;gap:0}
+ .legal-toc{display:none}
+ .legal-page .legal-grid article section{padding:22px 20px;border-radius:20px}
+ .legal-page .legal-grid article dl{grid-template-columns:1fr}
+ .legal-page .legal-grid article dd{border-top:0;padding-top:0}
+ .legal-page .legal-nav{margin-bottom:22px}
+}
