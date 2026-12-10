@@ -297,7 +297,7 @@ const { chromium } = require("playwright");
         if(tab==="Finance"){await page.getByRole("button",{name:"Create promotion"}).waitFor();await page.getByText("Observed paid-customer churn",{exact:true}).waitFor();}
         if(tab==="Analytics"){await page.getByText("Daily active users",{exact:true}).waitFor();await page.getByText("Resolved checkout conversion",{exact:true}).waitFor();}
         if(tab==="Systems")await page.getByText("Recorded hourly samples",{exact:true}).waitFor();
-        if(tab==="Operations"){await page.getByRole("button",{name:"Grant administration"}).waitFor();await page.getByRole("button",{name:"Save service email draft"}).waitFor();}
+        if(tab==="Operations"){await page.getByRole("button",{name:"Grant administration"}).waitFor();await page.getByRole("button",{name:"Save draft",exact:true}).waitFor();}
         if(tab==="Content"){
           const questionRows=page.locator(".admin-question-table tbody tr");await questionRows.first().waitFor();
           if(width>640){const layout=await questionRows.first().evaluate(row=>({height:row.getBoundingClientRect().height,actions:[...row.querySelectorAll("button")].map(b=>b.getBoundingClientRect().top)}));assert.ok(layout.height<=48,JSON.stringify(layout));assert.ok(layout.actions.every(y=>Math.abs(y-layout.actions[0])<2),JSON.stringify(layout));}
