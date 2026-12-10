@@ -2838,5 +2838,581 @@
   "kind": "logo",
   "file": "UTDT.JPG",
   "bytes": 10224
+ },
+ "abertay": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_Abertay_University.svg",
+  "bytes": 96797
+ },
+ "aberystwyth": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_Aberystwyth_University.svg",
+  "bytes": 231034
+ },
+ "anglia-ruskin": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_Anglia_Ruskin_University.svg",
+  "bytes": 160388
+ },
+ "bournemouth": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Bournemouth.svg",
+  "bytes": 110922
+ },
+ "bradford": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Bradford.svg",
+  "bytes": 59421
+ },
+ "city": {
+  "w": 145,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_City,_University_of_London.svg",
+  "bytes": 347268
+ },
+ "de-montfort": {
+  "w": 160,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "De_Montfort_University_arms.svg",
+  "bytes": 36098
+ },
+ "derby": {
+  "w": 160,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_the_University_of_Derby_(Escutcheon_Only).svg",
+  "bytes": 89438
+ },
+ "dundee": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_the_University_of_Dundee.svg",
+  "bytes": 35996
+ },
+ "huddersfield": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Huddersfield.svg",
+  "bytes": 90379
+ },
+ "liverpool": {
+  "w": 117,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_the_University_of_Liverpool.svg",
+  "bytes": 79664
+ },
+ "middlesex": {
+  "w": 147,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Arms_of_Middlesex_County_Council.svg",
+  "bytes": 20598
+ },
+ "ucc": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "County_Cork_-_University_College_Cork_-_20190125141016.jpg",
+  "bytes": 21130
+ },
+ "maynooth": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Saint_Patrick's_College,_Maynooth.jpg",
+  "bytes": 21256
+ },
+ "ponts": {
+  "w": 511,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Logo-ENPC-IP-RVB.png",
+  "bytes": 21410
+ },
+ "telecom-paris": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Telecom_Paris_main_court.jpg",
+  "bytes": 31240
+ },
+ "tubingen": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Uni_Tübingen_Neue_Aula_Sommer.jpg",
+  "bytes": 21186
+ },
+ "vu-amsterdam": {
+  "w": 193,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Zegel_Vrije_Universiteit_Amsterdam.svg",
+  "bytes": 25870
+ },
+ "luiss": {
+  "w": 269,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "LUISS_sede_centrale_Via_Pola.jpeg",
+  "bytes": 28308
+ },
+ "sse": {
+  "w": 289,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Sse_north_side.jpg",
+  "bytes": 33178
+ },
+ "aarhus": {
+  "w": 440,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Aarhus_University_logo.svg",
+  "bytes": 6508
+ },
+ "bme": {
+  "w": 400,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "BME_K_building.png",
+  "bytes": 26698
+ },
+ "sofia": {
+  "w": 288,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "София,_декември_2014_(\"St._Kliment_Ohridski\"_University_of_Sofia)_-_panoramio.jpg",
+  "bytes": 36940
+ },
+ "ljubljana": {
+  "w": 259,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Ljubljana_Palace.jpg",
+  "bytes": 20948
+ },
+ "sse-riga": {
+  "w": 115,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Edificio_modernista_en_Strelnieku_Iela_4a,_Riga,_Letonia,_2012-08-07,_DD_02.JPG",
+  "bytes": 14336
+ },
+ "athens": {
+  "w": 360,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Universität_von_Athen.jpg",
+  "bytes": 22406
+ },
+ "buckingham": {
+  "w": 175,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Buckingham_coat_of_arms.svg",
+  "bytes": 68455
+ },
+ "canterbury-cc": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_Christ_Church_University_Canterbury.svg",
+  "bytes": 37104
+ },
+ "cardiff-met": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_Cardiff_Metropolitan_University.svg",
+  "bytes": 10595
+ },
+ "central-lancs": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Central_Lancashire.svg",
+  "bytes": 83411
+ },
+ "chichester": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Chichester.svg",
+  "bytes": 34516
+ },
+ "edinburgh-napier": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Edinburgh_Napier_University_arms.svg",
+  "bytes": 98705
+ },
+ "falmouth": {
+  "w": 128,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "The_Shield_of_Falmouth_University.png",
+  "bytes": 24208
+ },
+ "leeds-beckett": {
+  "w": 171,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "COA_Leeds_Beckett.png",
+  "bytes": 13472
+ },
+ "kiel": {
+  "w": 165,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Siegel_der_CAU.svg",
+  "bytes": 99138
+ },
+ "radboud": {
+  "w": 133,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Radboud_Universiteit_Wapen_in_kleur.png",
+  "bytes": 12962
+ },
+ "naples-federico": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Università_degli_Studi_di_Napoli_Federico_II_-_panoramio_(1).jpg",
+  "bytes": 31476
+ },
+ "cattolica": {
+  "w": 128,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Università_Cattolica_di_Milano_(facciata).jpg",
+  "bytes": 8698
+ },
+ "corvinus": {
+  "w": 554,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Corvinus_eng_logo.jpg",
+  "bytes": 25464
+ },
+ "msu": {
+  "w": 290,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "МГУ,_вид_с_воздуха.jpg",
+  "bytes": 34244
+ },
+ "hse-moscow": {
+  "w": 297,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "HSE_new_building_(2015-01-22)_01.jpg",
+  "bytes": 30354
+ },
+ "bogazici": {
+  "w": 193,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Boğaziçi_University_logo.svg",
+  "bytes": 11726
+ },
+ "notre-dame": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Notre_Dame_seal_(2).svg",
+  "bytes": 39463
+ },
+ "unc": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_North_Carolina_at_Chapel_Hill_seal.svg",
+  "bytes": 52500
+ },
+ "uchicago-booth": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Harper_Center_by_Matthew_Bisanz.jpg",
+  "bytes": 21494
+ },
+ "mit-sloan": {
+  "w": 276,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "MIT_Sloan_School_of_Management_(MIT_Building_E62).jpg",
+  "bytes": 29422
+ },
+ "qut": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Queensland_University_of_Technology,_Gardens_Point_campus.jpg",
+  "bytes": 28396
+ },
+ "auckland": {
+  "w": 138,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Auckland_Clock_Tower.jpg",
+  "bytes": 11248
+ },
+ "smu": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "SMU_Admin_Building.jpg",
+  "bytes": 22640
+ },
+ "sutd": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Singapore_University_of_Technology_and_Design_-_20150602-06.jpg",
+  "bytes": 24028
+ },
+ "cuhk": {
+  "w": 243,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Emblem_of_CU.png",
+  "bytes": 21036
+ },
+ "cityu": {
+  "w": 341,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "CityU_logo.svg",
+  "bytes": 21192
+ },
+ "tsinghua": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Tsinghua_University_Logo.svg",
+  "bytes": 235787
+ },
+ "zhejiang": {
+  "w": 550,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Zhejiang_University_Logotype.svg",
+  "bytes": 7530
+ },
+ "ustc": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Gate_of_USTC.JPG",
+  "bytes": 15088
+ },
+ "cufe": {
+  "w": 288,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Central_University_of_Finance_and_Economics,_Xueyuannanlu_campus_(20260813150023).jpg",
+  "bytes": 33488
+ },
+ "sufe": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "20260607_财经大学_武东路100号大门.jpg",
+  "bytes": 25150
+ },
+ "renmin": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "RenminUniversitysign.JPG",
+  "bytes": 23100
+ },
+ "tohoku": {
+  "w": 320,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Aobayama_New_Campus,_Tohoku_University,_1st_Nov_2025②.jpg",
+  "bytes": 33380
+ },
+ "iit-bombay": {
+  "w": 307,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "IITBMainBuildingCROP.jpg",
+  "bytes": 41640
+ },
+ "iit-delhi": {
+  "w": 341,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "IIT_Delhi_Main_Building.jpeg",
+  "bytes": 39372
+ },
+ "iit-kharagpur": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Entrance_Gate_of_IIT_Kharagpur.jpg",
+  "bytes": 18018
+ },
+ "cmi": {
+  "w": 481,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "CMI_main_building_from_outside.jpg",
+  "bytes": 35366
+ },
+ "bits-pilani": {
+  "w": 395,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "BITS,_Pilani_–_Hyderabad_Campus.jpg",
+  "bytes": 35798
+ },
+ "iim-ahmedabad": {
+  "w": 153,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Dr_Vikram_Sarabhai_ISRO.webp",
+  "bytes": 10584
+ },
+ "iim-calcutta": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Indian_Institute_of_Management_Kolkata,_Auditorium.jpg",
+  "bytes": 18464
+ },
+ "weizmann": {
+  "w": 256,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Weizmann_Institute_of_Science16.JPG",
+  "bytes": 19182
+ },
+ "stellenbosch": {
+  "w": 173,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Stellenbosch_University_New_Logo.jpg",
+  "bytes": 10346
+ },
+ "pretoria": {
+  "w": 122,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Pretoria_Coat_of_Arms.png",
+  "bytes": 14616
+ },
+ "lagos": {
+  "w": 288,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Lagos_(Unilag).jpg",
+  "bytes": 21024
+ },
+ "impa": {
+  "w": 236,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Instituto_Nacional_de_Matemática_Pura_e_Aplicada_logo.png",
+  "bytes": 26208
+ },
+ "los-andes": {
+  "w": 162,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Los Andes logo.svg",
+  "bytes": 2183
  }
 }
