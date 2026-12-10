@@ -8,7 +8,8 @@ permissions:
   contents: read
 concurrency:
   group: orbitrading-private-build-${{ github.event_name == 'schedule' && 'nightly' || github.event_name == 'pull_request' && github.ref || github.ref == 'refs/heads/main' && 'release' || github.ref }}
-  cancel-in-progress: true
+  # Never cancel a main run part-way: every tested main commit gets released.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   web-build:
     runs-on: ubuntu-latest
@@ -140,8 +141,10 @@ jobs:
         run: |
           set -eu
           git fetch origin main production-release
-          if [ "$(git rev-parse origin/main)" != "$GITHUB_SHA" ]; then
-            echo 'A newer candidate exists; skipping stale promotion.'
+          # A tested commit is always released, even if newer pushes are queued
+          # behind it; only skip if production already holds a newer commit.
+          if [ "$(git rev-parse origin/production-release)" = "$GITHUB_SHA" ] || git merge-base --is-ancestor "$GITHUB_SHA" origin/production-release; then
+            echo 'Production already contains this commit.'
             exit 0
           fi
           git merge-base --is-ancestor origin/production-release "$GITHUB_SHA"
