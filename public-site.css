@@ -243,3 +243,7 @@ html body.orbi-public #demo-root.orbi-demo-workspace>.orb-practice-home{min-heig
 html body.orbi-public #demo-root.orbi-demo-workspace>.orb-practice-home .orb-lesson-orbit{flex:none!important}
 html body.orbi-public #demo-root:has(>.orb-practice-home){padding-bottom:0!important}
 @media (min-width:1000px){html body.orbi-public #demo-root:has(>.orb-practice-home)~.demo-main-cta{margin-top:-40px;position:relative}}
+html body.orbi-public #demo-root .tcard{grid-template-columns:minmax(0,320px) minmax(0,1fr)!important}
+html body.orbi-public #demo-root .tcard .tart{min-height:120px!important;max-height:180px}
+html body.orbi-public #demo-root .tcard .tart-svg{max-height:150px}
+@media (max-width:760px){html body.orbi-public #demo-root .tcard{grid-template-columns:1fr!important}html body.orbi-public #demo-root .tcard .tart{min-height:0!important;height:130px;max-height:130px}}
