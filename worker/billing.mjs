@@ -1279,7 +1279,7 @@ async function gateway(req,env){
         if(p==="/api/role-fit/result")return json(await roleFitResult(env,user.uid,await readJson(req,512)));
         if(p==="/api/role-fit/delete")return json(await roleFitDelete(env,user.uid,await readJson(req,512)));
         return json(await roleFitReview(env,user,await readJson(req,6_000_000)));
-      }catch(e){if(e instanceof HttpError)throw e;if([400,404,413,422,429,502].includes(e.status))deny(e.status,e.message);console.error("Role Fit failure",e?.name||"Error");deny(503,"Role Fit is temporarily unavailable");}
+      }catch(e){if(e instanceof HttpError)throw e;if([400,404,413,422,429,502].includes(e.status))deny(e.status,e.message);console.error("Role Fit failure",e?.name||"Error");deny(503,"The Application Rater is temporarily unavailable");}
     }
     if(p==="/admin"||p==="/admin/"){
       if(!adminUids(env).length)deny(404,"Not found");

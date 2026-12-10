@@ -447,7 +447,7 @@ async function docText(env,input,label,required,meta){
 
 // body is parsed JSON; user is the verified Firebase identity of an entitled subscriber.
 export async function roleFitReview(env,user,body,at=Date.now()){
-  if(!env.AI||!env.BILLING_DB)throw Object.assign(Error("Role Fit is not available right now."),{status:503});
+  if(!env.AI||!env.BILLING_DB)throw Object.assign(Error("The Application Rater is not available right now."),{status:503});
   const x={
     role:clip(body?.role,LIMITS.role),level:LEVELS[body?.level]?body.level:"graduate",
     company:clip(body?.company,LIMITS.company),office:clip(body?.office,LIMITS.office),
@@ -460,7 +460,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const status=await roleFitStatus(env,user.uid,at),mine=status[depth];
   const left=used=>({deep:status.deep.remaining-(used&&depth==="deep"?1:0),quick:status.quick.remaining-(used&&depth==="quick"?1:0)});
   if(depth==="deep"&&!status.busy&&status.enabled&&!mine.available)throw Object.assign(Error("Deep reviews have reached today's limit for everyone. A quick review still works."),{status:503});
-  if(status.busy||!status.enabled)throw Object.assign(Error("Role Fit has reached today's limit. Please try again tomorrow."),{status:503});
+  if(status.busy||!status.enabled)throw Object.assign(Error("The Application Rater has reached today's limit. Please try again tomorrow."),{status:503});
   const cvMeta={};
   x.cv=await docText(env,body?.cv,"CV",true,cvMeta);x.cvPages=cvMeta.pages||null;x.cvLayout=cvMeta.layout||null;
   x.letter=await docText(env,body?.letter,"cover letter",false);

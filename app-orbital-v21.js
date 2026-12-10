@@ -12902,7 +12902,7 @@ var TIP_READY = (function() {
       loadRoleFit().then(api=>{if(!gone&&ref.current)handle=api.mount(ref.current,{firms,firm,go,defaults:ROLE_FIT_DEFAULTS});}).catch(()=>{if(!gone)setFailed(true);});
       return()=>{gone=true;handle&&handle.destroy();};
     },[]);
-    return TH("div",{className:"view rd-view role-fit-view"},TH("div",{className:"orb-lesson-breadcrumb"},firmBack(go),TH("span",{className:"small muted"},"Role Fit")),failed?TH("div",{className:"card empty"},"Role Fit couldn't load. Check your connection and try again."):TH("div",{ref}));
+    return TH("div",{className:"view rd-view role-fit-view"},TH("div",{className:"orb-lesson-breadcrumb"},firmBack(go),TH("span",{className:"small muted"},"Application Rater")),failed?TH("div",{className:"card empty"},"Application Rater couldn't load. Check your connection and try again."):TH("div",{ref}));
   }
   const TYPES = ["All", MM, PT, HF, BK];
   const SORTS = [{ value: "score", label: "Readiness" }, { value: "az", label: "A–Z" }];
@@ -12936,7 +12936,7 @@ var TIP_READY = (function() {
     if(sub==="tracker") return TH("div",{className:"view rd-view firm-tracker-library"},TH("div",{className:"orb-lesson-breadcrumb"},firmBack(go),TH("span",{className:"small muted"},"Tracker")),TH(TIP_TRACKER.Tracker,null));
     if(!group&&!library){
       const open=id=>{reset();go("firms",id)};
-      const sections=[...FIRM_GROUPS,{id:"tracker",label:"Tracker",color:"#eb7898"},{id:"role-fit",label:"Role Fit",color:"#6aa5ff"}];
+      const sections=[...FIRM_GROUPS,{id:"tracker",label:"Tracker",color:"#eb7898"},{id:"role-fit",label:"Application Rater",color:"#6aa5ff"}];
       return TH("div",{className:"view orb-lessons-home orb-practice-home orb-firms-map","data-orb-library":"firms"},
         TH("div",{className:"orb-lessons-tools"},TH("button",{className:"ghost sm",onClick:()=>open("library")},"Search all firms")),
         TH("div",{className:"orb-lesson-orbit"},

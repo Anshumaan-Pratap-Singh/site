@@ -178,12 +178,12 @@ function mount(root,opts){
   const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,depth:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{}};
   let alive=true,controller=null;
   const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
-  async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use Role Fit."),{status:401});return u.getIdToken();}
+  async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use the Application Rater."),{status:401});return u.getIdToken();}
   async function call(path,body){
     controller=new AbortController();
     const r=await fetch("/api/role-fit/"+path,{method:"POST",signal:controller.signal,credentials:"same-origin",cache:"no-store",headers:{authorization:"Bearer "+await token(),"content-type":"application/json"},body:JSON.stringify(body||{})});
     const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw Object.assign(Error(d.error||(r.status===403?"Role Fit is for subscribers.":"Role Fit is unavailable right now.")),{status:r.status});
+    if(!r.ok)throw Object.assign(Error(d.error||(r.status===403?"The Application Rater is for subscribers.":"The Application Rater is unavailable right now.")),{status:r.status});
     return d;
   }
   call("status").then(s=>{state.status=s;if(alive&&!state.result&&!state.busy)render();}).catch(()=>{});
@@ -260,7 +260,7 @@ function mount(root,opts){
         h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},depth()==="deep"?"Takes about 40 to 60 seconds":"Takes about 15 to 30 seconds")),
         h("div",{class:"rf-notes"},
           h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
-          s?h("span",{class:"rf-small"},s.busy?"Role Fit has reached today's limit. Try again tomorrow.":leftText(s)):null)));
+          s?h("span",{class:"rf-small"},s.busy?"The Application Rater has reached today's limit. Try again tomorrow.":leftText(s)):null)));
   }
   function remember(r,cached){
     const f=firms.find(x=>x.id===state.firm);
@@ -415,7 +415,7 @@ function mount(root,opts){
     const part=state.tab==="letter"&&r.letter?r.letter:r.cv;
     const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
     const left=h("section",{class:"rf-card"},
-      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Role fit"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl,r.depth==="deep"?"Deep review":r.depth==="quick"?"Quick review":""].filter(Boolean).join(" · ")))),
+      h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Overall"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl,r.depth==="deep"?"Deep review":r.depth==="quick"?"Quick review":""].filter(Boolean).join(" · ")))),
       r.call?h("div",{class:"rf-call"},h("i",{style:"background:"+col(r.call==="invite"?8:r.call==="borderline"?6:2)}),h("div",null,h("b",null,CALLS[r.call]||r.call),r.callReason?h("span",null," · "+r.callReason):null)):null,
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part,part===r.letter?"letter":"cv")),
       r.skim?h("div",{class:"rf-read"},h("b",null,"Recruiter's first read"),h("p",null,r.skim)):null,
