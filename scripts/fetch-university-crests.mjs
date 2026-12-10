@@ -29,9 +29,9 @@ const claim=(e,p)=>{
  return pool.map((c,i)=>[c,when(c),i]).sort((a,b)=>b[1]-a[1]||b[2]-a[2])[0][0].mainsnak.datavalue.value;
 };
 const usable=f=>f&&!/\.gif$/i.test(f);
-async function vectorCrest(file){
+async function vectorCrest(file,host="commons.wikimedia.org"){
    // Vector: keep the original drawing (optimised), cropped to the visible artwork.
-   const raw=(await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file),"buffer")).toString("utf8");
+   const raw=(await get("https://"+host+"/wiki/Special:FilePath/"+encodeURIComponent(file),"buffer")).toString("utf8");
    let svg=optimize(raw,{multipass:true,plugins:[{name:"preset-default",params:{overrides:{removeViewBox:false}}},"removeDimensions",{name:"removeAttrs",params:{attrs:["data-.*"]}}]}).data;
    if(/<script|\son\w+=|<foreignObject|href="(?!#)/i.test(svg))throw Error("unsafe SVG content");
    const vb=svg.match(/viewBox="([-\d.e]+)[ ,]+([-\d.e]+)[ ,]+([-\d.e]+)[ ,]+([-\d.e]+)"/);
@@ -46,7 +46,8 @@ async function vectorCrest(file){
    if(svg.length>400000)throw Error("SVG too large: "+svg.length);
    return [Buffer.from(svg),Math.round(192*nw/nh),192];
 }
-const manifest={},failed=[],tiles=[];
+// Merge with an earlier run so a partial (_only) rerun keeps the other entries.
+const manifest=(()=>{try{return JSON.parse(readFileSync(new URL("manifest.json",out),"utf8"))}catch{return {}}})(),failed=[],tiles=[];
 for(const [id,,name] of UNIVERSITIES){
  if(id==="other"||overrides._only&&!overrides._only.includes(id))continue;
  const o=overrides[id]||{};
@@ -56,16 +57,26 @@ for(const [id,,name] of UNIVERSITIES){
   if(!file){
    const qid=o.qid||(await api("action=wbsearchentities&language=en&type=item&limit=1&search="+encodeURIComponent(o.search||name))).search?.[0]?.id;
    if(!qid)throw Error("no Wikidata item");
-   const e=(await api("action=wbgetentities&props=claims&ids="+qid)).entities[qid];
+   const e=(await api("action=wbgetentities&props=claims|sitelinks&ids="+qid)).entities[qid];
    const crest=claim(e,"P94"),seal=claim(e,"P158"),logo=claim(e,"P154");
    [file,kind]=usable(crest)?[crest,"crest"]:usable(logo)?[logo,"logo"]:usable(seal)?[seal,"seal"]:[];
+   if(!file){
+    // Fallback: the lead (infobox) image of the English Wikipedia article, usually the current crest, seal or logo.
+    const title=e?.sitelinks?.enwiki?.title;
+    if(title){
+     const q=await get("https://en.wikipedia.org/w/api.php?format=json&action=query&prop=pageimages&piprop=name&redirects=1&titles="+encodeURIComponent(title));
+     const page=Object.values(q?.query?.pages||{})[0];
+     if(usable(page?.pageimage)){file=page.pageimage;kind="enwiki";}
+    }
+   }
    if(!file)throw Error("no usable image on "+qid);
   }
+  const host=kind==="enwiki"||o.host==="en"?"en.wikipedia.org":"commons.wikimedia.org";
   let data,w,h,ext,vector=null;
-  if(/\.svg$/i.test(file))try{vector=await vectorCrest(file);}catch(e){console.log("raster fallback",id,String(e.message||e));}
+  if(/\.svg$/i.test(file))try{vector=await vectorCrest(file,host);}catch(e){console.log("raster fallback",id,String(e.message||e));}
   if(vector){[data,w,h]=vector;ext="svg";}
   if(!vector){
-   const input=await get("https://commons.wikimedia.org/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=1024","buffer");
+   const input=await get("https://"+host+"/wiki/Special:FilePath/"+encodeURIComponent(file)+"?width=1024","buffer");
    const trimmed=await sharp(input).ensureAlpha().trim({threshold:6}).png().toBuffer();
    const img=await sharp(trimmed).resize({height:192,width:576,fit:"inside",kernel:"lanczos3"}).webp({quality:96,alphaQuality:100,smartSubsample:true,effort:6}).toBuffer({resolveWithObject:true});
    data=img.data;w=img.info.width;h=img.info.height;ext="webp";
