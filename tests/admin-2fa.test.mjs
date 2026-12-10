@@ -47,9 +47,10 @@ test("Admin Panel APIs require a verified authenticator code after Firebase sign
   const {db,d1}=database();
   const env={PAYWALL_MODE:"enforced",STRIPE_MODE:"test",STRIPE_PRICE_ID:"price_Test",STRIPE_SECRET_KEY:"sk_test_fake",STRIPE_WEBHOOK_SECRET:"whsec_fake",BILLING_DB:d1,ADMIN_UIDS:JSON.stringify(["owner"]),
     ASSETS:{fetch:async()=>new Response("asset")}};
-  const call=(path,{sub="owner",body,cookie="",origin="https://example.com"}={})=>worker.fetch(new Request("https://example.com/api/admin/"+path,{method:body?"POST":"GET",
-    headers:{authorization:"Bearer "+token(sub),origin,...(body?{"content-type":"application/json"}:{}),...(cookie?{cookie}:{})},body:body?JSON.stringify(body):undefined}),env);
-  const cookieOf=res=>res.headers.get("set-cookie").split(";")[0];
+  const call=(path,{sub="owner",body,cookie="",jar="",origin="https://example.com"}={})=>worker.fetch(new Request("https://example.com/api/admin/"+path,{method:body?"POST":"GET",
+    headers:{authorization:"Bearer "+token(sub),origin,...(body?{"content-type":"application/json"}:{}),...(cookie?{"x-orbi-admin-2fa":cookie}:{}),...(jar?{cookie:jar}:{})},body:body?JSON.stringify(body):undefined}),env);
+  // The verified session is a page-memory token sent as a header, never a cookie.
+  const cookieOf=res=>res.clone().json().then(b=>b.sessionToken);
   try{
     // Signed in as the owner but no second factor yet: every panel API is refused.
     for(const view of ["access","summary","roles"])assert.equal((await call(view)).status,428,view);
@@ -66,26 +67,27 @@ test("Admin Panel APIs require a verified authenticator code after Firebase sign
     assert.equal((await call("2fa/confirm",{body:{code:"000000"===await totp(secret,Math.floor(Date.now()/30000))?"111111":"000000"}})).status,400);
     const step=Math.floor(Date.now()/30000);
     const confirmed=await call("2fa/confirm",{body:{code:await totp(secret,step)}});
-    assert.equal(confirmed.status,200);
-    const setCookie=confirmed.headers.get("set-cookie");
-    assert.match(setCookie,/^__Host-orbi_admin_2fa=[a-f0-9]{64}; Path=\/; Secure; HttpOnly; SameSite=Strict; Max-Age=43200$/);
+    assert.equal(confirmed.status,200);const cookie=await cookieOf(confirmed);
+    assert.match(confirmed.headers.get("set-cookie"),/^__Host-orbi_admin_2fa=; .*Max-Age=0$/,"no lasting cookie, old one cleared");
     const {recoveryCodes}=await confirmed.json();assert.equal(recoveryCodes.length,10);assert.ok(recoveryCodes.every(c=>/^[2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5}$/.test(c)));
     // Only hashes are stored.
     const stored=db.prepare("SELECT recovery,secret FROM admin_mfa WHERE uid='owner'").get();assert.ok(!recoveryCodes.some(c=>stored.recovery.includes(c)));
-    const cookie=cookieOf(confirmed);
+    assert.match(cookie,/^[a-f0-9]{64}$/);
     assert.equal((await call("summary",{cookie})).status,200);
     assert.deepEqual(await (await call("access",{cookie})).json(),{admin:true});
-    // The cookie is bound to the administrator who verified; another admin gets nothing from it.
+    // Without the header (a reload or a new tab) the panel asks again, even with the old cookie.
+    assert.equal((await call("access",{jar:"__Host-orbi_admin_2fa="+cookie})).status,428);
+    // The token is bound to the administrator who verified; another admin gets nothing from it.
     db.prepare("INSERT INTO admin_delegates VALUES ('delegate',1)").run();
     assert.equal((await call("access",{sub:"delegate",cookie})).status,428);
-    // A forged cookie is refused.
-    assert.equal((await call("access",{cookie:"__Host-orbi_admin_2fa="+"a".repeat(64)})).status,428);
+    // A forged token is refused.
+    assert.equal((await call("access",{cookie:"a".repeat(64)})).status,428);
     // The same code cannot be replayed for a new session.
     assert.equal((await call("2fa/verify",{body:{code:await totp(secret,step)}})).status,400);
     // A recovery code works exactly once, in any case and with or without its hyphen.
     const rec=await call("2fa/verify",{body:{code:recoveryCodes[0].toLowerCase().replace("-","")}});
-    assert.equal(rec.status,200);const recBody=await rec.json();assert.equal(recBody.method,"recovery");assert.equal(recBody.recoveryRemaining,9);
-    assert.equal((await call("access",{cookie:cookieOf(rec)})).status,200);
+    assert.equal(rec.status,200);const recToken=await cookieOf(rec);const recBody=await rec.json();assert.equal(recBody.method,"recovery");assert.equal(recBody.recoveryRemaining,9);
+    assert.equal((await call("access",{cookie:recToken})).status,200);
     assert.equal((await call("2fa/verify",{body:{code:recoveryCodes[0]}})).status,400);
     // Five wrong codes lock verification for 15 minutes, even for a right code.
     db.prepare("UPDATE admin_mfa SET failures=0").run();

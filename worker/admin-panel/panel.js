@@ -2,6 +2,11 @@
   const by=id=>document.getElementById(id), auth=window.tipCloud, status=by("admin-status"), workspace=by("admin-workspace"), root=by("admin-content"), nav=by("admin-navigation"), retry=by("admin-retry");
   const labels={overview:"Overview",users:"Users",finance:"Finance",analytics:"Analytics",content:"Content",tracker:"Recruitment tracker",systems:"Systems",operations:"Operations"};
   let epoch=0,active=null,controller=null,ready=false,lastSummary=null;
+  // Two-step verification token for this page load only (never stored), so each
+  // open, reload or new tab asks for a fresh authenticator code. Bound to the UID.
+  let mfa={uid:"",token:""};
+  const mfaHeader=()=>mfa.token&&mfa.uid===auth?.user?.uid?{"x-orbi-admin-2fa":mfa.token}:{};
+  Object.defineProperty(window,"OrbiAdmin2FA",{value:Object.freeze({header:mfaHeader})});
   const trackerPane=by("admin-tracker");
   const number=v=>v==null?"Unavailable":Number(v).toLocaleString("en-GB");
   // Display values start with a capital letter ("production" -> "Production",
@@ -24,11 +29,14 @@
     const user=auth?.user;if(!user?.getIdToken)throw Object.assign(Error("Sign in first"),{status:401});
     const token=await user.getIdToken();
     if(signal.aborted||auth.user!==user)throw new DOMException("Cancelled","AbortError");
-    const opts={headers:{authorization:"Bearer "+token},cache:"no-store",signal};
+    const opts={headers:{authorization:"Bearer "+token,...mfaHeader()},cache:"no-store",signal};
     if(body){opts.method="POST";opts.headers["content-type"]="application/json";opts.body=JSON.stringify(body);}
     const response=await fetch("/api/admin/"+view,opts);
     if(!response.ok){let message="Request failed";try{message=(await response.json()).error||message;}catch{}throw Object.assign(Error(message),{status:response.status});}
-    return response.json();
+    const out=await response.json();
+    if(out&&typeof out.sessionToken==="string"){mfa={uid:user.uid,token:out.sessionToken};delete out.sessionToken;}
+    if(view==="2fa/reset")mfa={uid:"",token:""};
+    return out;
   }
   function billingRows(b){return [["Billing-linked accounts",number(b?.customers)],["Active recorded entitlements",number(b?.active)],["Entitlement records",number(b?.entitlements)],["Accounts with unexpired sessions",number(b?.sessions)]];}
   function trackerRows(t){return [["Registered firms",number(t?.firms)],["Registered sources",number(t?.sources)],["Enabled sources",number(t?.enabled)],["Stored opportunities",number(t?.stored)],["Failed sources",number(t?.failed)],["Stale sources",number(t?.stale)]];}
@@ -502,7 +510,7 @@
   function twoStepSettings(signal){
     const sec=section("Two-step verification"),target=node("div",null,null,sec);
     function load(){fetchInto(target,"2fa/status",signal,x=>{
-      rows(target,[["Google Authenticator",x.enrolled?"On":"Off",x.enrolled],["Set up",x.enabledAt?date(x.enabledAt):"—"],["Recovery codes left",String(x.recoveryRemaining),x.recoveryRemaining>2?true:"admin-warn"],["This browser verified until",x.sessionExpiresAt?date(x.sessionExpiresAt):"—"]]);
+      rows(target,[["Google Authenticator",x.enrolled?"On":"Off",x.enrolled],["Set up",x.enabledAt?date(x.enabledAt):"—"],["Recovery codes left",String(x.recoveryRemaining),x.recoveryRemaining>2?true:"admin-warn"],["Verified until",x.sessionExpiresAt?date(x.sessionExpiresAt):"—"]]);
       if(!x.required)note(target,"Two-step verification is switched off in the Worker settings (ADMIN_2FA=off).");
       const f=node("form",null,"admin-form admin-2fa-form",target),code=codeInput(f,"Current 6-digit code");
       const bar=node("div",null,"admin-2fa-actions",target),out=node("div",null,null,target);

@@ -284,7 +284,7 @@
         try{
           const token=await auth.user?.getIdToken();
           const res=await fetch("/api/tracker-admin/action",{method:"POST",cache:"no-store",
-            headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({action:name,...payload})});
+            headers:{authorization:"Bearer "+token,"content-type":"application/json",...window.OrbiAdmin2FA?.header()},body:JSON.stringify({action:name,...payload})});
           const out=await res.json().catch(()=>({}));
           if(res.ok&&out.ok&&name==="review_report"){resetPage();await refresh(true);}
           status.textContent=res.ok?(out.ok?label+": done.":label+": no change was needed."):(out.error||label+" failed.");
@@ -304,7 +304,7 @@
     let res;
     try {
       res=await fetch("/api/tracker-admin/"+route+"?"+new URLSearchParams(params), {
-        headers:{authorization:"Bearer "+token},cache:"no-store",signal:local.signal,
+        headers:{authorization:"Bearer "+token,...window.OrbiAdmin2FA?.header()},cache:"no-store",signal:local.signal,
       });
     } catch(error) {
       if(signal?.aborted) throw error;

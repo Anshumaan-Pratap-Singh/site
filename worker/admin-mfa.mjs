@@ -2,8 +2,8 @@
 // Google Authenticator format) plus single-use recovery codes.
 //
 // Firebase proves who the administrator is; this proves they also hold the
-// phone. A successful check issues a short-lived, HttpOnly, SameSite=Strict
-// cookie bound to the administrator's UID. Only hashes of that cookie and of
+// phone. A successful check issues a session token bound to the administrator's
+// UID, held only in the open page's memory. Only hashes of that token and of
 // the recovery codes are stored. Tables are created on first use, so no manual
 // D1 migration is required (migrations/0018_admin_mfa.sql records the schema).
 import qrcode from "./vendor/qrcode-generator.mjs";
@@ -87,12 +87,16 @@ export async function ensureMfaSchema(db){
   await schemaReady.promise;
 }
 const row=(db,uid)=>stmt(db,"SELECT * FROM admin_mfa WHERE uid=?",uid).first();
-export function mfaCookie(req){return (req.headers.get("cookie")||"").split(";").map(s=>s.trim()).find(s=>s.startsWith(MFA_COOKIE+"="))?.slice(MFA_COOKIE.length+1)||"";}
+// The verified-session token lives only in the Admin Panel page's memory and is
+// sent as a header, so every new page load (open, reload, new tab) asks for a
+// fresh authenticator code. No cookie keeps it across visits.
+export const MFA_HEADER="x-orbi-admin-2fa";
+export function mfaToken(req){return (req.headers.get(MFA_HEADER)||"").trim();}
 export const mfaCookieHeader=(token,maxAge)=>MFA_COOKIE+"="+token+"; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age="+maxAge;
 
 // The verified-session check used by every Admin Panel API.
 export async function mfaSession(db,req,uid,at=Date.now()){
-  const token=mfaCookie(req);
+  const token=mfaToken(req);
   if(!/^[a-f0-9]{64}$/.test(token))return null;
   await ensureMfaSchema(db);
   const found=await stmt(db,"SELECT s.expires_at FROM admin_mfa_sessions s JOIN admin_mfa m ON m.uid=s.uid WHERE s.token_hash=? AND s.uid=? AND s.expires_at>? AND m.enabled_at IS NOT NULL",await sha(token),uid,at).first();
@@ -105,7 +109,7 @@ async function issue(db,uid,at,extra=[]){
     stmt(db,"INSERT INTO admin_mfa_sessions(token_hash,uid,expires_at) VALUES(?,?,?)",await sha(token),uid,expiresAt),
     ...extra
   ]);
-  return {cookie:mfaCookieHeader(token,MFA_SESSION_MS/1000),expiresAt};
+  return {token,expiresAt};
 }
 async function guard(db,uid,current,at){
   if(current&&current.locked_until>at)fail("Too many incorrect codes. Try again in "+Math.ceil((current.locked_until-at)/60000)+" minutes.",429);

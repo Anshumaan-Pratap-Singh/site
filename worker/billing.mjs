@@ -898,8 +898,8 @@ async function adminSecondFactor(req,env,action){
   try{
     if(action==="status")return json({required:secondFactorRequired(env),...await mfaStatus(db,req,admin.uid)},200,headers);
     if(action==="enroll")return json(await startEnrolment(db,admin.uid,admin.email),200,headers);
-    if(action==="confirm"){const r=await confirmEnrolment(db,admin.uid,code);await log("2fa-enrolled");return json({ok:true,recoveryCodes:r.recoveryCodes,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":r.cookie});}
-    if(action==="verify"){const r=await verifyFactor(db,admin.uid,code);if(r.method==="recovery")await log("2fa-recovery-code-used");return json({ok:true,method:r.method,recoveryRemaining:r.recoveryRemaining??null,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":r.cookie});}
+    if(action==="confirm"){const r=await confirmEnrolment(db,admin.uid,code);await log("2fa-enrolled");return json({ok:true,recoveryCodes:r.recoveryCodes,sessionToken:r.token,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":mfaCookieHeader("",0)});}
+    if(action==="verify"){const r=await verifyFactor(db,admin.uid,code);if(r.method==="recovery")await log("2fa-recovery-code-used");return json({ok:true,method:r.method,recoveryRemaining:r.recoveryRemaining??null,sessionToken:r.token,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":mfaCookieHeader("",0)});}
     // Changing the factor itself needs a verified session and a fresh code.
     if(!await mfaSession(db,req,admin.uid))deny(428,"Two-step verification required");
     if(action==="recovery-codes")return json(await regenerateRecovery(db,admin.uid,code),200,headers);
