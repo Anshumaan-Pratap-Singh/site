@@ -211,3 +211,11 @@ textarea.pw-support-field{min-height:112px;max-height:40dvh}
 .au-uni-crest img{max-height:26px;max-width:40px;width:auto;height:auto;display:block}
 .au-uni-name{flex:1 1 auto}
 html[data-theme="light"] .au-uni-crest img[data-tone="2"]{filter:brightness(0) opacity(.8)}
+.au-ref-field{position:relative;display:block}
+.au-ref-field[hidden]{display:none}
+.au-ref-field>.au-ref-link{width:100%;box-sizing:border-box;padding-right:48px}
+.au-ref-copy{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:36px;height:36px;display:grid;place-items:center;padding:0;border:0;border-radius:10px;background:transparent;color:var(--orbi-dark-text-2);cursor:pointer}
+.au-ref-copy:hover:not(:disabled),.au-ref-copy:focus-visible{color:var(--orbi-dark-text);background:var(--orbi-dark-surface-2)}
+.au-ref-copy:disabled{opacity:.4;cursor:default}
+.au-ref-copy.is-done{color:#34c38f}
+.au-ref .pw-billing-actions:has(>:only-child){grid-template-columns:1fr}

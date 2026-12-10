@@ -120,7 +120,7 @@
   async function googleLogin() {
     if (busy) return;
     const native=!!window.WBAndroid?.googleSignIn;
-    err="";info=native?"Choose your Google account…":"Opening Google sign-in in this tab…";busy=true;ssoBusy="google";draw();
+    err="";info=native?"Choose your Google account…":"";busy=true;ssoBusy="google";draw();
     try{
       if(!native){await C().googleRedirect();return;}
       await C().google();
@@ -138,7 +138,7 @@
       catch(e){err=msg(e);draw();}
       return;
     }
-    busy=true;ssoBusy="microsoft";info="Opening Microsoft sign-in in this tab…";draw();
+    busy=true;ssoBusy="microsoft";info="";draw();
     try{await C().microsoftRedirect();}
     catch(e){err=msg(e);info="";}
     finally{busy=false;ssoBusy="";if(!C().on)draw();}
@@ -402,12 +402,14 @@
     const note=H("p",{class:"pw-billing-feedback",role:"status",hidden:""});
     const status=H("p",{class:"pw-billing-note au-ref-status"},"Loading your link…");
     const link=H("input",{type:"text",class:"pw-support-field au-ref-link",readonly:"","aria-label":"Your referral link",value:""});
-    const copy=H("button",{type:"button",class:"pw-billing-button primary",disabled:""},"Copy link");
+    const copyIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/></svg>',tickIcon='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const copy=H("button",{type:"button",class:"au-ref-copy","aria-label":"Copy link",title:"Copy link",disabled:""});copy.innerHTML=copyIcon;let copyTimer=0;
+    const field=H("div",{class:"au-ref-field"},link,copy);
     const share=navigator.share?H("button",{type:"button",class:"pw-billing-button secondary",disabled:""},"Share"):null;
     const stats=H("dl",{class:"au-ref-stats",hidden:""});
     const stat=(label,value)=>H("div",null,H("dt",null,label),H("dd",null,String(value)));
     copy.onclick=async()=>{
-      try{await navigator.clipboard.writeText(link.value);note.hidden=false;note.classList.remove("is-error");note.textContent="Link copied.";}
+      try{await navigator.clipboard.writeText(link.value);note.hidden=true;clearTimeout(copyTimer);copy.innerHTML=tickIcon;copy.classList.add("is-done");copy.setAttribute("aria-label","Copied");copyTimer=setTimeout(()=>{copy.innerHTML=copyIcon;copy.classList.remove("is-done");copy.setAttribute("aria-label","Copy link");},2500);}
       catch{link.select();note.hidden=false;note.textContent="Select the link and copy it.";}
     };
     if(share)share.onclick=()=>navigator.share({title:"OrbiTrading",text:"Practise for quant trading interviews on OrbiTrading. Your first month is free with my link.",url:link.value}).catch(()=>{});
@@ -417,7 +419,7 @@
       H("header",{class:"pw-billing-head"},H("h2",{id:"au-ref-title"},"Refer a friend"),closeBtn),
       H("div",{class:"pw-billing-body"},H("section",{class:"pw-billing-section au-ref-section"},
         H("p",{class:"pw-billing-note"},"Give a month, get a month. A friend who joins through your link gets their first month free (a 30-day trial; a card is needed, one trial per card). Once they have paid for their first month and 14 days have passed without a refund, you get one month free on your next payment."),
-        status,link,H("div",{class:"pw-billing-actions"},copy,share),stats,note,
+        status,field,share?H("div",{class:"pw-billing-actions"},share):null,stats,note,
         H("p",{class:"pw-billing-note au-ref-terms"},"Up to 12 free months a year. A friend paying with one of your cards doesn't count. ",H("a",{href:"/legal/terms/#referrals"},"Referral terms"))))));
     doc.body.append(dialog);dialog.showModal();
     (async()=>{
@@ -430,7 +432,7 @@
       status.textContent=x.capLeft>0?"Your link":"You've reached 12 free months this year. Your link still gives friends a free month.";
       stats.replaceChildren(stat("Friends joined",x.joined),stat("Waiting to clear",x.waiting),stat("Months earned",x.earned),stat("Still to use",x.banked));
       stats.hidden=false;
-    }).catch(e=>{if(!dialog.isConnected)return;status.textContent=msg(e);link.hidden=true;copy.hidden=true;if(share)share.hidden=true;});
+    }).catch(e=>{if(!dialog.isConnected)return;status.textContent=msg(e);field.hidden=true;if(share)share.hidden=true;});
   }
   window.OrbiReferral={open:()=>referralDialog()};
   function deleteAccountDialog() {

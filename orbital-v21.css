@@ -3725,3 +3725,39 @@ html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:bright
 /* Daily challenge: arrow as an icon so iOS fonts can't misplace it; no glow behind Global rankings */
 #root .app .view:has(>.hero) .rd-daily .btn.primary::after{content:""!important;flex:none;width:15px;height:15px;margin-left:2px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
 #root .app .orbi-rank-trigger,#root .app .orbi-rank-trigger:hover,#root .app .orbi-rank-trigger:focus-visible{box-shadow:none!important}
+/* Fermi orb laid out like Study streak and P&L: gauge in the icon slot, then label, then value.
+   Dashboard shortcut cards: icon and arrow centred on the left and right, subtitle under the title. */
+#root .app>.view:has(>.hero) .hero .grid4>.stat.orb-fermi-stat>svg{
+ position:static!important;transform:none!important;top:auto!important;left:auto!important;
+ width:26%!important;height:auto!important;aspect-ratio:92/58;
+ flex:0 0 auto!important;margin:0!important;overflow:visible!important;
+}
+#root .app>.view:has(>.hero) .hero .grid4>.stat.orb-fermi-stat>div:not(.tip-ring):not(.gicon){
+ position:static!important;transform:none!important;top:auto!important;bottom:auto!important;left:auto!important;
+ width:76%!important;max-width:76%!important;height:auto!important;display:block!important;text-align:center;
+}
+@media(max-width:699px){
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.orb-fermi-stat>svg{display:none!important}
+ #root .app>.view:has(>.hero) .hero .grid4[data-dashboard-3d]>.stat.orb-fermi-stat>div:not(.tip-ring):not(.gicon){width:90%!important;max-width:90%!important}
+}
+@media(min-width:1000px){
+ #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act{align-content:center!important;align-items:center!important;column-gap:clamp(8px,.9vw,14px)!important;row-gap:2px!important}
+ #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .gicon{grid-row:1 / span 2!important;align-self:center!important}
+ #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .tip-act-h b{align-self:end!important}
+ #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .tip-act-h .small{grid-column:2!important;grid-row:2!important;align-self:start!important}
+ #root .app>.view:has(>.hero)>.tip-dash2:not(.rd-dash)>.tip-act .btn{grid-row:1 / span 2!important;align-self:center!important}
+}
+/* Dashboard centre circle reads like the section hubs: nav icon, title, one line, then "x / y completed". */
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text{display:flex!important;flex-direction:column;align-items:center;text-align:center;gap:clamp(5px,1.2dvh,10px);width:74%!important;max-width:74%!important;color:var(--text)}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>div.orb-dash-hub-text::before{display:none!important;content:none!important}
+#root .app .orb-dash-hub-text>.orb-refined-hub-icon{flex:none;aspect-ratio:1;width:clamp(30px,3.6vw,52px);height:auto;color:var(--orb-purple);filter:drop-shadow(0 0 9px color-mix(in srgb,var(--orb-purple) 40%,transparent))}
+#root .app .orb-dash-hub-text h1.orb-dash-title{font-size:clamp(20px,2.5vw,34px);letter-spacing:-.045em;line-height:1.1;margin:0;font-weight:700}
+#root .app .orb-dash-hub-text p.orb-dash-sub{font-size:clamp(11px,1.05vw,15px);line-height:1.45;color:var(--text-2);margin:0}
+#root .app .orb-dash-hub-text .orb-dash-count{font-size:clamp(10px,.95vw,13px);color:var(--muted)}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring>div{display:none!important}
+@media(max-width:699px){
+ #root .app .orb-dash-hub-text>.orb-refined-hub-icon{width:26px}
+ #root .app .orb-dash-hub-text h1.orb-dash-title{font-size:20px}
+ #root .app .orb-dash-hub-text p.orb-dash-sub{font-size:11px;line-height:1.3}
+ #root .app .orb-dash-hub-text .orb-dash-count{font-size:10px}
+}

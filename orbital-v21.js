@@ -89,7 +89,7 @@ const navArt={"Dashboard":[["M4 19.5a12 12 0 1 1 24 0c0 3.5-2.5 6.5-6 6.5H10c-3.
   if(!svg){svg=document.createElementNS('http://www.w3.org/2000/svg','svg');b.prepend(svg)}
   paintSharedIcon(svg,label);
  });}
- function hubIcons(){document.querySelectorAll('.orb-lesson-hub-text').forEach(hub=>{
+ function hubIcons(){document.querySelectorAll('.orb-lesson-hub-text,.orb-dash-hub-text').forEach(hub=>{
   const view=hub.closest('.view');
   const label=document.querySelector('.top .tabs .tab.on')?.getAttribute('aria-label')||hub.querySelector('h1')?.textContent.trim();
   if(!navArt[label])return;
