@@ -1,0 +1,10 @@
+<resources>
+    <!-- Dark parent so the WebView reports prefers-color-scheme: dark when the phone is in dark mode
+         (Android 13+ WebView follows the app theme's isLightTheme, not the system setting directly). -->
+    <style name="AppTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#171820</item>
+        <item name="android:navigationBarColor">#171820</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#171820</color>
+</resources>
