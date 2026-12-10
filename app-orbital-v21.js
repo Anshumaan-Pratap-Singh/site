@@ -7947,9 +7947,225 @@ var TIP_MMT = (function() {
     }
     return new Set(seq).size < 3;
   }
+  /* Fractions and decimals (10 Dec 2026): own rule families, picked through the "Number types" chips like the Mental Math Trainer. */
+  const RQ = (n, d) => {
+    if (d < 0) n = -n, d = -d;
+    const g = TIP_DRILL.gcd(n, d);
+    return [n / g, d / g];
+  };
+  const qAdd = (a, b) => RQ(a[0] * b[1] + b[0] * a[1], a[1] * b[1]);
+  const qMul = (a, b) => RQ(a[0] * b[0], a[1] * b[1]);
+  const qNum = (a) => a[0] / a[1];
+  const qStr = (a) => a[1] === 1 ? String(a[0]) : a[0] + "/" + a[1];
+  const qRun = (a, f, n) => {
+    const s = [a];
+    for (let i = 1; i <= n; i++) s.push(f(s[i - 1], i));
+    return s;
+  };
+  const qOut = (s, rule, kind) => ({ seq: s.slice(0, s.length - 1), next: s[s.length - 1], rule, kind: "fr-" + kind });
+  const FIB = [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233];
+  const FQ = [
+    [1, 3, (r) => {
+      const k = r.int(1, 6);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(k + i, k + i + 1)), "numerator and denominator both go up by 1", "nn1");
+    }],
+    [1, 3, (r) => {
+      const k = r.int(0, 4);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(2 * (k + i) + 1, 2 * (k + i) + 3)), "each odd number over the next odd number", "odd");
+    }],
+    [1, 3, (r, L) => {
+      const d = r.pick(L > 1 ? [3, 4, 5, 6, 8] : [2, 3, 4]);
+      let p = L > 1 ? r.int(1, d - 1) : 1;
+      while (TIP_DRILL.gcd(p, d) !== 1) p--;
+      const neg = L > 1 && r() < 0.35, a0 = RQ(r.int(0, 2) * d + r.int(1, d - 1), d);
+      const a = neg ? qAdd(a0, [r.int(2, 4), 1]) : a0;
+      return qOut(qRun(a, (x) => qAdd(x, RQ(neg ? -p : p, d)), 5), (neg ? "subtract " : "add ") + qStr(RQ(p, d)), "arith");
+    }],
+    [1, 3, (r, L) => {
+      const q = L > 1 ? r.pick([2, 3]) : 2, a = r.pick([1, 3, 5, 7, 9, 11, 13].filter((x) => x % q));
+      return qOut(qRun([a * q, 1], (x) => qMul(x, [1, q]), 5), q === 2 ? "halve each time" : "divide by 3 each time", "halve");
+    }],
+    [1, 3, (r) => {
+      const d = r.pick([3, 5, 7, 9, 11]);
+      return qOut(qRun(RQ(1, d), (x) => qMul(x, [2, 1]), 5), "double each time", "double");
+    }],
+    [1, 3, (r, L) => {
+      const k = r.int(2, 5);
+      if (L > 1 && r() < 0.5) return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(1, (k + i) * (k + i))), "one over the square numbers", "recsq");
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(1, k + i)), "unit fractions: one over consecutive whole numbers", "unit");
+    }],
+    [2, 3, (r) => {
+      const a = r.pick([1, 3, 5]), b = r.pick([2, 4]);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(a + i * b, 2 * Math.pow(2, i))), `numerators add ${b}, denominators double`, "numden");
+    }],
+    [2, 3, (r) => {
+      const k = r.int(1, 5);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(FIB[k + i], FIB[k + i + 1])), "a/b becomes b/(a + b): consecutive Fibonacci numbers", "fib");
+    }],
+    [2, 3, (r) => {
+      const a = r.int(1, 6), q = r.pick([2, 3]);
+      return qOut(qRun([a * q * q, 1], (x) => qMul(x, [-1, q]), 5), `multiply by −1/${q}`, "altgeo");
+    }],
+    [2, 3, (r) => {
+      const [p, q] = r.pick([[3, 2], [2, 3], [4, 3], [3, 4]]), a = RQ(r.int(1, 5), r.pick([2, 3, 4, 5]));
+      return qOut(qRun(a, (x) => qMul(x, [p, q]), 5), `multiply by ${p}/${q}`, "ratio");
+    }],
+    [2, 3, (r) => {
+      const k = r.int(1, 4);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ((k + i) * (k + i), 2 * (k + i) + 1)), "numerators are square numbers, denominators the odd numbers", "sqodd");
+    }],
+    [2, 3, (r) => {
+      const k = r.int(1, 4);
+      return qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(2, (k + i) * (k + i + 1))), "one over the triangular numbers: 2/(n(n + 1))", "rectri");
+    }],
+    [3, 3, (r) => {
+      const c = r.int(1, 3), a = r.pick([2, 4, 6, 10, 12].filter((x) => x !== 2 * c));
+      return qOut(qRun([a, 1], (x) => qAdd(qMul(x, [1, 2]), [c, 1]), 5), `halve, then add ${c}`, "affine");
+    }],
+    [3, 3, (r) => {
+      const a = RQ(1, r.pick([2, 3])), b = r.pick([2, 3]);
+      return qOut(qRun(a, (x, i) => i % 2 ? qAdd(x, [1, b]) : qMul(x, [2, 1]), 6), `alternately add 1/${b} and double`, "altop");
+    }]
+  ].map(([lo, hi, f]) => Object.assign(f, { lo, hi }));
+  const cl = (v) => Math.round(v * 1e9) / 1e9;
+  const dps = (v) => {
+    for (let k = 0; k <= 6; k++) if (Math.abs(v * Math.pow(10, k) - Math.round(v * Math.pow(10, k))) < 1e-6) return k;
+    return 9;
+  };
+  const dStr = (v) => String(cl(v)).replace(/^(-?)0\./, "$10.");
+  const dOut = (s, rule, kind) => ({ seq: s.slice(0, s.length - 1).map(cl), next: cl(s[s.length - 1]), rule, kind: "dc-" + kind });
+  const dRun = (a, f, n) => qRun(a, (x, i) => cl(f(x, i)), n);
+  const DQ = [
+    [1, 3, (r, L) => {
+      const d = r.pick(L > 1 ? [0.25, 0.75, 1.5, 0.35, 0.4, 1.25, -0.4, -0.75, -1.5] : [0.5, 0.2, 0.25, 1.5, 0.1, -0.5, -0.2]);
+      const a = d < 0 ? r.int(60, 150) / 10 : r.int(1, 40) / 10;
+      return dOut(dRun(a, (x) => x + d, 5), (d < 0 ? "subtract " : "add ") + dStr(Math.abs(d)), "arith");
+    }],
+    [1, 3, (r) => {
+      const nx = r.pick([1, 3, 5, 7, 9]) / 10;
+      return dOut(dRun(nx * 16, (x) => x / 2, 5), "halve each time", "halve");
+    }],
+    [1, 3, (r) => {
+      const a = r.int(11, 99) * r.pick([10, 100]);
+      return dOut(dRun(a, (x) => x / 10, 4), "divide by 10", "tenth");
+    }],
+    [1, 3, (r, L) => {
+      const h = L > 1 ? r.pick([0.1, 0.5]) : 0.5, k = r.int(1, 4);
+      return dOut([0, 1, 2, 3, 4, 5].map((i) => cl(Math.pow((k + i) * h, 2))), `squares of ${dStr(h * k)}, ${dStr(h * (k + 1))}, ${dStr(h * (k + 2))}, …`, "sq");
+    }],
+    [1, 3, (r) => {
+      const a = r.int(1, 9) / 10;
+      return dOut(dRun(a, (x) => x * 2, 5), "double each time", "double");
+    }],
+    [2, 3, (r, L) => {
+      const q = L > 2 ? r.pick([1.5, 1.2, 2.5]) : 1.5, a = q === 1.2 ? 25 : q === 2.5 ? r.pick([2, 4]) : r.pick([2, 4, 8]);
+      return dOut(dRun(a, (x) => x * q, 5), `multiply by ${dStr(q)}`, "geo");
+    }],
+    [2, 3, (r) => {
+      const a = r.int(5, 30) / 10, d0 = r.int(1, 3) / 10, dd = r.pick([0.1, 0.2, 0.5]);
+      return dOut(dRun(a, (x, i) => x + d0 + dd * (i - 1), 5), `differences go up by ${dStr(dd)}`, "diff2");
+    }],
+    [2, 3, (r) => {
+      const a = r.int(1, 10) / 2, d = r.pick([0.5, 1.5, 2.5]), b = r.int(80, 120) / 10, e = r.pick([0.3, 0.4, 0.6]);
+      const s = [];
+      for (let i = 0; i < 4; i++) s.push(cl(a + i * d), cl(b - i * e));
+      return dOut(s.slice(0, 8), `two series interleaved: add ${dStr(d)} and subtract ${dStr(e)}`, "inter");
+    }],
+    [2, 3, (r) => {
+      const a = r.int(1, 9) / 10, b = r.int(2, 12) / 10;
+      const s = [a, b];
+      while (s.length < 7) s.push(cl(s[s.length - 1] + s[s.length - 2]));
+      return dOut(s, "add the previous two terms", "fib");
+    }],
+    [2, 3, (r) => {
+      const a = r.int(1, 9) / 4, c = r.pick([0.5, 0.25]);
+      return dOut(dRun(a, (x, i) => i % 2 ? x + c : x * 2, 6), `alternately add ${dStr(c)} and double`, "altop");
+    }],
+    [3, 3, (r) => {
+      const [m, c] = r.pick([[2, -0.5], [2, 0.25], [1.5, 1], [0.5, 1.5]]), a = r.int(2, 9) / 2;
+      return dOut(dRun(a, (x) => x * m + c, 5), `multiply by ${dStr(m)}, then ${c < 0 ? "subtract" : "add"} ${dStr(Math.abs(c))}`, "affine");
+    }]
+  ].map(([lo, hi, f]) => Object.assign(f, { lo, hi }));
+  function clashN(seq, next) {
+    const n = seq.length, eq = (a, b) => Math.abs(a - b) < 1e-9, d = seq.slice(1).map((v, j) => v - seq[j]);
+    if (d.every((x) => eq(x, d[0])) && !eq(seq[n - 1] + d[0], next)) return true;
+    if (seq.every((v) => v !== 0)) {
+      const q = seq.slice(1).map((v, j) => v / seq[j]);
+      if (q.every((x) => eq(x, q[0])) && !eq(seq[n - 1] * q[0], next)) return true;
+    }
+    if (n >= 4) {
+      const d2 = d.slice(1).map((v, j) => v - d[j]);
+      if (d2.every((x) => eq(x, d2[0])) && !eq(seq[n - 1] + d[d.length - 1] + d2[0], next)) return true;
+    }
+    return new Set(seq.map(cl)).size < 3;
+  }
+  const TYPES = { int: "Integers", dec: "Decimals", frac: "Fractions" };
+  let mixSalt = 0, mixLast = -1;
+  function typeFor(s, i) {
+    const on = ["int", "dec", "frac"].filter((t) => (Array.isArray(s.types) ? s.types : ["int"]).includes(t));
+    if (on.length < 2) return on[0] || "int";
+    if (i === 0 && mixLast !== 0) mixSalt = Math.floor(Math.random() * 1e6);
+    mixLast = i;
+    const blk = Math.floor(i / on.length), order = on.slice();
+    let h = Math.imul(blk + 1, 2654435761) ^ mixSalt;
+    for (let j = order.length - 1; j > 0; j--) {
+      h = Math.imul(h ^ h >>> 15, 2246822519) >>> 0;
+      const k = h % (j + 1);
+      [order[j], order[k]] = [order[k], order[j]];
+    }
+    return order[i % on.length];
+  }
+  function genRat(r, s, type) {
+    const L = s.level || 2, fr = type === "frac";
+    const pool = (fr ? FQ : DQ).filter((f) => f.lo <= L && L <= f.hi);
+    const maxDp = L + 1;
+    for (let t = 0; t < 300; t++) {
+      const q = r.pick(pool)(r, L);
+      if (!q || !q.seq.length) continue;
+      const vals = fr ? q.seq.map(qNum) : q.seq, nx = fr ? qNum(q.next) : q.next;
+      if (!vals.concat([nx]).every((v) => isFinite(v) && Math.abs(v) <= 9999)) continue;
+      if (fr && !q.seq.concat([q.next]).every((x) => Math.abs(x[0]) <= 999 && x[1] <= 256)) continue;
+      if (!fr && !vals.concat([nx]).every((v) => dps(v) <= maxDp)) continue;
+      if (vals.filter((v) => !Number.isInteger(cl(v))).length < 2) continue;
+      if (clashN(vals, nx)) continue;
+      return { q, vals, nx };
+    }
+    const q = fr ? qOut([0, 1, 2, 3, 4, 5].map((i) => RQ(i + 1, i + 2)), "numerator and denominator both go up by 1", "nn1") : dOut(dRun(0.5, (x) => x + 0.5, 5), "add 0.5", "arith");
+    return { q, vals: fr ? q.seq.map(qNum) : q.seq, nx: fr ? qNum(q.next) : q.next };
+  }
+  function genTyped(r, s, type) {
+    const fr = type === "frac", { q, vals, nx } = genRat(r, s, type);
+    const show = fr ? qStr : dStr, terms = q.seq.map(show), ansS = show(q.next);
+    const body = /* @__PURE__ */ TH("div", { className: "sq-row" + (fr ? " sq-frac" : "") }, terms.map((v, i) => /* @__PURE__ */ TH("span", { key: i, className: "sq-t", style: { animationDelay: i * 0.05 + "s" } }, v)), /* @__PURE__ */ TH("span", { className: "sq-t q" }, "?"));
+    const base = { text: terms.join(", ") + ", ?", kind: q.kind, answer: ansS, explain: "Rule: " + q.rule + "." + (fr && s.format !== "mc" ? " Type fractions as a/b, such as 3/4." : ""), prompt: /* @__PURE__ */ TH("div", { className: "col", style: { alignItems: "center", gap: 10 } }, /* @__PURE__ */ TH("div", { className: "oa-lbl" }, "What comes next?"), body) };
+    if (s.format === "mc") {
+      const set = new Map([[ansS, true]]), last = fr ? q.seq[q.seq.length - 1] : vals[vals.length - 1];
+      const cands = [];
+      if (fr) {
+        const [n, d] = q.next, step = qAdd(q.next, qMul(last, [-1, 1]));
+        cands.push(RQ(n + 1, d), RQ(n - 1, d), RQ(n, d + 1), d > 2 ? RQ(n, d - 1) : RQ(n + 2, d), qAdd(q.next, step), RQ(d, n || 1), RQ(n + 1, d + 1), qAdd(last, [1, d]), qMul(q.next, [2, 1]), qMul(q.next, [1, 2]));
+        for (const c of r.shuffle(cands)) if (c[1] > 0 && set.size < 5) set.set(qStr(c), false);
+      } else {
+        const dp = Math.max(1, dps(nx)), u = Math.pow(10, -dp), step = nx - last;
+        cands.push(nx + u, nx - u, nx + 10 * u, nx - 10 * u, nx + step, nx * 10, nx / 10, nx + 0.5, nx - 0.5, last * 2, nx + 2 * u);
+        for (const c of r.shuffle(cands)) if (isFinite(c) && set.size < 5 && dps(cl(c)) <= 6) set.set(dStr(c), false);
+      }
+      let g = 1;
+      while (set.size < 5) set.set(fr ? qStr(RQ(q.next[0] + 2 * g, q.next[1])) : dStr(nx + g * 3), false), g++;
+      const opts = r.shuffle([...set.keys()]);
+      return { ...base, input: "choice", cols: 5, choices: opts.map((v) => ({ value: v, label: v })), check: (v) => v === ansS };
+    }
+    return { ...base, input: "num", placeholder: fr ? "e.g. 5/8" : "e.g. 2.75", check: (v) => {
+      const x = TIP_DRILL.num(v);
+      if (!isFinite(x)) return false;
+      return fr ? Math.abs(x - nx) < (/\//.test(String(v)) ? 1e-9 : 50001e-8) : Math.abs(x - nx) < 1e-7;
+    } };
+  }
   const LEVEL = { Easy: 1, Medium: 2, Hard: 3 };
   const fmt = (v) => Number.isInteger(v) ? String(v) : String(Math.round(v * 1e3) / 1e3);
-  function gen(r, s) {
+  function gen(r, s, i) {
+    const ty = typeFor(s, i || 0);
+    if (ty !== "int") return genTyped(r, s, ty);
     const L = s.level || 2;
     const pool = FAM.filter((f) => f.lo <= L && L <= f.hi);
     const lim = L >= 3 ? 99999 : 9999;
@@ -7981,18 +8197,19 @@ var TIP_MMT = (function() {
     id: "seq",
     name: "Sequence Trainer",
     version: 2,
-    blurb: "Number series as in the IMC, Optiver and Flow Traders numerical tests: over 80 rule types, from steps and ratios to second and third differences, figurate numbers, primes, interleaved series and recursive rules. One clock per question; typed answers or five options.",
+    blurb: "Number series as in the IMC, Optiver and Flow Traders numerical tests: over 80 rule types, from steps and ratios to second and third differences, figurate numbers, primes, interleaved series and recursive rules. Choose integers, decimals, fractions or a mix; mixed sessions split the questions evenly. One clock per question; typed answers or five options.",
     fields: [
       { key: "count", label: "Questions", type: "num", min: 5, max: 50 },
       { key: "time", label: "Time per question", type: "num", min: 5, max: 90, unit: "s" },
+      { key: "types", label: "Number types", type: "multi", wide: true, always: true, choices: Object.keys(TYPES).map((k) => ({ value: k, label: TYPES[k] })) },
       { key: "format", label: "Answer format", type: "sel", choices: [{ value: "typed", label: "Type the answer" }, { value: "mc", label: "Five options" }] },
       { key: "level", label: "Rule difficulty", type: "sel", choices: [{ value: 1, label: "Core rules" }, { value: 2, label: "All rules" }, { value: 3, label: "All rules, bigger steps" }] },
       { key: "pen", label: "Wrong answers", type: "sel", choices: [{ value: 0, label: "No penalty" }, { value: 1, label: "−1 point" }] }
     ],
     presets: {
-      Easy: { count: 12, time: 45, format: "mc", level: 1, pen: 0 },
-      Medium: { count: 20, time: 30, format: "typed", level: 2, pen: 0 },
-      Hard: { count: 25, time: 18, format: "typed", level: 3, pen: 1 }
+      Easy: { count: 12, time: 45, format: "mc", level: 1, pen: 0, types: ["int"] },
+      Medium: { count: 20, time: 30, format: "typed", level: 2, pen: 0, types: ["int"] },
+      Hard: { count: 25, time: 18, format: "typed", level: 3, pen: 1, types: ["int"] }
     },
     note: "Real tests give 15–30 seconds a series. Skip a stubborn one: the clock keeps running for the session either way."
   }, { gen, count: (s) => s.count, perQSecs: (s) => s.time, penalty: (s) => s.pen, variety: true }));

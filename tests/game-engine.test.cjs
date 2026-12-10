@@ -118,3 +118,39 @@ test("seeded trainer generator audit: valid questions and unique correct choices
  }
  assert.equal(tested,2250);
 });
+
+test("Sequence Trainer number types: integer, decimal and fraction series are valid, answerable and evenly mixed",()=>{
+ const region=out.slice(out.indexOf("var TIP_DRILL ="),out.indexOf("var TIP_READY ="));
+ const TH=(type,props,...children)=>({type,props,children}),TIP={TH,TF:"fragment",R:{memo:x=>x},FT:x=>x};
+ const K=new Proxy({},{get:(o,k)=>o[k]??(()=>null)});
+ const rng=new Function(raw.slice(raw.indexOf("function jt("),raw.indexOf("function xl("))+"return jt")();
+ const yv=new Function(raw.slice(raw.indexOf("function yv("),raw.indexOf("function m5("))+"return yv")();
+ const D=new Function("TIP","TIP_KIT","yv",region.slice(0,region.indexOf("var TIP_G2 ="))+"return TIP_DRILL")(TIP,K,yv);
+ const match=[...region.matchAll(/TIP_TRAINERS\.register\(trainer\(\{\s*id: "seq"/g)].at(-1);
+ const a=region.lastIndexOf("(function() {",match.index),b=region.indexOf("})();",match.index)+5;
+ let def;const math=Object.create(Math);math.random=rng(99);
+ new Function("TIP","TIP_KIT","TIP_DRILL","TIP_TRAINERS","Math",region.slice(a,b))(TIP,K,D,{register:x=>def=x},math);
+ assert.deepEqual(def.fields.find(f=>f.key==="types").choices.map(c=>c.label),["Integers","Decimals","Fractions"]);
+ const frac=/^-?\d+\/\d+$/,dec=/^-?\d+\.\d+$/;
+ for(const types of [["dec"],["frac"],["int","dec","frac"],["dec","frac"]])for(const [preset,base] of Object.entries(def.presets)){
+  const s={...base,types},r=rng(4242),count={int:0,dec:0,frac:0};
+  for(let i=0;i<60;i++){
+   const q=def.spec.gen(r,s,i,[]),label=types+"/"+preset+"/"+i+": "+q.text+" -> "+q.answer;
+   const kind=String(q.kind).startsWith("fr-")?"frac":String(q.kind).startsWith("dc-")?"dec":"int";count[kind]++;
+   assert.ok(types.includes(kind),label);
+   const terms=q.text.replace(/, \?$/,"").split(", ");
+   if(kind==="frac"){assert.ok(terms.filter(t=>frac.test(t)).length>=2,label);assert.ok(terms.every(t=>/^-?\d+(\/\d+)?$/.test(t)),label);}
+   if(kind==="dec")assert.ok(terms.filter(t=>dec.test(t)).length>=2,label);
+   if(q.input==="choice"){
+    assert.equal(q.choices.length,5,label);assert.equal(new Set(q.choices.map(c=>c.value)).size,5,label);
+    assert.equal(q.choices.filter(c=>q.check(c.value)).length,1,label);
+   }else{
+    assert.ok(q.check(q.answer),label);
+    assert.equal(q.check("12345"),false,label);
+    if(kind==="frac"&&frac.test(q.answer)){const [n,d]=q.answer.split("/").map(Number);assert.ok(q.check(String(n/d)),label);assert.equal(q.check(n+1+"/"+d),false,label);}
+   }
+  }
+  const on=types.map(t=>count[t]);
+  assert.ok(Math.max(...on)-Math.min(...on)<=1,types+"/"+preset+" split "+JSON.stringify(count));
+ }
+});
