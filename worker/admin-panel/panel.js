@@ -377,12 +377,19 @@
           table(target,["Subject","State","Sent","Review","Skipped",""],x.campaigns.map(c=>{const b=node("div",null,"admin-actions");if(c.state==="draft")action(b,"Queue send",async()=>{if(await change({action:"campaign-queue",id:c.id},signal,"Queue this essential service notice to all active billing-linked subscribers? This sends real email, including to subscribers who have not opted into marketing."))loadCampaigns();});if(["draft","queued"].includes(c.state))action(b,"Cancel",async()=>{if(await change({action:"campaign-cancel",id:c.id},signal,"Cancel this campaign? In-flight or sent messages cannot be recalled."))loadCampaigns();});return [c.subject,c.state,c.sent+" / "+c.total,c.review,c.skipped,b];}));
           // Email-style composer: subject, message and attachments each on their own line.
           const f=node("div",null,"admin-compose",target);
-          const subject=control(f,"Subject"),message=control(f,"Message","textarea"),files=control(f,"Attachments","file");
+          const subject=control(f,"Subject"),message=control(f,"Message","textarea");
+          // Attachments: a hidden native input behind a styled button, with removable file chips.
+          const attach=node("div",null,"admin-attach",f);node("span","Attachments","admin-attach-label",attach);
+          const attachRow=node("div",null,"admin-attach-row",attach),files=node("input",null,"admin-attach-input",attachRow),pick=node("button","Attach files","button compact admin-attach-button",attachRow),chips=node("ul",null,"admin-attach-list",attachRow);
+          files.type="file";files.tabIndex=-1;files.setAttribute("aria-hidden","true");pick.type="button";let picked=[];
+          const kb=n=>n<1024?n+" B":n<1048576?Math.round(n/1024)+" KB":(n/1048576).toFixed(1)+" MB";
+          const renderChips=()=>{chips.replaceChildren();if(!picked.length){node("li","No files attached","admin-attach-empty",chips);return;}picked.forEach((file,i)=>{const li=node("li",null,"admin-attach-chip",chips);node("span",file.name,"admin-attach-name",li);node("span",kb(file.size),"admin-attach-size",li);const x=node("button","×","admin-attach-remove",li);x.type="button";x.setAttribute("aria-label","Remove "+file.name);x.onclick=()=>{picked.splice(i,1);renderChips();};});};
+          pick.onclick=()=>files.click();files.onchange=()=>{for(const file of files.files||[])if(!picked.some(p=>p.name===file.name&&p.size===file.size))picked.push(file);files.value="";renderChips();};renderChips();
           subject.maxLength=120;subject.placeholder="Subject";message.maxLength=5000;message.rows=10;message.placeholder="Write your message to subscribers…";
           files.multiple=true;files.accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.docx,.xlsx,.pptx";
           const draft=async()=>{
             if(!subject.value.trim()||!message.value.trim())throw Error("Enter a subject and a message.");
-            const selected=Array.from(files.files||[]);if(selected.length>5||selected.reduce((n,file)=>n+file.size,0)>1048576)throw Error("Choose at most five attachments, up to 1 MiB total.");
+            const selected=picked.slice();if(selected.length>5||selected.reduce((n,file)=>n+file.size,0)>1048576)throw Error("Choose at most five attachments, up to 1 MiB total.");
             const attachments=[];for(const file of selected){const bytes=new Uint8Array(await file.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));attachments.push({filename:file.name,content:btoa(binary)});}
             return api("manage",signal,{action:"campaign-draft",kind:"service",essential:true,subject:subject.value,message:message.value,attachments,confirm:"CONFIRM"});
           };

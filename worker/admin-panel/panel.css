@@ -256,7 +256,19 @@ body.orbi-admin.admin-2fa-mode #admin-content{display:block;margin:auto;width:mi
 .orbi-admin .admin-compose>label{display:grid;gap:6px;font-size:12px;color:var(--text-2)}
 .orbi-admin .admin-compose :is(input:not([type=file]),textarea){box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:14px}
 .orbi-admin .admin-compose textarea{min-height:240px;resize:vertical;line-height:1.5}
-.orbi-admin .admin-compose input[type=file]{width:100%;font-size:13px;color:var(--text-2)}
+.orbi-admin .admin-attach{display:grid;gap:6px}
+.orbi-admin .admin-attach-label{font-size:12px;color:var(--text-2)}
+.orbi-admin .admin-attach-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px;border:1px dashed var(--line);border-radius:12px;background:var(--surface-2)}
+.orbi-admin .admin-attach-input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.orbi-admin .admin-main .admin-attach-button{margin:0!important;display:inline-flex;align-items:center;gap:6px}
+.orbi-admin .admin-main .admin-attach-button::before{content:"";width:14px;height:14px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48'/%3E%3C/svg%3E") center/contain no-repeat}
+.orbi-admin .admin-attach-list{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;min-width:0}
+.orbi-admin .admin-attach-empty{font-size:13px;color:var(--text-3,var(--text-2))}
+.orbi-admin .admin-attach-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 6px 5px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;color:var(--text)}
+.orbi-admin .admin-attach-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.orbi-admin .admin-attach-size{color:var(--text-2);font-size:12px}
+.orbi-admin .admin-main .admin-attach-remove{all:unset;cursor:pointer;display:grid!important;place-items:center;width:22px!important;height:22px!important;min-width:0!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;border-radius:50%!important;background:transparent!important;color:var(--text-2)!important;font-size:16px!important;line-height:1!important}
+.orbi-admin .admin-main .admin-attach-remove:hover{background:var(--surface-2)!important;color:var(--text)!important}
 .orbi-admin .admin-compose-actions{display:flex;justify-content:flex-end;gap:8px}
 .orbi-admin .admin-compose-actions>.button{margin:0!important}
 .orbi-admin .admin-main .admin-compose-actions>.button.primary{border:0!important;background:var(--accent)!important;color:#14131f!important;font-weight:650;min-width:92px}
