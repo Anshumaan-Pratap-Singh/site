@@ -151,3 +151,12 @@ export function detectSignals(text){
   const t=String(text||"");
   return SIGNALS.filter(([,re])=>re.test(t)).map(([k])=>k);
 }
+
+// Shown while a review runs (10 Dec 2026): what this firm's screen looks for, from the same profile the
+// review grades against. No AI call and nothing stored.
+export function screenTips(firmId,company,role,jobAd){
+  const type=firmType(firmId,company,jobAd),T=TYPES[type]||TYPES.general;
+  const half=Math.ceil(T.signals.length/2),list=a=>a.join("; ")+".";
+  const tips=[FIRM_NOTES[firmId]||"",T.reader,"What stands out: "+list(T.signals.slice(0,half)),"What makes them stop reading: "+list(T.flags.slice(0,3)),T.signals.length>half?"Also noticed: "+list(T.signals.slice(half)):""];
+  return {type,tips:tips.filter(Boolean).slice(0,4)};
+}

@@ -1,5 +1,6 @@
 /* Role Fit: CV and optional cover letter review for a specific role (subscribers only).
-   Loaded on demand from the Firms tab. Documents go to the Worker once and are never stored. */
+   Loaded on demand from the Firms tab. The review reads documents once; the CV and letter are then saved with the review
+   (R2, server side) so past results can offer them for download, and deleted with it. */
 (function(){
 "use strict";
 if(window.OrbiRoleFit)return;
@@ -109,6 +110,43 @@ const CSS=`
 .rf-text-head[aria-expanded=true] svg{transform:rotate(90deg)}
 .rf-text textarea{display:block;margin:0;border:0;border-top:1px solid var(--line);border-radius:0;min-height:260px;font-size:13px}
 .rf-dl{display:flex;flex-wrap:wrap;gap:8px 10px}
+.rf-drop .tip-del{flex:none;opacity:.8}
+.rf-wait{display:grid;gap:0}
+.rf-wait-head{display:flex;align-items:center;gap:14px}
+.rf-wait-head h2{font-size:17px;font-weight:600;margin:0;line-height:1.3}
+.rf-time{margin-left:auto;font-size:13px;color:var(--muted);white-space:nowrap}
+.rf-time b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+.rf-prog{height:6px;border-radius:9px;background:var(--surface-2);margin:16px 0 14px;overflow:hidden}
+.rf-prog i{display:block;height:100%;width:0;background:var(--accent);border-radius:9px;transition:width 1s linear}
+.rf-wait .rf-kw span b{color:var(--text);font-weight:600}
+.rf-wait-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;margin-top:18px;align-items:start}
+.rf-steps{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.rf-steps li{display:flex;align-items:center;gap:12px;padding:8px 0;font-size:14px;color:var(--muted)}
+.rf-steps li i{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);flex:none;display:grid;place-items:center}
+.rf-steps li.done{color:var(--text-2)}
+.rf-steps li.done i{background:var(--accent);border-color:var(--accent)}
+.rf-steps li.done i:after{content:"";width:9px;height:5px;border:2px solid var(--on-accent,#fff);border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.rf-steps li.now{color:var(--text);font-weight:600}
+.rf-steps li.now i{border:3px solid var(--accent-soft);border-top-color:var(--accent);animation:rf-spin 1s linear infinite}
+.rf-steps li small{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400;white-space:nowrap}
+.rf-tip{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);min-height:100%}
+.rf-tip .rf-tag{margin-bottom:8px}
+.rf-tip p{margin:0;font-size:14px;line-height:1.5;color:var(--text)}
+.rf-dots{display:flex;align-items:center;gap:6px;margin-top:14px;font-size:12px;color:var(--muted)}
+.rf-dots i{width:6px;height:6px;border-radius:9px;background:var(--line);transition:width .2s}
+.rf-dots i.on{background:var(--accent);width:16px}
+.rf-dots span{margin-left:auto}
+.rf-wait-note{margin:14px 0 0}
+.rf-sk{display:grid;grid-template-columns:auto minmax(0,1fr);gap:28px;align-items:center}
+.rf-sk-ring{width:96px;height:96px;border-radius:50%;border:9px solid var(--surface-2)}
+.rf-sk-rows{display:grid;gap:14px}
+.rf-sk-row{display:grid;grid-template-columns:130px minmax(0,1fr) 30px;gap:14px;align-items:center}
+.rf-sk-row i{display:block;height:10px;border-radius:9px;background:var(--surface-2)}
+.rf-docs{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px}
+.rf-docs .rf-small{flex-basis:100%}
+@media (max-width:760px){.rf-wait-head{flex-wrap:wrap}.rf-wait-head h2{flex:1;font-size:16px}.rf-time{order:3;width:100%;margin:-4px 0 0 36px}
+.rf-wait-grid{grid-template-columns:1fr}.rf-sk{grid-template-columns:1fr;justify-items:center}.rf-sk-rows{width:100%}.rf-sk-row{grid-template-columns:90px minmax(0,1fr) 26px}}
+@media (prefers-reduced-motion:reduce){.rf-steps li.now i{animation:none}.rf-prog i,.rf-dots i{transition:none}}
 @media (prefers-reduced-motion:reduce){.rf-text-head svg{transition:none}}
 .rf-delta{display:inline-block;margin-left:8px;font-size:13px;font-weight:700;vertical-align:middle}
 .rf-delta.up{color:var(--rf-4)}.rf-delta.down{color:var(--rf-1)}.rf-delta.same{color:var(--muted)}
@@ -173,16 +211,34 @@ const layoutLines=l=>(l?.pages||[]).flatMap(p=>p.lines.flatMap(x=>x.segs.map(s=>
 const kindOf=d=>d?.docx?"docx":d?.layout&&d?.pdf?"pdf":"text";
 function save(blob,name){const a=h("a",{href:URL.createObjectURL(blob),download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
 const stem=n=>String(n||"document").replace(/\.[a-z0-9]+$/i,"").slice(0,60);
+// What can be downloaded later: the uploaded PDF or Word file, or the pasted text.
+function snap(d){
+  if(!d)return null;
+  if(d.paste!=null)return d.paste.trim()?{text:d.paste}:null;
+  if(d.docx&&d.bytes)return {name:d.name,type:"docx",data:b64(d.bytes)};
+  if(d.pdf)return {name:d.name,type:"pdf",data:d.pdf};
+  if(d.docx)return {name:stem(d.name)+".txt",text:d.docx.text};
+  return null;
+}
+// Shown while a review runs. Times match the "Takes about" hint on the form.
+const EXPECT={deep:[40,60],quick:[15,30]};
+const GENERAL_TIPS=["Screeners skim a CV in under a minute, so lead each line with the result and a number.","Put your grades where they're seen first: degree marks, A-levels or IB, and any ranking.","Cut responsibilities that don't show an outcome. \u201cLed\u201d, \u201cbuilt\u201d and \u201cwon\u201d beat \u201chelped with\u201d.","Keep it to one page if you can, with consistent dates, fonts and spacing."];
 function mount(root,opts){
   ensureStyle();
   const firms=(opts.firms||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));
-  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,depth:null,busy:false,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{}};
-  let alive=true,controller=null;
+  const state={role:"",level:"graduate",firm:opts.firm&&firms.some(f=>f.id===opts.firm)?opts.firm:"",other:"",office:"",jobAd:"",cv:null,letter:null,status:null,depth:null,busy:false,wait:null,result:null,tab:"cv",past:null,draft:null,used:{},fills:{},showText:{},files:null};
+  let alive=true,tick=null;const controller=new AbortController();
   const box=h("div",{class:"rf","data-nofrac":""});root.replaceChildren(box);
   async function token(){const u=window.tipCloud?.user;if(!u)throw Object.assign(Error("Sign in again to use the Application Rater."),{status:401});return u.getIdToken();}
-  async function call(path,body){
-    controller=new AbortController();
-    const r=await fetch("/api/role-fit/"+path,{method:"POST",signal:controller.signal,credentials:"same-origin",cache:"no-store",headers:{authorization:"Bearer "+await token(),"content-type":"application/json"},body:JSON.stringify(body||{})});
+  async function call(path,body,raw){
+    let r;
+    try{r=await fetch("/api/role-fit/"+path,{method:"POST",signal:controller.signal,credentials:"same-origin",cache:"no-store",headers:{authorization:"Bearer "+await token(),"content-type":"application/json"},body:JSON.stringify(body||{})});}
+    catch(e){
+      if(e.name==="AbortError")throw e;
+      // Safari says "Load failed", Chrome "Failed to fetch": the connection dropped, often because the tab was put away.
+      throw Error(path==="review"?"The connection dropped before your review came back. Keep this page open while it runs, then try again.":"Couldn't reach OrbiTrading. Check your connection and try again.");
+    }
+    if(raw&&r.ok)return r;
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw Object.assign(Error(d.error||(r.status===403?"The Application Rater is for subscribers.":"The Application Rater is unavailable right now.")),{status:r.status});
     return d;
@@ -211,9 +267,9 @@ function mount(root,opts){
       if(!docx&&!/pdf$/i.test(f.type)&&!/\.pdf$/i.test(f.name))return fail("Upload a PDF or Word (.docx) file, or paste the text instead.");
       try{
         if(docx){
-          const {edit}=await loadEdit(false),d=await edit.readDocx(new Uint8Array(await f.arrayBuffer()));
+          const bytes=new Uint8Array(await f.arrayBuffer()),{edit}=await loadEdit(false),d=await edit.readDocx(bytes);
           if(d.text.replace(/\s/g,"").length<150)return fail("We couldn't read enough text from that Word file. Paste the text instead.");
-          state[kind]={name:f.name,docx:d};
+          state[kind]={name:f.name,docx:d,bytes};
         }else{const [pdf,layout]=await Promise.all([readFile(f),readLayout(f)]);state[kind]={name:f.name,pdf,layout};}
         fail("");render();
       }catch(err){fail(docx?"That Word file couldn't be read. Save it as .docx or PDF, or paste the text.":err.message);}
@@ -224,7 +280,7 @@ function mount(root,opts){
       const area=h("textarea",{"aria-label":label+" text",placeholder:"Paste your "+label.toLowerCase()+" here",maxlength:"14000",oninput:e=>{state[kind].paste=e.target.value;}});area.value=cur.paste;
       body=h("div",{class:"rf-field",style:"margin:0"},area,h("div",null,h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Upload a PDF instead")));
     }else if(cur){
-      body=h("div",{class:"rf-drop has"},h("div",{class:"rf-icon"},svgIcon(DOC)),h("div",{class:"rf-drop-text"},h("b",null,cur.name),h("span",{class:"rf-small"},cur.docx?"Word document ready":"PDF ready")),h("button",{type:"button",class:"rf-link",onclick:pick},"Replace"),h("button",{type:"button",class:"rf-link",onclick:()=>{state[kind]=null;render();}},"Remove"),input);
+      body=h("div",{class:"rf-drop has"},h("div",{class:"rf-icon"},svgIcon(DOC)),h("div",{class:"rf-drop-text"},h("b",null,cur.name),h("span",{class:"rf-small"},cur.docx?"Word document ready":"PDF ready")),h("button",{type:"button",class:"tip-del","aria-label":"Remove "+label.toLowerCase(),title:"Remove",onclick:()=>{state[kind]=null;render();}},svgIcon(X,14)),input);
     }else{
       body=h("div",{class:"rf-drop",ondragover:e=>e.preventDefault(),ondrop:e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f){const dt=new DataTransfer();dt.items.add(f);input.files=dt.files;input.dispatchEvent(new Event("change"));}}},
         h("div",{class:"rf-icon"},svgIcon(required?DOC:PLUS)),
@@ -260,7 +316,7 @@ function mount(root,opts){
       h("div",{class:"rf-foot"},
         h("div",{class:"rf-go"},submit,h("span",{class:"rf-small"},depth()==="deep"?"Takes about 40 to 60 seconds":"Takes about 15 to 30 seconds")),
         h("div",{class:"rf-notes"},
-          h("span",null,"Your documents are read once, then discarded, and never used for training. Reviews are saved under Past results until you delete them."),
+          h("span",null,"Your documents are used only for your review and never for training. Reviews are saved under Past results with the documents you checked, so you can download them again, until you delete them."),
           s?h("span",{class:"rf-small"},s.busy?"The Application Rater has reached today's limit. Try again tomorrow.":leftText(s)):null)));
   }
   function remember(r,cached){
@@ -278,7 +334,7 @@ function mount(root,opts){
   async function recheck(){
     const d=state.draft,r=state.result;if(state.busy||!d||!r?.id)return;
     const f=firms.find(x=>x.id===state.firm);
-    state.busy=true;render();
+    startWait("recheck");
     try{
       const next={},body={};
       for(const k of ["cv","letter"]){
@@ -292,7 +348,7 @@ function mount(root,opts){
           next[k]={name:src.name,pdf:b64(out.bytes),layout};body[k]=layout?{layout}:{pdf:next[k].pdf};
         }else if(kind==="docx"){
           const {edit}=await loadEdit(false),bytes=await edit.editDocx(src.docx,d[k]),docx=await edit.readDocx(bytes);
-          next[k]={name:src.name,docx};body[k]={text:docx.text};
+          next[k]={name:src.name,docx,bytes};body[k]={text:docx.text};
         }else{next[k]={paste:d[k]};body[k]={text:d[k]};}
       }
       const n=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:body.cv,letter:body.letter,recheckOf:r.id,depth:depth(),
@@ -301,12 +357,26 @@ function mount(root,opts){
         applied:Object.entries(state.used).map(([i,u])=>({doc:r.lines[i]?.doc||"cv",text:u.text})).filter(a=>d[a.doc==="letter"?"letter":"cv"].includes(a.text))});
       // The edited file becomes the one the next recheck starts from.
       Object.assign(state,next);
-      show(n);remember(n,n.cached);
+      show(n);remember(n,n.cached);keepDocs(n);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();redoErr(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
   let redoNode=null;
   function redoErr(msg){if(redoNode)redoNode.textContent=msg||"";}
+  function startWait(kind){
+    const f=firms.find(x=>x.id===state.firm),w={kind,start:Date.now(),depth:depth(),tips:null};
+    state.wait=w;state.busy=true;render();
+    // The firm's screen profile, for tips while it runs. Falls back to general tips if it is slow or fails.
+    call("tips",{firmId:f?.id||"",company:company(),role:state.role.trim(),jobAd:state.jobAd.slice(0,1500)}).then(d=>{if(state.wait===w&&Array.isArray(d.tips)&&d.tips.length){w.tips=d.tips;w.tipAt=Date.now();}}).catch(()=>{});
+  }
+  // Saves the documents this review was run on, so the past result can offer them for download.
+  function keepDocs(r){
+    if(!r?.id)return;
+    const id=r.id,v={id,cv:snap(state.cv),letter:snap(state.letter)};
+    if(!v.cv&&!v.letter)return;
+    state.files={id,pending:true};
+    call("save-docs",v).then(d=>{state.files={id,...d.files};}).catch(()=>{state.files={id,failed:true};}).finally(()=>{if(alive&&state.result?.id===id&&!state.busy&&!document.activeElement?.closest?.(".rf-text"))render();});
+  }
   function docBody(d){if(!d)return null;return d.paste!=null?{text:d.paste}:d.docx?{text:d.docx.text}:d.layout?{layout:d.layout}:{pdf:d.pdf};}
   async function run(){
     if(state.busy)return;
@@ -315,10 +385,10 @@ function mount(root,opts){
     if(!state.cv||(state.cv.paste!=null&&state.cv.paste.trim().length<150))return fail("Add your CV as a PDF or pasted text.");
     if(state.letter?.paste!=null&&!state.letter.paste.trim())state.letter=null;
     const f=firms.find(x=>x.id===state.firm);
-    state.busy=true;render();
+    startWait("review");
     try{
       const r=await call("review",{role:state.role.trim(),level:state.level,company:company(),office:state.office.trim(),jobAd:state.jobAd.trim(),firm:f?.context||"",firmId:f?.id||"",cv:docBody(state.cv),letter:docBody(state.letter),depth:depth()});
-      show(r);remember(r,r.cached);
+      show(r);remember(r,r.cached);keepDocs(r);
     }catch(e){if(e.name==="AbortError")return;state.busy=false;render();fail(e.message);return;}
     state.busy=false;if(alive){render();(root.closest(".view")||box).scrollIntoView?.({block:"start"});}
   }
@@ -418,13 +488,14 @@ function mount(root,opts){
     const links=(f?.links?.length?f.links:defaultLinks()).slice(0,5);
     const left=h("section",{class:"rf-card"},
       h("div",{class:"rf-score"},ring(r.overall),h("div",null,h("div",{class:"rf-small"},"Overall"),h("div",{class:"rf-big"},r.overall,h("small",null," of 100"),delta(r.overall,r.prev?.overall)),r.prev?h("div",{class:"rf-small"},"Was "+r.prev.overall+" before your edits"):null,h("div",{class:"rf-verdict"},r.verdict),h("div",{class:"rf-small"},[company(),state.role.trim(),lvl,r.depth==="deep"?"Deep review":r.depth==="quick"?"Quick review":""].filter(Boolean).join(" · ")))),
+      savedDocs(r),
       r.call?h("div",{class:"rf-call"},h("i",{style:"background:"+col(r.call==="invite"?8:r.call==="borderline"?6:2)}),h("div",null,h("b",null,CALLS[r.call]||r.call),r.callReason?h("span",null," · "+r.callReason):null)):null,
       tabs,h("div",{role:tabs?"tabpanel":null},rows(part,part===r.letter?"letter":"cv")),
       r.skim?h("div",{class:"rf-read"},h("b",null,"Recruiter's first read"),h("p",null,r.skim)):null,
       r.flags?.length?h("div",{class:"rf-read"},h("b",null,"Red flags for this screen"),h("ul",null,r.flags.map(x=>h("li",null,x)))):null,
       r.missing?.length?h("div",{class:"rf-read"},h("b",null,"What they'll look for that isn't there"),h("ul",null,r.missing.map(x=>h("li",null,x)))):null,
       r.fixes.length?h("div",{class:"box rd-weak rf-fix"},h("b",null,"Fix these first"),h("ol",null,r.fixes.map(x=>h("li",null,x)))):null,
-      h("p",{class:"rf-small",style:"margin:14px 0 0"},r.cached?"You've already checked these exact documents for this role on "+when(r.at)+", so this is that same review. It didn't use one of today's reviews. Change something to get a fresh one.":"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents were not stored"+(r.at?"; this review was saved "+when(r.at)+".":".")));
+      h("p",{class:"rf-small",style:"margin:14px 0 0"},r.cached?"You've already checked these exact documents for this role on "+when(r.at)+", so this is that same review. It didn't use one of today's reviews. Change something to get a fresh one.":"Scored against this firm's bar by AI, to guide edits. Not a hiring prediction. Your documents are saved with this review until you delete it"+(r.at?"; this review was saved "+when(r.at)+".":".")));
     const items=[...r.crosschecks.map(c=>h("div",{class:"rf-line"},h("span",{class:"rf-tag"},"Cross-check · CV and letter"),h("div",{class:"rf-was"},"Letter: “"+c.letter+"”"),h("div",{class:"rf-was"},"CV: “"+c.cv+"”"),h("div",{class:"rf-why"},c.issue))),
       ...r.lines.map(lineItem)];
     const right=h("section",{class:"rf-card"},
@@ -437,10 +508,24 @@ function mount(root,opts){
       state.status?.deep?h("p",{class:"rf-small",style:"margin:10px 0 0"},leftText(state.status)):r.remaining!=null?h("p",{class:"rf-small",style:"margin:10px 0 0"},r.remaining+" reviews left today"):null);
     return h("div",{class:"rf-res"},left,right);
   }
+  // The documents this review was run on, saved with it.
+  function savedDocs(r){
+    const f=r.id&&(state.files?.id===r.id?state.files:r.files?{id:r.id,...r.files}:null);
+    if(!f||f.pending||f.failed)return f?.failed?h("p",{class:"rf-small",style:"margin:12px 0 0"},"Your documents couldn't be saved with this review."):null;
+    if(!f.cv&&!f.letter)return r.files?h("p",{class:"rf-small",style:"margin:12px 0 0"},"Documents weren't saved with reviews made before 10 December 2026."):null;
+    const what=t=>/pdf/.test(t)?"PDF":/word/.test(t)?"Word":"text";
+    const btn=(d,key,label)=>{if(!d)return null;const b=h("button",{type:"button",class:"btn sm ghost",onclick:async()=>{
+      b.disabled=true;errNode2("");
+      try{const res=await call("doc",{id:r.id,doc:key},true);save(await res.blob(),d.name);}catch(e){if(e.name!=="AbortError")errNode2(e.message);}finally{b.disabled=false;}
+    }},svgIcon(["M12 4v11","M7 10l5 5 5-5","M5 20h14"],15)," "+label+" ("+what(d.type)+")");return b;};
+    docErr=h("p",{class:"rf-err",role:"alert"});
+    return h("div",{class:"rf-docs"},h("span",{class:"rf-small"},"Documents you checked"),btn(f.cv,"cv","CV"),btn(f.letter,"letter","Cover letter"),docErr);
+  }
+  let docErr=null;const errNode2=m=>{if(docErr)docErr.textContent=m||"";};
   const CALLS={invite:"Likely invite to the next stage",borderline:"Borderline at the CV screen",reject:"Likely reject at the CV screen"};
   function when(at){return new Date(at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}
   async function openPast(item){
-    state.busy=true;render();
+    state.wait={kind:"open"};state.busy=true;render();
     try{
       const r=await call("result",{id:item.id}),m=r.meta||item;
       const known=firms.some(x=>x.id===m.firmId);
@@ -483,11 +568,48 @@ function mount(root,opts){
   function defaultLinks(){const d=opts.defaults||{},r=state.role.toLowerCase();return (/develop|engineer|software|\bdev\b/.test(r)?d.dev:/research|scien|statist/.test(r)?d.research:d.trader)||[];}
   function render(){
     if(!alive)return;
-    if(state.busy)box.replaceChildren(h("div",{class:"rf-card"},h("div",{class:"rf-busy",role:"status"},h("div",{class:"rf-spin"}),h("div",null,h("b",null,"Reviewing against "+(company()||"the firm")+"'s bar…"),h("div",{class:"rf-small"},"Reading your documents and checking every suggestion against them.")))));
+    clearInterval(tick);tick=null;
+    if(state.busy&&state.wait&&state.wait.kind!=="open")box.replaceChildren(...waiting());
+    else if(state.busy)box.replaceChildren(h("div",{class:"rf-card"},h("div",{class:"rf-busy",role:"status"},h("div",{class:"rf-spin"}),h("div",null,h("b",null,"Opening your review…")))));
     else box.replaceChildren(...(state.result?[results()]:[form(),past()].filter(Boolean)));
   }
+  // The waiting screen: a timer and progress bar timed to the chosen depth, steps that tick off as time
+  // passes (estimates: the model answers in one go), the firm's screen tips, and a results skeleton.
+  function waiting(){
+    const w=state.wait,[lo,hi]=EXPECT[w.depth]||EXPECT.quick,E=(lo+hi)/2,name=company()||"the firm";
+    const lvl=(LEVELS.find(l=>l[0]===state.level)||[,""])[1];
+    const file=(d,l)=>d?h("span",null,l+" · "+(d.paste!=null?"pasted text":d.name)):null;
+    const time=h("b",null,"0s"),usual=h("span",null," · usually "+lo+" to "+hi+"s"),bar=h("i");
+    const steps=[[0,w.kind==="recheck"?"Reading your edits":"Reading your "+(state.letter?"CV and cover letter":"CV")],[.15,"Matching it to "+name+"'s screen"],[.35,"Checking every line"],[.75,"Scoring and writing your fixes"]];
+    const items=steps.map(([,t])=>h("li",null,h("i",{"aria-hidden":"true"}),h("span",null,t),h("small")));
+    const tipTag=h("span",{class:"rf-tag"}),tipText=h("p"),dots=h("div",{class:"rf-dots","aria-hidden":"true"});
+    let shown=-1,tipsFor=null;
+    const update=()=>{
+      if(!alive||state.wait!==w){clearInterval(tick);return;}
+      const t=(Date.now()-w.start)/1000,p=t<E?.9*t/E:.9+.08*(1-Math.exp(-(t-E)/E));
+      time.textContent=Math.floor(t)+"s";bar.style.width=(p*100).toFixed(1)+"%";
+      usual.textContent=t>hi*1.25?" · taking longer than usual, still working":" · usually "+lo+" to "+hi+"s";
+      let cur=0;steps.forEach(([s],i)=>{if(t/E>=s)cur=i;});
+      items.forEach((li,i)=>{li.className=i<cur?"done":i===cur?"now":"";li.lastChild.textContent=i<cur?"done":i===cur?(E-t>4?"about "+Math.round(E-t)+"s left":"almost done"):"";});
+      const tips=w.tips||GENERAL_TIPS;
+      if(tipsFor!==tips){tipsFor=tips;shown=-1;tipTag.textContent=w.tips?"What "+(company()?name+"'s screeners":"screeners")+" look for":"While you wait";}
+      const k=Math.floor((Date.now()-(w.tipAt||w.start))/9000)%tips.length;
+      if(k!==shown){shown=k;tipText.textContent=tips[k];dots.replaceChildren(...tips.map((_,i)=>h("i",{class:i===k?"on":null})),h("span",null,"Tip "+(k+1)+" of "+tips.length));}
+    };
+    const card=h("section",{class:"rf-card rf-wait","aria-busy":"true"},
+      h("div",{class:"rf-wait-head",role:"status"},h("div",{class:"rf-spin","aria-hidden":"true"}),h("h2",null,(w.kind==="recheck"?"Rechecking against ":"Reviewing against ")+name+"'s bar"),h("div",{class:"rf-time"},time,usual)),
+      h("div",{class:"rf-prog","aria-hidden":"true"},bar),
+      h("div",{class:"rf-kw"},h("span",null,h("b",null,name)),state.role.trim()?h("span",null,state.role.trim()):null,h("span",null,lvl),h("span",null,w.depth==="deep"?"Deep review":"Quick review"),file(state.cv,"CV"),file(state.letter,"Letter")),
+      h("div",{class:"rf-wait-grid"},h("ol",{class:"rf-steps"},items),h("div",{class:"rf-tip","aria-live":"polite"},tipTag,tipText,dots)),
+      h("p",{class:"rf-small rf-wait-note"},"Keep this page open until your review is ready."));
+    const row=w=>h("div",{class:"rf-sk-row"},h("i",{style:"width:"+w+"%"}),h("i"),h("i"));
+    const sk=h("section",{class:"rf-card","aria-hidden":"true"},h("span",{class:"rf-tag",style:"color:var(--muted)"},"Your results will appear here"),
+      h("div",{class:"rf-sk"},h("div",{class:"rf-sk-ring"}),h("div",{class:"rf-sk-rows"},[80,60,90,70,55].map(row))));
+    update();tick=setInterval(update,1000);
+    return [card,sk];
+  }
   render();
-  return {destroy(){alive=false;controller?.abort();}};
+  return {destroy(){alive=false;clearInterval(tick);controller.abort();}};
 }
 window.OrbiRoleFit={mount};
 })();

@@ -1,7 +1,9 @@
-import {recruiterProfile,profileText,detectSignals} from "./role-fit-firms.mjs";
+import {recruiterProfile,profileText,detectSignals,screenTips} from "./role-fit-firms.mjs";
 // Role Fit (9 Dec 2026): one Workers AI review of a CV, plus an optional cover letter, against a
-// specific role, for subscribers only. Documents are read once in memory and never stored or
-// logged. The only rows kept are usage counters: reviews per subscriber per day (cap 10) and
+// specific role, for subscribers only. Documents are read once in memory for the review and never
+// logged. Since 10 Dec 2026 (Zoom chose R2) the browser then saves the CV and letter it sent with the
+// review (R2 bucket ROLE_FIT_DOCS, rf/<uid>/<review id>/cv|letter) so past results can offer them for
+// download; they go when the review is deleted, drops out of the newest 30, or the account is deleted. The only rows kept are usage counters: reviews per subscriber per day (cap 10) and
 // neurons spent per day overall, which keeps Workers AI inside the free daily allocation.
 export const ROLE_FIT_MODEL="@cf/openai/gpt-oss-120b";
 const DAY=86400000;
@@ -529,7 +531,7 @@ export async function roleFitReview(env,user,body,at=Date.now()){
     throw Object.assign(Error("The review couldn't be completed and didn't count towards your limit. Please try again."),{status:502});
   }
   const review={...shapeReview(raw,x),depth};
-  const id=await saveReview(db,user.uid,x,review,at);
+  const id=await saveReview(db,user.uid,x,review,at,env.ROLE_FIT_DOCS);
   return {...review,id,at,remaining:Math.max(0,mine.remaining-1),left:left(true),docs};
 }
 
@@ -559,15 +561,73 @@ async function priorReview(db,uid,id){
   }catch{return null;}
 }
 const metaOf=x=>({role:x.role,company:x.company,level:x.level,office:x.office,firmId:x.firmId,depth:x.depth||"quick"});
-async function saveReview(db,uid,x,review,at){
+async function saveReview(db,uid,x,review,at,bucket){
   const id=crypto.randomUUID();
   try{
     await db.prepare("INSERT INTO role_fit_reviews (id,uid,at,meta,result,h) VALUES (?,?,?,?,?,?)").bind(id,uid,at,JSON.stringify(metaOf(x)),JSON.stringify(review),x.h||null).run();
-    await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id NOT IN (SELECT id FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?)").bind(uid,uid,KEEP).run();
+    const {results:old}=await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id NOT IN (SELECT id FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?) RETURNING id").bind(uid,uid,KEEP).all();
+    for(const o of old||[])await dropDocs(bucket,uid,o.id);
     return id;
   }catch{return null;}
 }
+// --- Saved documents (R2) ------------------------------------------------------------------------
+const DOC_KINDS=["cv","letter"];
+const DOCX_TYPE="application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const docKey=(uid,id,doc)=>"rf/"+uid+"/"+id+"/"+doc;
+async function dropDocs(bucket,uid,id){if(!bucket)return;try{await bucket.delete(DOC_KINDS.map(d=>docKey(uid,id,d)));}catch{}}
+async function ownReview(db,uid,id){
+  if(!validId(id))throw Object.assign(Error("Unknown review."),{status:400});
+  await ensureTable(db);
+  if(!await db.prepare("SELECT 1 AS ok FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,id).first())throw Object.assign(Error("That review has been deleted."),{status:404});
+}
+const b64bytes=t=>{const s=atob(t);const b=new Uint8Array(s.length);for(let i=0;i<s.length;i++)b[i]=s.charCodeAt(i);return b;};
+// One document as the browser sent it: the uploaded PDF or Word file, or pasted text.
+export function docFile(d,doc){
+  if(d==null)return null;
+  const name=String(d.name||"").replace(/[\u0000-\u001f"\\/]/g,"").trim().slice(0,120);
+  if(typeof d.text==="string"){
+    const t=d.text.slice(0,LIMITS.doc);if(!t.trim())return null;
+    return {name:name&&/\.txt$/i.test(name)?name:doc==="cv"?"cv.txt":"cover-letter.txt",type:"text/plain; charset=utf-8",bytes:new TextEncoder().encode(t)};
+  }
+  if(typeof d.data!=="string"||d.data.length>Math.ceil(LIMITS.pdf/3)*4+4)throw Object.assign(Error("Files must be under 2 MB."),{status:413});
+  let bytes;try{bytes=b64bytes(d.data);}catch{throw Object.assign(Error("That file couldn't be read."),{status:400});}
+  const pdf=bytes[0]===0x25&&bytes[1]===0x50&&bytes[2]===0x44&&bytes[3]===0x46,zip=bytes[0]===0x50&&bytes[1]===0x4b;
+  if(d.type==="pdf"&&pdf)return {name:/\.pdf$/i.test(name)?name:(name||doc)+".pdf",type:"application/pdf",bytes};
+  if(d.type==="docx"&&zip)return {name:/\.docx$/i.test(name)?name:(name||doc)+".docx",type:DOCX_TYPE,bytes};
+  throw Object.assign(Error("Only PDF, Word or text documents can be saved."),{status:400});
+}
+async function docList(bucket,uid,id){
+  if(!bucket)return null;
+  const out={};
+  for(const d of DOC_KINDS){try{const h=await bucket.head(docKey(uid,id,d));out[d]=h?{name:h.customMetadata?.name||d,type:h.httpMetadata?.contentType||"application/octet-stream",size:h.size}:null;}catch{out[d]=null;}}
+  return out;
+}
+// Saves the documents a review was run on (replacing any saved before for that review).
+export async function roleFitSaveDocs(env,uid,body){
+  const bucket=env.ROLE_FIT_DOCS;if(!bucket)throw Object.assign(Error("Saving documents is unavailable right now."),{status:503});
+  await ownReview(env.BILLING_DB,uid,body?.id);
+  const files={};for(const d of DOC_KINDS)files[d]=docFile(body?.[d],d);
+  for(const d of DOC_KINDS){
+    const k=docKey(uid,body.id,d),f=files[d];
+    if(f)await bucket.put(k,f.bytes,{httpMetadata:{contentType:f.type},customMetadata:{name:f.name}});else await bucket.delete(k);
+  }
+  return {files:await docList(bucket,uid,body.id)};
+}
+// Streams one saved document back to its owner.
+export async function roleFitDoc(env,uid,body){
+  const bucket=env.ROLE_FIT_DOCS;if(!bucket)throw Object.assign(Error("Downloads are unavailable right now."),{status:503});
+  if(!DOC_KINDS.includes(body?.doc))throw Object.assign(Error("Unknown document."),{status:400});
+  await ownReview(env.BILLING_DB,uid,body?.id);
+  const o=await bucket.get(docKey(uid,body.id,body.doc));
+  if(!o)throw Object.assign(Error("That document isn't saved with this review."),{status:404});
+  const name=o.customMetadata?.name||body.doc;
+  return new Response(o.body,{headers:{"content-type":o.httpMetadata?.contentType||"application/octet-stream","content-disposition":"attachment; filename=\""+name.replace(/[^\x20-\x7e]/g,"_")+"\"; filename*=UTF-8''"+encodeURIComponent(name),"cache-control":"private, no-store","x-content-type-options":"nosniff"}});
+}
 const validId=id=>typeof id==="string"&&/^[0-9a-f-]{36}$/.test(id);
+export function roleFitTips(body){
+  const s=(v,n)=>String(v||"").slice(0,n);
+  return screenTips(s(body?.firmId,40),s(body?.company,80),s(body?.role,120),s(body?.jobAd,1500));
+}
 export async function roleFitHistory(env,uid){
   const db=env.BILLING_DB;await ensureTable(db);
   const {results}=await db.prepare("SELECT id,at,meta,json_extract(result,'$.overall') AS overall,json_extract(result,'$.cv.score') AS cv,json_extract(result,'$.letter.score') AS letter FROM role_fit_reviews WHERE uid=? ORDER BY at DESC LIMIT ?").bind(uid,KEEP).all();
@@ -578,15 +638,18 @@ export async function roleFitResult(env,uid,body){
   const db=env.BILLING_DB;await ensureTable(db);
   const r=await db.prepare("SELECT id,at,meta,result FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,body.id).first();
   if(!r)throw Object.assign(Error("That review has been deleted."),{status:404});
-  return {...JSON.parse(r.result),id:r.id,at:r.at,meta:JSON.parse(r.meta)};
+  return {...JSON.parse(r.result),id:r.id,at:r.at,meta:JSON.parse(r.meta),files:await docList(env.ROLE_FIT_DOCS,uid,r.id)};
 }
 export async function roleFitDelete(env,uid,body){
   if(!validId(body?.id))throw Object.assign(Error("Unknown review."),{status:400});
   const db=env.BILLING_DB;await ensureTable(db);
   await db.prepare("DELETE FROM role_fit_reviews WHERE uid=? AND id=?").bind(uid,body.id).run();
+  await dropDocs(env.ROLE_FIT_DOCS,uid,body.id);
   return {ok:true};
 }
-export async function roleFitForget(db,uid){
+export async function roleFitForget(db,uid,bucket){
+  // Every saved document under this person's prefix.
+  if(bucket){let cursor;do{const l=await bucket.list({prefix:"rf/"+uid+"/",cursor});if(l.objects.length)await bucket.delete(l.objects.map(o=>o.key));cursor=l.truncated?l.cursor:undefined;}while(cursor);}
   for(const [q,...a] of [["DELETE FROM role_fit_reviews WHERE uid=?",uid],["DELETE FROM role_fit_usage WHERE k IN (?,?)",uid,keyOf(uid,"deep")]]){
     try{await db.prepare(q).bind(...a).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   }

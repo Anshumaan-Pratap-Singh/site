@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {DatabaseSync} from "node:sqlite";
-import {roleFitReview,roleFitStatus,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget,KEEP,shapeReview,blankInventedNumbers,keywords,aiRequest} from "../worker/role-fit.mjs";
+import {roleFitReview,roleFitStatus,roleFitHistory,roleFitResult,roleFitDelete,roleFitForget,roleFitSaveDocs,roleFitDoc,KEEP,shapeReview,blankInventedNumbers,keywords,aiRequest} from "../worker/role-fit.mjs";
 
 function d1(){
   const db=new DatabaseSync(":memory:");
@@ -321,4 +321,57 @@ test("advice never points at line numbers, and no-change rewrites become lines t
   // "No change needed" is shown as a line to keep, not as a rewrite.
   assert.deepEqual(r.lines.map(l=>l.keep?"keep":l.rewrite),["keep","Placed 19th of 40 teams in the society quant competition, as first-years"]);
   assert.match(aiRequest({...body,cv,letter:"",cvFacts:{},effort:"medium"}).reasoning.effort,/medium/);
+});
+
+test("waiting-screen tips come from the firm's screen profile and need no AI",async()=>{
+  const {roleFitTips}=await import("../worker/role-fit.mjs");
+  const capula=roleFitTips({firmId:"capula",company:"Capula",role:"Insight Programme"});
+  assert.equal(capula.type,"macro");assert.equal(capula.tips.length,4);
+  assert.ok(capula.tips.some(t=>/macro/i.test(t)));
+  const optiver=roleFitTips({firmId:"optiver",company:"Optiver",role:"Trader"});
+  assert.match(optiver.tips[0],/^Optiver/);
+  const other=roleFitTips({firmId:"",company:"Acme Widgets",role:"Analyst"});
+  assert.equal(other.type,"general");assert.ok(other.tips.length>=3);
+  assert.ok(roleFitTips(null).tips.length>=3);
+});
+
+function bucket(){
+  const m=new Map();
+  return {m,
+    put:async(k,v,o)=>{m.set(k,{bytes:new Uint8Array(v),...o});},
+    head:async k=>m.has(k)?{size:m.get(k).bytes.length,httpMetadata:m.get(k).httpMetadata,customMetadata:m.get(k).customMetadata}:null,
+    get:async k=>m.has(k)?{body:m.get(k).bytes,httpMetadata:m.get(k).httpMetadata,customMetadata:m.get(k).customMetadata}:null,
+    delete:async k=>{for(const x of [].concat(k))m.delete(x);},
+    list:async({prefix})=>({objects:[...m.keys()].filter(k=>k.startsWith(prefix)).map(key=>({key})),truncated:false})};
+}
+test("saves the checked documents in R2 with the review, serves them only to their owner and deletes them with it",async()=>{
+  const B=bucket(),{e,db}=env({ROLE_FIT_QUICK_LIMIT:"100",ROLE_FIT_DOCS:B});
+  const a=await roleFitReview(e,user,body,1000);
+  const pdf=btoa("%PDF-1.4 my cv");
+  const s=await roleFitSaveDocs(e,user.uid,{id:a.id,cv:{name:"Anshumaan CV.pdf",type:"pdf",data:pdf},letter:{text:"Dear Capula, I would like to apply."}});
+  assert.equal(s.files.cv.name,"Anshumaan CV.pdf");assert.equal(s.files.cv.type,"application/pdf");
+  assert.equal(s.files.letter.name,"cover-letter.txt");assert.match(s.files.letter.type,/text\/plain/);
+  assert.deepEqual(Object.keys((await roleFitResult(e,user.uid,{id:a.id})).files),["cv","letter"]);
+  const res=await roleFitDoc(e,user.uid,{id:a.id,doc:"cv"});
+  assert.equal(res.headers.get("content-type"),"application/pdf");assert.match(res.headers.get("content-disposition"),/attachment; filename="Anshumaan CV.pdf"/);
+  assert.equal(new TextDecoder().decode(await new Response(res.body).arrayBuffer()),"%PDF-1.4 my cv");
+  await assert.rejects(roleFitDoc(e,"other",{id:a.id,doc:"cv"}),x=>x.status===404);
+  await assert.rejects(roleFitSaveDocs(e,"other",{id:a.id,cv:{text:"x"}}),x=>x.status===404);
+  await assert.rejects(roleFitSaveDocs(e,user.uid,{id:a.id,cv:{name:"cv.pdf",type:"pdf",data:btoa("not a pdf")}}),x=>x.status===400);
+  await assert.rejects(roleFitSaveDocs(e,user.uid,{id:a.id,cv:{name:"cv.pdf",type:"pdf",data:"A".repeat(3_000_000)}}),x=>x.status===413);
+  // Saving again without a letter removes the old letter.
+  const again=await roleFitSaveDocs(e,user.uid,{id:a.id,cv:{text:"pasted cv text"}});
+  assert.equal(again.files.letter,null);assert.equal(again.files.cv.name,"cv.txt");
+  await roleFitDelete(e,user.uid,{id:a.id});
+  assert.equal(B.m.size,0,"deleting the review deletes its documents");
+  // Dropping out of the newest 30 deletes them too.
+  const first=await roleFitReview(e,user,{...body,role:"Graduate Trader first"},2000);
+  await roleFitSaveDocs(e,user.uid,{id:first.id,cv:{text:"first cv"}});
+  for(let i=0;i<KEEP;i++)await roleFitReview(e,user,{...body,role:"Graduate Trader "+i},3000+i);
+  assert.ok(![...B.m.keys()].some(k=>k.includes(first.id)),"evicted review's documents are deleted");
+  const last=(await roleFitHistory(e,user.uid)).items[0];
+  await roleFitSaveDocs(e,user.uid,{id:last.id,cv:{text:"cv"}});
+  const theirs=await roleFitReview(e,{uid:"other"},body,9000);await roleFitSaveDocs(e,"other",{id:theirs.id,cv:{text:"theirs"}});
+  await roleFitForget(db,user.uid,B);
+  assert.deepEqual([...B.m.keys()],["rf/other/"+theirs.id+"/cv"],"account deletion removes only that person's documents");
 });
