@@ -211,6 +211,7 @@ textarea.pw-support-field{min-height:112px;max-height:40dvh}
 .au-uni-crest img{max-height:26px;max-width:40px;width:auto;height:auto;display:block}
 .au-uni-name{flex:1 1 auto}
 html[data-theme="light"] .au-uni-crest img[data-tone="2"]{filter:brightness(0) opacity(.8)}
+html:not([data-theme="light"]) .au-uni-crest img[data-tone="1"]{filter:invert(1) hue-rotate(180deg)}
 .au-ref-field{position:relative;display:block}
 .au-ref-field[hidden]{display:none}
 .au-ref-field>.au-ref-link{width:100%;box-sizing:border-box;padding-right:48px}

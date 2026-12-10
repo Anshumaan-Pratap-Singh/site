@@ -1164,7 +1164,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 .orb-topic-header p{color:var(--muted);margin:6px 0 0;font-size:14px}
 .orb-topic-progress{width:min(28%,280px);min-width:145px;display:flex;flex-direction:column;gap:8px;text-align:right;color:var(--text-2);font-size:12px}
 .orb-topic-track{height:7px;background:var(--empty);border-radius:999px;overflow:hidden}
-.orb-topic-track i{display:block;height:100%;background:var(--lesson-color);border-radius:999px}
+.orb-topic-track i{display:block;height:100%;background:var(--lesson-color,var(--accent));border-radius:999px}
 .orb-lesson-list{display:flex;flex-direction:column;gap:15px;flex:none}
 .orb-lesson-row{flex:none;min-width:0}
 #root .app .orb-lesson-row .tcard{display:grid!important;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);min-height:170px;overflow:hidden;padding:0!important;border-radius:25px;background:var(--surface);border:1px solid color-mix(in srgb,var(--lesson-color) 31%,var(--line));box-shadow:0 0 13px color-mix(in srgb,var(--lesson-color) 7%,transparent);transition:border-color .2s,box-shadow .2s}
@@ -3688,6 +3688,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* University crest badges: transparent images at a fixed height beside the alias. */
 #root .app .orbi-uni-crest{flex:0 0 auto;display:block;height:28px;width:auto;max-width:84px;object-fit:contain;background:transparent}
 html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:brightness(0) opacity(.8)}
+html:not([data-theme="light"]) #root .app .orbi-uni-crest[data-tone="1"]{filter:invert(1) hue-rotate(180deg)}
 #root .app .orbi-rank-dialog .orbi-rank-uni{display:flex;justify-content:space-between;width:100%}
 #root .app .orbi-rank-dialog .orbi-rank-uni>.sp{display:none}
 #root .app .orbi-rank-player{min-height:28px}

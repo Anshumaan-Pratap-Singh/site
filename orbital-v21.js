@@ -286,7 +286,10 @@ function drawLibraryOrbit(){
      const trunk=i===0?'M '+sx+' '+sy+' C '+(sx-24)+' '+(sy+22)+' '+lane+' '+(sy+12)+' '+lane+' '+(sy+44)+' L '+lane+' '+(lastY-10)+' Q '+lane+' '+lastY+' '+(lane+10)+' '+lastY+' ':'';
      path.setAttribute('d',trunk+'M '+lane+' '+(ey-12)+' Q '+lane+' '+ey+' '+ex+' '+ey);
    }else{
-     const angle=rows.length===1?0:(i/(rows.length-1)*2-1)*Math.PI*.34;
+     // Fan the start points round the ring, shifted so the middle pill's line leaves the ring level with it (straight).
+     const mid=rects[(rects.length-1)/2|0],shift=rows.length%2?(mid.top+mid.height/2-box.top-cy)/r:0;
+     const base=rows.length===1?0:(i/(rows.length-1)*2-1)*Math.PI*.34;
+     const angle=Math.asin(Math.max(-.97,Math.min(.97,Math.sin(base)+shift)));
      const sx=cx+r*Math.cos(angle),sy=cy+r*Math.sin(angle),dx=Math.max(12,ex-sx);
      path.setAttribute('d','M '+sx+' '+sy+' C '+(sx+dx*.48)+' '+sy+' '+(ex-dx*.42)+' '+ey+' '+ex+' '+ey);
    }
