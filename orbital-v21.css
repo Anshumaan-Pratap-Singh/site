@@ -3702,7 +3702,7 @@ html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:bright
 #root .app .orb-lesson-ring{overflow:visible}
 #root .app .orb-lesson-ring .orb-ring-track{opacity:.3}
 #root .app .orb-lesson-ring .orb-ring-arc{fill:none;stroke-width:6;opacity:.28;stroke-linecap:butt}
-#root .app .orb-lesson-ring .orb-ring-arc.on{opacity:1;stroke-width:8}
+#root .app .orb-lesson-ring .orb-ring-arc.on{opacity:1;stroke-width:6}
 #root .app .orb-lesson-ring .orb-ring-glow{fill:none;stroke-width:12;opacity:.65;stroke-linecap:round;filter:blur(6px)}
 #root .app .orb-lesson-topic>.orb-topic-arrow{display:none!important}
 #root .app .orb-lesson-topic>.orb-topic-count{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;padding:0!important;margin:-1px!important}
@@ -3714,7 +3714,7 @@ html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:bright
 #root .app .orb-ring-glow{filter:none}
 #root .app .orb-lesson-ring g.orb-ring-glows .orb-ring-glow{filter:none!important}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle.tip-seg{stroke:var(--seg)!important;opacity:.28;stroke-width:1.2375px!important;r:28.25625px}
-#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle.tip-seg-on{stroke:var(--seg)!important;opacity:1;stroke-width:1.65px!important;stroke-linecap:butt;filter:none!important;r:28.25625px}
+#root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle.tip-seg-on{stroke:var(--seg)!important;opacity:1;stroke-width:1.2375px!important;stroke-linecap:butt;filter:none!important;r:28.25625px}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle.tip-glow{stroke:var(--seg)!important;opacity:.65;stroke-width:2.475px!important;r:30.525px;filter:none!important}
 @keyframes orbArcIn{from{stroke-dasharray:0 100}}
 #root .app .orb-ring-arc.on,#root .app .orb-ring-glow,#root .app .tip-ring circle.tip-seg-on,#root .app .tip-ring circle.tip-glow{animation:orbArcIn .9s cubic-bezier(.2,.7,.2,1) both}
