@@ -12,6 +12,7 @@ import {readMarkets,marketReport,saveMarket,createMarketPrice,priceMonths} from 
 import {catalogue as practiceCatalogue,practicePresets,practiceMutation} from "./admin-practice.mjs";
 import {marketingPreference,marketingConsent,unsubscribe,campaignReport,campaignMutation,dispatchCampaigns,deleteMarketingRecords} from "./admin-campaigns.mjs";
 import {preference as analyticsPreference,consent as analyticsConsent,recordActivity,usageReport,subscriberPractice,observeHealth,healthHistory,removeAnalytics} from "./admin-analytics.mjs";
+import {mfaSession,mfaStatus,startEnrolment,confirmEnrolment,verifyFactor,regenerateRecovery,resetOwnFactor,clearFactor,factorStates,mfaCookieHeader} from "./admin-mfa.mjs";
 import {accessPolicy,subscriberSession,setPolicy,resolvePolicyAccount,resolveFirebasePolicyAccount,listPolicies,delegated,listDelegates,changeDelegate,removeAccessRecords} from "./admin-access.mjs";
 import {firebaseDirectoryLookup} from "./firebase-directory.mjs";
 import {settings as adminSettings,operations,expenses,contentList,contentQuestion,contentAsset,codingPart,mutate as adminMutate,audit as adminAudit,submitTicket,publishScheduled,publishedLessonOverrides} from "./admin-store.mjs";
@@ -866,13 +867,46 @@ async function roleForUid(env,uid){
   if(owners.length&&await delegated(env.BILLING_DB,uid))return "administrator";
   return null;
 }
-async function requireAdmin(req,env,message="Administrator access required") {
+async function adminIdentity(req,env,message="Administrator access required") {
   const site=req.headers.get("sec-fetch-site"), origin=req.headers.get("origin");
   if ((site && site!=="same-origin") || (origin && origin!==new URL(req.url).origin)) deny(403,"Cross-origin request blocked");
   const user=await identity(req);
   const adminRole=await roleForUid(env,user.uid);
   if(adminRole)return {...user,adminRole};
   deny(403,message);
+}
+// Emergency switch only: ADMIN_2FA="off" in the Worker settings disables the
+// second factor (for example if every recovery code is lost). Default is on.
+const secondFactorRequired=env=>env.ADMIN_2FA!=="off";
+async function requireAdmin(req,env,message="Administrator access required") {
+  const admin=await adminIdentity(req,env,message);
+  if(secondFactorRequired(env)&&!await mfaSession(env.BILLING_DB,req,admin.uid))deny(428,"Two-step verification required");
+  return admin;
+}
+// Google Authenticator enrolment and verification. These need a verified
+// administrator sign-in but, by definition, not an existing second factor.
+async function adminSecondFactor(req,env,action){
+  const reads=["status"],writes=["enroll","confirm","verify","recovery-codes","reset"];
+  if(![...reads,...writes].includes(action))deny(404,"Not found");
+  if(req.method!==(reads.includes(action)?"GET":"POST"))deny(405,"Method not allowed");
+  if(writes.includes(action)){originCheck(req);if(!(req.headers.get("content-type")||"").startsWith("application/json"))deny(415,"JSON required");}
+  const admin=await adminIdentity(req,env),db=env.BILLING_DB,headers={"vary":"Authorization"};
+  const body=writes.includes(action)?await readJson(req,512):{};
+  if(!body||typeof body!=="object"||Array.isArray(body))deny(400,"Invalid request");
+  const code=body.code,log=async name=>{try{await adminAudit(db,await hash("platform-admin:"+admin.uid),name,await hash("2fa:"+admin.uid),"ok");}catch{}};
+  if(code!==undefined&&(typeof code!=="string"||code.length>32))deny(400,"Enter the code from Google Authenticator");
+  try{
+    if(action==="status")return json({required:secondFactorRequired(env),...await mfaStatus(db,req,admin.uid)},200,headers);
+    if(action==="enroll")return json(await startEnrolment(db,admin.uid,admin.email),200,headers);
+    if(action==="confirm"){const r=await confirmEnrolment(db,admin.uid,code);await log("2fa-enrolled");return json({ok:true,recoveryCodes:r.recoveryCodes,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":r.cookie});}
+    if(action==="verify"){const r=await verifyFactor(db,admin.uid,code);if(r.method==="recovery")await log("2fa-recovery-code-used");return json({ok:true,method:r.method,recoveryRemaining:r.recoveryRemaining??null,sessionExpiresAt:r.expiresAt},200,{...headers,"set-cookie":r.cookie});}
+    // Changing the factor itself needs a verified session and a fresh code.
+    if(!await mfaSession(db,req,admin.uid))deny(428,"Two-step verification required");
+    if(action==="recovery-codes")return json(await regenerateRecovery(db,admin.uid,code),200,headers);
+    await resetOwnFactor(db,admin.uid,code);
+    await log("2fa-reset-self");
+    return json({ok:true},200,{...headers,"set-cookie":mfaCookieHeader("",0)});
+  }catch(e){if(e instanceof HttpError)throw e;if(Number.isInteger(e.status)&&e.status>=400&&e.status<500)deny(e.status,e.message);console.error("Admin 2FA failure",e?.name||"Error");deny(503,"Two-step verification is temporarily unavailable");}
 }
 async function platformAdmin(req,env,view) {
   const writes=["accounts","manage"];
@@ -900,7 +934,11 @@ async function platformAdmin(req,env,view) {
     if(view==="analytics")return json(await rankedAnalytics(db,period()),200,headers);
     if(view==="promotions"){const regions=env.BILLING_MARKETS?{direct:Object.values(env.BILLING_MARKETS.countries).filter(x=>x.enabled&&x.mode==="direct").map(x=>x.country),managed:Object.values(env.BILLING_MARKETS.countries).filter(x=>x.enabled&&x.mode==="managed").map(x=>x.country)}:{direct:["GB"],managed:[...MANAGED_COUNTRIES]};try{const x=await promotionReport(path=>list(path==="prices/"+encodeURIComponent(env.STRIPE_PRICE_ID)?path+"?expand[]=currency_options":path),env.STRIPE_PRICE_ID,env.STRIPE_MODE,env.STRIPE_INDIA_PRICE_ID);return json({...x,regions},200,headers);}catch(e){const priceError=e.billingReason==="permission_denied"?"Stripe key needs Prices: Read permission.":e.billingReason==="resource_missing"?"Configured Stripe price was not found in this account.": "Configured Stripe price unavailable ("+(e.billingReason||"check price configuration")+").";return json({price:null,codes:[],regions,priceError},200,headers);}}
     if(view==="access-policies"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await listPolicies(db),200,headers);}
-    if(view==="roles")return json({role:admin.adminRole,delegates:admin.adminRole==="owner"?await listDelegates(db):[],owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
+    if(view==="roles"){
+      const delegates=admin.adminRole==="owner"?await listDelegates(db):[];
+      let factors={};try{factors=await factorStates(db,delegates.map(d=>d.uid));}catch{}
+      return json({role:admin.adminRole,delegates:delegates.map(d=>({...d,twoFactor:factors[d.uid]===true})),owners:admin.adminRole==="owner"?adminUids(env):[]},200,headers);
+    }
     if(view==="campaigns"){if(admin.adminRole!=="owner")deny(403,"Owner permission required");return json(await campaignReport(db),200,headers);}
     if(view==="cohorts")return json(await paidCohorts(list,configuredPrices(env),period()),200,headers);
     if(view==="checkout-funnel")return json(await checkoutCohort(list,configuredPrices(env),period()),200,headers);
@@ -979,6 +1017,14 @@ async function platformAdmin(req,env,view) {
         if(adminUids(env).includes(uid)||await delegated(db,uid))deny(400,"Administrator accounts cannot receive an access override");
         return json(await setPolicy(db,actor,{...body,uid},undefined,verifiedUid),200,headers);
       }
+      if(body.action==="2fa-reset"){
+        // Lets the owner help a delegated administrator who lost their phone.
+        if(admin.adminRole!=="owner")deny(403,"Owner permission required");
+        if(typeof body.uid!=="string"||!body.uid||body.uid.length>128||!await delegated(db,body.uid))deny(400,"Only a delegated administrator's two-step verification can be reset here");
+        await clearFactor(db,body.uid);await adminAudit(db,actor,"2fa-reset",await hash("2fa:"+body.uid),"ok");
+        return json({ok:true},200,headers);
+      }
+      if(body.action==="revoke-admin"&&typeof body.uid==="string"&&!adminUids(env).includes(body.uid)){try{await clearFactor(db,body.uid);}catch{}}
       if(["grant-admin","revoke-admin"].includes(body.action)){
         if(admin.adminRole!=="owner")deny(403,"Owner permission required");
         if(body.action==="grant-admin"&&typeof body.uid==="string"&&await accessPolicy(db,body.uid))deny(409,"Clear the access override before delegating administration");
@@ -1233,6 +1279,7 @@ async function gateway(req,env){
     if(p==="/api/billing/preflight"&&req.method==="GET"&&env.STRIPE_MODE==="live"){
       const result=await livePreflight(env);return json(result,result.ready?200:503);
     }
+    if(p.startsWith("/api/admin/2fa/"))return await adminSecondFactor(req,env,p.slice("/api/admin/2fa/".length));
     if(p.startsWith("/api/admin/"))return await platformAdmin(req,env,p.slice("/api/admin/".length));
     if(p==="/api/platform/announcement"&&req.method==="GET"){const x=await adminSettings(env.BILLING_DB);return json({message:x.announcement});}
     if(p==="/api/platform/unsubscribe"){

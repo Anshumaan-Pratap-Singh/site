@@ -195,3 +195,32 @@ body.orbi-admin #root .app>.top>.orb-settings-control{--orb-control-right:18px}
  body.orbi-admin #root .app>.top>.au-acc{position:fixed!important;top:14px!important;right:18px!important;left:auto!important;bottom:auto!important;z-index:46;margin:0!important;pointer-events:auto}
 }
 
+
+/* Two-step verification (Google Authenticator). Plain card style. */
+.orbi-admin #admin-content[data-view="2fa"]{grid-template-columns:minmax(0,640px);justify-content:center}
+.orbi-admin .admin-2fa h2{margin:0 0 4px}
+.orbi-admin .admin-2fa-setup{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start;margin-top:14px}
+.orbi-admin .admin-2fa-qr{display:grid;place-items:center;width:212px;height:212px;border:1px solid var(--line);border-radius:var(--admin-radius-sm);background:#fff}
+.orbi-admin .admin-2fa-qr img{display:block;width:196px;height:196px;image-rendering:pixelated}
+.orbi-admin .admin-2fa-qr .admin-note{color:#555}
+.orbi-admin .admin-2fa-list{margin:0;padding-left:20px;font-size:13px;line-height:1.5;color:var(--text-2)}
+.orbi-admin .admin-2fa-list li+li{margin-top:6px}
+.orbi-admin .admin-2fa-key{display:block;width:fit-content;max-width:100%;box-sizing:border-box;white-space:normal;overflow-wrap:anywhere;margin-top:6px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.04em;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--text);word-break:break-all;user-select:all}
+.orbi-admin .admin-2fa-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-top:14px}
+.orbi-admin .admin-2fa-form .admin-feedback{flex-basis:100%;margin:0}
+.orbi-admin .admin-2fa-label{display:grid;gap:5px;font-size:12px;color:var(--text-2)}
+.orbi-admin .admin-2fa-code{box-sizing:border-box;width:11ch;min-height:40px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font:600 18px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.12em}
+.orbi-admin .admin-2fa-code[maxlength="11"]{width:15ch}
+.orbi-admin .admin-2fa-form .button{min-height:40px}
+.orbi-admin .admin-main .admin-2fa-link{margin-top:12px;padding:0;min-height:0;border:0;background:none;color:var(--accent);font-size:12px;cursor:pointer}
+.orbi-admin .admin-main .admin-2fa-link:hover{background:none;text-decoration:underline}
+.orbi-admin .admin-2fa-recovery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.orbi-admin .admin-2fa-recovery li{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);text-align:center;font:600 14px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.06em;color:var(--text)}
+.orbi-admin .admin-2fa-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.orbi-admin .admin-2fa-ack{display:flex;align-items:center;gap:8px;margin:14px 0 10px;font-size:13px;color:var(--text)}
+.orbi-admin .admin-2fa>.button.primary{margin-top:6px}
+@media(max-width:560px){
+  .orbi-admin .admin-2fa-setup{grid-template-columns:1fr;justify-items:center}
+  .orbi-admin .admin-2fa-recovery{grid-template-columns:1fr 1fr}
+  .orbi-admin .admin-2fa-steps{min-width:0;width:100%}
+}

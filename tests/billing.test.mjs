@@ -235,7 +235,8 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
  }}),{...configured,...opts});}
  try{
    // Administrative APIs require a verified UID on the configured allowlist.
-   const adminEnv={...configured,ADMIN_UIDS:JSON.stringify([uid])};
+   // The second factor is covered by tests/admin-2fa.test.mjs; this checks the role boundary.
+   const adminEnv={...configured,ADMIN_UIDS:JSON.stringify([uid]),ADMIN_2FA:"off"};
    const adminGet=(path,sub=uid,extra={})=>worker.fetch(request("/api/admin/"+path,{headers:{authorization:"Bearer "+token(sub),...extra}}),adminEnv);
    assert.equal((await worker.fetch(request("/api/admin/access"),adminEnv)).status,401);
    assert.equal((await adminGet("access","another-user")).status,403);
@@ -268,7 +269,7 @@ test("expired sessions, provider errors, confirmed cancellation and logout prese
      assert.equal(db.prepare("SELECT uid FROM customers WHERE uid=?").get(id),undefined);
    }
    // Promotion codes change what customers pay, so only the owner may create or disable them.
-   const promo=await worker.fetch(request("/api/admin/manage",{method:"POST",headers:{origin:"https://example.com",authorization:"Bearer "+token("delegate-only"),"content-type":"application/json"},body:JSON.stringify({action:"promotion-create",confirm:"CONFIRM",code:"FREEFOREVER",percent:100,duration:"forever"})}),{...configured,ADMIN_UIDS:JSON.stringify(["owner-only"])});
+   const promo=await worker.fetch(request("/api/admin/manage",{method:"POST",headers:{origin:"https://example.com",authorization:"Bearer "+token("delegate-only"),"content-type":"application/json"},body:JSON.stringify({action:"promotion-create",confirm:"CONFIRM",code:"FREEFOREVER",percent:100,duration:"forever"})}),{...configured,ADMIN_UIDS:JSON.stringify(["owner-only"]),ADMIN_2FA:"off"});
    assert.equal(promo.status,403);assert.equal((await promo.json()).error,"Owner permission required");
    db.prepare("DELETE FROM admin_delegates WHERE uid=?").run("delegate-only");
    assert.equal((await worker.fetch(request("/app-orbital-v21.js",{headers:{cookie:adminCookies["delegate-only"]}}),{...configured,...freeAdminEnv})).status,403);

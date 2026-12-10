@@ -655,7 +655,7 @@ test("dashboard admin access uses verified Firebase UID and a private service cr
     return raw+"."+sign("RSA-SHA256",Buffer.from(raw),privateKey).toString("base64url");
   };
   let calls=0;
-  const bindings={ADMIN_UIDS:'["admin"]',TRACKER:worker,TRACKER_ADMIN:{
+  const bindings={ADMIN_2FA:"off",ADMIN_UIDS:'["admin"]',TRACKER:worker,TRACKER_ADMIN:{
     fetch(req){calls++;assert.equal(req.headers.has("authorization"),false);
       assert.equal(req.headers.has("cookie"),false);return admin(req,{TRACKER_DB:sql});}
   }};

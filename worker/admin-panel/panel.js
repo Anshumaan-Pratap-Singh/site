@@ -37,7 +37,7 @@
   const pct=v=>v==null?"Unavailable":(100*v).toFixed(1)+"%";
   function rows(parent,items){for(const [label,value,good] of items){const r=node("div",null,"admin-status-row",parent);node("span",label,null,r);node("strong",cap(String(value??"Unavailable")),good===true?"admin-good":good===false?"admin-bad":good||null,r);}}
   function table(parent,heads,data){const t=node("table",null,"admin-table",node("div",null,"admin-table-wrap",parent)),h=node("tr",null,null,node("thead",null,null,t));for(const x of heads)node("th",x,null,h);const body=node("tbody",null,null,t);for(const values of data){const r=node("tr",null,null,body);for(const [i,v] of values.entries()){const c=node("td",null,null,r);c.dataset.label=heads[i]||"";if(v instanceof Node)c.append(v);else c.textContent=cap(String(v??"Unavailable"));}}return t;}
-  function action(parent,label,fn){const b=node("button",label,"button compact",parent);b.type="button";b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn();}catch(e){if(e.status===401||e.status===403){denied("Administrator access is required.");return;}let p=parent.querySelector(":scope>.admin-feedback");if(!p)p=node("p",null,"admin-feedback",parent);p.textContent=e.message||"Action failed.";}finally{b.disabled=false;}};return b;}
+  function action(parent,label,fn){const b=node("button",label,"button compact",parent);b.type="button";b.onclick=async()=>{if(b.disabled)return;b.disabled=true;try{await fn();}catch(e){if(e.status===428){refresh();return;}if(e.status===401||e.status===403){denied("Administrator access is required.");return;}let p=parent.querySelector(":scope>.admin-feedback");if(!p)p=node("p",null,"admin-feedback",parent);p.textContent=e.message||"Action failed.";}finally{b.disabled=false;}};return b;}
   function control(parent,label,type="text",value="",options){const l=node("label",label,null,parent),e=node(options?"select":type==="textarea"?"textarea":"input",null,null,l);e.setAttribute("aria-label",label);if(options)for(const [v,t] of options){const o=node("option",t,null,e);o.value=v;}else if(type!=="textarea")e.type=type;e.value=value;return e;}
   function reportPeriod(parent,load){const bar=node("div",null,"admin-controls admin-period",null);const heading=parent.querySelector(":scope>h2");if(heading)heading.after(bar);else parent.prepend(bar);const sel=control(bar,"Reporting period","text","30",[[7,"7 days"],[30,"30 days"],[90,"90 days"]]);sel.onchange=()=>load(Number(sel.value));return sel;}
   const fetchVersions=new WeakMap();
@@ -45,7 +45,7 @@
     const version=(fetchVersions.get(parent)||0)+1;fetchVersions.set(parent,version);
     parent.replaceChildren(node("p","Loading live records…","admin-note"));
     try{const d=await api(route,signal);if(signal.aborted||!parent.isConnected||fetchVersions.get(parent)!==version)return;parent.replaceChildren();render(d);}
-    catch(e){if(signal.aborted||!parent.isConnected||fetchVersions.get(parent)!==version)return;if(e.status===401||e.status===403){denied("Administrator access is required.");return;}parent.replaceChildren(node("p",e.message||"Records unavailable.","admin-note"));}
+    catch(e){if(signal.aborted||!parent.isConnected||fetchVersions.get(parent)!==version)return;if(e.status===428){refresh();return;}if(e.status===401||e.status===403){denied("Administrator access is required.");return;}parent.replaceChildren(node("p",e.message||"Records unavailable.","admin-note"));}
   }
   async function change(body,signal,question){
     if(question&&!window.confirm(question))return false;
@@ -358,12 +358,13 @@
         tickets.replaceChildren();for(const t of x.tickets){const item=node("article",null,"admin-list",tickets);node("strong",t.subject,null,item);note(item,t.email+" · "+t.state+" · "+date(t.at));node("p",t.message,null,item);if(t.email)link(item,"Reply by email","mailto:"+encodeURIComponent(t.email),false);action(item,t.state==="open"?"Resolve":"Reopen",async()=>{if(await change({action:"ticket-state",id:t.id,state:t.state==="open"?"resolved":"open"},signal,"Update ticket status?"))load();});}if(!x.tickets.length)note(tickets,"No support tickets.");
         events.replaceChildren();table(events,["Time","Action","Target","Outcome"],x.events.map(e=>[date(e.at),e.action,e.target,e.outcome]));action(events,"Export audit log",()=>csv("admin-audit",["Time","Actor hash","Action","Target","Outcome"],x.events.map(e=>[date(e.at),e.actor,e.action,e.target,e.outcome])));
       });}
-      load();const sec=section("Security");rows(sec,[["Identity","Verified administrator UID"],["Administrative writes","Explicit confirmation (CONFIRM)"],["Audit trail","Append-only through dashboard"]]);link(sec,"Tracker audit","#tracker");link(sec,"Repository security","https://github.com/Anshumaan-Pratap-Singh/site/security",true);
+      load();const sec=section("Security");rows(sec,[["Identity","Verified administrator UID"],["Second factor","Google Authenticator (TOTP)"],["Administrative writes","Explicit confirmation (CONFIRM)"],["Audit trail","Append-only through dashboard"]]);link(sec,"Tracker audit","#tracker");link(sec,"Repository security","https://github.com/Anshumaan-Pratap-Singh/site/security",true);
+      twoStepSettings(signal);
       const roles=section("Administrator roles"),roleTarget=node("div",null,null,roles);
       function loadRoles(){fetchInto(roleTarget,"roles",signal,x=>{
         rows(roleTarget,[["Your role",x.role==="owner"?"Owner":"Administrator"]]);if(x.role!=="owner"){note(roleTarget,"Only the owner can delegate or revoke administration.");return;}
         node("h3","Protected owner identities",null,roleTarget);for(const uid of x.owners)node("p",uid,"admin-note",roleTarget);
-        node("h3","Delegated administrators",null,roleTarget);table(roleTarget,["Firebase UID","Granted",""],x.delegates.map(r=>{const b=node("div",null,null);action(b,"Revoke",async()=>{if(await change({action:"revoke-admin",uid:r.uid},signal,"Revoke this administrator's access?"))loadRoles();});return [r.uid,date(r.at),b];}));
+        node("h3","Delegated administrators",null,roleTarget);table(roleTarget,["Firebase UID","Granted","Two-step",""],x.delegates.map(r=>{const b=node("div",null,null);action(b,"Revoke",async()=>{if(await change({action:"revoke-admin",uid:r.uid},signal,"Revoke this administrator's access?"))loadRoles();});if(r.twoFactor)action(b,"Reset 2FA",async()=>{if(await change({action:"2fa-reset",uid:r.uid},signal,"Remove Google Authenticator from this administrator? They will set it up again at their next sign-in."))loadRoles();});return [r.uid,date(r.at),r.twoFactor?"On":"Not set up",b];}));
         const f=node("div",null,"admin-form",roleTarget),uid=control(f,"Verified Firebase UID");
         action(f,"Grant administration",async()=>{if(await change({action:"grant-admin",uid:uid.value.trim()},signal,"Grant this exact Firebase UID full operational administration, including access to subscriber and financial records? Only owners can manage delegates and access policies."))loadRoles();});
         note(roleTarget,"Owner UIDs are protected in the Worker configuration. A delegated administrator cannot grant or revoke administrator roles or change complimentary access policies.");
@@ -380,6 +381,85 @@
         });
       });}loadCampaigns();
     }
+  }
+  // Two-step verification (Google Authenticator). The Worker refuses every
+  // Admin Panel API with 428 until this browser holds a verified 2FA session.
+  function codeInput(parent,label,recovery=false){
+    const l=node("label",label,"admin-2fa-label",parent),e=node("input",null,"admin-2fa-code",l);
+    e.setAttribute("aria-label",label);e.autocomplete="one-time-code";e.spellcheck=false;
+    if(recovery){e.inputMode="text";e.maxLength=11;e.placeholder="XXXXX-XXXXX";e.autocapitalize="characters";}
+    else{e.inputMode="numeric";e.maxLength=6;e.pattern="[0-9]*";e.placeholder="123456";}
+    return e;
+  }
+  function feedback(parent,text){let p=parent.querySelector(":scope .admin-feedback");if(!p)p=node("p",null,"admin-feedback",parent);p.textContent=text;p.setAttribute("role","alert");}
+  function downloadText(name,text){const url=URL.createObjectURL(new Blob([text],{type:"text/plain;charset=utf-8"})),a=node("a",null,null,document.body);a.href=url;a.download=name;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function recoveryCodes(parent,codes,done,doneLabel="Continue to Admin Panel"){
+    node("p","Each code works once if you lose your phone. Store them somewhere safe, such as a password manager. They will not be shown again.","admin-note",parent);
+    const grid=node("ol",null,"admin-2fa-recovery",parent);for(const c of codes)node("li",c,null,grid);
+    const text="OrbiTrading Admin Panel recovery codes\nGenerated "+new Date().toLocaleString("en-GB")+"\nEach code can be used once.\n\n"+codes.join("\n")+"\n";
+    const bar=node("div",null,"admin-2fa-actions",parent);
+    const copy=node("button","Copy codes","button compact",bar);copy.type="button";copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent="Copied";}catch{copy.textContent="Copy failed";}};
+    const save=node("button","Download .txt","button compact",bar);save.type="button";save.onclick=()=>downloadText("orbitrading-admin-recovery-codes.txt",text);
+    const ack=node("label",null,"admin-2fa-ack",parent),box=node("input",null,null,ack);box.type="checkbox";ack.append(" I have saved these recovery codes");
+    const go=node("button",doneLabel,"button primary",parent);go.type="button";go.disabled=true;box.onchange=()=>{go.disabled=!box.checked;};go.onclick=done;
+  }
+  async function secondFactor(user,id){
+    clear();workspace.hidden=false;root.dataset.view="2fa";status.textContent="Two-step verification required";
+    const signal=(controller=new AbortController()).signal;
+    const card=node("section",null,"admin-panel admin-2fa",root);
+    let st;
+    try{st=await api("2fa/status",signal);}catch(e){if(id!==epoch||signal.aborted)return;denied(e.status===401||e.status===403?"Administrator access is required.":"Two-step verification is temporarily unavailable.",e.status!==401&&e.status!==403);return;}
+    if(id!==epoch||auth.user!==user)return;
+    const submit=(form,input,run)=>{form.onsubmit=async ev=>{ev.preventDefault();const b=form.querySelector("button[type=submit]");if(b.disabled)return;b.disabled=true;try{await run(input.value.trim());}catch(e){if(e.status===401||e.status===403){denied("Administrator access is required.");return;}feedback(form,e.message||"Verification failed.");input.select();}finally{b.disabled=false;}};};
+    if(!st.enrolled){
+      node("h2","Set up Google Authenticator",null,card);
+      node("p","Admin Panel access now needs a code from your phone as well as your Google or Microsoft sign-in.","admin-note",card);
+      const steps=node("div",null,"admin-2fa-setup",card),qr=node("div",null,"admin-2fa-qr",steps),info=node("div",null,"admin-2fa-steps",steps);
+      node("p","Loading QR code…","admin-note",qr);
+      let setup;
+      try{setup=await api("2fa/enroll",signal,{});}catch(e){if(id!==epoch||signal.aborted)return;qr.replaceChildren();feedback(card,e.message||"Setup unavailable.");return;}
+      if(id!==epoch||auth.user!==user)return;
+      qr.replaceChildren();const img=node("img",null,null,qr);img.alt="QR code for Google Authenticator";img.width=196;img.height=196;img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(setup.qr);
+      const ol=node("ol",null,"admin-2fa-list",info);
+      node("li","Open Google Authenticator on your phone and tap + then Scan a QR code.",null,ol);
+      const manual=node("li",null,null,ol);manual.append("Can't scan it? Choose Enter a setup key, type this key and pick Time based:");const key=node("code",setup.secret,"admin-2fa-key",manual);key.title="Setup key";
+      node("li","Enter the 6-digit code the app shows for OrbiTrading Admin.",null,ol);
+      const form=node("form",null,"admin-2fa-form",info),input=codeInput(form,"6-digit code");const b=node("button","Turn on","button primary",form);b.type="submit";
+      submit(form,input,async code=>{
+        const r=await api("2fa/confirm",signal,{code});if(id!==epoch)return;
+        card.replaceChildren();node("h2","Save your recovery codes",null,card);status.textContent="Google Authenticator is on";
+        recoveryCodes(card,r.recoveryCodes,()=>refresh());
+      });
+      input.focus();
+      return;
+    }
+    const heading=node("h2","Enter your authenticator code",null,card);
+    const lead=node("p","Open Google Authenticator and enter the 6-digit code for OrbiTrading Admin.","admin-note",card);
+    const form=node("form",null,"admin-2fa-form",card);let recovery=false,input=codeInput(form,"6-digit code");const b=node("button","Verify","button primary",form);b.type="submit";
+    const swap=node("button","Use a recovery code instead","admin-2fa-link",card);swap.type="button";
+    swap.onclick=()=>{recovery=!recovery;const next=codeInput(document.createDocumentFragment(),recovery?"Recovery code":"6-digit code",recovery);input.closest("label").replaceWith(next.closest("label"));input=next;form.querySelector(".admin-feedback")?.remove();
+      lead.textContent=recovery?"Enter one of the recovery codes you saved when you set up Google Authenticator. Each code works once.":"Open Google Authenticator and enter the 6-digit code for OrbiTrading Admin.";
+      heading.textContent=recovery?"Enter a recovery code":"Enter your authenticator code";swap.textContent=recovery?"Use Google Authenticator instead":"Use a recovery code instead";bind();input.focus();};
+    const bind=()=>submit(form,input,async code=>{
+      const r=await api("2fa/verify",signal,{code});if(id!==epoch)return;
+      if(r.method==="recovery"){card.replaceChildren();node("h2","Recovery code accepted",null,card);node("p",(r.recoveryRemaining??0)+" recovery codes left. Set up a new phone or make new codes from Operations → Two-step verification.","admin-note",card);const go=node("button","Continue to Admin Panel","button primary",card);go.type="button";go.onclick=()=>refresh();go.focus();return;}
+      refresh();
+    });
+    bind();input.focus();
+  }
+  function twoStepSettings(signal){
+    const sec=section("Two-step verification"),target=node("div",null,null,sec);
+    function load(){fetchInto(target,"2fa/status",signal,x=>{
+      rows(target,[["Google Authenticator",x.enrolled?"On":"Off",x.enrolled],["Set up",x.enabledAt?date(x.enabledAt):"—"],["Recovery codes left",String(x.recoveryRemaining),x.recoveryRemaining>2?true:"admin-warn"],["This browser verified until",x.sessionExpiresAt?date(x.sessionExpiresAt):"—"]]);
+      if(!x.required)note(target,"Two-step verification is switched off in the Worker settings (ADMIN_2FA=off).");
+      const f=node("form",null,"admin-form admin-2fa-form",target),code=codeInput(f,"Current 6-digit code");
+      const bar=node("div",null,"admin-2fa-actions",target),out=node("div",null,null,target);
+      const run=async(route,question)=>{if(!code.value.trim())throw Error("Enter the current code from Google Authenticator first.");if(question&&!window.confirm(question))return null;return api(route,signal,{code:code.value.trim()});};
+      action(bar,"New recovery codes",async()=>{const r=await run("2fa/recovery-codes","Replace your recovery codes? The old ones will stop working.");if(!r)return;code.value="";out.replaceChildren();node("h3","New recovery codes",null,out);recoveryCodes(out,r.recoveryCodes,()=>load(),"Done");});
+      action(bar,"Move to a new phone",async()=>{const r=await run("2fa/reset","Remove Google Authenticator from this account? You'll scan a new QR code straight away.");if(r)refresh();});
+      f.onsubmit=e=>e.preventDefault();
+    });}
+    load();
   }
   async function refresh(){
     if(!ready)return;
@@ -406,6 +486,7 @@
       status.textContent="Updated "+date(d.at);
     }catch(e){
       if(id!==epoch)return;
+      if(e.status===428){clearTimeout(timer);secondFactor(user,id);return;}
       denied(e.status===401||e.status===403?"Administrator access is required.":"Administration is temporarily unavailable.",e.status!==401&&e.status!==403);
     }finally{clearTimeout(timer);}
   }
