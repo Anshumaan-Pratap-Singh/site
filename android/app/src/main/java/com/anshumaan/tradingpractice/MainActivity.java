@@ -65,6 +65,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        nightMask = getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
         // Prevent screenshots, screen recording, casting to non-secure displays,
         // and recent-app snapshots of all OrbiTrading screens.
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
@@ -140,7 +141,10 @@ public class MainActivity extends Activity {
             }
         } else web.addJavascriptInterface(new Bridge(), "WBAndroid");
         edgeAll();
-        if (BuildConfig.REMOTE_PAYWALL || state == null || web.restoreState(state) == null) web.loadUrl(START);
+        // After a light/dark switch the activity is recreated; reopen the same trusted page instead of the start page.
+        String back = state == null ? null : state.getString(KEY_URL);
+        if (BuildConfig.REMOTE_PAYWALL && back != null && trusted(Uri.parse(back), PAYWALL_HOST)) web.loadUrl(back);
+        else if (BuildConfig.REMOTE_PAYWALL || state == null || web.restoreState(state) == null) web.loadUrl(START);
     }
 
     private static boolean trusted(Uri uri, String host) {
@@ -338,6 +342,8 @@ public class MainActivity extends Activity {
     /* edge to edge everywhere (27 Nov): the page draws behind the status and button bars; the bars are see-through
        and the page gets their heights as --sat / --sab. The page picks light or dark bar icons (setBars). */
     private boolean lightIcons = true;
+    private int nightMask;
+    private static final String KEY_URL = "orbi-url";
     private void edgeAll() {
         android.view.Window w = getWindow();
         w.setStatusBarColor(android.graphics.Color.TRANSPARENT); w.setNavigationBarColor(android.graphics.Color.TRANSPARENT);
@@ -407,6 +413,17 @@ public class MainActivity extends Activity {
     protected void onSaveInstanceState(Bundle out) {
         super.onSaveInstanceState(out);
         web.saveState(out);
+        String url = web.getUrl();
+        if (BuildConfig.REMOTE_PAYWALL && url != null && trusted(Uri.parse(url), PAYWALL_HOST)) out.putString(KEY_URL, url);
+    }
+
+    /* System dark mode (10 Dec): the WebView takes prefers-color-scheme from the activity theme, so a
+       light/dark switch while the app is open needs the activity rebuilt with the values-night theme. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        int night = c.uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        if (night != nightMask) { nightMask = night; recreate(); }
     }
 
     @Override
