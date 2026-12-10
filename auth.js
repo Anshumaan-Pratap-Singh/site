@@ -250,33 +250,48 @@
         if (menu) return close();
         const inf = H("div", { class: "au-minfo", role:"status", hidden:"" });
         const report = text => { inf.textContent = text; inf.hidden = !text; };
-        const action = (label, svg, handler) => {
-          const b = H("button", { type:"button", class:"theme-opt au-menu-action", role:"menuitem" }, html(svg), H("span",null,label));
+        // Grouped account menu (10 Dec 2026): Account and Help sections, one tinted
+        // icon per item, Sign out and Delete account side by side at the bottom.
+        const svgI=d=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>';
+        const ICON={
+          card:svgI('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/>'),
+          home:svgI('<path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/>'),
+          cap:svgI('<path d="M2 9l10-5 10 5-10 5Z"/><path d="M6 11v5c3 2 9 2 12 0v-5M22 9v6"/>'),
+          gift:svgI('<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M12 8C10.5 4.5 7 4 7 6.5S10 8 12 8zM12 8c1.5-3.5 5-4 5-1.5S14 8 12 8z"/>'),
+          lock:svgI('<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>'),
+          mega:svgI('<path d="M4 10v4a1 1 0 0 0 1 1h3l6 4V5L8 9H5a1 1 0 0 0-1 1Z"/><path d="M18 9a4 4 0 0 1 0 6"/>'),
+          doc:svgI('<path d="M7 3h7l5 5v13H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>'),
+          exit:svgI('<path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>'),
+          trash:svgI('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>'),
+          admin:svgI('<circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 0 10 10M12 2v3m10 7h-3M5 19l2-2"/><circle cx="19" cy="5" r="2"/>')};
+        const action = (label, svg, handler, tone="") => {
+          const b = H("button", { type:"button", class:"theme-opt au-menu-action"+(tone?" au-tone-"+tone:""), role:"menuitem" }, H("i",{class:"au-mi","aria-hidden":"true"},html(svg)), H("span",null,label));
           b.onclick = async () => { b.disabled=true; b.setAttribute("aria-busy","true"); report(""); try{await handler();}catch(e){report(msg(e));}finally{b.disabled=false;b.removeAttribute("aria-busy");} };
           return b;
         };
-        const billingIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18M7 15h4"/></svg>';
-        const giftIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7M12 8C10.5 4.5 7 4 7 6.5S10 8 12 8zM12 8c1.5-3.5 5-4 5-1.5S14 8 12 8z"/></svg>';
-        const lockIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
-        const trashIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
-        const exitIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg>';
-        menu = H("div", { class: "theme-menu au-menu", role: "menu", "aria-label":"Account options" },
-          H("div", { class: "au-who" }, H("b", null, u.displayName || "Your account"), H("span", null, u.email || "")),
-          externalShell?action("Open workspace",billingIcon,()=>{close();location.assign("/workspace/");}):null,
-          typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",billingIcon,()=>{close();return window.OrbiBilling.manage();}) : externalShell?action("Manage subscription",billingIcon,()=>{close();location.assign("/workspace/?account=subscription");}):null,
-          !publicShell?action("Support and announcements",billingIcon,()=>{close();if(adminShell){location.assign("/workspace/?account=support");return;}subscriberSupportDialog();}):null,
-          action("Legal information",billingIcon,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);}),
-          action("University badge",billingIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=university");return;}universityDialog();}),
-          !publicShell?action("Refer a friend",giftIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=referral");return;}referralDialog();}):null,
-          pw ? action("Change password",lockIcon,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");}) : null,
-          action("Sign out",exitIcon,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();}),
-          typeof C().deleteAccount === "function" ? action("Delete account",trashIcon,()=>{close();if(externalShell){location.assign("/workspace/?account=delete");return;}deleteAccountDialog();}) : null,inf);
+        const group = (title, ...items) => { items=items.filter(Boolean); return items.length?H("div",{class:"au-mgroup",role:"group","aria-label":title||"Admin"},title?H("div",{class:"au-mhead","aria-hidden":"true"},title):null,...items):null; };
+        const plan=typeof window.OrbiBilling?.plan==="function"?window.OrbiBilling.plan():"";
+        const name=u.displayName||"Your account",initials=ini;
+        const out=action("Sign out",ICON.exit,async()=>{close();if(externalShell)try{await fetch("/api/billing/logout",{method:"POST",credentials:"same-origin",keepalive:true,signal:AbortSignal.timeout(4000)});}catch{}return C().signOut();},"out");
+        const del=typeof C().deleteAccount === "function" ? action("Delete account",ICON.trash,()=>{close();if(externalShell){location.assign("/workspace/?account=delete");return;}deleteAccountDialog();},"danger") : null;
+        menu = H("div", { class: "theme-menu au-menu au-menu-grouped", role: "menu", "aria-label":"Account options" },
+          H("div", { class: "au-who" }, H("i",{class:"au-avatar","aria-hidden":"true"},initials), H("div",{class:"au-who-text"}, H("b", null, name), H("span", null, u.email || ""), plan?H("em",{class:"au-plan au-plan-"+plan.toLowerCase()},plan):null)),
+          group("Account",
+            externalShell?action("Open workspace",ICON.home,()=>{close();location.assign("/workspace/");},"blue"):null,
+            typeof window.OrbiBilling?.manage === "function" ? action("Manage subscription",ICON.card,()=>{close();return window.OrbiBilling.manage();},"blue") : externalShell?action("Manage subscription",ICON.card,()=>{close();location.assign("/workspace/?account=subscription");},"blue"):null,
+            action("University badge",ICON.cap,()=>{close();if(externalShell){location.assign("/workspace/?account=university");return;}universityDialog();},"violet"),
+            !publicShell?action("Refer a friend",ICON.gift,()=>{close();if(externalShell){location.assign("/workspace/?account=referral");return;}referralDialog();},"pink"):null,
+            pw ? action("Change password",ICON.lock,async()=>{await C().resetPassword(u.email);report("Password reset link sent to your email.");},"grey") : null),
+          group("Help",
+            !publicShell?action("Support and announcements",ICON.mega,()=>{close();if(adminShell){location.assign("/workspace/?account=support");return;}subscriberSupportDialog();},"teal"):null,
+            action("Legal information",ICON.doc,()=>{close();location.assign(new URL("/legal/terms/",location.origin).href);},"grey")),
+          inf,
+          H("div",{class:"au-mfoot"},out,del));
         wrap.append(menu); btn.setAttribute("aria-expanded", "true");
         const opened = menu;
         if(!adminShell)checkAdmin().then(allowed => {
           if (!allowed || menu !== opened || !opened.isConnected || C()?.user?.uid !== u.uid) return;
-          const adminIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 1 0 10 10M12 2v3m10 7h-3M5 19l2-2"/><circle cx="19" cy="5" r="2"/></svg>';
-          opened.insertBefore(action("Admin Panel", adminIcon, () => { close(); location.assign("/admin/"); }), inf);
+          opened.insertBefore(group("", action("Admin Panel", ICON.admin, () => { close(); location.assign("/admin/"); }, "amber")), inf);
         });
       };
       const listeners=new AbortController();
@@ -441,11 +456,10 @@
     const note = H("p", { class: "pw-billing-feedback", role: "status", hidden: "" });
     const input = H("input", { type: "text", class: "au-delete-input", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", "aria-label": "Type DELETE to confirm" });
     const go = H("button", { type: "button", class: "pw-billing-button danger", disabled: "" }, "Delete account");
-    const keep = H("button", { type: "button", class: "pw-billing-button secondary" }, "Keep account");
     let busy = false;
-    const sync = () => { go.disabled = busy || input.value.trim().toUpperCase() !== "DELETE"; keep.disabled = closeBtn.disabled = busy; };
+    const sync = () => { go.disabled = busy || input.value.trim().toUpperCase() !== "DELETE"; closeBtn.disabled = busy; };
     input.addEventListener("input", sync);
-    closeBtn.onclick = keep.onclick = () => { if (!busy) dialog.close(); };
+    closeBtn.onclick = () => { if (!busy) dialog.close(); };
     dialog.addEventListener("cancel", e => { if (busy) e.preventDefault(); });
     dialog.addEventListener("close", () => dialog.remove());
     go.onclick = async () => {
@@ -466,7 +480,7 @@
           H("p", { class: "pw-billing-note" }, "Any subscription or free trial ends immediately and won't renew. Ending it this way doesn't refund the current month, except where the law gives you a refund."),
           H("p", { class: "pw-billing-note" }, "Billing records and contract confirmations are kept for 6 years after the end of the tax year, as the law requires. See the privacy notice for details."),
           H("label", { class: "au-delete-label" }, H("span", null, "Type DELETE to confirm"), input),
-          H("div", { class: "pw-billing-actions" }, go, keep)))));
+          H("div", { class: "pw-billing-actions" }, go)))));
     doc.body.append(dialog); dialog.showModal(); input.focus();
   }
 

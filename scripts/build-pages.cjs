@@ -116,7 +116,7 @@ require("./build-landing-orbit.cjs")(root,out);
 for(const file of ["landing-orbit.js","demo/games.js","demo/dice3d.js"])check(file,fs.readFileSync(path.join(out,file),"utf8"));
 stage("Public shell and demo");
 // Developer-only offline Android build: keep public absolute links within the asset loader scope.
-if(out===android){for(const p of ["landing/index.html","demo/index.html","legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html"]){const page=fs.readFileSync(path.join(out,p),"utf8").replace(/\b(href|src)="\/(?!\/)/g,'$1="/assets/');write(p,page);}}
+if(out===android){for(const p of ["landing/index.html","demo/index.html","legal/index.html","legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html"]){const page=fs.readFileSync(path.join(out,p),"utf8").replace(/\b(href|src)="\/(?!\/)/g,'$1="/assets/');write(p,page);}}
 // The web app lives at /workspace/#<tab>; the per-tab folders remain so old links and
 // bookmarks still load (routing.js rewrites them to the workspace address).
 write("workspace/index.html",entry("dashboard",true));

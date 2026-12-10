@@ -366,6 +366,8 @@ function panel(state,error,preserveShell=false){
  window.addEventListener("orbi-analytics-consent",e=>{telemetry={enabled:e.detail?.enabled===true,keys:new Set()};observation();});
  window.addEventListener("error",()=>observation("runtime"));
  window.addEventListener("unhandledrejection",()=>observation("unhandled-rejection"));
+ // Account status shown in the account menu: "Premium" or "Trial".
+ let accountPlan="";
  async function refresh(){
    if(busy||paymentOpen||!C()?.on)return;busy=true;
    const initial=!opened&&!root.querySelector(".pw-screen");
@@ -373,6 +375,7 @@ function panel(state,error,preserveShell=false){
    try{
      const state=await call("session");
      if(!state.active){verifiedUntil=0;if(opened){location.reload();return;}panel(state);return;}
+     if(state.status!=="verification_pending")accountPlan=state.status==="trialing"?"Trial":"Premium";
      const at=Date.now();lastChecked=at;resumeGrace=0;
      if(Number.isFinite(state.sessionExpiresAt)&&state.sessionExpiresAt>0)
        verifiedUntil=Math.min(at+300000,state.sessionExpiresAt);
@@ -382,7 +385,7 @@ function panel(state,error,preserveShell=false){
      if(state.verificationPending)retryRefresh();
      else {clearTimeout(retryTimer);retryTimer=null;retryDelay=2000;}
      if(!opened){
-       window.OrbiBilling=Object.freeze({manage:manageSubscription});
+       window.OrbiBilling=Object.freeze({manage:manageSubscription,plan:()=>accountPlan});
        window.OrbiLoading?.show("Preparing your workspace…");
        if(!loaded.size)root.replaceChildren();
        window.OrbiLessonOverrides=state.lessonOverrides&&typeof state.lessonOverrides==="object"?state.lessonOverrides:{};

@@ -1326,7 +1326,7 @@ async function gateway(req,env){
     {const moved=workspaceRedirect(u);if(moved)return moved;}
     if(isPage(p)){const response=await shell(req,env),h=new Headers(response.headers);h.set("x-robots-tag","noindex, follow");return new Response(response.body,{status:response.status,headers:h});}
     if(["/paywall.js","/paywall.css","/auth.js","/cloud.js","/theme-control.js"].includes(p))return uncached(await env.ASSETS.fetch(req));
-    if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
+    if(PUBLIC.has(p.slice(1))||/^\/legal\/(?:legal\.css|legal-orbit\.js|index\.html|(?:terms|privacy|subscriptions)(?:\/|\/index\.html)?)?$/.test(p)){const response=await env.ASSETS.fetch(req);return revalidate(response);}
     if(!paywallDisabled(env)&&(!env.BILLING_DB||!await entitled(req,env)))deny(403,"Subscription required");
     if(req.method==="GET"&&["/data/trading.json","/data/coding.json"].includes(p)){
       try{return json(await contentAsset(env,p.includes("trading")?"trading":"coding"));}catch{/* Serve repository asset unchanged. */}

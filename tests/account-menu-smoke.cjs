@@ -37,7 +37,7 @@ const {chromium}=require("playwright"),assert=require("node:assert/strict"),fs=r
    await del.getByRole("textbox",{name:"Type DELETE to confirm"}).fill("delete");assert.equal(await go.isDisabled(),false);
    const before=await page.evaluate(()=>window.deleteCalls||0);await go.click();await page.waitForFunction(n=>(window.deleteCalls||0)>n,before);
    // A real deletion leaves the page; the fixture does not, so close the (still busy) dialog directly.
-   assert.equal(await del.getByRole("button",{name:"Keep account"}).isDisabled(),true);
+   assert.equal(await del.getByRole("button",{name:"Close"}).isDisabled(),true);assert.equal(await del.getByRole("button",{name:"Keep account"}).count(),0);
    await page.evaluate(()=>document.querySelector("dialog.au-delete").remove());
  }
  assert.equal(overviewCalls,12);console.log("Account menu and native billing cancellation/resume controls passed at four viewports");

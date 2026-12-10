@@ -40,27 +40,43 @@ module.exports=function(root,out){
  }
  fs.writeFileSync(demoPath,workspace(finalDemo,"demo"));
  fs.writeFileSync(landingPath,workspace(landing,"landing"));
- // Legal documents use the identical public brand, header and footer without
- // loading the game runtime. Their actual policy text is never rewritten.
- for(const slug of ["terms","privacy","subscriptions"]){
+ // Legal hub (10 Dec 2026): one orbital workspace for Terms, Privacy and
+ // Subscriptions & refunds, routed by hash (/legal/#terms, #privacy/your-rights).
+ // Each old URL serves the same hub with its document open. Policy text is untouched.
+ const LEGAL=[["terms","Terms","Terms","Terms"],["privacy","Privacy","Privacy","Privacy"],["subscriptions","Subscriptions","Subscriptions","Refunds"]];
+ const slugify=t=>t.replace(/<[^>]+>/g,"").replace(/&amp;/g,"and").replace(/&[a-z#0-9]+;/g,"").replace(/^\d+\.\s*/,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+
+ const LEGAL_ART={Terms:[["M8.5 4.5h10.5l5.5 5.5v16.5a2.5 2.5 0 0 1-2.5 2.5H8.5A2.5 2.5 0 0 1 6 26.5V7a2.5 2.5 0 0 1 2.5-2.5Z","tint"],["M19 4.5V10h5.5","line"],["M10.5 15h11M10.5 19.5h11M10.5 24h7","fine"]],
+  Privacy:[["M16 3.5 26 7.5v7.5c0 6.6-4.2 11.4-10 13.5-5.8-2.1-10-6.9-10-13.5V7.5Z","tint"],["M12.5 15v-2a3.5 3.5 0 0 1 7 0v2","line"],["M11.5 15h9v6.5h-9Z","line"],["M16 17.6v1.6","fine"]],
+  Refunds:[["M5 8.5h22a2.5 2.5 0 0 1 2.5 2.5v10.5A2.5 2.5 0 0 1 27 24H5a2.5 2.5 0 0 1-2.5-2.5V11A2.5 2.5 0 0 1 5 8.5Z","tint"],["M2.5 13.5h27","fine"],["M7.5 19.5h6","fine"],["M25 17l-2.5 2.5 2.5 2.5","line"],["M22.5 19.5h3.5","line"]]};
+ const glyph=(parts,c)=>'url("data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none" stroke="'+c+'" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+parts.map(([d,k])=>'<path d="'+d+'"'+(k==="tint"?' fill="'+c+'" fill-opacity=".10"':k==="fine"?' stroke-width="1.15" opacity=".83"':'')+'/>').join("")+'</svg>')+'")';
+ const legalGlyphCSS=Object.entries(LEGAL_ART).map(([k,parts])=>'html body.legal-hub .legal-orbit .tab[data-orb-icon="'+k+'"]{--orb-glyph-dark:'+glyph(parts,"#e1dfed")+';--orb-glyph-light:'+glyph(parts,"#51476b")+';--orb-glyph-selected:'+glyph(parts,"#241b40")+'}').join("\n");
+ const legalDocs={};let legalHead=null;
+ for(const [slug] of LEGAL){
   const file=path.join(out,"legal",slug,"index.html");
-  let page=fs.readFileSync(file,"utf8");
+  const page=fs.readFileSync(file,"utf8");
   if(!page.includes('<body class="legal-page">')||!page.includes('<footer>OrbiTrading · Legal information</footer>'))throw Error("Legal shell changed: "+slug);
-  page=page.replace('</head>',bootstrap+'<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/legal/legal.css"><script defer src="/theme-control.js"></script><script defer src="/cloud.js"></script><script defer src="/auth.js"></script></head>')
-   .replace('<body class="legal-page">','<body class="legal-page orbi-public">'+landingHeader)
-   .replace(/<div class="legal-brand">[\s\S]*?<\/div>/,'')
-   .replace('<footer>OrbiTrading · Legal information</footer></main>','</main>'+sharedFooter);
-  // Redesign (approved 10 Dec 2026): numbered section cards, an "On this
-  // page" contents rail and site links in the header. Policy text is untouched.
-  let n=0;const toc=[];
-  page=page.replace(/<article>([\s\S]*?)<\/article>/,(m,body)=>'<div class="legal-grid">'+'@@TOC@@'+'<article>'+body.replace(/<section(?: id="([^"]+)")?>\s*<h2>([\s\S]*?)<\/h2>/g,(x,id,h)=>{n++;const sid=id||"section-"+n,num=h.match(/^(\d+)\.\s+/);toc.push('<a href="#'+sid+'">'+h+'</a>');return '<section id="'+sid+'"><h2>'+(num?'<span class="legal-n" aria-hidden="true">'+num[1].padStart(2,"0")+'</span><span class="legal-num">'+num[1]+'. </span>'+h.slice(num[0].length):h)+'</h2>';})+'</article></div>');
+  if(!legalHead)legalHead=page.slice(0,page.indexOf("</head>")).replace(/(href|src)="\.\.\/\.\.\//g,'$1="/').replace(/(href|src)="\.\.\/legal\.css"/g,'$1="/legal/legal.css"');
+  let main=page.match(/<main class="legal-wrap">([\s\S]*?)<footer>OrbiTrading · Legal information<\/footer><\/main>/)?.[1];
+  if(!main)throw Error("Legal main missing: "+slug);
+  main=main.replace(/<div class="legal-brand">[\s\S]*?<\/div>/,'').replace(/<nav class="legal-nav"[\s\S]*?<\/nav>/g,'');
+  let n=0;const toc=[],used=new Set();
+  main=main.replace(/<article>([\s\S]*?)<\/article>/,(m,body)=>'<div class="legal-grid">@@TOC@@<article>'+body.replace(/<section(?: id="([^"]+)")?>\s*<h2>([\s\S]*?)<\/h2>/g,(x,id,h)=>{n++;let s=id||slugify(h)||"section-"+n;while(used.has(s))s+="-"+n;used.add(s);const num=h.match(/^(\d+)\.\s+/);toc.push('<a href="#'+slug+'/'+s+'">'+h+'</a>');return '<section id="'+slug+'-'+s+'" data-legal-anchor="'+s+'"><h2>'+(num?'<span class="legal-n" aria-hidden="true">'+num[1].padStart(2,"0")+'</span><span class="legal-num">'+num[1]+'. </span>'+h.slice(num[0].length):h)+'</h2>';})+'</article></div>');
   if(!n)throw Error("Legal sections missing: "+slug);
-  page=page.replace('@@TOC@@','<aside class="legal-toc" aria-label="On this page"><b>On this page</b>'+toc.join("")+'<div class="legal-toc-help"><b>Questions?</b><p>Email <a href="mailto:support@orbitrading.org">support@orbitrading.org</a></p></div></aside>');
-  page=page.replace('<div class="header-actions">','<nav class="legal-site-links" aria-label="Site"><a href="/landing/#why">Features</a><a href="/landing/#pricing">Pricing</a><a href="/landing/#faq">FAQ</a><a href="/demo/">Demo</a><a href="/legal/terms/" aria-current="true">Legal</a></nav><div class="header-actions">');
-  const links={terms:'../terms/',privacy:'../privacy/',subscriptions:'../subscriptions/'};
-  page=page.replace(new RegExp('<a href="'+links[slug].replaceAll('.','\\.')+'">','g'),'<a href="'+links[slug]+'" aria-current="page">');
-  fs.writeFileSync(file,page);
+  main=main.replace('@@TOC@@','<aside class="legal-toc" aria-label="On this page"><b>On this page</b>'+toc.join("")+'<div class="legal-toc-help"><b>Questions?</b><p>Email <a href="mailto:support@orbitrading.org">support@orbitrading.org</a></p></div></aside>');
+  main=main.replace(/href="\.\.\/(terms|privacy|subscriptions)\/#([^"]+)"/g,'href="#$1/$2"').replace(/href="\.\.\/(terms|privacy|subscriptions)\/"/g,'href="#$1"').replace(/(href|src)="\.\.\/\.\.\//g,'$1="/');
+  legalDocs[slug]=main;
  }
+ const legalNav='<nav class="landing-orbit legal-orbit" aria-label="Legal documents">'+LEGAL.map(([slug,label,short,icon],i)=>'<a href="/legal/#'+slug+'" class="tab" aria-label="'+label+'" data-mobile-label="'+short+'" data-orb-icon="'+icon+'" data-orb-index="'+[2,4,6][i]+'" data-legal-view="'+slug+'">'+label.replace("&","&amp;")+'</a>').join("")+'</nav>';
+ const legalHeader=landingHeader;
+ const legalFooter=sharedFooter.replace(/href="\/legal\/(terms|privacy|subscriptions)\/"/g,'href="/legal/#$1"');
+ const legalShell=active=>legalHead.replace("<head>","<head>"+bootstrap)+'<link rel="stylesheet" href="/public-site.css"><link rel="stylesheet" href="/theme-control.css"><link rel="stylesheet" href="/landing-orbit.css"><link rel="stylesheet" href="/legal/legal.css"><style>'+legalGlyphCSS+'</style><script defer src="/theme-control.js"></script><script defer src="/legal/legal-orbit.js"></script><script defer src="/cloud.js"></script><script defer src="/auth.js"></script></head><body class="legal-page orbi-public legal-hub" data-legal-view="'+active+'">'+
+  legalNav.replace('data-legal-view="'+active+'">','data-legal-view="'+active+'" aria-current="page">').replace('class="tab" aria-label="'+LEGAL.find(x=>x[0]===active)[1]+'"','class="tab on" aria-label="'+LEGAL.find(x=>x[0]===active)[1]+'"')+
+  '<div class="orbi-public-scroll">'+legalHeader+'<div class="orbi-public-view-stack">'+
+  LEGAL.map(([slug])=>'<div class="orbi-public-pane legal-pane" data-legal-pane="'+slug+'" aria-hidden="'+String(slug!==active)+'"'+(slug===active?"":" inert")+'><main class="legal-wrap">'+legalDocs[slug]+'</main>'+legalFooter+'</div>').join("")+
+  '</div></div></body></html>';
+ for(const [slug] of LEGAL)fs.writeFileSync(path.join(out,"legal",slug,"index.html"),legalShell(slug));
+ fs.writeFileSync(path.join(out,"legal","index.html"),legalShell("terms"));
  // Scope landing-only component rules to its persistent view. Root theme
  // tokens stay common and demo game styles keep their original selectors.
  function scopeLanding(src){return rules(src).map(([head,body])=>{
@@ -100,4 +116,6 @@ module.exports=function(root,out){
  if(libStart<0||libEnd<0)throw Error("Shared library connector markers changed");
  const library=js.slice(libStart,libEnd).replace(".app>.view .orb-lesson-orbit","#demo-root>.view .orb-lesson-orbit");
  write("landing-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+"navArt.FAQ=[[\"M7 6.5h12.5c2.8 0 4.5 1.7 4.5 4.5v12c0 2.8-1.7 4.5-4.5 4.5H7c-2.8 0-4.5-1.7-4.5-4.5V11c0-2.8 1.7-4.5 4.5-4.5Z\",\"tint\"],[\"M8.5 10.5h9.5M8.5 15h7M8.5 19.5h5.5\",\"fine\"],[\"M21.5 20.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Z\",\"line\"],[\"M24.6 27.6 27.8 30.8\",\"line\"],[\"M5.5 6.5V27\",\"fine\"]];"+"\n"+js.slice(c,d)+"\n"+library+"\n"+read("landing-orbit-adapter.js")+"\n})();\n");
+ fs.mkdirSync(path.join(out,"legal"),{recursive:true});
+ write("legal/legal-orbit.js",'(()=>{"use strict";const reduced=()=>matchMedia("(prefers-reduced-motion: reduce)").matches;\n'+js.slice(a,b)+"\n"+Object.entries(LEGAL_ART).map(([k,v])=>"navArt["+JSON.stringify(k)+"]="+JSON.stringify(v)+";").join("\n")+"\n"+js.slice(c,d)+"\n"+read("legal/legal-orbit-adapter.js")+"\n})();\n");
 };

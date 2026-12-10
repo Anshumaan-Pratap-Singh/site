@@ -28,7 +28,7 @@ const dashboardSources=new Set(["src/dashboard-orbit.js","src/dashboard-orbit.cs
 // The shared workspace files, engines and auth gateway intentionally have no narrow entry.
 const publicSources=new Set(["landing/index.html","demo/index.html","landing-orbit-adapter.css",
  "landing-orbit-adapter.js","demo-games.css","demo-runtime.js","public-site.css","public-site.js",
- "legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html","legal/legal.css"]);
+ "legal/terms/index.html","legal/privacy/index.html","legal/subscriptions/index.html","legal/legal.css","legal/legal-orbit-adapter.js"]);
 const docs=new Set(["README.md",".gitignore","docs/optimization-audit.md","docs/d1-performance.md"]);
 const trackerJob=jobs.find(job=>job.name==="navigation"),accountJob=jobs.find(job=>job.name==="account");
 function trackerOnly({status,path}){
