@@ -18,7 +18,7 @@
   function metrics(parent,rows){const grid=node("div",null,"admin-metrics",parent);for(const [label,value] of rows){const card=node("div",null,"admin-metric",grid);node("span",label,null,card);node("strong",cap(value),null,card);}}
   function link(parent,label,href,external=false){const a=node("a",label,"button compact",parent);a.href=href;if(external){a.target="_blank";a.rel="noopener noreferrer";}return a;}
   function currentView(){const raw=location.hash.slice(1),v=raw==="billing"?"finance":raw==="system"?"systems":raw;return Object.hasOwn(labels,v)?v:"overview";}
-  function clear(){document.body.classList.remove("admin-2fa-mode");lastSummary=null;window.OrbiTrackerAdmin?.clear();if(trackerPane)trackerPane.hidden=true;root.hidden=false;controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
+  function clear(){document.body?.classList.remove("admin-2fa-mode");lastSummary=null;window.OrbiTrackerAdmin?.clear();if(trackerPane)trackerPane.hidden=true;root.hidden=false;controller?.abort();controller=null;root.removeAttribute("aria-busy");root.replaceChildren();workspace.hidden=true;nav.hidden=true;}
   function denied(message,again=false){clear();status.textContent=message;retry.hidden=!again;}
   async function api(view,signal,body){
     const user=auth?.user;if(!user?.getIdToken)throw Object.assign(Error("Sign in first"),{status:401});
@@ -375,8 +375,24 @@
         const target=node("div",null,null,campaignData);fetchInto(target,"campaigns",signal,x=>{
           metrics(target,[["Active billing-linked subscribers",number(x.eligible)]]);
           table(target,["Subject","State","Sent","Review","Skipped",""],x.campaigns.map(c=>{const b=node("div",null,"admin-actions");if(c.state==="draft")action(b,"Queue send",async()=>{if(await change({action:"campaign-queue",id:c.id},signal,"Queue this essential service notice to all active billing-linked subscribers? This sends real email, including to subscribers who have not opted into marketing."))loadCampaigns();});if(["draft","queued"].includes(c.state))action(b,"Cancel",async()=>{if(await change({action:"campaign-cancel",id:c.id},signal,"Cancel this campaign? In-flight or sent messages cannot be recalled."))loadCampaigns();});return [c.subject,c.state,c.sent+" / "+c.total,c.review,c.skipped,b];}));
-          const f=node("div",null,"admin-form",target),kind=control(f,"Reason for essential service notice","text","service", [["service","Service disruption or important service update"],["security","Security incident"],["contract","Contract or billing change"]]),subject=control(f,"Subject"),message=control(f,"Message","textarea"),files=control(f,"Attachments","file");files.multiple=true;files.accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.docx,.xlsx,.pptx";subject.maxLength=120;message.maxLength=5000;const confirm=control(f,"I confirm this is essential service information, not marketing","checkbox");confirm.checked=false;
-          action(f,"Save service email draft",async()=>{if(!confirm.checked)throw Error("Confirm the email is essential and contains no advertising.");const selected=Array.from(files.files||[]);if(selected.length>5||selected.reduce((n,file)=>n+file.size,0)>1048576)throw Error("Choose at most five attachments, up to 1 MiB total.");const attachments=[];for(const file of selected){const bytes=new Uint8Array(await file.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));attachments.push({filename:file.name,content:btoa(binary)});}if(await change({action:"campaign-draft",kind:kind.value,essential:true,subject:subject.value,message:message.value,attachments},signal,"Save essential service notice draft only? No email will be sent."))loadCampaigns();});
+          // Email-style composer: subject, message and attachments each on their own line.
+          const f=node("div",null,"admin-compose",target);
+          const subject=control(f,"Subject"),message=control(f,"Message","textarea"),files=control(f,"Attachments","file");
+          subject.maxLength=120;subject.placeholder="Subject";message.maxLength=5000;message.rows=10;message.placeholder="Write your message to subscribers…";
+          files.multiple=true;files.accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.txt,.csv,.docx,.xlsx,.pptx";
+          const draft=async()=>{
+            if(!subject.value.trim()||!message.value.trim())throw Error("Enter a subject and a message.");
+            const selected=Array.from(files.files||[]);if(selected.length>5||selected.reduce((n,file)=>n+file.size,0)>1048576)throw Error("Choose at most five attachments, up to 1 MiB total.");
+            const attachments=[];for(const file of selected){const bytes=new Uint8Array(await file.arrayBuffer());let binary="";for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));attachments.push({filename:file.name,content:btoa(binary)});}
+            return api("manage",signal,{action:"campaign-draft",kind:"service",essential:true,subject:subject.value,message:message.value,attachments,confirm:"CONFIRM"});
+          };
+          const bar=node("div",null,"admin-compose-actions",f);
+          action(bar,"Save draft",async()=>{await draft();loadCampaigns();});
+          const send=action(bar,"Send",async()=>{
+            if(!window.confirm("Send this email now to all "+number(x.eligible)+" active subscribers? This sends real email and cannot be recalled once delivered."))return;
+            const saved=await draft();if(!saved?.id){loadCampaigns();throw Error("Saved as a draft. Use Queue send in the list above to send it.");}
+            try{await api("manage",signal,{action:"campaign-queue",id:saved.id,confirm:"CONFIRM"});}catch(e){if(e.status===428)throw e;throw Object.assign(Error("Saved as a draft but not sent: "+(e.message||"sending failed")+". Reload to see the draft."),{status:e.status===401||e.status===403?400:e.status});}loadCampaigns();
+          });send.classList.add("primary");
           note(target,"For essential contractual, security or service notices only — no offers, promotions or newsletters. Drafts never send automatically. Queueing includes all active billing-linked subscribers, and eligibility is rechecked at dispatch. Up to five attachments, 1 MiB combined. Sends are processed 20 per scheduled run; missing addresses and ambiguous sends require review.");
         });
       });}loadCampaigns();
@@ -510,7 +526,7 @@
     try{
       const d=await api("summary",request.signal);
       if(id!==epoch||request.signal.aborted||auth.user!==user)return;
-      document.body.classList.remove("admin-2fa-mode");lastSummary=d;renderSummary(d,currentView(),request.signal);
+      document.body?.classList.remove("admin-2fa-mode");lastSummary=d;renderSummary(d,currentView(),request.signal);
       root.removeAttribute("aria-busy");workspace.hidden=false;nav.hidden=false;
       status.textContent="Updated "+date(d.at);
     }catch(e){

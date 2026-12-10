@@ -40,7 +40,11 @@ export async function campaignMutation(env,actor,b,at=Date.now()){
  if(b.action==="campaign-draft"){
   if(!plain(b.subject,120)||/[\r\n]/.test(b.subject)||!plain(b.message,5000)||b.essential!==true||!kinds.has(b.kind))fail("Confirm essential service purpose and enter a subject and message");
   const attachments=serviceAttachments(b.attachments);
-  await db.batch([stmt(db,"INSERT INTO admin_campaigns(subject,message,state,at,service_kind,attachments) VALUES(?,?,'draft',?,?,?)",b.subject.trim(),b.message.trim(),at,b.kind,JSON.stringify(attachments)),auditStmt(db,actor,b.action,b.subject.trim())]);return {ok:true};
+  const out=await db.batch([stmt(db,"INSERT INTO admin_campaigns(subject,message,state,at,service_kind,attachments) VALUES(?,?,'draft',?,?,?)",b.subject.trim(),b.message.trim(),at,b.kind,JSON.stringify(attachments)),auditStmt(db,actor,b.action,b.subject.trim())]);
+  // The new draft's id lets the Admin Panel's Send button queue it straight away.
+  let id=out?.[0]?.meta?.last_row_id;
+  if(!Number.isSafeInteger(id))id=(await stmt(db,"SELECT id FROM admin_campaigns WHERE subject=? AND at=? AND state='draft' ORDER BY id DESC LIMIT 1",b.subject.trim(),at).first())?.id;
+  return Number.isSafeInteger(id)?{ok:true,id}:{ok:true};
  }
  if(!Number.isSafeInteger(b.id)||b.id<1)fail("Invalid campaign");
  const r=await stmt(db,"SELECT state FROM admin_campaigns WHERE id=? AND service_kind IS NOT NULL",b.id).first();

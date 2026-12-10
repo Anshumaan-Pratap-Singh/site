@@ -250,3 +250,14 @@ body.orbi-admin.admin-2fa-mode #admin-content{display:block;margin:auto;width:mi
 .orbi-admin .admin-2fa-card .admin-2fa-actions{justify-content:center}
 .orbi-admin .admin-2fa-ack{display:flex;align-items:center;gap:8px;margin:14px 0 12px;font-size:13px;color:var(--text)}
 .orbi-admin .admin-2fa-card .admin-2fa-ack{justify-content:center}
+
+/* Subscriber email composer: one field per line, like an email client. */
+.orbi-admin .admin-compose{display:grid;gap:12px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:var(--admin-radius-sm);background:color-mix(in srgb,var(--surface-2) 35%,var(--surface))}
+.orbi-admin .admin-compose>label{display:grid;gap:6px;font-size:12px;color:var(--text-2)}
+.orbi-admin .admin-compose :is(input:not([type=file]),textarea){box-sizing:border-box;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--text);font:inherit;font-size:14px}
+.orbi-admin .admin-compose textarea{min-height:240px;resize:vertical;line-height:1.5}
+.orbi-admin .admin-compose input[type=file]{width:100%;font-size:13px;color:var(--text-2)}
+.orbi-admin .admin-compose-actions{display:flex;justify-content:flex-end;gap:8px}
+.orbi-admin .admin-compose-actions>.button{margin:0!important}
+.orbi-admin .admin-main .admin-compose-actions>.button.primary{border:0!important;background:var(--accent)!important;color:#14131f!important;font-weight:650;min-width:92px}
+:root:not([data-theme=dark]) .orbi-admin .admin-main .admin-compose-actions>.button.primary{color:#fff!important}
