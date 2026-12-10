@@ -18,7 +18,7 @@ const assert=require("node:assert/strict"),{chromium}=require("playwright");
   assert.equal(result.userSelect,"none");assert.ok(result.prevented.every(Boolean));assert.equal(result.key,true);assert.equal(result.pasteAllowed,true);assert.equal(result.typingAllowed,true);assert.equal(result.selected,"");
  }
  await p.goto(origin+"/landing/");await p.locator(".landing-orbit .tab").last().waitFor();
- await textProtection(".hero-copy h1");
+ await textProtection(".l2-hero-copy h1");
  await p.locator(".landing-orbit").getByRole("link",{name:"Demo",exact:true}).click();
  await p.locator("#demo-root .orb-practice-home").waitFor();assert.equal(await p.locator("#demo-root [data-practice-group]").count(),4);
  await p.getByRole("button",{name:"Search all games",exact:true}).click();await p.locator("#demo-root .orb-lesson-row").first().waitFor();assert.equal(await p.locator("#demo-root .orb-lesson-row").count(),10);
