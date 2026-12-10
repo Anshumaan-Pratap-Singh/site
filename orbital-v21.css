@@ -3722,3 +3722,6 @@ html[data-theme="light"] #root .app .orbi-uni-crest[data-tone="2"]{filter:bright
 
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1)>.tip-ring svg circle:not([class]){opacity:.3}
 #root .app>.view:has(>.hero) .hero .grid4>.stat:nth-child(1){box-shadow:none!important}
+/* Daily challenge: arrow as an icon so iOS fonts can't misplace it; no glow behind Global rankings */
+#root .app .view:has(>.hero) .rd-daily .btn.primary::after{content:""!important;flex:none;width:15px;height:15px;margin-left:2px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center/contain no-repeat}
+#root .app .orbi-rank-trigger,#root .app .orbi-rank-trigger:hover,#root .app .orbi-rank-trigger:focus-visible{box-shadow:none!important}
