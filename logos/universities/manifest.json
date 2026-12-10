@@ -3414,5 +3414,501 @@
   "kind": "logo",
   "file": "University of Los Andes logo.svg",
   "bytes": 2183
+ },
+ "lincoln": {
+  "w": 144,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Lincoln_coat_of_arms.jpg",
+  "bytes": 12906
+ },
+ "mmu": {
+  "w": 144,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Manchester_Metropolitan_University_coat_of_arms.png",
+  "bytes": 29680
+ },
+ "royal-holloway": {
+  "w": 124,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Royal_Holloway_coat_of_arms.png",
+  "bytes": 20446
+ },
+ "strathclyde": {
+  "w": 202,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Strathclyde_Coat_of_Arms.svg",
+  "bytes": 56133
+ },
+ "ucd": {
+  "w": 132,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_College_Dublin_logo.svg",
+  "bytes": 11042
+ },
+ "galway": {
+  "w": 409,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Galway_logo_2022.png",
+  "bytes": 28032
+ },
+ "limerick": {
+  "w": 195,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Limerick_Heraldic_Crest.png",
+  "bytes": 21678
+ },
+ "tu-darmstadt": {
+  "w": 655,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Athene_logo_sw.svg",
+  "bytes": 9386
+ },
+ "padua": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Padua_seal.svg",
+  "bytes": 45568
+ },
+ "unimi": {
+  "w": 193,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Milan_logo.png",
+  "bytes": 22182
+ },
+ "ist-lisbon": {
+  "w": 497,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Instituto_Superior_Técnico_logo.png",
+  "bytes": 24112
+ },
+ "stockholm": {
+  "w": 201,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Stockholms_Universitet_logo.svg",
+  "bytes": 32414
+ },
+ "ase-bucharest": {
+  "w": 247,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Logo_ASE_Bucharest.png",
+  "bytes": 32440
+ },
+ "ntua": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "NTUA_EMBLEM.png",
+  "bytes": 16704
+ },
+ "birmingham-city": {
+  "w": 149,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Coat_of_Arms_Birmingham_City_University.png",
+  "bytes": 16610
+ },
+ "bolton": {
+  "w": 173,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Shield_of_the_University_of_Greater_Manchester.svg",
+  "bytes": 32931
+ },
+ "chester": {
+  "w": 150,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Chester_coat_of_arms_(fair_use).png",
+  "bytes": 21676
+ },
+ "harper-adams": {
+  "w": 182,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Harper_Adams_Coat_of_Arms.png",
+  "bytes": 28446
+ },
+ "st-georges": {
+  "w": 410,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Sgul_logo.png",
+  "bytes": 33790
+ },
+ "worcester": {
+  "w": 198,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Worcester_coat_of_arms.png",
+  "bytes": 16328
+ },
+ "gothenburg": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Goteborgs_universitet_seal.svg",
+  "bytes": 18793
+ },
+ "bergen": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Bergen_emblem.svg",
+  "bytes": 42818
+ },
+ "wroclaw-tech": {
+  "w": 194,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Wroclaw_University_of_Technology_logo.jpg",
+  "bytes": 8346
+ },
+ "belgrade": {
+  "w": 145,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Belgrade_University_coa.svg",
+  "bytes": 71352
+ },
+ "itu": {
+  "w": 137,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Istanbul_Technical_University_emblem.svg",
+  "bytes": 25062
+ },
+ "emory": {
+  "w": 191,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Emory_University_Seal.svg",
+  "bytes": 52423
+ },
+ "williams": {
+  "w": 194,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Williams_College_Seal.svg",
+  "bytes": 244761
+ },
+ "hbs": {
+  "w": 162,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Harvard_Business_School_shield_logo.svg",
+  "bytes": 18486
+ },
+ "toronto": {
+  "w": 80,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Utoronto_coa.svg",
+  "bytes": 135387
+ },
+ "mcmaster": {
+  "w": 346,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "McMaster_University_logo.svg",
+  "bytes": 34745
+ },
+ "alberta": {
+  "w": 143,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Alberta_Coat_of_Arms.png",
+  "bytes": 24948
+ },
+ "sydney": {
+  "w": 213,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Sydney_coat_of_arms.png",
+  "bytes": 29124
+ },
+ "uq": {
+  "w": 167,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Queensland_(crest).svg",
+  "bytes": 16514
+ },
+ "uwa": {
+  "w": 141,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "UWA_crest.svg",
+  "bytes": 25636
+ },
+ "uts": {
+  "w": 119,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Technology_Sydney_emblem.svg",
+  "bytes": 1008
+ },
+ "nus": {
+  "w": 150,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "NUS_coat_of_arms.svg",
+  "bytes": 19189
+ },
+ "ntu-singapore": {
+  "w": 149,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Nanyang_Technological_University_coat_of_arms_vector.svg",
+  "bytes": 102149
+ },
+ "hku": {
+  "w": 183,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "University_of_Hong_Kong_coat_of_arms.png",
+  "bytes": 35434
+ },
+ "hkust": {
+  "w": 123,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Hong_Kong_University_of_Science_and_Technology_symbol.svg",
+  "bytes": 2374
+ },
+ "polyu": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Hong_Kong_Polytechnic_University_logo.svg",
+  "bytes": 991
+ },
+ "wuhan": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Wuhan_University_Logo.png",
+  "bytes": 18754
+ },
+ "xjtu": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Xi'an_Jiaotong_University.png",
+  "bytes": 38200
+ },
+ "nyu-shanghai": {
+  "w": 207,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "NYU_Shanghai_logo.svg",
+  "bytes": 7961
+ },
+ "iit-kanpur": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "IIT_Kanpur_Logo.svg",
+  "bytes": 59437
+ },
+ "iit-roorkee": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Indian_Institute_of_Technology_Roorkee_Logo.svg",
+  "bytes": 102938
+ },
+ "iit-guwahati": {
+  "w": 190,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "IIT_Guwahati_Logo.svg",
+  "bytes": 49064
+ },
+ "iisc": {
+  "w": 218,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Indian_Institute_of_Science_2019_logo.svg",
+  "bytes": 27825
+ },
+ "isi-kolkata": {
+  "w": 154,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Indianstatisticalinstitutelogo.svg",
+  "bytes": 102494
+ },
+ "iim-bangalore": {
+  "w": 251,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "IIM_Bangalore_Logo.svg",
+  "bytes": 13964
+ },
+ "nit-trichy": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "National_Institute_of_Technology,_Tiruchirappalli.svg",
+  "bytes": 20554
+ },
+ "ui-indonesia": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Indonesia_logo.svg",
+  "bytes": 8449
+ },
+ "itb": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Institut_Teknologi_Bandung_logo.svg",
+  "bytes": 27803
+ },
+ "lums": {
+  "w": 234,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Lahore_University_of_Management_Sciences_Logo.svg",
+  "bytes": 3268
+ },
+ "reichman": {
+  "w": 321,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Reichman_University.svg",
+  "bytes": 18350
+ },
+ "khalifa": {
+  "w": 576,
+  "h": 141,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "KUSTAR_Logo.jpg",
+  "bytes": 19724
+ },
+ "aub": {
+  "w": 576,
+  "h": 190,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "New_logo_of_the_American_University_of_Beirut.jpg",
+  "bytes": 31910
+ },
+ "kaust": {
+  "w": 417,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "KAUST_Logo.svg",
+  "bytes": 12231
+ },
+ "qatar-u": {
+  "w": 185,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Qatar_University_logo.svg",
+  "bytes": 18047
+ },
+ "uct": {
+  "w": 189,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "University_of_Cape_Town_logo.svg",
+  "bytes": 23571
+ },
+ "wits": {
+  "w": 207,
+  "h": 192,
+  "ext": "webp",
+  "kind": "enwiki",
+  "file": "Logo_for_the_University_of_the_Witwatersrand,_Johannesburg_(new_logo_as_of_2015).jpg",
+  "bytes": 11490
+ },
+ "unicamp": {
+  "w": 181,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "UNICAMP_logo.svg",
+  "bytes": 3206
+ },
+ "tec-monterrey": {
+  "w": 147,
+  "h": 192,
+  "ext": "svg",
+  "kind": "enwiki",
+  "file": "Logo_Tecnologico_de_Monterrey.svg",
+  "bytes": 69806
  }
 }
