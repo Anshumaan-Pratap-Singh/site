@@ -66,15 +66,33 @@ function env(overrides={}){
   const AI={run:async(model,req)=>{calls++;assert.equal(model,"@cf/openai/gpt-oss-120b");assert.ok(req.input.includes("<cv>"));return {output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(MODEL)}]}],usage:{neurons:120}};},toMarkdown:async()=>({format:"text",data:CV})};
   return {e:{AI,BILLING_DB:db,...overrides},db,calls:()=>calls};
 }
-test("enforces 10 reviews per subscriber per day and refunds failures",async()=>{
-  const {e,calls}=env();
-  for(let i=0;i<10;i++){const r=await roleFitReview(e,user,{...body,role:"Graduate Trader "+i},0);assert.equal(r.remaining,9-i);}
-  await assert.rejects(roleFitReview(e,user,{...body,role:"Graduate Trader X"},0),x=>x.status===429);
-  assert.equal(calls(),10);
-  const next=await roleFitStatus(e,user.uid,86400000);assert.equal(next.remaining,10);
+test("enforces 5 quick and 2 deep reviews per subscriber per day and refunds failures",async()=>{
+  const {e,calls}=env();const efforts=[];const run=e.AI.run;e.AI.run=async(m,req)=>{efforts.push(req.reasoning.effort);return run(m,req);};
+  for(let i=0;i<5;i++){const r=await roleFitReview(e,user,{...body,role:"Graduate Trader "+i},0);assert.equal(r.remaining,4-i);assert.equal(r.depth,"quick");assert.deepEqual(r.left,{deep:2,quick:4-i});}
+  await assert.rejects(roleFitReview(e,user,{...body,role:"Graduate Trader X"},0),x=>x.status===429&&/quick/.test(x.message));
+  for(let i=0;i<2;i++){const r=await roleFitReview(e,user,{...body,role:"Graduate Trader "+i,depth:"deep"},0);assert.equal(r.remaining,1-i);assert.equal(r.depth,"deep");}
+  await assert.rejects(roleFitReview(e,user,{...body,role:"Graduate Trader Y",depth:"deep"},0),x=>x.status===429&&/deep/.test(x.message));
+  assert.equal(calls(),7);
+  assert.deepEqual(efforts,["low","low","low","low","low","medium","medium"]);
+  const s=await roleFitStatus(e,user.uid,0);assert.equal(s.deep.remaining,0);assert.equal(s.quick.remaining,0);assert.equal(s.remaining,0);
+  const next=await roleFitStatus(e,user.uid,86400000);assert.equal(next.remaining,7);assert.equal(next.deep.limit,2);assert.equal(next.quick.limit,5);
   const bad=env({AI:{run:async()=>{throw Error("down");}}});
-  await assert.rejects(roleFitReview(bad.e,user,body,0),x=>x.status===502);
-  assert.equal((await roleFitStatus(bad.e,user.uid,0)).remaining,10);
+  await assert.rejects(roleFitReview(bad.e,user,{...body,depth:"deep"},0),x=>x.status===502);
+  assert.equal((await roleFitStatus(bad.e,user.uid,0)).deep.remaining,2);
+});
+test("deep and quick answers are cached separately",async()=>{
+  const {e,calls}=env();
+  const q=await roleFitReview(e,user,body,0),d=await roleFitReview(e,user,{...body,depth:"deep"},1);
+  assert.equal(calls(),2);assert.notEqual(q.id,d.id);
+  const again=await roleFitReview(e,user,{...body,depth:"deep"},2);
+  assert.equal(again.cached,true);assert.equal(again.id,d.id);assert.equal(calls(),2);
+});
+test("deep reviews stop before quick ones as the neuron budget runs down",async()=>{
+  const {e}=env({ROLE_FIT_NEURON_BUDGET:"1300"});
+  await roleFitReview(e,{uid:"a"},body,0);
+  const s=await roleFitStatus(e,"b",0);assert.equal(s.deep.available,false);assert.equal(s.quick.available,true);assert.equal(s.busy,false);
+  await assert.rejects(roleFitReview(e,{uid:"b"},{...body,depth:"deep"},0),x=>x.status===503&&/quick review/.test(x.message));
+  await roleFitReview(e,{uid:"b"},body,0);
 });
 test("stops everyone once the daily neuron budget is near",async()=>{
   const {e}=env({ROLE_FIT_NEURON_BUDGET:"1000"});
@@ -87,7 +105,7 @@ test("rejects missing inputs before spending anything",async()=>{
   await assert.rejects(roleFitReview(e,user,{...body,cv:{text:"too short"}},0),x=>x.status===400);
   await assert.rejects(roleFitReview(e,user,{...body,cv:{pdf:btoa("not a pdf at all")}},0),x=>x.status===400);
   assert.equal(calls(),0);
-  assert.equal((await roleFitStatus(e,user.uid,0)).remaining,10);
+  assert.equal((await roleFitStatus(e,user.uid,0)).remaining,7);
 });
 test("reads PDF text through Workers AI markdown conversion",async()=>{
   const {e}=env();
@@ -95,7 +113,7 @@ test("reads PDF text through Workers AI markdown conversion",async()=>{
   assert.ok(r.overall>=0);
 });
 test("saves only the review, lists past results per person and deletes them",async()=>{
-  const {e,db}=env({ROLE_FIT_DAILY_LIMIT:"100"});
+  const {e,db}=env({ROLE_FIT_QUICK_LIMIT:"100"});
   const a=await roleFitReview(e,user,{...body,firmId:"optiver"},1000);
   await roleFitReview(e,{uid:"other"},body,2000);
   assert.match(a.id,/^[0-9a-f-]{36}$/);
@@ -103,7 +121,7 @@ test("saves only the review, lists past results per person and deletes them",asy
   assert.ok(!stored.result.includes("University of Warwick, BSc")&&!stored.meta.includes("Make markets"),"documents and job ad are not stored");
   const h=await roleFitHistory(e,user.uid);
   assert.equal(h.items.length,1);
-  assert.deepEqual({...h.items[0],id:0},{id:0,at:1000,role:"Graduate Trader",company:"Optiver",level:"graduate",office:"",firmId:"optiver",overall:a.overall,cv:a.cv.score,letter:a.letter.score});
+  assert.deepEqual({...h.items[0],id:0},{id:0,at:1000,role:"Graduate Trader",company:"Optiver",level:"graduate",office:"",firmId:"optiver",depth:"quick",overall:a.overall,cv:a.cv.score,letter:a.letter.score});
   const r=await roleFitResult(e,user.uid,{id:a.id});
   assert.equal(r.overall,a.overall);assert.equal(r.meta.company,"Optiver");
   await assert.rejects(roleFitResult(e,"other",{id:a.id}),x=>x.status===404);
@@ -117,7 +135,7 @@ test("saves only the review, lists past results per person and deletes them",asy
   await roleFitForget(db,user.uid);
   assert.equal((await roleFitHistory(e,user.uid)).items.length,0);
   assert.equal((await roleFitHistory(e,"other")).items.length,1);
-  assert.equal((await roleFitStatus(e,user.uid,5000)).remaining,100);
+  assert.equal((await roleFitStatus(e,user.uid,5000)).quick.remaining,100);
 });
 test("quotes still match when the model swaps in non-breaking or Unicode hyphens",()=>{
   const cv="- Built a Python backtesting framework for trend-following and RSI\nmean-reversion strategies across ten US equities";
@@ -134,7 +152,7 @@ test("spring weeks and investing roles are not weighted like a developer screen"
   assert.ok(aiRequest({...x,level:"graduate"}).instructions.includes("GRADUATE"));
 });
 test("identical inputs return the saved review without spending a review",async()=>{
-  const {e,calls}=env({ROLE_FIT_DAILY_LIMIT:"2"});
+  const {e,calls}=env({ROLE_FIT_QUICK_LIMIT:"2"});
   const a=await roleFitReview(e,user,body,0);
   const b=await roleFitReview(e,user,{...body,role:"graduate trader ",cv:{text:CV+"\n"}},10);
   assert.equal(calls(),1);assert.equal(b.cached,true);assert.equal(b.id,a.id);assert.equal(b.overall,a.overall);

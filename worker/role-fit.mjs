@@ -380,7 +380,8 @@ export function shapeReview(raw,x){
 }
 
 // --- Usage counters --------------------------------------------------------------------------
-// Rows: (uid, day) -> reviews used; ("*neurons", day) -> Workers AI neurons spent across everyone.
+// Rows: (uid, day) -> quick reviews used; (uid+"#deep", day) -> deep reviews used;
+// ("*neurons", day) -> Workers AI neurons spent across everyone.
 const tableReady=new WeakMap();
 function ensureTable(db){
   if(!tableReady.has(db))tableReady.set(db,Promise.all([
@@ -392,22 +393,28 @@ function ensureTable(db){
   return tableReady.get(db);
 }
 const GLOBAL="*neurons";
-// Stop before the 10,000 free daily neurons. A review costs roughly 150-250 neurons at low reasoning effort
-// and 400-600 at medium; medium (better judgement) is used while today's spend is under MEDIUM_SHARE of the budget.
-const limits=env=>({perUser:Math.max(1,Number(env.ROLE_FIT_DAILY_LIMIT||10)),neurons:Math.max(0,Number(env.ROLE_FIT_NEURON_BUDGET||9000)),reserve:700});
-const MEDIUM_SHARE=.6;
-export const effortFor=(spent,budget)=>spent+700<budget*MEDIUM_SHARE?"medium":"low";
+// The person chooses how hard the model thinks (Zoom, 10 Dec 2026): deep (medium reasoning, about 400-600 neurons)
+// at most 2 a day, quick (low reasoning, about 150-250 neurons) at most 5 a day. Everyone stops before the
+// 10,000 free daily neurons; deep reviews stop earlier, since they cost more.
+export const DEPTHS={deep:{effort:"medium",cap:2,reserve:1200},quick:{effort:"low",cap:5,reserve:700}};
+const cap=(v,d)=>Math.max(0,Number(v??d));
+const limits=env=>({deep:cap(env.ROLE_FIT_DEEP_LIMIT,DEPTHS.deep.cap),quick:cap(env.ROLE_FIT_QUICK_LIMIT,DEPTHS.quick.cap),neurons:Math.max(0,Number(env.ROLE_FIT_NEURON_BUDGET||9000))});
+export const depthOf=v=>v==="deep"?"deep":"quick";
+const keyOf=(uid,depth)=>depth==="deep"?uid+"#deep":uid;
+const LIMIT_MSG={deep:n=>"You've used today's "+n+" deep reviews. Quick reviews are still available, and deep ones are back tomorrow.",quick:n=>"You've used today's "+n+" quick reviews. More tomorrow."};
 const today=at=>String(Math.floor(at/DAY));
 async function take(db,uid,day,cap){
   return !!await db.prepare("INSERT INTO role_fit_usage (k,day,n) VALUES (?,?,1) ON CONFLICT(k,day) DO UPDATE SET n=n+1 WHERE n<? RETURNING n").bind(uid,day,cap).first();
 }
-const give=(db,uid,day)=>db.prepare("UPDATE role_fit_usage SET n=MAX(0,n-1) WHERE k=? AND day=?").bind(uid,day).run().catch(()=>{});
+const give=(db,k,day)=>db.prepare("UPDATE role_fit_usage SET n=MAX(0,n-1) WHERE k=? AND day=?").bind(k,day).run().catch(()=>{});
 const spend=(db,day,neurons)=>db.prepare("INSERT INTO role_fit_usage (k,day,n) VALUES (?,?,?) ON CONFLICT(k,day) DO UPDATE SET n=n+excluded.n").bind(GLOBAL,day,neurons).run().catch(()=>{});
 export async function roleFitStatus(env,uid,at=Date.now()){
   const db=env.BILLING_DB,day=today(at),l=limits(env);await ensureTable(db);
-  const {results}=await db.prepare("SELECT k,n FROM role_fit_usage WHERE day=? AND k IN (?,?)").bind(day,uid,GLOBAL).all();
-  const used=results.find(r=>r.k===uid)?.n||0,spent=results.find(r=>r.k===GLOBAL)?.n||0;
-  return {remaining:Math.max(0,l.perUser-used),limit:l.perUser,busy:spent+l.reserve>l.neurons,enabled:!!env.AI&&l.neurons>0,effort:effortFor(spent,l.neurons)};
+  const {results}=await db.prepare("SELECT k,n FROM role_fit_usage WHERE day=? AND k IN (?,?,?)").bind(day,uid,keyOf(uid,"deep"),GLOBAL).all();
+  const n=k=>results.find(r=>r.k===k)?.n||0,spent=n(GLOBAL);
+  const part=d=>({remaining:Math.max(0,l[d]-n(keyOf(uid,d))),limit:l[d],available:spent+DEPTHS[d].reserve<=l.neurons});
+  const deep=part("deep"),quick=part("quick");
+  return {deep,quick,remaining:deep.remaining+quick.remaining,limit:l.deep+l.quick,busy:!quick.available,enabled:!!env.AI&&l.neurons>0};
 }
 
 // Pages from the PDF structure (page objects, not the /Pages tree). Null if they are inside compressed streams.
@@ -449,8 +456,10 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   };
   if(x.role.length<2)throw Object.assign(Error("Add the role you're applying for."),{status:400});
   if(x.company.length<2)throw Object.assign(Error("Add the company."),{status:400});
-  const db=env.BILLING_DB,day=today(at),l=limits(env);
-  const status=await roleFitStatus(env,user.uid,at);
+  const db=env.BILLING_DB,day=today(at),depth=x.depth=depthOf(body?.depth),key=keyOf(user.uid,depth);
+  const status=await roleFitStatus(env,user.uid,at),mine=status[depth];
+  const left=used=>({deep:status.deep.remaining-(used&&depth==="deep"?1:0),quick:status.quick.remaining-(used&&depth==="quick"?1:0)});
+  if(depth==="deep"&&!status.busy&&status.enabled&&!mine.available)throw Object.assign(Error("Deep reviews have reached today's limit for everyone. A quick review still works."),{status:503});
   if(status.busy||!status.enabled)throw Object.assign(Error("Role Fit has reached today's limit. Please try again tomorrow."),{status:503});
   const cvMeta={};
   x.cv=await docText(env,body?.cv,"CV",true,cvMeta);x.cvPages=cvMeta.pages||null;x.cvLayout=cvMeta.layout||null;
@@ -472,10 +481,10 @@ export async function roleFitReview(env,user,body,at=Date.now()){
   const prior=await findReview(db,user.uid,x.h);
   // The extracted text goes back to this browser only, so the person can edit it and recheck; it is never saved.
   const docs={cv:x.cv,letter:x.letter||""};
-  if(prior)return {...prior,cached:true,remaining:status.remaining,docs};
-  if(!status.remaining)throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
-  x.cvFacts=docFacts(x.cv);if(x.letter)x.letterFacts=docFacts(x.letter);x.effort=status.effort;
-  if(!await take(db,user.uid,day,l.perUser))throw Object.assign(Error("You've used today's "+l.perUser+" reviews. More tomorrow."),{status:429});
+  if(prior)return {...prior,cached:true,remaining:mine.remaining,left:left(false),docs};
+  if(!mine.remaining)throw Object.assign(Error(LIMIT_MSG[depth](mine.limit)),{status:429});
+  x.cvFacts=docFacts(x.cv);if(x.letter)x.letterFacts=docFacts(x.letter);x.effort=DEPTHS[depth].effort;
+  if(!await take(db,key,day,mine.limit))throw Object.assign(Error(LIMIT_MSG[depth](mine.limit)),{status:429});
   let raw;
   try{
     const r=await env.AI.run(ROLE_FIT_MODEL,aiRequest(x));
@@ -483,12 +492,12 @@ export async function roleFitReview(env,user,body,at=Date.now()){
     raw=parseReview(outputText(r));
     if(!raw||!Array.isArray(raw.cv))throw Error("shape");
   }catch{
-    await give(db,user.uid,day);
+    await give(db,key,day);
     throw Object.assign(Error("The review couldn't be completed and didn't count towards your limit. Please try again."),{status:502});
   }
-  const review=shapeReview(raw,x);
+  const review={...shapeReview(raw,x),depth};
   const id=await saveReview(db,user.uid,x,review,at);
-  return {...review,id,at,remaining:Math.max(0,status.remaining-1),docs};
+  return {...review,id,at,remaining:Math.max(0,mine.remaining-1),left:left(true),docs};
 }
 
 // --- Past results ------------------------------------------------------------------------------
@@ -496,9 +505,9 @@ export async function roleFitReview(env,user,body,at=Date.now()){
 // or job ad. Each person keeps their newest KEEP reviews; they can delete any, and account deletion removes all.
 export const KEEP=30;
 // Bump when the prompt, weights or shaping change so older answers are not reused.
-export const REVIEW_VERSION="11";
+export const REVIEW_VERSION="12";
 async function inputHash(x){
-  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0,x.keepFormat?.score??null,x.recheck?[x.recheck.scores,x.recheck.fixed.map(norm).sort(),x.recheck.onlyFlagged]:null]);
+  const key=JSON.stringify([REVIEW_VERSION,x.role.toLowerCase(),x.level,x.company.toLowerCase(),x.office.toLowerCase(),norm(x.jobAd),norm(x.cv),norm(x.letter||""),x.cvLayout?measureLayout(x.cvLayout):x.cvPages||0,x.keepFormat?.score??null,x.recheck?[x.recheck.scores,x.recheck.fixed.map(norm).sort(),x.recheck.onlyFlagged]:null,x.depth||"quick"]);
   const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(key));
   return [...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
@@ -516,7 +525,7 @@ async function priorReview(db,uid,id){
     return r?{...JSON.parse(r.result),id:r.id,at:r.at}:null;
   }catch{return null;}
 }
-const metaOf=x=>({role:x.role,company:x.company,level:x.level,office:x.office,firmId:x.firmId});
+const metaOf=x=>({role:x.role,company:x.company,level:x.level,office:x.office,firmId:x.firmId,depth:x.depth||"quick"});
 async function saveReview(db,uid,x,review,at){
   const id=crypto.randomUUID();
   try{
@@ -545,7 +554,7 @@ export async function roleFitDelete(env,uid,body){
   return {ok:true};
 }
 export async function roleFitForget(db,uid){
-  for(const q of ["DELETE FROM role_fit_reviews WHERE uid=?","DELETE FROM role_fit_usage WHERE k=?"]){
-    try{await db.prepare(q).bind(uid).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
+  for(const [q,...a] of [["DELETE FROM role_fit_reviews WHERE uid=?",uid],["DELETE FROM role_fit_usage WHERE k IN (?,?)",uid,keyOf(uid,"deep")]]){
+    try{await db.prepare(q).bind(...a).run();}catch(e){if(!/no such table/i.test(String(e?.message)))throw e;}
   }
 }
