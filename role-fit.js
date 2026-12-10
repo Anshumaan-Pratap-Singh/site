@@ -25,6 +25,7 @@ const CSS=`
 .rf-chip{border:1px solid var(--line);background:transparent;color:var(--text);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;min-height:34px}
 .rf-chip[aria-checked=true]{border-color:var(--accent);background:var(--accent-soft)}
 .rf-depth{display:flex;flex-direction:column;align-items:flex-start;gap:1px;border-radius:12px;padding:8px 14px;text-align:left;min-width:150px}
+.rf-kept{border-left:3px solid var(--line);padding:2px 0 2px 10px;margin:6px 0;font-size:14px}
 .rf-depth b{font-weight:600}.rf-depth span{font-size:12px;color:var(--muted)}
 .rf-chip:disabled{opacity:.5;cursor:not-allowed}
 .rf-redo>.rf-chips{margin-top:12px}
@@ -350,6 +351,7 @@ function mount(root,opts){
     state.used[i]={text,quote};render();
   }
   function lineItem(l,i){
+    if(l.keep)return h("div",{class:"rf-line"},h("span",{class:"rf-tag"},(l.doc==="letter"?"Letter":"CV")+" · "+l.criterion+" · keep as is"),h("div",{class:"rf-kept"},l.quote),h("div",{class:"rf-why"},l.why));
     const used=state.used[i],blanks=[...l.rewrite.matchAll(BLANK)].map(m=>m[0]);
     const tools=state.draft?h("div",{class:"rf-use"},
       !used?blanks.map((b,j)=>{const inp=h("input",{type:"text",maxlength:"40",placeholder:b.replace(/[\[\]]/g,"").trim()||"value","aria-label":"Your figure for "+b,oninput:e=>{(state.fills[i]=state.fills[i]||[])[j]=e.target.value;}});inp.value=(state.fills[i]||[])[j]||"";return h("label",{class:"rf-blank"},inp);}):null,
