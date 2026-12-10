@@ -38,7 +38,13 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     stamps = {};
   }
   const usable = u => !!u && (u.emailVerified || !u.providerData.some(p => p.providerId === "password"));
-  getRedirectResult(auth).catch(e => { window.__orbiRedirectError = e?.code || "auth/redirect-failed"; });
+  // Keep ready() waiting for the redirect result too: the first auth state can arrive before
+  // getRedirectResult rejects, and the sign-in screen would then hide why a Google or Microsoft sign-in failed.
+  const redirectDone = getRedirectResult(auth).then(() => {}, e => {
+    window.__orbiRedirectError = e?.code || "auth/redirect-failed";
+    window.__orbiRedirectErrorDetail = String(e?.message || "").slice(0, 300);
+    try { console.warn("OrbiTrading sign-in redirect failed", e?.code, e?.message); } catch (x) {}
+  });
   onAuthStateChanged(auth, u => {
     const previous = user?.uid || null, next = u?.uid || null;
     if (previous !== next) {
@@ -62,7 +68,8 @@ const SMALL = /^(tip-lessons-|tip-seen-|tip-ready-stars$)/;    /* per-device ext
     listeners.forEach(f => { try { f(user); } catch (e) {} });
     if (usable(user)) { pullSmall(); resync(); }
   });
-  const ready = () => known ? Promise.resolve() : new Promise(r => { waiters.push(r); setTimeout(r, 8000); });
+  const authKnown = () => known ? Promise.resolve() : new Promise(r => { waiters.push(r); setTimeout(r, 8000); });
+  const ready = () => Promise.race([Promise.all([authKnown(), redirectDone]), new Promise(r => setTimeout(r, 8000))]).then(() => {});
 
   /* ---------- the database adapter app.js uses ---------- */
   const seen = {};                                             /* last ts this device read or wrote, per document */

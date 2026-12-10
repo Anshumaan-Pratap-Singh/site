@@ -15,7 +15,7 @@
     "auth/weak-password": "Use at least 8 characters, including a number.", "auth/too-many-requests": "Too many tries. Wait a few minutes and try again.",
     "auth/network-request-failed": "You're offline. Connect to the internet to sign in.", "auth/popup-closed-by-user": "The sign-in window closed before sign-in finished. Open this page in Chrome or Safari and try again.", "auth/cancelled-popup-request": "Sign-in was cancelled. Try again.",
     "auth/popup-blocked": "Your browser blocked the sign-in window. Open this page in Chrome or Safari and allow popups.", "auth/operation-not-supported-in-this-environment": "This browser cannot open this sign-in method. Use Chrome or Safari.", "auth/web-storage-unsupported": "This browser blocks the storage sign-in needs. Open in a normal browser tab.",
-    "auth/unauthorized-domain": "Sign-in isn't set up for this address yet.", "auth/user-disabled": "This account has been turned off.", "auth/operation-not-allowed": "This sign-in provider is not enabled in Firebase yet.", "auth/account-exists-with-different-credential": "An account already exists for this email. Sign in using your original method."
+    "auth/admin-restricted-operation": "New accounts can't be created right now. Please try again later.", "auth/account-exists-with-different-credential": "There's already an account with this email. Sign in the way you did before, then try again.", "auth/web-storage-unsupported": "Your browser is blocking the storage sign-in needs. Turn off private browsing and try again.", "auth/unauthorized-domain": "Sign-in isn't set up for this address yet.", "auth/user-disabled": "This account has been turned off.", "auth/operation-not-allowed": "This sign-in provider is not enabled in Firebase yet.", "auth/account-exists-with-different-credential": "An account already exists for this email. Sign in using your original method."
   };
   const msg = e => (e && e.code in MSG) ? MSG[e.code] : (e && e.message) || "Something went wrong. Try again.";
   const G = '<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.8-6.8C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.7c4.3-4 6.9-9.9 6.9-17.1z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-2.9-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.7c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.2-13.5-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg>';
@@ -501,7 +501,7 @@
       if (C().needsVerify()) mode = "verify";
       const url=new URL(location.href);
       if(url.searchParams.has("start_google")||url.searchParams.get("auth")==="redirect"){url.searchParams.delete("start_google");url.searchParams.delete("auth");history.replaceState(history.state,"",url);}
-      if(window.__orbiRedirectError)err=msg({code:window.__orbiRedirectError,message:"Sign-in did not finish. Try again or use email."});
+      if(window.__orbiRedirectError){const code=window.__orbiRedirectError;err=code in MSG?MSG[code]:"Sign-in did not finish. Try again or use email. ("+code+")";}
       const startMicrosoft=url.searchParams.get("start_microsoft")==="1";
       if(startMicrosoft){url.searchParams.delete("start_microsoft");history.replaceState(history.state,"",url);}
       draw();
