@@ -1,5 +1,5 @@
 import { body, request, requireOK, SourceError, safeTarget } from "./http.mjs";
-import { hrtSummer, gResearchSummer, citadelDiscover, optiverFutureFocus, publisherCandidates } from "./publisher-programmes.mjs";
+import { hrtSummer, gResearchSummer, citadelDiscover, optiverFutureFocus, competitionPage, publisherCandidates } from "./publisher-programmes.mjs";
 import { janeStreetProgram } from "./jane-street.mjs";
 import { httpsUrl, plain } from "./listings.mjs";
 import { listDetailAdapters, singleAdapters, singleResponse } from "./platforms.mjs";
@@ -234,6 +234,7 @@ export async function snapshot(source, validators, fetcher, verify) {
     "g-research-summer":gResearchSummer,
     "citadel-discover":citadelDiscover,
     "optiver-futurefocus":optiverFutureFocus,
+    "competition-page":competitionPage,
   };
   const programmeRead = Object.hasOwn(programmeReaders,source.adapter) && programmeReaders[source.adapter];
   if (programmeRead) {

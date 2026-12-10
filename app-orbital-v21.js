@@ -10854,7 +10854,7 @@ var TIP_TRACKER = (function() {
     return false;
   };
   const kindOf = r => r.kind === "Spring" || r.kind === "Insight" ? (/\bspring\b/i.test(r.prog || "") || threeDays(r) ? "Spring" : "Insight") : r.kind;
-  const CATS = ["Bulge Bracket", "Elite Boutique", "Middle Market", "European & Other Banks", "Private Equity", "Asset Management", "Hedge Fund", "Quant & Prop Trading", "Insurance", "Consulting", "Big 4", "Accounting & Advisory"];
+  const CATS = ["Bulge Bracket", "Elite Boutique", "Middle Market", "European & Other Banks", "Private Equity", "Asset Management", "Hedge Fund", "Quant & Prop Trading", "Insurance", "Consulting", "Big 4", "Accounting & Advisory", "Misc. Competitions"];
   const stateOf = (r) => {
     if (r.id) return r.state;
     if (r.state === "closed") return "closed";
@@ -11615,15 +11615,6 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
       checked: "25 Nov 2026",
       programmes: [
         {
-          id: "disc27",
-          name: "Discover Citadel Securities – EMEA (London)",
-          who: "First- and second-year undergraduates in Europe graduating between Dec 2028 and Jun 2030",
-          deadlines: [{ l: "Applications", at: "2027-01-29T23:59:00+00:00" }],
-          when: "In person in London, end of March 2027 (two days)",
-          apply: "Deadline 29 Jan 2027; selected attendees are told by 5 Feb 2027. Covers quant research, software engineering and trading.",
-          url: "https://www.citadelsecurities.com/careers/students/discover-citadel-securities/emea-apply/"
-        },
-        {
           id: "spark27",
           name: "Citadel Securities Spark (London)",
           who: "Students early in their degree aiming for the 2028 quantitative trading internship",
@@ -11653,7 +11644,6 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
         why("Citadel Securities")
       ],
       sources: [
-        S("Citadel Securities: Discover EMEA", "https://www.citadelsecurities.com/careers/students/discover-citadel-securities/emea-apply/"),
         S("Citadel Securities: Spark London", "https://www.citadelsecurities.com/careers/programs-and-events/citadel-securities-spark/apply-london/"),
         S("Bright Network: Quantitative Trading Intern (Europe) 2027", "https://www.brightnetwork.co.uk/graduate-jobs/citadel-securities/quantitative-trading-intern-europe-2027-ajri")
       ]
@@ -12333,7 +12323,7 @@ var TIP_FIRMINFO = /* @__PURE__ */ (function() {
   Object.assign(TIP_FIRMINFO.INFO, {
     citadel: {
       checked: "29 Nov 2026",
-      programmes: [{ "id": "p0", "name": "Discover Citadel – EMEA", "who": "See the posting", "when": "Two days, end of March 2027; first- and second-years.", "apply": "Closes 29 Jan 2027. Citadel tells applicants the outcome by 5 Feb 2027.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{ "l": "Applications", "at": "2027-01-29T23:59:00+00:00" }] }],
+      programmes: [{ "id": "p0", "name": "Discover Citadel & Citadel Securities – EMEA", "who": "First- and second-year undergraduates in Europe graduating between Dec 2028 and Jun 2030", "when": "Two days in London, end of March 2027.", "apply": "Closes 29 Jan 2027. Citadel tells applicants the outcome by 5 Feb 2027. One joint programme for Citadel and Citadel Securities, covering quant research, software engineering and trading.", "url": "https://www.citadel.com/careers/programs-and-events/discover-citadel/", "deadlines": [{ "l": "Applications", "at": "2027-01-29T23:59:00+00:00" }] }],
       stages: [
         { name: "Discover Citadel – EMEA", detail: "A two-day London event for first- and second-years; the application deadline is 29 Jan 2027.", links: [BANK] },
         { name: "First interview", detail: "Candidates for London internships describe a mainly behavioural first round about motivation and fit.", links: [BANK] },
@@ -12858,14 +12848,18 @@ var TIP_READY = (function() {
     const cls = days <= 7 ? "lo" : days <= 30 ? "mid" : "hi";
     return /* @__PURE__ */ TH("span", { className: "rd-cd " + cls, title: (d.l && d.l !== "Applications" ? d.l + " deadline " : "Deadline ") + fmtDay(d.ts) }, TH(se, { name: "clock" }), days <= 0 ? "Closes today" : days === 1 ? "1 day left" : days + " days left", d.l && d.l !== "Applications" ? /* @__PURE__ */ TH("em", null, " · ", d.l) : null);
   }
+  // 10 Dec 2026: Discover EMEA is one joint programme, kept under Citadel. A status saved
+  // on the old Citadel Securities entry still shows until the user changes it.
+  const APP_ALIASES = { "citadel:p0": ["citsec:disc27"] };
+  const appGet = (apps, k) => apps[k] || (APP_ALIASES[k] || []).map((a) => apps[a]).find(Boolean);
   function Track({ k }) {
-    const { progress, tipUpdate } = Lt(), cur = progress.apps && progress.apps[k] && progress.apps[k].s || "";
+    const { progress, tipUpdate } = Lt(), cur = progress.apps && appGet(progress.apps, k)?.s || "";
     const set = (v) => tipUpdate(G => tipApplicationEdit(G, [k], v));
     return /* @__PURE__ */ TH("select", { className: "tip-sel rd-track" + (cur ? " on s-" + cur : ""), value: cur, "aria-label": "Application status", onClick: (e) => e.stopPropagation(), onChange: (e) => set(e.target.value) }, FI.STATUS.map((o) => /* @__PURE__ */ TH("option", { key: o.v, value: o.v }, o.v ? o.l : "Track application")));
   }
   function MyApps({ go }) {
     const { progress } = Lt(), apps = progress.apps || {};
-    const rows = FI.allProgrammes().filter((p) => apps[p.key]?.s).map((p) => ({ ...p, s: apps[p.key].s, nd: FI.nextDeadline(p) })).sort((a, b) => (a.s === "todo" && a.nd ? a.nd.ts : Infinity) - (b.s === "todo" && b.nd ? b.nd.ts : Infinity) || a.name.localeCompare(b.name));
+    const rows = FI.allProgrammes().filter((p) => appGet(apps, p.key)?.s).map((p) => ({ ...p, s: appGet(apps, p.key).s, nd: FI.nextDeadline(p) })).sort((a, b) => (a.s === "todo" && a.nd ? a.nd.ts : Infinity) - (b.s === "todo" && b.nd ? b.nd.ts : Infinity) || a.name.localeCompare(b.name));
     if (!rows.length) return null;
     return /* @__PURE__ */ TH("section", { className: "card tip-panel rd-apps" }, /* @__PURE__ */ TH("div", { className: "row" }, /* @__PURE__ */ TH("h3", { className: "tip-h", style: { margin: 0 } }, "Your applications"), /* @__PURE__ */ TH("span", { className: "sp" }), /* @__PURE__ */ TH("span", { className: "small muted" }, rows.length, " tracked")), rows.map((p) => {
       const f = FIRMS.find((x) => x.id === p.fid);

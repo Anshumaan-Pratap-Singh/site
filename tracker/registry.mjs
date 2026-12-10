@@ -85,6 +85,44 @@ function employerProgramme(firm, adapter, slug, url, label) {
 
 const discoverBase = "https://www.citadel.com/careers/programs-and-events/discover-citadel/";
 
+// Competition pages checked once a day (added 10 Dec 2026). Firm-run competitions sit
+// under the firm; competitions run by universities or student societies sit under an
+// organiser whose sector is "Misc. Competitions". Pages whose terms restrict automated
+// commercial use are recorded but stay disabled, like the Discover pages.
+function competitionSource(firm, slug, url, label, match, locations = [], terms = null) {
+  return {
+    id:"competition-page:"+slug,firm,adapter:"competition-page",url,evidence:url,policy:new URL("/robots.txt",url).href,
+    interval:1440,priority:104,exhaustive:false,relevance:2,programme:{slug,label,match,locations},
+    ...(terms ? {
+      enabled:false,blocked:"permission",permission:"commercial-reuse-permission-required",terms,
+      liveState:"permission-review",restriction:"Publisher site terms restrict the proposed automated commercial use. Written permission or an authorised replacement feed is needed.",
+    } : { permission:"publisher-public-facts",liveState:"publisher-page-reviewed" }),
+  };
+}
+
+export const competitionSources = [
+  competitionSource("imc","imc-prosperity","https://prosperity.imc.com/","IMC Prosperity","Prosperity",["Online"]),
+  competitionSource("worldquant","worldquant-iqc","https://www.worldquant.com/iqc/","International Quant Championship","International Quant Championship",["Online"]),
+  competitionSource("citadel","citadel-central-bank-challenge",
+    "https://www.citadel.com/careers/programs-and-events/the-fixed-income-macro-central-bank-challenge/",
+    "Fixed Income and Macro Central Bank Challenge","Central Bank Challenge",["London"],"https://www.citadel.com/terms-of-use/"),
+  competitionSource("citsec","citsec-quant-invitational",
+    "https://www.citadelsecurities.com/careers/programs-and-events/the-citadel-securities-quant-invitational/",
+    "Citadel Securities EMEA Quant Invitational","Quant Invitational",["London"],"https://www.citadelsecurities.com/terms-of-use/"),
+  competitionSource("luiss","rotman-european-trading","https://retc.luiss.it/","Rotman European Trading Competition",
+    "Rotman European Trading Competition|RETC",["Rome"]),
+  competitionSource("traders-mit","mit-trading","https://traders.mit.edu/competition","Traders@MIT Trading Competition",
+    "Trading Competition",["Cambridge, MA"]),
+  competitionSource("uchicago-trading","uchicago-trading","https://tradingcompetition.uchicago.edu/","UChicago Trading Competition",
+    "UChicago Trading Competition",["Chicago"]),
+  competitionSource("traders-berkeley","berkeley-trading","https://traders.studentorg.berkeley.edu/competition",
+    "Berkeley Trading Competition","Berkeley Trading Competition",["Berkeley, CA"]),
+  competitionSource("icmc","icmc","https://icmathscomp.org/","Imperial–Cambridge Mathematics Competition",
+    "ICMC|Imperial.{0,3}Cambridge Mathematics Competition",["London","Online"]),
+  competitionSource("imc-math","imc-math","https://imc-math.org.uk/","International Mathematics Competition for University Students",
+    "International Mathematics Competition",["Blagoevgrad"]),
+];
+
 // Employer-branded public boards. Private, hidden, invite-only and unadvertised boards are excluded.
 export const sources = [
   board("imc", "imc"),
@@ -174,6 +212,7 @@ export const sources = [
     priority: 110, exhaustive: false, enabled: false, blocked: "permission",
     permission: "commercial-reuse-permission-required", liveState: "unverified",
   },
+  ...competitionSources,
   ...expanded.map(({ firm, token, adapter, interval, relevance, origin }) => ({
     ...board(firm, token, adapter, relevance ? interval : Math.max(120, interval)), relevance: relevance || 1,
     ...(origin ? { origin } : {}),

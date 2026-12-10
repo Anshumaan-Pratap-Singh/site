@@ -99,7 +99,7 @@ test("firm registry covers every tracker and profile name, including firm aliase
   assert.equal(new Set(sources.map(s => s.id)).size, sources.length);
   const inventory = JSON.parse(readFileSync(new URL("../tracker/sources.json", import.meta.url), "utf8"));
   assert.deepEqual(inventory, sources);
-  assert.equal(firmById.size, 502);
+  assert.equal(firmById.size, 511);
   assert.equal(firmId("Gunvor Group"), "gunvor");
   assert.equal(firmId("Redburn Atlantic"), "rothschild-co");
   for (const firm of firmById.values()) {
@@ -960,7 +960,8 @@ test("stale audit revisions refresh and verified category evidence requires rece
   const missing=db.prepare("SELECT subject FROM coverage WHERE code='missing_category' AND subject IN ('blackrock:Spring','blackrock:Summer','hsbc:Spring') ORDER BY subject");
   assert.deepEqual(missing.all().map(x=>x.subject),["blackrock:Summer","hsbc:Spring"]);
   const summary=JSON.parse(db.prepare("SELECT detail FROM coverage WHERE code='coverage_summary'").get().detail);
-  assert.equal(summary.registered,firmById.size);
+  // Competition organisers (Misc. Competitions) are not employers and are left out of the audit.
+  assert.equal(summary.registered,[...firmById.values()].filter(firm=>firm.sector!=="Misc. Competitions").length);
   assert.equal(summary.registeredSources,sources.length);
   assert.equal(summary.enabledSources,sources.filter(x=>x.enabled!==false).length);
   assert.equal(summary.comprehensiveFirms,0);
@@ -1059,7 +1060,8 @@ test("publisher terms holds cannot be dispatched or checked before approval", as
   const {db,sql}=local();
   await configure(sql,at);
   const held=sources.filter(source=>source.terms);
-  assert.equal(held.length,12);
+  // 12 publisher pages plus Citadel's and Citadel Securities' competition pages (10 Dec 2026).
+  assert.equal(held.length,14);
   const fetcher=async()=>assert.fail("A permission-held publisher must never be requested");
   for (const source of held) {
     assert.equal(source.enabled,false);

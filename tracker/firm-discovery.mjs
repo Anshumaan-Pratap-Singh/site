@@ -195,7 +195,8 @@ export async function discoverFirm(db, firmId, clock = Date.now, fetcher = fetch
 // Firms without any verified route are always considered first. Compute the
 // verified firm set once instead of scanning enabled sources for each firm.
 export async function dueFirm(db, now) {
-  const firms = JSON.stringify([...firmById.keys()]);
+  // Competition organisers are not employers, so careers-portal discovery skips them.
+  const firms = JSON.stringify([...firmById].filter(([, firm]) => firm.sector !== "Misc. Competitions").map(([id]) => id));
   return bind(db, `WITH registered AS MATERIALIZED (SELECT value AS firm FROM json_each(?)),
     due AS (
       SELECT s.firm,s.next_discovery FROM tracker_firm_state s INDEXED BY tracker_firm_due
