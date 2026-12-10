@@ -230,5 +230,16 @@ html body,html .orbi-public-scroll{background-image:url("data:image/svg+xml,%3Cs
 .demo-main-cta h2{margin:0 0 4px;font-size:22px;letter-spacing:-.03em;line-height:1.2;color:var(--text)}
 .demo-main-cta p{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.55;max-width:620px}
 .demo-main-cta-actions{display:flex;gap:10px;flex:none}
-@media (max-width:860px){.demo-main-cta{flex-direction:column;align-items:stretch;padding:20px}.demo-main-cta-actions>a{flex:1;justify-content:center}}
+.demo-main-cta .button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:10px 20px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-weight:600;font-size:13px;white-space:nowrap;transition:background .18s,border-color .18s,box-shadow .18s;text-decoration:none!important}
+.demo-main-cta .button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 17%,transparent)}
+.demo-main-cta .button:hover{text-decoration:none;border-color:var(--accent);background:var(--surface-2)}
+.demo-main-cta .button.primary:hover{box-shadow:0 0 25px color-mix(in srgb,var(--accent) 30%,transparent)}
+@media (max-width:999px){.demo-main-cta{width:auto;margin:24px 18px 0}}
+@media (max-width:860px){.demo-main-cta{flex-direction:column;align-items:stretch;padding:20px}.demo-main-cta-actions>.button{flex:1}}
 html body #demo-root:not(:has(>.orb-practice-home))~.demo-main-cta{display:none}
+/* With the Premium card below it, the demo hub no longer fills the whole screen height. */
+html body.orbi-public #demo-root:has(>.orb-practice-home){min-height:0!important}
+html body.orbi-public #demo-root.orbi-demo-workspace>.orb-practice-home{min-height:0!important}
+html body.orbi-public #demo-root.orbi-demo-workspace>.orb-practice-home .orb-lesson-orbit{flex:none!important}
+html body.orbi-public #demo-root:has(>.orb-practice-home){padding-bottom:0!important}
+@media (min-width:1000px){html body.orbi-public #demo-root:has(>.orb-practice-home)~.demo-main-cta{margin-top:-40px;position:relative}}
