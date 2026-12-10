@@ -1,0 +1,2842 @@
+{
+ "aberdeen": {
+  "w": 213,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of the University of Aberdeen.svg",
+  "bytes": 215312
+ },
+ "aston": {
+  "w": 488,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Aston University Logo.png",
+  "bytes": 10402
+ },
+ "bangor": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of Bangor University.svg",
+  "bytes": 166576
+ },
+ "bath": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Bath arms.svg",
+  "bytes": 124040
+ },
+ "birkbeck": {
+  "w": 171,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Birkbeck College, London arms.svg",
+  "bytes": 105248
+ },
+ "birmingham": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Birmingham.svg",
+  "bytes": 121277
+ },
+ "brighton": {
+  "w": 576,
+  "h": 136,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Brighton logo.svg",
+  "bytes": 14698
+ },
+ "bristol": {
+  "w": 173,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Bristol shield.svg",
+  "bytes": 255531
+ },
+ "brunel": {
+  "w": 146,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "New Logo 1.jpg",
+  "bytes": 11674
+ },
+ "cambridge": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Coat of Arms of the University of Cambridge.svg",
+  "bytes": 154143
+ },
+ "cardiff": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Cardiff.svg",
+  "bytes": 5497
+ },
+ "coventry": {
+  "w": 576,
+  "h": 141,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "CU Coventry.png",
+  "bytes": 33616
+ },
+ "cranfield": {
+  "w": 178,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of Arms of Cranfield University.svg",
+  "bytes": 29994
+ },
+ "durham": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Durham arms.svg",
+  "bytes": 78344
+ },
+ "east-anglia": {
+  "w": 154,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of East Anglia arms.svg",
+  "bytes": 115711
+ },
+ "edinburgh": {
+  "w": 193,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "University of Edinburgh coat of arms.JPG",
+  "bytes": 15116
+ },
+ "essex": {
+  "w": 370,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Essex logo.svg",
+  "bytes": 2966
+ },
+ "exeter": {
+  "w": 150,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Exeposé Logo 2012 - present (cropped).jpg",
+  "bytes": 15778
+ },
+ "glasgow": {
+  "w": 140,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of the University of Glasgow.svg",
+  "bytes": 95098
+ },
+ "glasgow-caledonian": {
+  "w": 340,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "GCUlogo 251px.jpg",
+  "bytes": 12648
+ },
+ "goldsmiths": {
+  "w": 154,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Goldsmiths College, London arms.svg",
+  "bytes": 75283
+ },
+ "heriot-watt": {
+  "w": 384,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Heriot-Watt University logo.svg",
+  "bytes": 48255
+ },
+ "hertfordshire": {
+  "w": 166,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Arms of the University of Hertfordshire.svg",
+  "bytes": 25980
+ },
+ "hull": {
+  "w": 154,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Hull arms.svg",
+  "bytes": 81047
+ },
+ "imperial": {
+  "w": 159,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of Imperial College London.svg",
+  "bytes": 222285
+ },
+ "keele": {
+  "w": 160,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Keele arms.svg",
+  "bytes": 116158
+ },
+ "kent": {
+  "w": 323,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Arms of the University of Kent.svg",
+  "bytes": 34862
+ },
+ "kcl": {
+  "w": 151,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "King's College, London full achievement.svg",
+  "bytes": 388273
+ },
+ "lancaster": {
+  "w": 154,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Lancaster shield.svg",
+  "bytes": 197519
+ },
+ "leeds": {
+  "w": 145,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Coat of Arms of the University of Leeds.svg",
+  "bytes": 258068
+ },
+ "leicester": {
+  "w": 127,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of arms of the University of Leicester.svg",
+  "bytes": 22416
+ },
+ "lse": {
+  "w": 169,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "London School of Economics Coat of Arms.svg",
+  "bytes": 58765
+ },
+ "lbs": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "London Business School logo.svg",
+  "bytes": 3733
+ },
+ "loughborough": {
+  "w": 155,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of Loughborough University.svg",
+  "bytes": 31448
+ },
+ "manchester": {
+  "w": 576,
+  "h": 179,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Manchester University Logo (2).png",
+  "bytes": 18656
+ },
+ "newcastle": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Newcastle Coat of Arms.svg",
+  "bytes": 38078
+ },
+ "northumbria": {
+  "w": 181,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of Arms of Northumbria University.svg",
+  "bytes": 30708
+ },
+ "nottingham": {
+  "w": 158,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Nottingham.svg",
+  "bytes": 47446
+ },
+ "ntu": {
+  "w": 830,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Nottingham Trent University.svg",
+  "bytes": 14098
+ },
+ "open": {
+  "w": 284,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Open University logo.png",
+  "bytes": 17938
+ },
+ "oxford": {
+  "w": 160,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of University of Oxford.svg",
+  "bytes": 155592
+ },
+ "oxford-brookes": {
+  "w": 483,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Oxford Brookes University logo.svg",
+  "bytes": 11187
+ },
+ "plymouth": {
+  "w": 157,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Plymouth arms.svg",
+  "bytes": 276102
+ },
+ "portsmouth": {
+  "w": 538,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Portsmouth Logo.png",
+  "bytes": 24754
+ },
+ "qmul": {
+  "w": 229,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Queen Mary University of London coat of arms.svg",
+  "bytes": 33196
+ },
+ "queens-belfast": {
+  "w": 533,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Queen’s Red Log.svg",
+  "bytes": 19505
+ },
+ "reading": {
+  "w": 158,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Reading arms.svg",
+  "bytes": 104881
+ },
+ "salford": {
+  "w": 185,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of arms of the University of Salford.svg",
+  "bytes": 29534
+ },
+ "sheffield": {
+  "w": 158,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Sheffield.svg",
+  "bytes": 79625
+ },
+ "sheffield-hallam": {
+  "w": 357,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Sheffield Hallam University logo.svg",
+  "bytes": 9223
+ },
+ "soas": {
+  "w": 195,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "SOAS-Open-London.jpg",
+  "bytes": 17164
+ },
+ "southampton": {
+  "w": 165,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Southampton.svg",
+  "bytes": 116691
+ },
+ "st-andrews": {
+  "w": 167,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of St Andrews arms.svg",
+  "bytes": 141476
+ },
+ "stirling": {
+  "w": 176,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Stirling arms.svg",
+  "bytes": 66807
+ },
+ "surrey": {
+  "w": 168,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Surrey arms.svg",
+  "bytes": 118735
+ },
+ "sussex": {
+  "w": 229,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of Arms of the University of Sussex.svg",
+  "bytes": 31934
+ },
+ "swansea": {
+  "w": 135,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Swansea University coat of arms.png",
+  "bytes": 20022
+ },
+ "ucl": {
+  "w": 159,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UCL Crest.svg",
+  "bytes": 237431
+ },
+ "ulster": {
+  "w": 175,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Escutcheon of Ulster University.svg",
+  "bytes": 20095
+ },
+ "warwick": {
+  "w": 158,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Shield of the University of Warwick.svg",
+  "bytes": 262201
+ },
+ "westminster": {
+  "w": 1047,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Westminster Logo.svg",
+  "bytes": 5754
+ },
+ "york": {
+  "w": 120,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of York coat of arms.svg",
+  "bytes": 174352
+ },
+ "tcd": {
+  "w": 139,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Trinity College Dublin Arms.svg",
+  "bytes": 131563
+ },
+ "dcu": {
+  "w": 282,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Dublin City University Logo.svg",
+  "bytes": 2013
+ },
+ "polytechnique": {
+  "w": 128,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Blason École polytechnique.jpg",
+  "bytes": 12454
+ },
+ "ens-paris": {
+  "w": 515,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo École normale supérieure - PSL (ENS-PSL).svg",
+  "bytes": 24356
+ },
+ "centralesupelec": {
+  "w": 374,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Ecole Centrale Supelec logo.svg",
+  "bytes": 5310
+ },
+ "hec": {
+  "w": 428,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "HEC Paris.svg",
+  "bytes": 2769
+ },
+ "essec": {
+  "w": 436,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "ESSEC Logo.svg",
+  "bytes": 18287
+ },
+ "escp": {
+  "w": 368,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "ESCP Europe Campus Berlin Logo.svg",
+  "bytes": 5653
+ },
+ "sciences-po": {
+  "w": 1216,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Sciences Po.svg",
+  "bytes": 4331
+ },
+ "sorbonne": {
+  "w": 476,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo of Sorbonne University.svg",
+  "bytes": 3201
+ },
+ "paris-saclay": {
+  "w": 426,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Université Paris-Saclay (externe).svg",
+  "bytes": 5471
+ },
+ "dauphine": {
+  "w": 576,
+  "h": 77,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Dauphine logo 2019 - Bleu.png",
+  "bytes": 22192
+ },
+ "ensae": {
+  "w": 223,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "LogoEnsaeJuin2015.jpg",
+  "bytes": 10504
+ },
+ "mines-paris": {
+  "w": 576,
+  "h": 174,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo Mines Paris - PSL.png",
+  "bytes": 35566
+ },
+ "insead": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Insead.jpg",
+  "bytes": 6810
+ },
+ "ensimag": {
+  "w": 301,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo ENSIMAG 2008.svg",
+  "bytes": 5933
+ },
+ "eth": {
+  "w": 759,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "ETH Zürich wordmark.svg",
+  "bytes": 20957
+ },
+ "epfl": {
+  "w": 660,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Logo EPFL 2019.svg",
+  "bytes": 735
+ },
+ "uzh": {
+  "w": 440,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Zürich logo.svg",
+  "bytes": 37303
+ },
+ "st-gallen": {
+  "w": 894,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "HSG Logo DE RGB.svg",
+  "bytes": 4352
+ },
+ "geneva": {
+  "w": 664,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Uni GE logo.svg",
+  "bytes": 11770
+ },
+ "lausanne": {
+  "w": 557,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo-université-lausanne-2025.jpg",
+  "bytes": 6866
+ },
+ "basel": {
+  "w": 576,
+  "h": 184,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Basel Logo.png",
+  "bytes": 12356
+ },
+ "tum": {
+  "w": 597,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "TU Muenchen Logo.svg",
+  "bytes": 6406
+ },
+ "lmu": {
+  "w": 403,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "LMU Muenchen Logo.svg",
+  "bytes": 6829
+ },
+ "heidelberg": {
+  "w": 365,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Ruprecht-Karls-Universität Heidelberg Logo.svg",
+  "bytes": 71942
+ },
+ "hu-berlin": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Huberlin-logo.svg",
+  "bytes": 60836
+ },
+ "fu-berlin": {
+  "w": 572,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Freie Universität Berlin Logo 05.2024.svg",
+  "bytes": 7503
+ },
+ "tu-berlin": {
+  "w": 562,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "LogoDerTechnischenUniversitätBerlin2020.svg",
+  "bytes": 5680
+ },
+ "bonn": {
+  "w": 495,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Bonn.svg",
+  "bytes": 5797
+ },
+ "mannheim": {
+  "w": 683,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Uni-mannheim.svg",
+  "bytes": 11629
+ },
+ "frankfurt": {
+  "w": 352,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo-Goethe-University-Frankfurt-am-Main.svg",
+  "bytes": 54832
+ },
+ "frankfurt-school": {
+  "w": 523,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Frankfurt School of Finance & Management Official Logo.svg",
+  "bytes": 9493
+ },
+ "rwth": {
+  "w": 710,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "RWTH Logo 3.svg",
+  "bytes": 3539
+ },
+ "kit": {
+  "w": 420,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo KIT.svg",
+  "bytes": 7612
+ },
+ "tu-dresden": {
+  "w": 572,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo TU Dresden 2025.svg",
+  "bytes": 10792
+ },
+ "stuttgart": {
+  "w": 913,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Stuttgart Logo.svg",
+  "bytes": 15581
+ },
+ "hamburg": {
+  "w": 592,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UHH Universität Hamburg Logo mit Schrift 2010 Farbe CMYK.svg",
+  "bytes": 12429
+ },
+ "cologne": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Siegel Uni Köln (grau).svg",
+  "bytes": 86167
+ },
+ "gottingen": {
+  "w": 991,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Georg-August-Universität Göttingen Logo.svg",
+  "bytes": 14259
+ },
+ "freiburg": {
+  "w": 576,
+  "h": 63,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Wortmarke-grundform-universitaet freiburg blau rgb.png",
+  "bytes": 10954
+ },
+ "whu": {
+  "w": 582,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "WHU Logo.svg",
+  "bytes": 8368
+ },
+ "vienna": {
+  "w": 703,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Wien.svg",
+  "bytes": 102696
+ },
+ "tu-wien": {
+  "w": 437,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "TU-Logo-Austria CMYK.png",
+  "bytes": 26936
+ },
+ "wu-vienna": {
+  "w": 370,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Wirtschaftsuniversität Wien.svg",
+  "bytes": 10397
+ },
+ "tu-delft": {
+  "w": 190,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Zegel Technische Universiteit Delft.svg",
+  "bytes": 30708
+ },
+ "uva": {
+  "w": 1740,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Amsterdam logo.svg",
+  "bytes": 12483
+ },
+ "erasmus": {
+  "w": 576,
+  "h": 139,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo Erasmus Universiteit Rotterdam.svg",
+  "bytes": 19700
+ },
+ "leiden": {
+  "w": 452,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UniversiteitLeidenLogo.svg",
+  "bytes": 61292
+ },
+ "utrecht": {
+  "w": 565,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Utrecht-univesrsity-logo.svg",
+  "bytes": 12477
+ },
+ "groningen": {
+  "w": 123,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "RUG Armoiries.jpg",
+  "bytes": 16576
+ },
+ "tilburg": {
+  "w": 576,
+  "h": 148,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Tiu.logo.jpg",
+  "bytes": 13548
+ },
+ "maastricht": {
+  "w": 607,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Maastricht University logo (2017 new version).svg",
+  "bytes": 5454
+ },
+ "tu-eindhoven": {
+  "w": 921,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Eindhoven University of Technology logo new.svg",
+  "bytes": 5089
+ },
+ "twente": {
+  "w": 576,
+  "h": 125,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "UT Logo Black NL lustrum.png",
+  "bytes": 8154
+ },
+ "ku-leuven": {
+  "w": 539,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "KU Leuven logo.svg",
+  "bytes": 1156
+ },
+ "ghent": {
+  "w": 252,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universiteit Gent logo.svg",
+  "bytes": 2998
+ },
+ "ulb": {
+  "w": 499,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Université libre de Bruxelles logo.svg",
+  "bytes": 1197
+ },
+ "uclouvain": {
+  "w": 1221,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UCLouvain logo.svg",
+  "bytes": 1567
+ },
+ "bocconi": {
+  "w": 190,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Università Bocconi, coat of arms.png",
+  "bytes": 17204
+ },
+ "polimi": {
+  "w": 194,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Politecnicomilano-logo.svg",
+  "bytes": 85211
+ },
+ "polito": {
+  "w": 562,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Politecnico di Torino - wordmark (Italy, 2021).svg",
+  "bytes": 3684
+ },
+ "sns-pisa": {
+  "w": 319,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Official logo SNS.svg",
+  "bytes": 29324
+ },
+ "sapienza": {
+  "w": 640,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Uniroma1.svg",
+  "bytes": 23038
+ },
+ "bologna": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "seal",
+  "file": "Seal of the University of Bologna.svg",
+  "bytes": 121171
+ },
+ "upf": {
+  "w": 546,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo UPF.jpg",
+  "bytes": 20870
+ },
+ "ie": {
+  "w": 182,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "IE University logo.svg",
+  "bytes": 796
+ },
+ "esade": {
+  "w": 576,
+  "h": 178,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Esade logo nuevo.png",
+  "bytes": 22934
+ },
+ "iese": {
+  "w": 364,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "IESE LOGO UPDATED 2023.png",
+  "bytes": 26658
+ },
+ "uc3m": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo UC3M.svg",
+  "bytes": 27543
+ },
+ "ucm": {
+  "w": 168,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Escudo de la Universidad Complutense de Madrid.svg",
+  "bytes": 111135
+ },
+ "upm": {
+  "w": 244,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Universidad Politécnica de Madrid.svg",
+  "bytes": 165211
+ },
+ "ub": {
+  "w": 403,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Barcelona.svg",
+  "bytes": 14572
+ },
+ "upc": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo UPC.svg",
+  "bytes": 2152
+ },
+ "nova-sbe": {
+  "w": 366,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Nova logo.png",
+  "bytes": 4714
+ },
+ "porto": {
+  "w": 576,
+  "h": 127,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logoup.jpg",
+  "bytes": 7684
+ },
+ "kth": {
+  "w": 288,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "KTH logotype.jpg",
+  "bytes": 45080
+ },
+ "chalmers": {
+  "w": 237,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Avancez - 1829.JPG",
+  "bytes": 25658
+ },
+ "lund": {
+  "w": 157,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logotyp Lunds universitet (vit).png",
+  "bytes": 22466
+ },
+ "uppsala": {
+  "w": 202,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Uppsala universitet logo.jpg",
+  "bytes": 13364
+ },
+ "copenhagen": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Ku-ucph-logo-svg.svg",
+  "bytes": 78334
+ },
+ "dtu": {
+  "w": 132,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Danmarks Tekniske Universitet (logo).svg",
+  "bytes": 3014
+ },
+ "cbs": {
+  "w": 352,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo CopenhagenBusinessSchool.svg",
+  "bytes": 16240
+ },
+ "oslo": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "UiO logo.png",
+  "bytes": 22216
+ },
+ "ntnu": {
+  "w": 1040,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "NTNU-logo.svg",
+  "bytes": 1335
+ },
+ "nhh": {
+  "w": 532,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "NHHlogo1.png",
+  "bytes": 9864
+ },
+ "bi": {
+  "w": 540,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "BI Norwegian Business School logo.svg",
+  "bytes": 7299
+ },
+ "helsinki": {
+  "w": 197,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo University of Helsinki fi.svg",
+  "bytes": 4530
+ },
+ "aalto": {
+  "w": 211,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Aalto University logo tri-lingual version.png",
+  "bytes": 8670
+ },
+ "iceland": {
+  "w": 1328,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Iceland Text.svg",
+  "bytes": 6390
+ },
+ "warsaw": {
+  "w": 178,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "LOGO IKP (cropped).png",
+  "bytes": 22098
+ },
+ "warsaw-tech": {
+  "w": 577,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Politechnika Warszawska.svg",
+  "bytes": 10385
+ },
+ "sgh": {
+  "w": 228,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "SGH Warsaw School of Economics 05.png",
+  "bytes": 21616
+ },
+ "jagiellonian": {
+  "w": 116,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Herb Uniwersytetu Jagiellońskiego.svg",
+  "bytes": 7477
+ },
+ "charles": {
+  "w": 2234,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Univerzita Karlova horizontal logo 2023.svg",
+  "bytes": 6738
+ },
+ "ctu-prague": {
+  "w": 393,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "CVUT logo.jpg",
+  "bytes": 19596
+ },
+ "vse": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo - Vysoká škola ekonomická v Praze (VŠE).png",
+  "bytes": 18498
+ },
+ "elte": {
+  "w": 191,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Budapesti Tudomanyegyetem nagy pecsetje Orszag Vilag 1880 XIII sz.jpg",
+  "bytes": 24140
+ },
+ "ceu": {
+  "w": 786,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Central European University Logo.svg",
+  "bytes": 43494
+ },
+ "bucharest": {
+  "w": 229,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo Universitatea din București.png",
+  "bytes": 14164
+ },
+ "zagreb": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "seal",
+  "file": "UniZg.png",
+  "bytes": 36838
+ },
+ "tartu": {
+  "w": 189,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Tartu circular logo in EST and ENG.svg",
+  "bytes": 48825
+ },
+ "taltech": {
+  "w": 342,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo veeb esitlus.png",
+  "bytes": 13576
+ },
+ "vilnius": {
+  "w": 172,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "VU-logotype.png",
+  "bytes": 23598
+ },
+ "aueb": {
+  "w": 169,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Hermes-aueblogo.jpg",
+  "bytes": 18974
+ },
+ "cyprus": {
+  "w": 194,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Cyprus.svg",
+  "bytes": 666
+ },
+ "malta": {
+  "w": 141,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Malta Coat of Arms.svg",
+  "bytes": 54857
+ },
+ "luxembourg": {
+  "w": 227,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Luxembourg logo (fr).svg",
+  "bytes": 6192
+ },
+ "bath-spa": {
+  "w": 259,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Bath Spa University logo.svg",
+  "bytes": 9220
+ },
+ "gloucestershire": {
+  "w": 137,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Coat of Arms of the University of Gloucestershire.svg",
+  "bytes": 25872
+ },
+ "greenwich": {
+  "w": 175,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Escutcheon of the University of Greenwich.svg",
+  "bytes": 109850
+ },
+ "kingston": {
+  "w": 1478,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Kingston University logo.svg",
+  "bytes": 10124
+ },
+ "liverpool-jm": {
+  "w": 199,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Arms of Liverpool John Moores University.svg",
+  "bytes": 26950
+ },
+ "london-met": {
+  "w": 576,
+  "h": 151,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "London Metropolitan University Logo.jpg",
+  "bytes": 18838
+ },
+ "lsbu": {
+  "w": 576,
+  "h": 172,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "LSBU2020logo.png",
+  "bytes": 8640
+ },
+ "northampton": {
+  "w": 162,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Arms of the University of Northampton.svg",
+  "bytes": 29008
+ },
+ "robert-gordon": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Robert Gordon University arms.svg",
+  "bytes": 86849
+ },
+ "roehampton": {
+  "w": 539,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Roehampton logo.jpg",
+  "bytes": 24918
+ },
+ "staffordshire": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Staffordshire arms.svg",
+  "bytes": 212606
+ },
+ "sunderland": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Sunderland arms.svg",
+  "bytes": 36070
+ },
+ "teesside": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of Teesside arms.svg",
+  "bytes": 115219
+ },
+ "uwe": {
+  "w": 627,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UWE Bristol logo.svg",
+  "bytes": 7235
+ },
+ "west-scotland": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "University of the West of Scotland arms.svg",
+  "bytes": 159913
+ },
+ "wolverhampton": {
+  "w": 164,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Escutcheon of the University of Wolverhampton.svg",
+  "bytes": 91440
+ },
+ "york-st-john": {
+  "w": 166,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "York St John University arms.svg",
+  "bytes": 61975
+ },
+ "tu-dublin": {
+  "w": 343,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "TU Dublin Logo.svg",
+  "bytes": 9691
+ },
+ "psl": {
+  "w": 339,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "LOGO-PSL-juin-2026.svg",
+  "bytes": 6928
+ },
+ "grenoble": {
+  "w": 314,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo Université Grenoble-Alpes (2020).jpg",
+  "bytes": 14896
+ },
+ "toulouse-school": {
+  "w": 565,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "TSE Logo 2019.png",
+  "bytes": 34130
+ },
+ "lyon-ens": {
+  "w": 545,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo ENS de Lyon 2010.png",
+  "bytes": 4540
+ },
+ "em-lyon": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo emlyon 2021.png",
+  "bytes": 7294
+ },
+ "skema": {
+  "w": 576,
+  "h": 171,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "SKEMA Business School's logo.png",
+  "bytes": 26924
+ },
+ "neoma": {
+  "w": 576,
+  "h": 179,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo-NEOMA-2016.png",
+  "bytes": 33100
+ },
+ "strasbourg": {
+  "w": 505,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Université de Strasbourg.svg",
+  "bytes": 6112
+ },
+ "aix-marseille": {
+  "w": 443,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Aix Marseille Université logo 2024.png",
+  "bytes": 8918
+ },
+ "zhaw": {
+  "w": 163,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "ZHAW Logo.svg",
+  "bytes": 12069
+ },
+ "bern": {
+  "w": 249,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Universität Bern.svg",
+  "bytes": 6831
+ },
+ "usi": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "USI Logo.svg",
+  "bytes": 1503
+ },
+ "hertie": {
+  "w": 1652,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Hertie School of Governance logo.svg",
+  "bytes": 2042
+ },
+ "munster": {
+  "w": 715,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo Universität Münster.svg",
+  "bytes": 2602
+ },
+ "erlangen": {
+  "w": 976,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Friedrich-Alexander-Universität Erlangen-Nürnberg logo.svg",
+  "bytes": 12720
+ },
+ "ebs": {
+  "w": 1123,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "EBS Universität für Wirtschaft und Recht Logo.svg",
+  "bytes": 12901
+ },
+ "leipzig": {
+  "w": 547,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Leipzig logo.svg",
+  "bytes": 43857
+ },
+ "graz": {
+  "w": 225,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Graz logo.svg",
+  "bytes": 1460
+ },
+ "innsbruck": {
+  "w": 709,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universitaet-innsbruck-logo-rgb-farbe.svg",
+  "bytes": 4516
+ },
+ "antwerp": {
+  "w": 673,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universiteit Antwerpen nieuw logo.svg",
+  "bytes": 3536
+ },
+ "turin": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Turin Sigil.svg",
+  "bytes": 20396
+ },
+ "navarra": {
+  "w": 364,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "IESE LOGO UPDATED 2023.png",
+  "bytes": 26658
+ },
+ "coimbra": {
+  "w": 143,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Seal of the University of Coimbra.svg",
+  "bytes": 106306
+ },
+ "lisbon": {
+  "w": 95,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "ULisboa logo.svg",
+  "bytes": 4977
+ },
+ "linkoping": {
+  "w": 731,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Linkoping University Logo.svg",
+  "bytes": 3804
+ },
+ "tampere": {
+  "w": 805,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Tampere University logo.svg",
+  "bytes": 3781
+ },
+ "agh": {
+  "w": 99,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "AGH University of Science and Technology Logo.svg",
+  "bytes": 2099
+ },
+ "masaryk": {
+  "w": 576,
+  "h": 165,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "LogoMUNI-2018.png",
+  "bytes": 12846
+ },
+ "kyiv": {
+  "w": 605,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "KNU logo.svg",
+  "bytes": 55419
+ },
+ "kpi": {
+  "w": 196,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "NTUU KPI logo.png",
+  "bytes": 30932
+ },
+ "metu": {
+  "w": 230,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo ODTÜ.svg",
+  "bytes": 1050
+ },
+ "koc": {
+  "w": 899,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Koç University logo.svg",
+  "bytes": 7516
+ },
+ "sabanci": {
+  "w": 504,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Sabancı University logo.svg",
+  "bytes": 7938
+ },
+ "bilkent": {
+  "w": 576,
+  "h": 64,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Bilkentlogo.png",
+  "bytes": 22404
+ },
+ "mit": {
+  "w": 362,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "MIT 2023 red logo.svg",
+  "bytes": 328
+ },
+ "harvard": {
+  "w": 197,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Harvard University coat of arms.svg",
+  "bytes": 162215
+ },
+ "stanford": {
+  "w": 914,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Stanford wordmark (2012).svg",
+  "bytes": 5031
+ },
+ "princeton": {
+  "w": 762,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Princeton text logo.svg",
+  "bytes": 18448
+ },
+ "yale": {
+  "w": 183,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Yale University Shield 1.svg",
+  "bytes": 15599
+ },
+ "columbia": {
+  "w": 147,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Coat of Arms of Columbia University.svg",
+  "bytes": 15246
+ },
+ "upenn": {
+  "w": 172,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Shield of the University of Pennsylvania.svg",
+  "bytes": 7065
+ },
+ "cornell": {
+  "w": 150,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Cornell Shield Heraldic.svg",
+  "bytes": 69465
+ },
+ "brown": {
+  "w": 126,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Brown Coat of Arms.svg",
+  "bytes": 101935
+ },
+ "dartmouth": {
+  "w": 1813,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Dartmouth College logo.svg",
+  "bytes": 3731
+ },
+ "uchicago": {
+  "w": 781,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Chicago wordmark.svg",
+  "bytes": 17426
+ },
+ "caltech": {
+  "w": 796,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Caltech Logo.svg",
+  "bytes": 2022
+ },
+ "cmu": {
+  "w": 2137,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Carnegie Mellon University wordmark.svg",
+  "bytes": 7250
+ },
+ "nyu": {
+  "w": 563,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Nyu short color.svg",
+  "bytes": 1963
+ },
+ "berkeley": {
+  "w": 623,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of California, Berkeley logo.svg",
+  "bytes": 8440
+ },
+ "ucla": {
+  "w": 594,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of California, Los Angeles logo.svg",
+  "bytes": 1043
+ },
+ "ucsd": {
+  "w": 1025,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of California, San Diego logo.svg",
+  "bytes": 4018
+ },
+ "uc-davis": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "The University of California Davis.svg",
+  "bytes": 25834
+ },
+ "uc-irvine": {
+  "w": 452,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of California, Irvine logo.svg",
+  "bytes": 655
+ },
+ "ucsb": {
+  "w": 2639,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of California, Santa Barbara logo.svg",
+  "bytes": 3881
+ },
+ "uc-santa-cruz": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "The University of California 1868 UCSC.svg",
+  "bytes": 25439
+ },
+ "michigan": {
+  "w": 986,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Michigan logo.svg",
+  "bytes": 7762
+ },
+ "northwestern": {
+  "w": 191,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Northwestern University.png",
+  "bytes": 31916
+ },
+ "duke": {
+  "w": 444,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Duke University logo.svg",
+  "bytes": 6199
+ },
+ "johns-hopkins": {
+  "w": 576,
+  "h": 128,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Hopkinslogo2.jpeg",
+  "bytes": 12690
+ },
+ "rice": {
+  "w": 507,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Rice University Logo.png",
+  "bytes": 15284
+ },
+ "vanderbilt": {
+  "w": 576,
+  "h": 125,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Vanderbilt University logo.svg",
+  "bytes": 23434
+ },
+ "wustl": {
+  "w": 576,
+  "h": 139,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Washu textlogo.png",
+  "bytes": 22816
+ },
+ "georgetown": {
+  "w": 901,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Georgetown University Logotype.svg",
+  "bytes": 18725
+ },
+ "uva-virginia": {
+  "w": 189,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Virginia Rotunda logo.svg",
+  "bytes": 2132
+ },
+ "georgia-tech": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Georgia Tech seal.svg",
+  "bytes": 29915
+ },
+ "ut-austin": {
+  "w": 683,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Texas at Austin logo.svg",
+  "bytes": 17558
+ },
+ "texas-am": {
+  "w": 234,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Texas A&M University logo.svg",
+  "bytes": 617
+ },
+ "uiuc": {
+  "w": 1116,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Illinois at Urbana–Champaign logo.svg",
+  "bytes": 1407
+ },
+ "wisconsin": {
+  "w": 191,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Seal of the University of Wisconsin.svg",
+  "bytes": 78245
+ },
+ "umn": {
+  "w": 576,
+  "h": 147,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Minnesota wordmark.png",
+  "bytes": 26170
+ },
+ "purdue": {
+  "w": 1074,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Purdue University system logo.svg",
+  "bytes": 4123
+ },
+ "ohio-state": {
+  "w": 1333,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Ohio State University horizontal logo.svg",
+  "bytes": 4654
+ },
+ "penn-state": {
+  "w": 576,
+  "h": 84,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Penn state university textlogo.png",
+  "bytes": 22802
+ },
+ "uw-seattle": {
+  "w": 932,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Washington signature.svg",
+  "bytes": 4507
+ },
+ "usc": {
+  "w": 1132,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Southern California logo.svg",
+  "bytes": 18375
+ },
+ "boston-u": {
+  "w": 430,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Boston University wordmark.svg",
+  "bytes": 8097
+ },
+ "boston-college": {
+  "w": 520,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Boston College Logotype.svg",
+  "bytes": 3271
+ },
+ "northeastern": {
+  "w": 612,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Northeastern Wordmark.svg",
+  "bytes": 13231
+ },
+ "tufts": {
+  "w": 449,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Tufts University wordmark.svg",
+  "bytes": 9983
+ },
+ "brandeis": {
+  "w": 576,
+  "h": 108,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Brandeis University Logo.png",
+  "bytes": 22148
+ },
+ "rochester": {
+  "w": 622,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Rochester 2025 logo text-only center.svg",
+  "bytes": 8265
+ },
+ "case-western": {
+  "w": 1928,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "CWRU Two-line horizontal logo White.svg",
+  "bytes": 13412
+ },
+ "maryland": {
+  "w": 986,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Maryland wordmark.svg",
+  "bytes": 6500
+ },
+ "rutgers": {
+  "w": 164,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Rutgers University Crest.svg",
+  "bytes": 18810
+ },
+ "stony-brook": {
+  "w": 312,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Stony Brook University logo.svg",
+  "bytes": 12526
+ },
+ "baruch": {
+  "w": 428,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Baruch College stacked.svg",
+  "bytes": 3544
+ },
+ "cuny": {
+  "w": 461,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "City University of New York wordmark.svg",
+  "bytes": 5611
+ },
+ "fordham": {
+  "w": 576,
+  "h": 154,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Fordham University logo 2025.png",
+  "bytes": 25064
+ },
+ "rpi": {
+  "w": 790,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Rensselaer Polytechnic Institute Logo.svg",
+  "bytes": 90746
+ },
+ "stevens": {
+  "w": 541,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Stevens inst tech textlogo.png",
+  "bytes": 32502
+ },
+ "wpi": {
+  "w": 513,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "WPI wordmark.svg",
+  "bytes": 1428
+ },
+ "harvey-mudd": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Harvey Mudd College logo.svg",
+  "bytes": 5450
+ },
+ "amherst": {
+  "w": 576,
+  "h": 59,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Amherst College logo.png",
+  "bytes": 26350
+ },
+ "swarthmore": {
+  "w": 576,
+  "h": 58,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Swarthmore college simplelogo.png",
+  "bytes": 26126
+ },
+ "pomona": {
+  "w": 964,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Pomona College logo.svg",
+  "bytes": 5314
+ },
+ "colorado-boulder": {
+  "w": 1277,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "UC Boulder logo.svg",
+  "bytes": 6785
+ },
+ "arizona-state": {
+  "w": 1062,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Arizona State University logo.svg",
+  "bytes": 7918
+ },
+ "arizona": {
+  "w": 809,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Arizona logo.svg",
+  "bytes": 9731
+ },
+ "utah": {
+  "w": 771,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Utah horizontal logo.svg",
+  "bytes": 19608
+ },
+ "florida": {
+  "w": 1042,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Florida logo.svg",
+  "bytes": 12740
+ },
+ "miami": {
+  "w": 403,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Miami logo.svg",
+  "bytes": 6403
+ },
+ "indiana": {
+  "w": 1275,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Indiana University logotype.svg",
+  "bytes": 5521
+ },
+ "iowa-state": {
+  "w": 591,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Iowa State University wordmark.svg",
+  "bytes": 8490
+ },
+ "virginia-tech": {
+  "w": 1015,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Virginia Tech logo.svg",
+  "bytes": 3790
+ },
+ "nc-state": {
+  "w": 402,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "NC State University brick logo.svg",
+  "bytes": 2095
+ },
+ "pitt": {
+  "w": 433,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Pittsburgh wordmark.svg",
+  "bytes": 12502
+ },
+ "wharton": {
+  "w": 172,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Penn shield.jpg",
+  "bytes": 9010
+ },
+ "gsb": {
+  "w": 186,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Stanford GSB Logo.jpg",
+  "bytes": 7282
+ },
+ "waterloo": {
+  "w": 1560,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Uwaterloo wordmark.svg",
+  "bytes": 1196
+ },
+ "mcgill": {
+  "w": 143,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Mcgill university coa.png",
+  "bytes": 21114
+ },
+ "ubc": {
+  "w": 137,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "British columbia univ coat arms.svg",
+  "bytes": 38950
+ },
+ "queens-canada": {
+  "w": 664,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "QueensU Wordmark.svg",
+  "bytes": 7500
+ },
+ "western": {
+  "w": 666,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Western ontario univ textlogo.svg",
+  "bytes": 7110
+ },
+ "montreal": {
+  "w": 503,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Universität Montreal Logo.svg",
+  "bytes": 8882
+ },
+ "concordia": {
+  "w": 576,
+  "h": 164,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Concordia univ montreal textlogo.png",
+  "bytes": 32518
+ },
+ "simon-fraser": {
+  "w": 452,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "SFU-block-logo.svg",
+  "bytes": 2326
+ },
+ "calgary": {
+  "w": 182,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Calgary univ full coat arms.svg",
+  "bytes": 87324
+ },
+ "ottawa": {
+  "w": 576,
+  "h": 112,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Univ ottawa red textlogo.png",
+  "bytes": 20816
+ },
+ "york-canada": {
+  "w": 613,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo York University.svg",
+  "bytes": 5647
+ },
+ "melbourne": {
+  "w": 231,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of the University of Melbourne.svg",
+  "bytes": 279578
+ },
+ "unsw": {
+  "w": 309,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "UNSW Canberra Logo - Lanscape.jpg",
+  "bytes": 15258
+ },
+ "anu": {
+  "w": 184,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of the Australian National University.svg",
+  "bytes": 22515
+ },
+ "monash": {
+  "w": 177,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Arms of Monash University.svg",
+  "bytes": 196885
+ },
+ "adelaide": {
+  "w": 206,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Arms of the University of Adelaide.svg",
+  "bytes": 348671
+ },
+ "macquarie": {
+  "w": 640,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Macquarie University International brandmark – Horizontal configuration.svg",
+  "bytes": 11992
+ },
+ "rmit": {
+  "w": 554,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "RMIT University Logo.svg",
+  "bytes": 4889
+ },
+ "otago": {
+  "w": 148,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of Otago Logo.jpg",
+  "bytes": 12328
+ },
+ "canterbury-nz": {
+  "w": 175,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Coat of arms of the University of Canterbury.svg",
+  "bytes": 40122
+ },
+ "peking": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "seal",
+  "file": "Peking University seal.svg",
+  "bytes": 20845
+ },
+ "fudan": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Fudan University Logo.svg",
+  "bytes": 15528
+ },
+ "sjtu": {
+  "w": 195,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "SJTU emblem 1940.jpg",
+  "bytes": 17534
+ },
+ "nanjing": {
+  "w": 320,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Motto of Nanjing University .jpg",
+  "bytes": 14844
+ },
+ "sysu": {
+  "w": 194,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "National Sun Yat-sen University Canton.jpg",
+  "bytes": 20308
+ },
+ "hit": {
+  "w": 341,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "哈尔滨工业大学 - panoramio (3).jpg",
+  "bytes": 29092
+ },
+ "ntu-taiwan": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "seal",
+  "file": "Official text seal of National Taiwan University.svg",
+  "bytes": 3326
+ },
+ "nthu": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "NTHU Round Seal.svg",
+  "bytes": 157992
+ },
+ "nycu": {
+  "w": 768,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "National Yang Ming Chiao Tung University wordmark (2023), black, standard English, vertical.svg",
+  "bytes": 9586
+ },
+ "tokyo": {
+  "w": 801,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Tokyo logo (2024).svg",
+  "bytes": 5009
+ },
+ "kyoto": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Kyoto University emblem.svg",
+  "bytes": 49828
+ },
+ "osaka": {
+  "w": 783,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "University of Osaka logo, A.svg",
+  "bytes": 7219
+ },
+ "science-tokyo": {
+  "w": 576,
+  "h": 118,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "東京科学大学2024.jpg",
+  "bytes": 13480
+ },
+ "keio": {
+  "w": 618,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Keio University logo, ja and en 3.svg",
+  "bytes": 27098
+ },
+ "waseda": {
+  "w": 639,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Waseda university logo.svg",
+  "bytes": 28308
+ },
+ "hitotsubashi": {
+  "w": 826,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Hitotsubashi University logo, 6.svg",
+  "bytes": 73661
+ },
+ "snu": {
+  "w": 778,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Seoul national university logotype.svg",
+  "bytes": 8750
+ },
+ "kaist": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "KAIST logo.svg",
+  "bytes": 21615
+ },
+ "yonsei": {
+  "w": 576,
+  "h": 111,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Yonsei University logotype(ko).png",
+  "bytes": 9996
+ },
+ "korea": {
+  "w": 510,
+  "h": 192,
+  "ext": "svg",
+  "kind": "crest",
+  "file": "Korea University logotype (English version).svg",
+  "bytes": 3977
+ },
+ "postech": {
+  "w": 2258,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Postech Logotype.svg",
+  "bytes": 4335
+ },
+ "skku": {
+  "w": 870,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Sungkyunkwan University - logotype (ko+en).svg",
+  "bytes": 8872
+ },
+ "iit-madras": {
+  "w": 192,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "IIT Madras Logo (Black and White).svg",
+  "bytes": 33835
+ },
+ "delhi": {
+  "w": 192,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Delhi University's official logo.png",
+  "bytes": 21828
+ },
+ "chulalongkorn": {
+  "w": 528,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo มหาวิทยาลัยแบบเหลือบสี.png",
+  "bytes": 51956
+ },
+ "up-diliman": {
+  "w": 194,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "University of the Philippines seal.svg",
+  "bytes": 23148
+ },
+ "technion": {
+  "w": 134,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Technion logo.svg",
+  "bytes": 3633
+ },
+ "hebrew-u": {
+  "w": 105,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Hebrew University Logo.svg",
+  "bytes": 1538
+ },
+ "tel-aviv": {
+  "w": 354,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Tel Aviv university logo - Hebrew.png",
+  "bytes": 17238
+ },
+ "cairo": {
+  "w": 141,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Cairo University new logo.png",
+  "bytes": 11450
+ },
+ "usp": {
+  "w": 134,
+  "h": 192,
+  "ext": "webp",
+  "kind": "crest",
+  "file": "Webysther 20170627 - Brasão USP.svg",
+  "bytes": 19378
+ },
+ "fgv": {
+  "w": 576,
+  "h": 103,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Logo FGV - Fundação Getulio Vargas.png",
+  "bytes": 14032
+ },
+ "insper": {
+  "w": 540,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Insper.jpg",
+  "bytes": 9302
+ },
+ "unam": {
+  "w": 170,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Escudo-UNAM-escalable.svg",
+  "bytes": 122951
+ },
+ "itam": {
+  "w": 626,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Logo del ITAM.svg",
+  "bytes": 2741
+ },
+ "uc-chile": {
+  "w": 332,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Marca-uc.svg",
+  "bytes": 42597
+ },
+ "uchile": {
+  "w": 88,
+  "h": 192,
+  "ext": "svg",
+  "kind": "logo",
+  "file": "Coat of arms of the University of Chile (previous official version).svg",
+  "bytes": 25633
+ },
+ "uba": {
+  "w": 576,
+  "h": 184,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "Uba univ bsas logo.png",
+  "bytes": 18644
+ },
+ "utdt": {
+  "w": 268,
+  "h": 192,
+  "ext": "webp",
+  "kind": "logo",
+  "file": "UTDT.JPG",
+  "bytes": 10224
+ }
+}
