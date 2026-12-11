@@ -355,6 +355,226 @@ export async function eightfold(source, validators, fetcher, verify) {
 }
 
 // ---------------------------------------------------------------------------
+// Employer careers sites (HTML). Used where the employer's own site is reachable
+// and robots allow the category and job pages; every request still passes verify().
+// ---------------------------------------------------------------------------
+async function htmlPage(target, fetcher, verify, phase = "board", limit = 3_000_000, accept = "text/html") {
+  const { response } = await read(target, {}, fetcher, verify, phase, undefined, { headers: { accept } });
+  return body(response, limit);
+}
+const decode = text => String(text).replace(/&#x([0-9a-f]{1,6});/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+  .replace(/&#(\d{1,7});/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+  .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+const attr = (tag, name) => decode((tag.match(new RegExp(`\\s${name}="([^"]{0,600})"`, "i")) || [])[1] || "") || null;
+
+// JSON-LD JobPosting blocks (Radancy, Wells Fargo and most career-site builders).
+export function jobPostingLd(html) {
+  const found = [];
+  for (const m of html.matchAll(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]{0,400000}?)<\/script>/gi)) {
+    let data; try { data = JSON.parse(m[1].trim()); } catch { continue; }
+    for (const item of [data, ...(Array.isArray(data) ? data : []), ...(Array.isArray(data?.["@graph"]) ? data["@graph"] : [])])
+      if (item && !Array.isArray(item) && [].concat(item["@type"]).includes("JobPosting")) found.push(item);
+  }
+  return found[0] || null;
+}
+function ldLocations(ld) {
+  return [].concat(ld?.jobLocation || []).map(place => {
+    const a = place?.address || {};
+    const parts = [a.addressLocality, a.addressRegion, typeof a.addressCountry === "string" ? a.addressCountry : a.addressCountry?.name]
+      .filter(x => typeof x === "string" && x.trim());
+    return parts.join(", ");
+  }).filter(Boolean).slice(0, 20);
+}
+const ldDate = value => typeof value === "string" && /^20\d{2}-\d\d-\d\d/.test(value) ? value.slice(0, 10) : undefined;
+
+// A deadline written as a numeric date ("Application Deadline: 01/03/2027"). The site's
+// locale decides the order; an ambiguous date with no locale evidence is not used.
+export function numericDeadline(text, monthFirst) {
+  const m = String(text).match(/\b(?:application deadline|deadline to apply|closing date|applications? close(?:s)?(?: on)?|apply by)\s*(?:is|:)?\s*(\d{1,2})[/.](\d{1,2})[/.](20\d{2})\b/i);
+  if (!m) return undefined;
+  const [a, b, year] = [Number(m[1]), Number(m[2]), m[3]];
+  let month, dayOf;
+  if (a > 12 && b <= 12) [dayOf, month] = [a, b];
+  else if (b > 12 && a <= 12) [month, dayOf] = [a, b];
+  else if (a === b) [month, dayOf] = [a, b];
+  else if (monthFirst === true) [month, dayOf] = [a, b];
+  else if (monthFirst === false) [dayOf, month] = [a, b];
+  else return undefined;
+  const iso = `${year}-${String(month).padStart(2, "0")}-${String(dayOf).padStart(2, "0")}`;
+  const ms = Date.parse(iso + "T00:00:00Z");
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === iso ? iso : undefined;
+}
+
+// Radancy (TalentBrew) category pages: /category/{slug}/{org}/{category}/{page}.
+export async function radancy(source, validators, fetcher, verify) {
+  const categories = [source.url, ...(source.scope?.categories || [])];
+  const origin = new URL(source.url).origin;
+  const pageCap = source.scope?.pageCap || 6;
+  const monthFirst = source.scope?.dateOrder === "mdy" ? true : source.scope?.dateOrder === "dmy" ? false : undefined;
+  return listThenDetail(source, validators, { fetcher, verify }, {
+    detailBudget: source.scope?.detailBudget || 10,
+    async list() {
+      const postings = [];
+      let complete = true, union = 0;
+      for (const first of categories) {
+        const start = new URL(first);
+        if (start.origin !== origin || !/^\/category\/[^/]+\/\d+\/\d+\/1$/.test(start.pathname)) throw new SourceError("format");
+        let pages = 1, results = null;
+        for (let page = 1; page <= pages; page++) {
+          const target = new URL(start.pathname.replace(/\/1$/, "/" + page), origin);
+          const html = await htmlPage(target, fetcher, verify);
+          if (page === 1) {
+            const total = Number((html.match(/data-total-pages="(\d{1,4})"/) || [])[1] || 1);
+            results = Number((html.match(/data-total-results="(\d{1,6})"/) || [])[1] ?? NaN);
+            union += results || 0;
+            pages = Math.min(total, pageCap);
+            if (total > pageCap) complete = false;
+          }
+          let found = 0;
+          for (const m of html.matchAll(/<a\b([^>]{0,800})>/gi)) {
+            const href = attr(m[1], "href"), id = attr(m[1], "data-job-id");
+            if (!href || !id || !/^\d{1,20}$/.test(id) || !/^\/job\/[^?#"]{1,400}\/\d{1,20}$/.test(href)) continue;
+            const start = m.index + m[0].length, close = html.indexOf("</a>", start);
+            if (close < 0 || close - start > 1500) continue;
+            const title = plain(decode(html.slice(start, close)), 300);
+            if (!title) continue;
+            const after = html.slice(close + 4, close + 1504);
+            const location = plain(decode((after.match(/class="[^"]*job-location[^"]*"[^>]*>([\s\S]{0,300}?)</i) || [])[1] || ""), 200);
+            postings.push({ id, title, path: href, locations: location || undefined });
+            found++;
+          }
+          // An empty category says so (data-total-results="0"); anything else without postings is a format change.
+          if (!found && results !== 0) throw new SourceError("format", 0, { page: target.pathname });
+        }
+      }
+      return { postings, complete, count: union };
+    },
+    async detail(posting) {
+      const url = origin + posting.path;
+      const html = await htmlPage(new URL(url), fetcher, verify, "detail");
+      const ld = jobPostingLd(html);
+      if (!ld || typeof ld.title !== "string") throw new SourceError("format", 0, { phase: "detail" });
+      const description = clip(decode(ld.description || ""));
+      const stated = numericDeadline(description, monthFirst);
+      const deadline = stated || ldDate(ld.validThrough);
+      const locations = ldLocations(ld);
+      return { title: decode(ld.title), description, url, locations: locations.length ? locations : posting.locations,
+        postedAt: ldDate(ld.datePosted), ...(deadline ? { deadline, deadlineSource: stated ? "stated" : "posting_end" } : {}),
+        requisition: typeof ld.identifier === "string" ? ld.identifier.slice(0, 60) : typeof ld.identifier?.value === "string" ? ld.identifier.value.slice(0, 60) : undefined };
+    },
+  });
+}
+
+// Phenom career sites embed their data as `phApp.ddo = {...}` in each page.
+export function phenomData(html) {
+  const at = html.indexOf("phApp.ddo = ");
+  if (at < 0) return null;
+  const text = html.slice(at + 12, at + 12 + 3_000_000);
+  let depth = 0, quoted = false, escaped = false, end = -1;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (escaped) escaped = false; else if (c === "\\") escaped = true; else if (c === '"') quoted = false; continue; }
+    if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}") { depth--; if (!depth) { end = i; break; } }
+    if (i === 0 && c !== "{") return null;
+  }
+  if (end < 0) return null;
+  try { return JSON.parse(text.slice(0, end + 1)); } catch { return null; }
+}
+const phenomPlace = job => [job?.cityStateCountry, ...(Array.isArray(job?.multi_location) ? job.multi_location : [])]
+  .map(place => typeof place === "string" ? place : place?.cityStateCountry || place?.location)
+  .filter(place => typeof place === "string" && place.trim()).slice(0, 10);
+
+export async function phenom(source, validators, fetcher, verify) {
+  const start = new URL(source.url);
+  const site = start.pathname.match(/^(\/[a-z]{2,8}\/[a-z]{2})\/c\/[\w-]{1,120}$/i);
+  if (!site) throw new SourceError("format");
+  const base = start.origin + site[1];
+  const pageCap = source.scope?.pageCap || 6, size = 10;
+  return listThenDetail(source, validators, { fetcher, verify }, {
+    detailBudget: source.scope?.detailBudget || 10,
+    async list() {
+      const postings = [];
+      let complete = true, total = 0;
+      for (let page = 0; ; page++) {
+        const target = new URL(start);
+        if (page) { target.searchParams.set("from", String(page * size)); target.searchParams.set("s", "1"); }
+        let html;
+        // Some Phenom sites disallow the paging parameter in robots.txt; keep the first page then.
+        try { html = await htmlPage(target, fetcher, verify); }
+        catch (e) { if (page && e?.code === "robots_disallowed") { complete = false; break; } throw e; }
+        const search = phenomData(html)?.eagerLoadRefineSearch;
+        const jobs = search?.data?.jobs;
+        if (!Array.isArray(jobs) || !Number.isSafeInteger(search.totalHits)) throw new SourceError("format");
+        if (!page) total = search.totalHits;
+        for (const job of jobs) {
+          if (typeof job?.title !== "string" || !/^[\w-]{4,120}$/.test(job.jobSeqNo || "")) throw new SourceError("format");
+          postings.push({ id: job.jobSeqNo, title: job.title, posted: job.postedDate, locations: phenomPlace(job) });
+        }
+        if ((page + 1) * size >= total || jobs.length < size) break;
+        if (page + 1 >= pageCap) { complete = false; break; }
+      }
+      return { postings, complete, count: total };
+    },
+    async detail(posting) {
+      const url = `${base}/job/${posting.id}`;
+      const html = await htmlPage(new URL(url), fetcher, verify, "detail");
+      const job = phenomData(html)?.jobDetail?.data?.job;
+      if (!job || typeof job.title !== "string" || job.jobSeqNo !== posting.id) throw new SourceError("format", 0, { phase: "detail" });
+      const description = clip(decode(job.description || ""));
+      // Explicit closing dates: BMO `endDate`, RBC `postingEndDate`; a deadline stated in the text wins.
+      const stated = numericDeadline(description, /_US$/.test(job.locale || "") ? true : /_(?:GB|IE|IN|AU|SG|HK|GLOBAL)$/.test(job.locale || "") ? false : undefined);
+      const end = [job.endDate, job.postingEndDate, job.applyByDate].map(ldDate).find(Boolean);
+      const deadline = stated || end;
+      const locations = phenomPlace(job);
+      return { title: job.title, description, url, locations: locations.length ? locations : posting.locations,
+        postedAt: ldDate(job.postedDate) || ldDate(posting.posted),
+        ...(deadline ? { deadline, deadlineSource: stated ? "stated" : "posting_end" } : {}),
+        requisition: typeof job.reqId === "string" ? job.reqId.slice(0, 60) : undefined };
+    },
+  });
+}
+
+// Wells Fargo careers: the sitemap lists every posting; each job page carries JSON-LD.
+export async function wellsfargo(source, validators, fetcher, verify) {
+  const sitemap = new URL(source.url), origin = sitemap.origin;
+  return listThenDetail(source, validators, { fetcher, verify }, {
+    detailBudget: source.scope?.detailBudget || 10,
+    async list() {
+      const xml = await htmlPage(sitemap, fetcher, verify, "board", 6_000_000, "application/xml,text/xml;q=0.9,*/*;q=0.5");
+      const postings = [];
+      let count = 0;
+      for (const m of xml.matchAll(/<loc>\s*([^<\s]{1,500})\s*<\/loc>/g)) {
+        const loc = decode(m[1]);
+        const path = loc.startsWith(origin + "/") ? loc.slice(origin.length) : null;
+        const job = path?.match(/^\/en\/jobs\/(r-\d{1,12})\/([a-z0-9-]{1,200})\/?$/i);
+        if (!job) continue;
+        count++;
+        // Thousands of postings: only early-careers slugs are read further.
+        if (!/(?:^|-)(?:intern|internship|summer|early-careers|insight|spring|student|campus|analyst-program)(?:-|$)/i.test(job[2])) continue;
+        postings.push({ id: job[1].toUpperCase(), title: job[2].replace(/-/g, " "), path });
+      }
+      if (!count) throw new SourceError("format");
+      return { postings, complete: true, count };
+    },
+    async detail(posting) {
+      const url = origin + posting.path;
+      const html = await htmlPage(new URL(url), fetcher, verify, "detail");
+      const ld = jobPostingLd(html);
+      if (!ld || typeof ld.title !== "string") throw new SourceError("format", 0, { phase: "detail" });
+      const description = clip(decode(ld.description || ""));
+      const stated = numericDeadline(description, true);
+      const deadline = stated || ldDate(ld.validThrough);
+      const locations = ldLocations(ld);
+      return { title: decode(ld.title), description, url, locations,
+        postedAt: ldDate(ld.datePosted), ...(deadline ? { deadline, deadlineSource: stated ? "stated" : "posting_end" } : {}),
+        requisition: posting.id };
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Single-response public boards.
 // ---------------------------------------------------------------------------
 
@@ -451,5 +671,5 @@ export async function singleResponse(source, conditional, fetcher, verify) {
   return { jobs, count: jobs.length, ...meta };
 }
 
-export const listDetailAdapters = { workday, oracle, eightfold };
+export const listDetailAdapters = { workday, oracle, eightfold, radancy, phenom, wellsfargo };
 export const singleAdapters = new Set(["recruitee", "breezy", "pinpoint", "personio", "workable"]);

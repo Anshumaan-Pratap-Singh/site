@@ -6,6 +6,12 @@ import { trackDelivery } from "./performance.mjs";
 import { archiveCandidates } from "./archive-search.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
+// Job aggregators and listing sites. Their pages are not the employer's posting.
+const aggregatorHosts = /(?:^|\.)(?:jorb\.ai|brightnetwork\.co\.uk|targetjobs\.co\.uk|gradcracker\.com|efinancialcareers\.[a-z.]+|grb\.uk\.com|nablacareers\.com|the-trackr\.com|ratemyplacement\.co\.uk|prospects\.ac\.uk|glassdoor\.[a-z.]+|indeed\.[a-z.]+|linkedin\.com|freehire\.me|outforundergrad\.org)$/i;
+export function aggregatorLink(value) {
+  try { const u = new URL(value); return aggregatorHosts.test(u.hostname) || (u.hostname.endsWith("greenhouse.io") && u.pathname.startsWith("/embed/job_board")); } catch { return false; }
+}
+
 const day = 86_400_000;
 // Listing page size. Larger pages mean fewer statements, each re-reading shared subqueries.
 const PAGE = 200;
@@ -112,6 +118,8 @@ async function listings(request, db, internal = null, searchBucket = null) {
       ORDER BY candidate.review_required ASC, (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
         AND candidate.confirmed_at IS NOT NULL AND COALESCE(CASE WHEN candidate.payload->>'deadlinePrecision'='instant' THEN candidate.payload->>'deadlineAt' END,?)>?
         AND (health.id IS NULL OR health.registry_state='enabled' AND health.enabled=1 AND health.error IS NULL)) DESC,
+        (candidate.url GLOB '*jorb.ai/*' OR candidate.url GLOB '*brightnetwork.co.uk/*' OR candidate.url GLOB '*targetjobs.co.uk/*' OR
+          candidate.url GLOB '*gradcracker.com/*' OR candidate.url GLOB '*efinancialcareers.*' OR candidate.url GLOB '*/embed/job_board*') ASC,
         candidate.priority DESC,candidate.seen_at DESC,candidate.source ASC LIMIT 1
     )
     LEFT JOIN source_health h ON h.id=ob.source
@@ -148,10 +156,12 @@ async function listings(request, db, internal = null, searchBucket = null) {
     const verification = row.review_required ? "unverified" : row.missing_since && state !== "closed" ? "unverified" :
       source && (row.error || row.paused_until > now) ? "unavailable" :
         (!source && !p.sourceUrl) || routeUnproven || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
+    // Never send students to another job site's listing page: use the employer's own site instead.
+    const own = value => aggregatorLink(value) ? firm?.website || null : value;
     return {
       ...p, kind: scope === "all" ? p.kind : legacyKind(p.kind) || p.kind,
-      legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: row.url, state, verifiedAt, verification,
-      discoveredAt: row.created_at, confirmedAt: row.confirmed_at, changedAt: row.changed_at, openedAt: row.opened_at, source: source?.evidence || p.sourceUrl,
+      legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: own(row.url), state, verifiedAt, verification,
+      discoveredAt: row.created_at, confirmedAt: row.confirmed_at, changedAt: row.changed_at, openedAt: row.opened_at, source: own(source?.evidence || p.sourceUrl),
       ...(scope === "all" ? {
         category: categoryOf(p.kind), categoryLabel: CATEGORY_LABELS[categoryOf(p.kind)] || null,
         classifications: firm?.classifications || [], reopenedAt: row.reopened_at || null, fieldsChangedAt: row.fields_changed_at || null,

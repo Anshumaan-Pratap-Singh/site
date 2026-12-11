@@ -1,5 +1,5 @@
 import { snapshot } from "./adapters.mjs";
-const LIVE_BOARDS = new Set(["greenhouse","lever","ashby","workable","workday","oracle","eightfold","recruitee","breezy","pinpoint","personio","smartrecruiters"]);
+const LIVE_BOARDS = new Set(["greenhouse","lever","ashby","workable","workday","oracle","eightfold","recruitee","breezy","pinpoint","personio","smartrecruiters","radancy","phenom","wellsfargo"]);
 import { noteCandidates } from "./discovery.mjs";
 import { body, observeResponse, request, requireOK, retryAfter, robotsAllows, SourceError } from "./http.mjs";
 import { normalise, plain, reviewCandidate } from "./listings.mjs";

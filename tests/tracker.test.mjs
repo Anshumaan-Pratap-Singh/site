@@ -802,6 +802,21 @@ test("an employer posting replaces a researched seed with the same title and pla
   assert.match((await page.json()).rows[0].url,/greenhouse|imc/);
 });
 
+test("a listing never links to a job aggregator page: an employer link wins, else the employer's website",async()=>{
+  const {db,sql}=local();
+  const add=(opp,source,url,priority)=>{db.prepare("INSERT OR IGNORE INTO opportunity(id,firm,created_at) VALUES(?,?,?)").run(opp,"jefferies",at);
+    db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,evidence_seed) VALUES(?,?,?,?,?,?,?,?,1)")
+      .run(source,opp+source,opp,priority,url,JSON.stringify({prog:"2027 Summer Analyst",kind:"Summer",loc:["London"],sourceUrl:url}),"open",at);};
+  add("only-aggregator","evidence:legacy-tracker","https://www.jorb.ai/firms/jefferies",95);
+  add("both","evidence:legacy-tracker","https://www.jorb.ai/jobs/investment-banking",95);
+  add("both","evidence:trackr","https://jefferies.tal.net/candidate/so/pm/1/pl/2/opp/1-x/en-GB",80);
+  const rows=(await (await worker.fetch(new Request("https://tracker.internal/listings?view=saved&ids=only-aggregator,both"),{TRACKER_DB:sql})).json()).rows;
+  const byId=Object.fromEntries(rows.map(r=>[r.id,r]));
+  assert.equal(byId["only-aggregator"].url,firmById.get("jefferies").website);
+  assert.doesNotMatch(byId["only-aggregator"].source,/jorb/);
+  assert.equal(byId.both.url,"https://jefferies.tal.net/candidate/so/pm/1/pl/2/opp/1-x/en-GB");
+});
+
 const htmlResponse = body => new Response(body,{headers:{"content-type":"text/html; charset=utf-8","etag":"reviewed"}});
 
 test("Jane Street programme polling ignores catalogue badges and preserves distinct dated application windows",async()=>{
