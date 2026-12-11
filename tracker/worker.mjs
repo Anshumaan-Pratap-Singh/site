@@ -146,7 +146,9 @@ async function listings(request, db, internal = null, searchBucket = null) {
     // Researched seeds (built-in list, aggregator snapshot) are never scanned: show the
     // state their own dates give. Their verification stays "unverified".
     const seeded = !source && (row.evidence_seed === 1 || row.initial_seed === 1) && !row.missing_since;
-    const state = row.review_required ? "unknown" : p.deadlinePrecision === "instant" && p.deadlineAt && now >= p.deadlineAt ? "closed" :
+    // A stated closing date that has passed closes the listing (a day's grace covers time zones).
+    const pastDate = p.deadlinePrecision === "date" && !p.deadlineEstimated && p.closes && Date.parse(p.closes) + 2 * day <= now;
+    const state = row.review_required ? "unknown" : p.deadlinePrecision === "instant" && p.deadlineAt && now >= p.deadlineAt || pastDate ? "closed" :
       row.state === "soon" && p.opens && Date.parse(p.opens) + day <= now ||
       row.state === "open" && !seeded && (!row.confirmed_at || row.missing_since || now - row.confirmed_at > 3 * day) ? "unknown" :
       seeded && row.state === "open" && p.opens && Date.parse(p.opens) > now ? "soon" : row.state;

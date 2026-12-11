@@ -815,6 +815,11 @@ test("a listing never links to a job aggregator page: an employer link wins, els
   assert.equal(byId["only-aggregator"].url,firmById.get("jefferies").website);
   assert.doesNotMatch(byId["only-aggregator"].source,/jorb/);
   assert.equal(byId.both.url,"https://jefferies.tal.net/candidate/so/pm/1/pl/2/opp/1-x/en-GB");
+  db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)").run("past","jefferies",at);
+  db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,evidence_seed) VALUES(?,?,?,?,?,?,?,?,1)")
+    .run("evidence:legacy-tracker","past","past",90,"https://jefferies.tal.net/x",JSON.stringify({prog:"2027 Summer Analyst",kind:"Summer",closes:"2020-01-05",deadlinePrecision:"date",deadlineKind:"fixed"}),"open",at);
+  const past=(await (await worker.fetch(new Request("https://tracker.internal/listings?view=saved&ids=past"),{TRACKER_DB:sql})).json()).rows[0];
+  assert.equal(past.state,"closed");
 });
 
 const htmlResponse = body => new Response(body,{headers:{"content-type":"text/html; charset=utf-8","etag":"reviewed"}});
