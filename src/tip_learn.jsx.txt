@@ -52,7 +52,7 @@ var TIP_LEARN = (function () {
       check(ok, parsed) { const s = st.current; if (s.graded) return; if (!ok && (parsed == null || isNaN(parsed))) return; if (ok) grade(s.wrong || s.hints ? "h" : "c"); else { s.wrong++; force(x => x + 1); if (s.wrong >= 3) grade("m"); } },
       hint() { if (!st.current.graded) st.current.hints++; },
       reveal() { if (isNum && !st.current.graded) grade("m"); },
-      rate(g) { grade(g); },
+      rate(g) { const first = !st.current.graded; grade(g); if (first && !isNum && g !== "m" && ctx.toggleSolvedT) ctx.toggleSolvedT(q.id, true); },
     };
   }
 
