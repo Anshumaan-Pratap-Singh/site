@@ -261,6 +261,27 @@ export function portalSource(firm, portal, origin = "registry") {
     permission: "candidate-facing-public-endpoint", liveState: "unverified", origin,
   };
 }
+// Employers' own careers sites, read page by page where robots allow the pages used
+// (11 Dec 2026). Their Workday tenants refuse automated reads, so these replace them for
+// listing, posted dates and closing dates. They start unverified, like other portals.
+const careerSite = (id, firm, adapter, url, evidence, scope = {}) => ({
+  id, firm, adapter, url, evidence, policy: new URL("/robots.txt", url).href, interval: 360, priority: 100, relevance: 1,
+  exhaustive: false, scope: { detailBudget: 10, ...scope }, permission: "employer-careers-site", liveState: "unverified", origin: "registry",
+});
+sources.push(
+  careerSite("radancy:barclays", "barclays", "radancy", "https://search.jobs.barclays/category/early-careers-jobs/13015/8736272/1",
+    "https://search.jobs.barclays/early-careers", { dateOrder: "dmy", pageCap: 6 }),
+  careerSite("radancy:citi", "citi", "radancy", "https://jobs.citi.com/category/summer-analyst-jobs/287/9400592/1",
+    "https://jobs.citi.com/", { dateOrder: "mdy", pageCap: 6, categories: [
+      "https://jobs.citi.com/category/summer-associate-jobs/287/9439760/1", "https://jobs.citi.com/category/internship-jobs/287/9252656/1"] }),
+  careerSite("phenom:state-street", "state-street", "phenom", "https://careers.statestreet.com/global/en/c/internships-and-development-programs-jobs",
+    "https://careers.statestreet.com/global/en/c/internships-and-development-programs-jobs", { pageCap: 5 }),
+  careerSite("phenom:rbc", "rbc", "phenom", "https://jobs.rbc.com/ca/en/c/rotational-programs-internships-jobs",
+    "https://jobs.rbc.com/ca/en/c/rotational-programs-internships-jobs", { pageCap: 5 }),
+  careerSite("wellsfargo:careers", "wellsfargo", "wellsfargo", "https://www.wellsfargojobs.com/sitemap.xml",
+    "https://www.wellsfargojobs.com/en/early-careers/"),
+);
+
 const portalSources = [];
 for (const firm of firms) {
   if (termsRestricted(firm)) continue;

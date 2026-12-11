@@ -2486,6 +2486,106 @@
     "restriction": "Public employer board exists; the European feed hostname or tenant has not been corroborated."
   },
   {
+    "id": "radancy:barclays",
+    "firm": "barclays",
+    "adapter": "radancy",
+    "url": "https://search.jobs.barclays/category/early-careers-jobs/13015/8736272/1",
+    "evidence": "https://search.jobs.barclays/early-careers",
+    "policy": "https://search.jobs.barclays/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "detailBudget": 10,
+      "dateOrder": "dmy",
+      "pageCap": 6
+    },
+    "permission": "employer-careers-site",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "radancy:citi",
+    "firm": "citi",
+    "adapter": "radancy",
+    "url": "https://jobs.citi.com/category/summer-analyst-jobs/287/9400592/1",
+    "evidence": "https://jobs.citi.com/",
+    "policy": "https://jobs.citi.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "detailBudget": 10,
+      "dateOrder": "mdy",
+      "pageCap": 6,
+      "categories": [
+        "https://jobs.citi.com/category/summer-associate-jobs/287/9439760/1",
+        "https://jobs.citi.com/category/internship-jobs/287/9252656/1"
+      ]
+    },
+    "permission": "employer-careers-site",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "phenom:state-street",
+    "firm": "state-street",
+    "adapter": "phenom",
+    "url": "https://careers.statestreet.com/global/en/c/internships-and-development-programs-jobs",
+    "evidence": "https://careers.statestreet.com/global/en/c/internships-and-development-programs-jobs",
+    "policy": "https://careers.statestreet.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "detailBudget": 10,
+      "pageCap": 5
+    },
+    "permission": "employer-careers-site",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "phenom:rbc",
+    "firm": "rbc",
+    "adapter": "phenom",
+    "url": "https://jobs.rbc.com/ca/en/c/rotational-programs-internships-jobs",
+    "evidence": "https://jobs.rbc.com/ca/en/c/rotational-programs-internships-jobs",
+    "policy": "https://jobs.rbc.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "detailBudget": 10,
+      "pageCap": 5
+    },
+    "permission": "employer-careers-site",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
+    "id": "wellsfargo:careers",
+    "firm": "wellsfargo",
+    "adapter": "wellsfargo",
+    "url": "https://www.wellsfargojobs.com/sitemap.xml",
+    "evidence": "https://www.wellsfargojobs.com/en/early-careers/",
+    "policy": "https://www.wellsfargojobs.com/robots.txt",
+    "interval": 360,
+    "priority": 100,
+    "relevance": 1,
+    "exhaustive": false,
+    "scope": {
+      "detailBudget": 10
+    },
+    "permission": "employer-careers-site",
+    "liveState": "unverified",
+    "origin": "registry"
+  },
+  {
     "id": "recruitee:afsgroup",
     "firm": "afs-group",
     "adapter": "recruitee",
