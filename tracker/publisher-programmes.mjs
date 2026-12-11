@@ -171,7 +171,12 @@ export function competitionPage(html, source, now = Date.now()) {
     dates = eventDates(text.slice(0, 12_000), year);
     if (dates.programmeDate) break;
   }
-  const edition = dates.programmeDate ? dates.programmeDate.slice(0, 4) : mentioned.length ? String(Math.min(...mentioned)) : null;
+  // Without event dates, an edition counts only when the page's own title or main heading names its
+  // year (e.g. "Prosperity 2027"). A year found elsewhere on the page (a graduation year, a footer, last
+  // year's results) is not an announcement, so no edition is invented from it (Zoom, 11 Dec 2026).
+  const named = [...`${title} ${heading}`.matchAll(/\b(20\d{2})\b/g)].map(m => Number(m[1]))
+    .filter(year => mentioned.includes(year));
+  const edition = dates.programmeDate ? dates.programmeDate.slice(0, 4) : named.length ? String(Math.min(...named)) : null;
   if (!edition) return [];
   return [{ id: edition, title: `${spec.label} ${edition}`, description: text.slice(0, 9000),
     locations: spec.locations || [], url: source.url, competition: true, ...dates }];

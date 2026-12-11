@@ -27,6 +27,8 @@ test("competition page fails closed when the page no longer names the competitio
   assert.deepEqual(competitionPage("<h1>Prosperity</h1><p>Coming soon.</p>", prosperity, now), []);
   // A page still showing last spring's finished edition does not create a stale entry late in the year.
   assert.deepEqual(competitionPage("<h1>Prosperity 4</h1><p>Prosperity 2026 ran from 14 to 30 April 2026. Finished.</p>", prosperity, now), []);
+  // A next-year mention in the body (a graduation year, a "see you in 2027") is not an announced edition.
+  assert.deepEqual(competitionPage("<title>IMC Prosperity</title><h1>Prosperity</h1><p>Open to students graduating in 2027. Thanks for joining Prosperity 4!</p>", prosperity, now), []);
 });
 
 test("competition page reads event dates and uses their year as the edition, not graduation years", () => {
