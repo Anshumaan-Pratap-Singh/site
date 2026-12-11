@@ -54,7 +54,8 @@ export function category(title, description) {
     /\b(?:over the course of|this internship lasts|duration of (?:the internship|[0-9]))\b/i.test(summary);
   if (mixedMonths && !attendance) return null;
   const summer = attendance || /\b(?:summer|stage d[’']été|sommerpraktikum)\b|暑期实习|夏季实习|サマー/i.test(title) ||
-    /\b(?:summer (?:of )?20\d{2}|20\d{2} summer (?:internship|program(?:me)?)|throughout the summer|during the summer internship|(?:this|the|our) summer (?:internship|program(?:me)?|analyst program(?:me)?)|summer internship program(?:me)?|summer.long projects|intern(?:ship)? (?:runs|starts|takes place|program(?:me)? begins) (?:in |from )?(?:June|July|August)|(?:June|July)\s+(?:to|through|[–-])\s+(?:July|August|September))\b/i.test(summary);
+    /\b(?:summer (?:of )?20\d{2}|20\d{2} summer (?:internship|program(?:me)?)|throughout the summer|during the summer internship|(?:this|the|our) summer (?:internship|program(?:me)?|analyst program(?:me)?)|summer internship program(?:me)?|summer.long projects|intern(?:ship)? (?:runs|starts|takes place|program(?:me)? begins) (?:in |from )?(?:June|July|August)|(?:June|July)\s+(?:to|through|[–-])\s+(?:July|August|September))\b/i.test(summary) ||
+    /\b(?:8|9|10|11|12|eight|nine|ten|eleven|twelve)[\s-]weeks?[\s-](?:long )?(?:intern(?:ship)? )?(?:program(?:me)?|internship)\b/i.test(summary);
   const describedInternship = /\b(?:this|our|the) (?:\d{1,2}.week )?(?:summer internship|summer analyst program(?:me)?)\b/i.test(summary);
   return !competitor && (internship.test(title) || describedInternship) && summer ? "Summer" : null;
 }

@@ -404,7 +404,21 @@ async function storeSnapshot(db, source, job, token, result, candidates, review,
             AND (ob.payload->>'programmeDate' IS NULL OR json_extract(row->>'payload','$.programmeDate') IS NULL OR
               ob.payload->>'programmeDate'=json_extract(row->>'payload','$.programmeDate'))
             AND incoming.url_count=1 AND row->>'url' IS NOT NULL),
-        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.firm, source.id, source.id);
+        -- A researched seed (other site's link) for the same programme title and an overlapping
+        -- location is replaced by the employer's own posting rather than shown twice.
+        (SELECT CASE WHEN COUNT(DISTINCT ob.opportunity)=1 THEN MIN(ob.opportunity) END
+          FROM observation ob JOIN opportunity op ON op.id=ob.opportunity,
+            (SELECT lower(json_extract(row->>'payload','$.prog')) AS title) t
+          WHERE ob.evidence_seed=1 AND op.firm=? AND ob.source<>? AND length(t.title)>=8
+            AND ob.payload->>'kind'=json_extract(row->>'payload','$.kind')
+            AND (lower(ob.payload->>'prog')=t.title OR (substr(lower(ob.payload->>'prog'),1,length(t.title))=t.title
+              AND substr(ob.payload->>'prog',length(t.title)+1,3) IN (' – ',' - ',' — ',' (')))
+            AND (ob.payload->>'cycle' IS NULL OR json_extract(row->>'payload','$.cycle') IS NULL OR
+              ob.payload->>'cycle'=json_extract(row->>'payload','$.cycle'))
+            AND EXISTS (SELECT 1 FROM observation place, json_each(place.payload,'$.loc') a, json_each(row->>'payload','$.loc') b
+              WHERE place.opportunity=ob.opportunity AND lower(a.value)=lower(b.value))
+            AND NOT EXISTS (SELECT 1 FROM observation claimed WHERE claimed.opportunity=ob.opportunity AND claimed.evidence_seed=0)),
+        row->>'id') AS id FROM incoming LEFT JOIN observation saved ON saved.source=? AND saved.external=row->>'external'`, candidate, source.firm, source.id, source.firm, source.id, source.id);
   const matches = await matched.all();
   const identities = new Map(matches.results.map(match => [match.external,{...match,parsed:match.previous?JSON.parse(match.previous):null}]));
   const parsedCandidates=new Map(candidates.map(row=>[row.external,JSON.parse(row.payload)]));

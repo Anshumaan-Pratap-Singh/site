@@ -596,6 +596,10 @@ test("programme evidence preserves stages, explicit degrees, locations and revie
   assert.equal(category("Quant Researcher Intern","PhD candidates with experience in research. Applications are rolling."),null);
   assert.equal(category("暑期实习","工程学院学生"),"Summer");
   assert.equal(category("Investment Summer Associate 2027","This investment programme is a 10-week internship during Summer 2027."),"Summer");
+  assert.equal(category("Campus Quantitative Trader (Intern)","Our interns take part in an intensive 10-week program for university students."),"Summer");
+  assert.equal(category("Research Intern","A ten-week internship programme for students."),"Summer");
+  assert.equal(category("Quant Research Off-cycle Intern","An intensive 10-week program."),null);
+  assert.equal(category("Research Intern","You will join for 6 weeks."),null);
   const data=locations(["NYC; Stamford, Connecticut; London, Singapore","Chicago, IL, United States","Hong Kong Japan"]);
   assert.deepEqual(data.loc,["New York City","Stamford, Connecticut","London","Singapore","Chicago, IL, United States","Hong Kong Japan"]);
   assert.deepEqual(data.locationDetails[4],{label:"Chicago, IL, United States",city:"Chicago",region:"IL",country:"United States",mode:null});
@@ -780,6 +784,22 @@ test("exact cross-board identity preserves saved aliases and never folds separat
   assert.equal(db.prepare(`SELECT payload->>'$.legacyKeys[0]' AS alias FROM observation WHERE source=?`).get(a.id).alias,"trk:IMC|Original role name");
   assert.equal(await checkSource(sql,c,()=>at+3*hour,mock(()=>board(job(30),job(31)))),true);
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM opportunity").get().n,3);
+});
+
+test("an employer posting replaces a researched seed with the same title and place, not a different office",async()=>{
+  const {db,sql}=local();
+  addSource(db,greenhouse);
+  const seed=(id,prog,loc,url)=>{db.prepare("INSERT INTO opportunity(id,firm,created_at) VALUES(?,?,?)").run(id,"imc",at);
+    db.prepare("INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,evidence_seed) VALUES(?,?,?,?,?,?,?,?,1)")
+      .run("evidence:legacy-tracker",id,id,90,url,JSON.stringify({prog,kind:"Summer",cycle:"2027",loc}),"open",at);};
+  seed("seed-london","Quantitative Research Intern – London",["London"],"https://www.efinancialcareers.com/jobs-1");
+  seed("seed-hk","Quantitative Research Intern – Hong Kong",["Hong Kong"],"https://www.efinancialcareers.com/jobs-2");
+  const job=(id,location)=>({...raw(id,"Quantitative Research Intern"),location:{name:location}});
+  assert.equal(await checkSource(sql,greenhouse,()=>at,mock(()=>board(job(10,"London"),job(11,"Chicago")))),true);
+  const rows=db.prepare("SELECT external,opportunity FROM observation WHERE source=? ORDER BY external").all(greenhouse.id).map(r=>({...r}));
+  assert.deepEqual(rows,[{external:"10",opportunity:"seed-london"},{external:"11",opportunity:"greenhouse:imc:11"}]);
+  const page=await worker.fetch(new Request("https://tracker.internal/listings?view=saved&ids=seed-london"),{TRACKER_DB:sql});
+  assert.match((await page.json()).rows[0].url,/greenhouse|imc/);
 });
 
 const htmlResponse = body => new Response(body,{headers:{"content-type":"text/html; charset=utf-8","etag":"reviewed"}});
