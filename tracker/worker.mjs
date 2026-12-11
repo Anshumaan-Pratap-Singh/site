@@ -12,6 +12,19 @@ export function aggregatorLink(value) {
   try { const u = new URL(value); return aggregatorHosts.test(u.hostname) || (u.hostname.endsWith("greenhouse.io") && u.pathname.startsWith("/embed/job_board")); } catch { return false; }
 }
 
+// Referral and tracking tags that job sites append to employer links. Removing them leaves the
+// employer's own posting URL, so the link opens the posting itself and credits no third party.
+const trackingParams = /^(?:utm_[a-z]+|lever-source|lever-origin|gh_src|trid|dcr_ci)$/i;
+const referralValue = /trackr|jorb|brightnetwork|targetjobs|gradcracker|efinancial|linkedin|indeed|glassdoor/i;
+export function cleanLink(value) {
+  if (!value) return value;
+  try {
+    const u = new URL(value);
+    for (const key of [...u.searchParams.keys()]) if (trackingParams.test(key) || /^(?:source|src|ref)$/i.test(key) && referralValue.test(u.searchParams.get(key))) u.searchParams.delete(key);
+    return u.href;
+  } catch { return value; }
+}
+
 const day = 86_400_000;
 // Listing page size. Larger pages mean fewer statements, each re-reading shared subqueries.
 const PAGE = 200;
@@ -162,7 +175,7 @@ async function listings(request, db, internal = null, searchBucket = null) {
       source && (row.error || row.paused_until > now) ? "unavailable" :
         (!source && !p.sourceUrl) || routeUnproven || row.enabled === 0 || row.registry_state && row.registry_state !== "enabled" || now - verifiedAt > 3 * day ? "unverified" : "verified";
     // Never send students to another job site's listing page: use the employer's own site instead.
-    const own = value => aggregatorLink(value) ? firm?.website || null : value;
+    const own = value => aggregatorLink(value) ? firm?.website || null : cleanLink(value);
     return {
       ...p, kind: scope === "all" ? p.kind : legacyKind(p.kind) || p.kind,
       legacyKeys:JSON.parse(row.aliases || "[]"), id: row.id, firm: firm?.name || row.firm, cat: firm?.sector, url: own(row.url), state, verifiedAt, verification,

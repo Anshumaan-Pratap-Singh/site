@@ -1635,3 +1635,11 @@ test("an expired robots.txt that is temporarily refused keeps its cached rules (
   assert.equal(await checkSource(sql, greenhouse, () => at + 4 * day, fetcher), false);
   assert.equal(db.prepare("SELECT error FROM source_health WHERE id=?").get(greenhouse.id).error, "robots_disallowed");
 });
+
+test("listing links drop job-site referral tags but keep the posting", async () => {
+  const { cleanLink } = await import("../tracker/worker.mjs");
+  assert.equal(cleanLink("https://jobs.lever.co/harrisonst/98f7e3e7?lever-source=Trackr"), "https://jobs.lever.co/harrisonst/98f7e3e7");
+  assert.equal(cleanLink("https://careers.smartrecruiters.com/SWGroup?search=x&trid=Trackr&dcr_ci=Trackr"), "https://careers.smartrecruiters.com/SWGroup?search=x");
+  assert.equal(cleanLink("https://example.com/job?id=5&source=trackr&utm_medium=x"), "https://example.com/job?id=5");
+  assert.equal(cleanLink("https://example.com/job?ref=12345"), "https://example.com/job?ref=12345");
+});
