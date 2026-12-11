@@ -892,3 +892,114 @@ html[data-orbi-hardware-keyboard] .playing-view .mt-pad{display:none!important;}
  .g2 .oa-banner.g2-ban{flex-wrap:nowrap}
  .g2 .oa-banner.g2-ban>:is(span,.start){flex:0 0 auto}
 }
+
+/* Setup page v2 (11 Dec 2026): landing-style setup and statistics sections.
+   Shared by every trainer and market game (TIP.Setup) in the workspace and demo. */
+html body #root .app>.view.tip-setup.tip-v2,html body #demo-root>.view.tip-setup.tip-v2,html body .view.tip-setup.tip-v2{display:block!important;max-width:1120px!important;width:100%!important;margin-inline:auto!important;padding:4px 0 48px!important;height:auto;overflow-y:auto!important;font-family:Inter,system-ui,sans-serif}
+html body .view.tip-setup.tip-v2>.tm-titlebar{margin:0 0 22px!important}
+.tip-v2 .tv-head{margin:0 0 28px}
+.tip-v2 .tv-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:14px}
+.tip-v2 .tv-eyebrow i{width:6px;height:6px;border-radius:50%;background:var(--green,#4cc9a6)}
+.tip-v2 .tv-head h1{margin:0 0 12px;font-size:clamp(34px,4vw,54px);line-height:1.04;letter-spacing:-.05em;font-weight:700;color:var(--text)}
+.tip-v2 .tv-lead{margin:0!important;font-size:16px!important;line-height:1.6!important;color:var(--text-2)!important;max-width:620px}
+.tip-v2 .tv-panel{border:1px solid var(--line);border-radius:26px;background:color-mix(in srgb,var(--surface) 55%,transparent);padding:14px;display:grid;gap:14px}
+.tip-v2 .tv-banner{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:22px 26px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));border-radius:20px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 14%,var(--surface)),var(--surface))}
+.tip-v2 .tv-banner h2{margin:0 0 4px;font-size:clamp(22px,2.2vw,30px);letter-spacing:-.04em;line-height:1.1;color:var(--text)}
+.tip-v2 .tv-banner p{margin:0;color:var(--text-2);font-size:14.5px;line-height:1.45}
+.tip-v2 .tv-meta{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+.tip-v2 .tv-div{width:120px;height:1px;margin:28px auto;background:var(--line)}
+.tip-v2 .tv-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:stretch}
+.tip-v2 .tv-two.tv-two-short{grid-template-columns:1.4fr 1fr}
+html body .tip-v2 .tv-card{margin:0!important;padding:20px 22px!important;border:1px solid var(--line)!important;border-radius:20px!important;background:var(--surface)!important;box-shadow:none!important;min-width:0}
+.tip-v2 .tv-fields,.tip-v2 .tv-ready{display:flex;flex-direction:column;padding-block:0!important}
+/* Each row grows equally and centres its content between the divider lines. */
+.tip-v2 .tv-row{flex:1 1 0;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:30px;padding:12px 0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);font-size:13.5px;color:var(--text-2)}
+.tip-v2 .tv-card>.tv-row:first-child{border-top:0}
+html body .tip-v2 .tv-card>.tv-row{flex:1 1 0!important;padding:12px 0!important;margin:0!important}
+.tip-v2 .tv-row .tip-sel{width:auto!important;max-width:280px!important;flex:0 1 auto!important}
+.tip-v2 .tv-row>.tip-tile{flex:1 1 auto}
+.tip-v2 .tv-lbl{flex:0 0 auto;color:var(--text-2)}
+.tip-v2 .tv-row>.tip-tile{all:unset;display:flex!important;align-items:center;justify-content:space-between;gap:12px;width:100%;font-size:13.5px;color:var(--text-2)}
+.tip-v2 .tv-row>.tip-tile>span:first-child{flex:0 1 auto;color:var(--text-2);font-size:13.5px;font-weight:400;text-transform:none;letter-spacing:0}
+.tip-v2 .tv-row>.tip-tile>b{color:var(--text);font-size:13.5px;font-weight:650;text-align:right}
+.tip-v2 .tv-row.tip-wide{display:flex!important}
+.tip-v2 .tv-row.tip-wide>.tip-tile{all:unset;display:flex;justify-content:flex-end;flex:1;min-width:0}
+.tip-v2 .tv-row.tip-wide>.tip-tile>span:first-child{display:none}
+.tip-v2 .tv-row .tip-seg,.tip-v2 .tv-row .tip-mchips{display:flex!important;flex-wrap:wrap;gap:5px;justify-content:flex-end;background:none!important;border:0!important;padding:0!important;margin:0!important;width:auto!important;box-shadow:none!important}
+.tip-v2 .tv-row .tip-seg>button,.tip-v2 .tv-row .tip-mchips>button{flex:0 0 auto!important;height:30px!important;min-height:30px!important;padding:0 12px!important;border-radius:999px!important;border:1px solid var(--line)!important;background:transparent!important;color:var(--text-2)!important;font:600 12.5px/1 Inter,system-ui,sans-serif!important;box-shadow:none!important;width:auto!important}
+.tip-v2 .tv-row .tip-seg>button.on,.tip-v2 .tv-row .tip-seg>button[aria-selected="true"],.tip-v2 .tv-row .tip-mchips>button.on{background:var(--accent)!important;border-color:var(--accent)!important;color:var(--on-accent,#0b1020)!important}
+.tip-v2 .tv-row .tip-sel{height:32px;min-width:120px;max-width:100%;padding:0 30px 0 12px;border-radius:999px;border:1px solid var(--line);background-color:var(--surface-2);color:var(--text);font:600 13px Inter,system-ui,sans-serif}
+.tip-v2 .tv-row .tip-toggle{height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--text-2);font:600 12.5px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;gap:7px}
+.tip-v2 .tv-row .tip-toggle.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent,#0b1020)}
+.tip-v2 .tv-row .tip-num{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2)}
+.tip-v2 .tv-row .tip-num input{border:0;background:none;color:var(--text);font:650 13.5px Inter,system-ui,sans-serif;text-align:right;padding:0;min-width:3ch}
+.tip-v2 .tv-row .tip-num em{font-style:normal;color:var(--muted);font-size:12.5px}
+.tip-v2 .tv-sum{margin:16px 0 14px;padding:14px 16px;border-radius:14px;background:var(--surface-2)}
+.tip-v2 .tv-ready>.tv-row+.tv-sum{margin-top:4px}
+.tip-v2 .tv-sum span{display:block;font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.tip-v2 .tv-sum b{display:block;font-size:20px;margin:4px 0 2px;color:var(--text);letter-spacing:-.02em}
+.tip-v2 .tv-sum small{color:var(--muted);font-size:12.5px}
+.tip-v2 .tv-ready>.note{margin:0 0 12px!important;font-size:13px}
+.tip-v2 .tv-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:auto 0 20px}
+html body .tip-v2 .tv-actions .tip-go{width:auto!important;min-width:0!important;height:44px!important;padding:0 22px!important;margin:0!important;border-radius:999px!important;background:var(--accent)!important;border:1px solid var(--accent)!important;color:var(--on-accent,#0b1020)!important;font:600 14.5px/1 Inter,system-ui,sans-serif!important;box-shadow:none!important}
+.tip-v2 .tv-actions .tip-enter{font-size:12.5px;color:var(--muted)}
+.tip-v2 .tv-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tip-v2 .tv-stat{display:flex;align-items:center;gap:14px;padding:14px 18px;border:1px solid var(--line);border-radius:20px;background:var(--surface);min-width:0}
+.tip-v2 .tv-ico{flex:0 0 40px;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--t);border:1px solid color-mix(in srgb,var(--t) 45%,transparent);background:color-mix(in srgb,var(--t) 12%,transparent)}
+.tip-v2 .tv-stat-t{display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
+.tip-v2 .tv-stat-t b{font-size:20px;line-height:1.15;letter-spacing:-.03em;color:var(--text)}
+.tip-v2 .tv-stat-t span{font-size:13px;line-height:1.3;color:var(--text-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tip-v2 .tv-chart,.tip-v2 .tv-progress{display:grid;gap:12px}
+.tip-v2 .tv-lists .tv-card{display:flex;flex-direction:column;gap:10px}
+.tip-v2 .tv-lessons>.tip-lessons{margin:0!important;border-radius:20px!important}
+@media(max-width:760px){
+ html body .view.tip-setup.tip-v2{padding-bottom:28px!important}
+ .tip-v2 .tv-two,.tip-v2 .tv-two.tv-two-short,.tip-v2 .tv-stats{grid-template-columns:1fr}
+ .tip-v2 .tv-banner{flex-direction:column;align-items:flex-start;gap:6px;padding:18px}
+ .tip-v2 .tv-meta{text-align:left;white-space:normal}
+ .tip-v2 .tv-row{flex-wrap:wrap;gap:8px}
+ .tip-v2 .tv-row .tip-seg,.tip-v2 .tv-row .tip-mchips{justify-content:flex-start}
+ .tip-v2 .tv-head h1{font-size:34px}
+ .tip-v2 .tv-div{margin:20px auto}
+ .tip-v2 .tv-actions .tip-go{flex:1}
+}
+/* The workspace forces views to full width; centre the content instead. */
+html body .view.tip-setup.tip-v2>*{width:auto;max-width:1120px!important;margin-left:auto!important;margin-right:auto!important}
+html body .view.tip-setup.tip-v2>.tv-div{width:120px!important}
+html body .tip-v2 .tv-card.tv-fields,html body .tip-v2 .tv-card.tv-ready{display:flex!important;flex-direction:column!important;padding-block:0!important}
+html body .tip-v2 .tv-card.tv-fields{padding-block:8px!important}
+html body .tip-v2 .tv-card.tv-ready{padding-top:8px!important}
+html body .tip-v2 .tv-two-short .tv-card.tv-ready{padding-top:20px!important}
+.tip-v2 .tv-two-short .tv-ready>.tv-sum:first-child{margin-top:0}
+html body .tip-v2 .tv-two-few .tv-card.tv-fields{justify-content:center!important}
+html body .tip-v2 .tv-two-few .tv-card.tv-fields>.tv-row{flex:0 0 auto!important}
+/* All settings live in the left card; the right card is the summary and start. */
+.tip-v2 .tv-two.tv-two-set{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+html body .tip-v2 .tv-two-set .tv-card.tv-ready{padding:20px 22px!important;justify-content:center!important;gap:0}
+.tip-v2 .tv-two-set .tv-ready>.tv-sum{margin:0 0 16px}
+.tip-v2 .tv-two-set .tv-ready>.note{margin:0 0 16px!important;line-height:1.5}
+.tip-v2 .tv-two-set .tv-ready>.tv-actions{margin:0}
+html body .tip-v2 .tv-two-set .tv-card.tv-fields>.tv-row{flex:1 1 auto!important}
+html body .tip-v2 .tv-two-few .tv-card.tv-fields{justify-content:center!important}
+@media(max-width:760px){.tip-v2 .tv-two.tv-two-set{grid-template-columns:1fr}}
+.tip-v2 .tv-two.tv-two-set.tv-two-few{grid-template-columns:1fr}
+html body .tip-v2 .tv-two-few .tv-card.tv-fields{padding-block:8px!important}
+html body .tip-v2 .tv-row.tip-wide>.tip-tile{justify-content:flex-end!important}
+html body .tip-v2 .tv-row .tip-sel{margin-left:auto!important}
+.tip-v2 .tv-actions .tip-go .tv-arrow{margin-left:8px}
+/* Settings card full width; summary + start sit in one strip underneath (no empty space). */
+html body .tip-v2 .tv-two.tv-two-set{grid-template-columns:1fr!important}
+html body .tip-v2 .tv-two-set .tv-card.tv-ready{flex-direction:row!important;align-items:center!important;justify-content:flex-start!important;gap:20px!important;padding:16px 18px!important}
+.tip-v2 .tv-two-set .tv-ready>.tv-sum{margin:0!important;flex:0 1 340px;min-width:220px}
+.tip-v2 .tv-two-set .tv-ready>.note{margin:0!important;flex:1 1 auto;min-width:0}
+.tip-v2 .tv-two-set .tv-ready>.tv-actions{margin:0 0 0 auto!important;flex:0 0 auto;flex-wrap:nowrap}
+html body .tip-v2 .tv-card{overflow:visible!important}
+.tip-v2 .tv-dd{position:relative;margin-left:auto}
+.tip-v2 .tv-dd .tf-btn{min-width:220px}
+.tip-v2 .tv-dd .tf-pop{right:0;left:auto;z-index:30}
+@media(max-width:760px){
+ html body .tip-v2 .tv-two-set .tv-card.tv-ready{flex-direction:column!important;align-items:stretch!important}
+ .tip-v2 .tv-two-set .tv-ready>.tv-sum{flex:none}
+ .tip-v2 .tv-two-set .tv-ready>.tv-actions{margin:0!important}
+ .tip-v2 .tv-dd{margin-left:0;width:100%}.tip-v2 .tv-dd .tf-btn{width:100%;min-width:0}
+}

@@ -144,7 +144,7 @@
    Keep the existing React panels and history actions intact. Extra analytics
    have their own pane; small screens use the same panes for settings. */
 (function(){
- const doc=document,sel='#root .app>.view.tip-setup,#demo-root>.view.tip-setup', mq=matchMedia('(max-width:999px)'), shortLandscape=matchMedia('(max-width:999px) and (max-height:499px) and (orientation:landscape)');
+ const doc=document,sel='#root .app>.view.tip-setup:not(.tip-v2),#demo-root>.view.tip-setup:not(.tip-v2)', mq=matchMedia('(max-width:999px)'), shortLandscape=matchMedia('(max-width:999px) and (max-height:499px) and (orientation:landscape)');
  let active=null,nav=null,banner=null,pane='overview',raf=0,grid=null,ro=null;const geometry=new WeakMap();
  const tabs=[['settings','Settings'],['overview','Overview'],['progress','Progress'],['history','Recent sessions'],['lessons','Lessons']];
  const schedule=()=>{if(!raf)raf=requestAnimationFrame(update)};

@@ -160,7 +160,7 @@ const {checkOrbit}=require('./dashboard-orbit-check.cjs');
           const s=getComputedStyle(el),h=el.querySelector('h2'),d=h.querySelector('.orb-topic-dot'),b=el.previousElementSibling.lastElementChild,p=el.querySelector('.orb-topic-progress');
           return {radius:s.borderTopLeftRadius,border:s.borderTopWidth,dot:getComputedStyle(d).display,crumb:getComputedStyle(b).fontWeight,separator:getComputedStyle(b,'::before').content,progress:!!p&&p.getBoundingClientRect().height>0,width:el.getBoundingClientRect().width,scroll:document.documentElement.scrollHeight,viewport:innerHeight};
         });
-        if(result.radius!=='20px'||result.border!=='1px'||result.dot!=='none'||Number(result.crumb)<600||!result.separator.includes('›')||!result.progress||result.width<200||result.scroll>result.viewport+2)throw Error('Shared topic header failed '+JSON.stringify(result));
+        if(result.radius!=='20px'||result.border!=='1px'||result.dot!=='none'||Number(result.crumb)<600||!result.separator.includes('/')||!result.progress||result.width<200||result.scroll>result.viewport+2)throw Error('Shared topic header failed '+JSON.stringify(result));
       };
 
       // Resolve a fresh DOM node on every poll while React commits the route.

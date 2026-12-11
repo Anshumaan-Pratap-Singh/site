@@ -7,6 +7,6 @@ module.exports=function practicePresets(app){
  let block=app.slice(start,end);
  const change=(x,y)=>{if(block.split(x).length!==2)throw Error("Practice preset insertion changed");block=block.replace(x,()=>y);};
  change("const editAll = diff === \"Custom\";","const platformPreset = orbiCustomPractice(game);\n    const editAll = diff === \"Custom\";");
- change("big.map((f) =>","platformPreset ? TH(\"button\", { type: \"button\", className: \"ghost sm\", onClick: () => { setDiff(\"Custom\"); setCfg(platformPreset); } }, \"Use platform practice preset\") : null, big.map((f) =>");
+ change("big.forEach((f) => tvRows.push(","if (platformPreset) tvRows.push(TH(\"div\", { key: \"__preset\", className: \"tv-row tv-preset\" }, TH(\"span\", { className: \"tv-lbl\" }, \"Practice preset\"), TH(\"button\", { type: \"button\", className: \"ghost sm\", onClick: () => { setDiff(\"Custom\"); setCfg(platformPreset); } }, \"Use platform practice preset\")));\n    big.forEach((f) => tvRows.push(");
  return app.slice(0,start)+helper+"\n"+block+app.slice(end);
 };

@@ -1337,7 +1337,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 #root .app .orb-lesson-library>.orb-lesson-breadcrumb{gap:8px;min-width:0;color:var(--muted);font-size:13px}
 #root .app .orb-lesson-library>.orb-lesson-breadcrumb>.orb-lesson-back{font-size:13px;padding:5px 10px}
 #root .app .orb-lesson-library>.orb-lesson-breadcrumb>span:last-child{font-size:13px;font-weight:650;color:var(--accent)}
-#root .app .orb-lesson-library>.orb-lesson-breadcrumb>span:last-child::before{content:"›";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
+#root .app .orb-lesson-library>.orb-lesson-breadcrumb>span:last-child::before{content:"/";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
 @media(max-width:650px){
  #root .app .orb-lesson-library>.orb-topic-header .orb-topic-progress{width:100%;max-width:none;min-width:0}
 }
@@ -3123,13 +3123,13 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
 /* Shared breadcrumb treatment for firm libraries. */
 #root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library)>.orb-lesson-breadcrumb{gap:8px;min-width:0;color:var(--muted);font-size:13px}
 #root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library)>.orb-lesson-breadcrumb>.orb-lesson-back{font-size:13px;padding:5px 10px}
-#root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library)>.orb-lesson-breadcrumb>span:last-child::before{content:"›";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
+#root .app>.view.rd-view:is(.firm-category-library,.firm-tracker-library)>.orb-lesson-breadcrumb>span:last-child::before{content:"/";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
 /* Prevent intrinsic topic widths and per-library margins from shifting the shared hub. */
 #root .app>.view.orb-lessons-home>.orb-lesson-orbit{width:100%!important;max-width:none!important;margin:0!important;align-self:stretch!important;min-width:0!important}
 #root .app>.view.orb-lessons-home>.orb-lessons-tools{box-sizing:border-box!important;flex-shrink:0!important;margin-block:0!important}
 
 /* Firm breadcrumb labels are not necessarily spans; place the separator on the back control's adjacent sibling. */
-#root .app .orb-lesson-breadcrumb>.orb-lesson-back+*::before{content:"›"!important;display:inline-block!important;color:var(--muted)!important;font-weight:400!important;margin-right:8px!important;visibility:visible!important;opacity:1!important}
+#root .app .orb-lesson-breadcrumb>.orb-lesson-back+*::before{content:"/"!important;display:inline-block!important;color:var(--muted)!important;font-weight:400!important;margin-right:8px!important;visibility:visible!important;opacity:1!important}
 
 /* Replay controls use existing theme tokens and do not replace the result review. */
 .orbi-replay{display:flex;flex-direction:column;gap:10px;border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--surface);}
@@ -3633,7 +3633,7 @@ body:has(#root .app) #root{height:100dvh;max-height:100dvh;min-height:0;overflow
  @media(min-width:1000px){#root .app>.view.view:is(.orb-trading-library,.orb-coding-library)>.orb-qscroll{margin-right:0!important;padding-right:0!important;scrollbar-gutter:stable}}
 /* Setup pages: the same breadcrumb and title banner as the library pages. */
  #root .app>.view.tip-setup>.row.tm-titlebar>.tm-gname{font-size:13px!important;line-height:16px!important;font-weight:650;color:var(--accent);letter-spacing:0}
- #root .app>.view.tip-setup>.row.tm-titlebar>.tm-gname::before{content:"›";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
+ #root .app>.view.tip-setup>.row.tm-titlebar>.tm-gname::before{content:"/";display:inline-block;color:var(--muted);font-weight:400;margin-right:8px}
  #root .app>.view.tip-setup>.orbi-setup-banner{--tint:var(--lesson-color,var(--orb-purple));flex:none;box-sizing:border-box;width:100%;min-width:0;display:flex;align-items:center;border:1px solid color-mix(in srgb,var(--tint) 32%,var(--line));border-radius:20px;padding:18px 28px;background:color-mix(in srgb,var(--tint) 6%,var(--surface))}
  #root .app>.view.tip-setup>.orbi-setup-banner .orbi-setup-banner-title{font-size:clamp(22px,2.45vw,34px);font-weight:700;letter-spacing:-.035em;line-height:1.15;color:var(--text)}
  #root .app>.view.tip-setup>.orbi-setup-banner p{font-size:clamp(12px,1.12vw,15px);line-height:1.4;margin:5px 0 0;color:var(--text-2);max-width:900px}
