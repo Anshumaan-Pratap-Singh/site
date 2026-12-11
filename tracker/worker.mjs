@@ -115,7 +115,10 @@ async function listings(request, db, internal = null, searchBucket = null) {
       SELECT candidate.rowid FROM observation candidate
       LEFT JOIN source_health health ON health.id=candidate.source
       WHERE candidate.opportunity=p.id
-      ORDER BY candidate.review_required ASC, (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
+      ORDER BY candidate.review_required ASC,
+        -- The employer's own posting always wins over tracker and researched copies (Zoom, 11 Dec 2026).
+        (candidate.evidence_seed=1 OR candidate.initial_seed=1 OR candidate.source GLOB 'evidence:*') ASC,
+        (candidate.missing_since IS NULL AND candidate.state IN ('open','soon')
         AND candidate.confirmed_at IS NOT NULL AND COALESCE(CASE WHEN candidate.payload->>'deadlinePrecision'='instant' THEN candidate.payload->>'deadlineAt' END,?)>?
         AND (health.id IS NULL OR health.registry_state='enabled' AND health.enabled=1 AND health.error IS NULL)) DESC,
         (candidate.url GLOB '*jorb.ai/*' OR candidate.url GLOB '*brightnetwork.co.uk/*' OR candidate.url GLOB '*targetjobs.co.uk/*' OR
