@@ -5,7 +5,7 @@ export const coverageRevision = 4;
 // docs/recruitment-tracker-autonomy.md for the arithmetic). Queue operations stay
 // below 10,000/day: about three per dispatch plus retries.
 export const limits = Object.freeze({
-  dispatch: 1700, source: 1400, link: 350, consume: 2600, external: 5500,
+  dispatch: 2100, source: 1400, link: 350, posting: 400, consume: 3000, external: 6500,
   audit: 4, retry: 2200, admin: 600, detail: 900, discovery: 20, discover: 48,
 });
 const bind = (db, sql, ...values) => db.prepare(sql).bind(...values);

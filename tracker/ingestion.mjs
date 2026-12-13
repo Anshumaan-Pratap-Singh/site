@@ -6,6 +6,7 @@ import { normalise, plain, reviewCandidate } from "./listings.mjs";
 import { sourceById, firmById } from "./registry.mjs";
 import { allSources, ensureRoutes } from "./routes.mjs";
 import { discoverFirm, dueFirm, event, requestRediscovery } from "./firm-discovery.mjs";
+import { postingMax, recheckPosting } from "./postings.mjs";
 import { coverageRevision, diagnostic, originLease, originRelease, originRetry, platformKey, platformGap, platformCooldown, platformLimitKey, platformLimitKeys, probeLimitedPlatforms, record, reserve } from "./operations.mjs";
 
 const minute = 60_000, hour = 60 * minute, day = 24 * hour;
@@ -270,6 +271,12 @@ export async function schedule(env, at = Date.now(), policy = {}) {
       ORDER BY next_link,source,external LIMIT ?`, at, at, at, active, linkMax),
     policy.conservation?bind(db,"SELECT NULL AS key,NULL AS value WHERE 0"):bind(db,auditKeys),
     bind(db,"SELECT key,value FROM scheduler WHERE key IN ("+platformLimitKeys.map(()=>"?").join(",")+")",...platformLimitKeys),
+    // Listings no scanned board covers (researched and imported seeds) are re-read from their own link.
+    policy.conservation?bind(db,"SELECT NULL AS source,NULL AS external,NULL AS url WHERE 0"):bind(db, `SELECT source,external,url FROM observation ob INDEXED BY observation_link
+      WHERE next_link<=? AND pending_until<=? AND state<>'closed' AND source GLOB 'evidence:*' AND url GLOB 'https://?*/*'
+      AND NOT EXISTS (SELECT 1 FROM source_health h WHERE h.id=ob.source)
+      AND NOT EXISTS (SELECT 1 FROM tracker_origin cooldown WHERE cooldown.origin=substr(ob.url,1,instr(substr(ob.url,9),'/')+7) AND cooldown.expires>?)
+      ORDER BY next_link,source,external LIMIT ?`, at, at, at, postingMax),
   ]);
   // The query returns a few spare rows so that holding back tenants of a rate-limited
   // platform never leaves the cycle short of other due sources.
@@ -289,6 +296,7 @@ export async function schedule(env, at = Date.now(), policy = {}) {
     ...(needsAudit ? [{ kind:"audit",day:Math.floor(at/day) }] : []),
     ...(discovery ? [{ kind:"discover", firm:discovery.firm }] : []),
     ...result[1].results.slice(0, policy.conservation?0:linkCount).map(({ source, external }) => ({ kind: "link", id: source, external })),
+    ...result[4].results.map(({ source, external, url }) => ({ kind: "posting", id: source, external, url })),
   ];
   const selected = [], grants=[];
   // Reserve a whole dispatch batch atomically; only fall back to individual
@@ -301,7 +309,7 @@ export async function schedule(env, at = Date.now(), policy = {}) {
   const until=at+2*slotLength, pending=[];
   for(const message of grants){
     const stmt=message.kind==="source"?bind(db,"UPDATE source_health SET pending_until=? WHERE id=? AND pending_until<=?",until,message.id,at):
-      message.kind==="link"?bind(db,"UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",until,message.id,message.external,at):null;
+      message.kind==="link"||message.kind==="posting"?bind(db,"UPDATE observation SET pending_until=? WHERE source=? AND external=? AND pending_until<=?",until,message.id,message.external,at):null;
     if(stmt)pending.push({message,stmt});
   }
   const reservedRows=pending.length?await db.batch(pending.map(x=>x.stmt)):[];
@@ -311,8 +319,8 @@ export async function schedule(env, at = Date.now(), policy = {}) {
     const hostOffsets = new Map();
     try{await env.TRACKER_CHECKS.sendBatch(selected.map(message => {
       if (message.kind==="audit" || message.kind==="discover") return {body:message,contentType:"json"};
-      const source = sourceById.get(message.id);
-      const target=new URL(message.kind==="source"?source.url:source.evidence);
+      const target=new URL(message.kind==="posting"?message.url:message.kind==="source"?sourceById.get(message.id).url:sourceById.get(message.id).evidence);
+      if(message.kind==="posting"){const {url,...rest}=message;message=rest;}
       const host=target.origin,platform=platformKey(target.href);
       const delaySeconds=Math.max(hostOffsets.get(host)||0,platform?hostOffsets.get(platform)||0:0);
       hostOffsets.set(host,delaySeconds+12);
@@ -323,7 +331,7 @@ export async function schedule(env, at = Date.now(), policy = {}) {
       // Compare the exact lease so a newer invocation is never overwritten.
       const releases=selected.flatMap(m=>m.kind==="source"?
         [bind(db,"UPDATE source_health SET pending_until=0 WHERE id=? AND pending_until=? AND lease_until<=?",m.id,until,at)]:
-        m.kind==="link"?[bind(db,"UPDATE observation SET pending_until=0 WHERE source=? AND external=? AND pending_until=?",m.id,m.external,until)]:[]);
+        m.kind==="link"||m.kind==="posting"?[bind(db,"UPDATE observation SET pending_until=0 WHERE source=? AND external=? AND pending_until=?",m.id,m.external,until)]:[]);
       if(releases.length)await db.batch(releases);
       await event(db,"scheduler_dispatch_failed","cron","attention",{count:selected.length},at);
       throw error;
@@ -830,7 +838,7 @@ export async function audit(db, now = Date.now()) {
 }
 
 export async function processCheck(db, message, deliveryAttempt = 1) {
-  if (!message || typeof message !== "object" || !["audit","source","link","discover"].includes(message.kind)) return;
+  if (!message || typeof message !== "object" || !["audit","source","link","discover","posting"].includes(message.kind)) return;
   const at = Date.now();
   if (!await reserve(db, "consume", 1, at)) { await record(db, "consume-budget", at); return; }
   if (deliveryAttempt > 1) await reserve(db, "retry", 1, at);
@@ -850,6 +858,11 @@ export async function processCheck(db, message, deliveryAttempt = 1) {
   }
   if (message.kind === "discover") {
     if (typeof message.firm === "string" && firmById.has(message.firm)) await discoverFirm(db, message.firm);
+    return;
+  }
+  if (message.kind === "posting") {
+    if (typeof message.id === "string" && message.id.startsWith("evidence:") && typeof message.external === "string" && message.external.length <= 300)
+      await recheckPosting(db, message.id, message.external, { checkRobots, metered });
     return;
   }
   await ensureRoutes(db, at);

@@ -466,7 +466,7 @@ export default {
         await processCheck(env.TRACKER_DB, message.body, message.attempts);
         message.ack();
       } catch {
-        console.error(JSON.stringify({ event: "tracker_check_interrupted", type: ["source","link","audit"].includes(message.body?.kind) ? message.body.kind : "unknown" }));
+        console.error(JSON.stringify({ event: "tracker_check_interrupted", type: ["source","link","audit","posting"].includes(message.body?.kind) ? message.body.kind : "unknown" }));
         message.retry();
       }
     }

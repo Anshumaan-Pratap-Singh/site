@@ -303,7 +303,7 @@ test("metered requests reserve budget in blocks and still stop at the daily limi
   sql.reset();
   for (let i = 0; i < 12; i++) await call(new URL("https://example.com/"), {}, "board");
   assert.ok(sql.queries <= 3, "reservation queries: " + sql.queries);
-  db.prepare("UPDATE tracker_usage SET used=5500 WHERE kind='external'").run();
+  db.prepare("UPDATE tracker_usage SET used=6500 WHERE kind='external'").run();
   const capped = metered(sql, () => at, async () => new Response("ok"), { requests: 0 });
   await assert.rejects(capped(new URL("https://example.com/"), {}, "board"), /external_budget/);
 });

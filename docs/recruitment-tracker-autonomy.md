@@ -130,9 +130,10 @@ Cloudflare Workers Free: 50 external subrequests and 1,000 Cloudflare-service su
 | Budget (per UTC day) | Before | After | Reason |
 | --- | --- | --- | --- |
 | source | 1,150 | 1,400 | 38 new routes at 6 h ≈ 150 scans/day |
-| dispatch | 1,350 | 1,700 | ≈ 3 queue operations each, ≈ 5,100 total |
-| consume | 2,200 | 2,600 | |
-| external | 3,500 | 5,500 | Workday/Oracle scans use up to 17 requests |
+| dispatch | 1,350 | 2,100 | ≈ 3 queue operations each, ≈ 6,300 total (13 Dec: +400 for seed re-checks) |
+| consume | 2,200 | 3,000 | |
+| posting | — | 400 | Seed listings re-read from their own link (tracker/postings.mjs): ≈ 550 rows every 1–3 days, at most 4 per slot |
+| external | 3,500 | 6,500 | Workday/Oracle scans use up to 17 requests; seed re-checks 1–3 each |
 | detail | 550 | 900 | Detail cache keeps steady-state use low |
 | discover | — | 48 | One firm per slot |
 | admin | 480 | 600 | Actions |

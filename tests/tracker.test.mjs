@@ -10,6 +10,8 @@ import { meterDatabase,hasD1Headroom,D1_SOFT_READS,budgetStage,d1Policy,d1Budget
 import { admin } from "../tracker/admin.mjs";
 import { deshawCampus, snapshot } from "../tracker/adapters.mjs";
 import { category, deadlines, httpsUrl, locations, normalise, plain } from "../tracker/listings.mjs";
+import { postingKind, readPosting, recheckPosting } from "../tracker/postings.mjs";
+import { checkRobots, metered } from "../tracker/ingestion.mjs";
 import { backoff, configure, dispatchBudget, sourceBudget, nextInterval, schedule, checkSource, checkLink, audit, canCheckLink, processCheck } from "../tracker/ingestion.mjs";
 import { firmId, firmById, sources, sourceById } from "../tracker/registry.mjs";
 import { body, robotsAllows, retryAfter, request } from "../tracker/http.mjs";
@@ -1642,4 +1644,69 @@ test("listing links drop job-site referral tags but keep the posting", async () 
   assert.equal(cleanLink("https://careers.smartrecruiters.com/SWGroup?search=x&trid=Trackr&dcr_ci=Trackr"), "https://careers.smartrecruiters.com/SWGroup?search=x");
   assert.equal(cleanLink("https://example.com/job?id=5&source=trackr&utm_medium=x"), "https://example.com/job?id=5");
   assert.equal(cleanLink("https://example.com/job?ref=12345"), "https://example.com/job?ref=12345");
+});
+
+test("seed listings no board covers are re-checked against their own posting", async () => {
+  assert.equal(postingKind("https://job-boards.greenhouse.io/mwinternshipprogram/jobs/8598324002"), "posting");
+  assert.equal(postingKind("https://job-boards.greenhouse.io/mwinternshipprogram"), "page");
+  assert.equal(postingKind("https://www.citadelsecurities.com/careers/details/quantitative-trading-intern-europe/"), "posting");
+  assert.equal(postingKind("https://careers.marsh.com/global/en/job/R_363389/Oliver-Wyman-Summer-Internship-2027-London"), "posting");
+  assert.equal(postingKind("https://apply.workable.com/synthesisim/j/F5C1B9CC86"), "posting");
+  assert.equal(postingKind("https://www.corient.com/careers"), "page");
+  assert.equal(postingKind("https://jobs.gartner.com/early-careers/"), "page");
+  assert.equal(postingKind("https://www.google.com/about/careers/applications/students/"), "page");
+  assert.equal(postingKind("https://barclays.wd3.myworkdayjobs.com/External/job/London/Intern_123"), null);
+  assert.equal(postingKind("https://www.brightnetwork.co.uk/graduate-jobs/x/y-z-w"), null);
+  assert.equal(postingKind("https://eedu.fa.em3.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1003/jobs?keyword=x"), null);
+
+  const now = Date.parse("2026-12-13T12:00:00Z");
+  assert.equal(readPosting("<html><title>Intern</title><p>This position is no longer accepting applications.</p></html>", now).closed, "page_says_closed");
+  assert.equal(readPosting("<html><title>Page not found | Careers</title></html>", now).closed, "page_not_found");
+  const ld = readPosting(`<script type="application/ld+json">{"@type":"JobPosting","title":"Intern","validThrough":"2027-01-18T23:59:00Z"}</script><a href="/apply">Apply now</a>`, now);
+  assert.equal(ld.closed, null); assert.equal(ld.closes, "2027-01-18"); assert.equal(ld.deadlineAt, Date.parse("2027-01-18T23:59:00Z")); assert.equal(ld.live, true);
+  assert.equal(readPosting("<p>Application deadline: 4 January</p>", now).closes, "2027-01-04");
+  assert.equal(readPosting("<p>Application deadline: 4 November 2026</p>", now).closed, "deadline_passed");
+  assert.equal(readPosting("<p>Read about our people.</p>", now).live, false);
+
+  const { db, sql } = local();
+  db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("seed-1", "imc", now - 30 * day);
+  db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("seed-2", "imc", now - 30 * day);
+  db.prepare("INSERT INTO opportunity VALUES(?,?,?)").run("seed-3", "imc", now - 30 * day);
+  const insert = db.prepare(`INSERT INTO observation(source,external,opportunity,priority,url,payload,state,seen_at,evidence_seed,next_link)
+    VALUES('evidence:trackr',?,?,1,?,?,?,?,1,?)`);
+  insert.run("a", "seed-1", "https://careers.example.com/jobs/quant-trading-intern-2027", JSON.stringify({ prog: "Quant Trading Intern", kind: "Summer" }), "unknown", now - 30 * day, now - 1);
+  insert.run("b", "seed-2", "https://careers.example.com/jobs/quant-research-intern-2027", JSON.stringify({ prog: "Quant Research Intern", kind: "Summer" }), "open", now - 30 * day, now - 1);
+  insert.run("c", "seed-3", "https://www.example.org/careers", JSON.stringify({ prog: "Programmes", kind: "Summer" }), "open", now - 30 * day, now - 1);
+  const deps = (time, response) => ({ clock: () => time, fetcher: mock(response), checkRobots, metered });
+  const row = external => db.prepare("SELECT state,payload,link_status,next_link,missing_since FROM observation WHERE external=?").get(external);
+
+  // A live posting with a stated deadline: the date is recorded and the listing opens.
+  const live = await recheckPosting(sql, "evidence:trackr", "a", deps(now, () => new Response(
+    `<script type="application/ld+json">{"@type":"JobPosting","validThrough":"2027-01-18"}</script><button>Apply now</button>`, { headers: { "content-type": "text/html" } })));
+  assert.deepEqual(live.fields, ["closes"]);
+  assert.equal(row("a").state, "open");
+  assert.equal(JSON.parse(row("a").payload).closes, "2027-01-18");
+  assert.ok(row("a").next_link > now + 2 * day);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM opportunity_history WHERE opportunity='seed-1' AND reason='field_change'").get().n, 1);
+  // Not due again: a repeated delivery does nothing.
+  assert.equal(await recheckPosting(sql, "evidence:trackr", "a", deps(now + hour, () => new Response("x"))), false);
+
+  // A posting that has gone: one 404 is a warning, the second closes it.
+  await recheckPosting(sql, "evidence:trackr", "b", deps(now + 5000, () => new Response(null, { status: 404 })));
+  assert.equal(row("b").state, "open"); assert.equal(row("b").link_status, "missing_once");
+  await recheckPosting(sql, "evidence:trackr", "b", deps(now + 7 * hour, () => new Response(null, { status: 302, headers: { location: "https://careers.example.com/jobs?error=true" } })));
+  assert.equal(row("b").state, "closed"); assert.ok(row("b").missing_since);
+  assert.match(JSON.parse(row("b").payload).checkNote, /posting removed/);
+
+  // A general careers page that 404s cannot close a programme.
+  await recheckPosting(sql, "evidence:trackr", "c", deps(now + 120000, () => new Response(null, { status: 404 })));
+  await recheckPosting(sql, "evidence:trackr", "c", deps(now + 7 * hour + 120000, () => new Response(null, { status: 404 })));
+  assert.equal(row("c").state, "open"); assert.equal(row("c").link_status, "broken");
+
+  // The scheduler queues due seeds as "posting" checks.
+  db.prepare("UPDATE observation SET next_link=? WHERE external='a'").run(now - 1);
+  const sent = [];
+  await schedule({ TRACKER_DB: sql, TRACKER_CHECKS: { sendBatch: async batch => sent.push(...batch) } }, now + 8 * hour);
+  const posting = sent.filter(m => m.body.kind === "posting");
+  assert.deepEqual(posting.map(m => m.body), [{ kind: "posting", id: "evidence:trackr", external: "a" }]);
 });
