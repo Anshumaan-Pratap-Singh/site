@@ -69,7 +69,7 @@ test("competition sources point at registered firms; restricted publishers stay 
 
 test("Misc. Competitions organisers are registered and shown as their own category in the app", () => {
   const misc = [...firmById.values()].filter(firm => firm.sector === "Misc. Competitions").map(firm => firm.id).sort();
-  assert.deepEqual(misc, ["duke-university", "imc-math", "imperial-college-london", "luiss", "numerai", "quantpedia", "rotman", "stevens", "traders-mit", "uchicago-trading", "yale"]);
+  assert.deepEqual(misc, ["athenai", "atiner", "bocconi", "comap", "crunchdao", "duke-university", "eestec-zagreb", "fullhouse", "good-judgment", "imc-math", "imperial-college-london", "luiss", "metaculus", "muniquant", "numerai", "quantpedia", "rotman", "stevens", "traders-mit", "uchicago-trading", "yale"]);
   // Host groups use full names (owner, 10 Dec 2026).
   assert.equal(firmById.get("imc-math").name, "University College London");
   assert.equal(firmById.get("traders-mit").name, "Massachusetts Institute of Technology");
