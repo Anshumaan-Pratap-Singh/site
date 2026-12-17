@@ -89,7 +89,7 @@ codingQuestions[]:
             tests: function \u2192 [{ args: [...], expected: ... }]
                    class    \u2192 [{ ctor: [...], ops: [["method", arg1, ...], ...], expected: [r1, ...] }]
             check: "exact" | "approx" | "unordered" (optional), tol (optional) }
-  cpp: { starter (include a main() that prints PASS/FAIL), solution }`;var c5=(e,t,a)=>Math.max(t,Math.min(a,e)),ze=(e,t=2)=>Math.round(e*10**t)/10**t,bv=e=>e.reduce((t,a)=>t+a,0),mo=e=>e.length?bv(e)/e.length:0;function Be(e,t=2){if(e==null||Number.isNaN(e))return"\u2014";let a=Math.abs(e).toLocaleString("en-GB",{minimumFractionDigits:t,maximumFractionDigits:t});return(e<0?"\u2212$":e>0?"+$":"$")+a}function ie(e,t=2){return e==null||Number.isNaN(e)?"\u2014":Number(e).toLocaleString("en-GB",{minimumFractionDigits:t,maximumFractionDigits:t})}function gr(e){if(e==null||!isFinite(e))return"\u2014";let t=Math.abs(e);return t>=1e12?(e/1e12).toPrecision(3)+"T":t>=1e9?(e/1e9).toPrecision(3)+"B":t>=1e6?(e/1e6).toPrecision(3)+"M":t>=1e4?(e/1e3).toPrecision(3)+"k":String(ze(e,2))}var Xe=e=>e>1e-4?"pos":e<-1e-4?"neg":"";function jt(e=Date.now()%2**31){let t=e>>>0,a=()=>{t|=0,t=t+1831565813|0;let l=Math.imul(t^t>>>15,1|t);return l=l+Math.imul(l^l>>>7,61|l)^l,((l^l>>>14)>>>0)/4294967296};return a.int=(l,n)=>l+Math.floor(a()*(n-l+1)),a.pick=l=>l[Math.floor(a()*l.length)],a.normal=()=>{let l=0,n=0;for(;!l;)l=a();for(;!n;)n=a();return Math.sqrt(-2*Math.log(l))*Math.cos(2*Math.PI*n)},a.shuffle=l=>{let n=l.slice();for(let i=n.length-1;i>0;i--){let r=Math.floor(a()*(i+1));[n[i],n[r]]=[n[r],n[i]]}return n},a}function xl(e=1,t=13){let a=[];for(let l=e;l<=t;l++)for(let n=0;n<4;n++)a.push({v:l,s:n});return a}var f5=["\u2660","\u2665","\u2666","\u2663"];function Zn(e,t=!1){return t?{11:"J",12:"Q",13:"K",14:"A"}[e]||String(e):{1:"A",11:"J",12:"Q",13:"K"}[e]||String(e)}function yv(e){if(e==null)return NaN;let t=String(e).trim().toLowerCase().replace(/[−–]/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/π/g,"pi").replace(/√/g,"sqrt").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,"($1)/($2)").replace(/\\pi/g,"pi").replace(/[$\\{}]/g,"").replace(/,/g,"").replace(/\s+/g,"");if(!t)return NaN;let a=!1;t.endsWith("%")&&(a=!0,t=t.slice(0,-1));let l=0,n=()=>t[l],i=d=>t[l]===d?(l++,!0):!1,r={sqrt:Math.sqrt,ln:Math.log,log:Math.log10,exp:Math.exp};function s(){if(i("(")){let v=m();if(!i(")"))throw 0;return v}if(i("-"))return-o();if(i("+"))return o();let d=/^(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)/.exec(t.slice(l));if(d)return l+=d[0].length,parseFloat(d[0]);for(let v of["sqrt","ln","log","exp"])if(t.startsWith(v,l))return l+=v.length,r[v](s());if(t.startsWith("pi",l))return l+=2,Math.PI;if(t[l]==="e")return l++,Math.E;throw 0}function o(){let d=s();return i("^")&&(d=Math.pow(d,o())),d}function f(){let d=o();for(;;)if(i("*"))d*=o();else if(i("/"))d/=o();else if(n()&&/[(\dpsel]/.test(n())&&!/[+\-*/^)]/.test(n()))d*=o();else return d}function m(){let d=f();for(;;)if(i("+"))d+=f();else if(i("-"))d-=f();else return d}try{let d=m();return l!==t.length?NaN:a?d/100:d}catch{return NaN}}function m5(e,t){if(!t||typeof t.value!="number")return null;let a=yv(e);if(!isFinite(a))return{ok:!1,parsed:NaN};let l=t.tolerance??Math.max(1e-6,Math.abs(t.value)*.001);let ok=Math.abs(a-t.value)<=l;!ok&&/%\s*$/.test(String(e))&&Math.abs(a*100-t.value)<=l&&(ok=!0,a*=100);return{ok,parsed:a}}var d5=()=>{let e=new Date;return e.getFullYear()+"-"+String(e.getMonth()+1).padStart(2,"0")+"-"+String(e.getDate()).padStart(2,"0")};function h5(e){let t=new Set(e||[]);if(!t.size)return 0;let a=new Date,l=i=>i.getFullYear()+"-"+String(i.getMonth()+1).padStart(2,"0")+"-"+String(i.getDate()).padStart(2,"0");t.has(l(a))||a.setDate(a.getDate()-1);let n=0;for(;t.has(l(a));)n++,a.setDate(a.getDate()-1);return n}function Kc(e,t){let a,l=(...n)=>{clearTimeout(a),a=setTimeout(()=>e(...n),t)};return l.flush=(...n)=>{clearTimeout(a),e(...n)},l}var x5=oe(Ne()),b5=(0,Ze.createContext)(null),Lt=()=>(0,Ze.useContext)(b5);function y5({children:e}){let[t,a]=(0,Ze.useState)(!1),[l,n]=(0,Ze.useState)("pending"),[i,r]=(0,Ze.useState)(null),[s,o]=(0,Ze.useState)([]),[f,m]=(0,Ze.useState)([]),[d,v]=(0,Ze.useState)([]),[p,k]=(0,Ze.useState)([]),[M,w]=(0,Ze.useState)(Il()),[g,b]=(0,Ze.useState)({}),[x,A]=(0,Ze.useState)(null),C=(0,Ze.useRef)(null),O=(0,Ze.useMemo)(()=>Kc(U=>C.current&&C.current.saveProgress(U).catch(()=>{}),700),[]),E=(0,Ze.useMemo)(()=>Kc(U=>C.current&&C.current.saveDrafts(U).catch(()=>{}),1500),[]);(0,Ze.useEffect)(()=>{let U=!1;(async()=>{let G=async H=>{let W=await fetch(H);if(!W.ok)throw new Error(H+" "+W.status);return W.json()};try{let[H,W]=await Promise.all([G("data/trading.json"),G("data/coding.json")]);U||(o(H.tradingQuestions||[]),m(W.codingQuestions||[]))}catch(H){U||A("Could not load the built-in question banks ("+H.message+").")}let Z=await n5(H=>!U&&n(H));if(U)return;C.current=Z,r(Z.mode);let ne={...Il(),...Z.data.progress};ne.settings={...Il().settings,...ne.settings||{}},w(ne),b(Z.data.drafts||{}),v(Z.data.customT||[]),k(Z.data.customC||[]),a(!0)})();let Y=()=>{O.flush&&C.current&&D.current&&O.flush(D.current)};return window.addEventListener("pagehide",Y),()=>{U=!0,window.removeEventListener("pagehide",Y)}},[]);let D=(0,Ze.useRef)(M);D.current=M;let q=(0,Ze.useCallback)(U=>{w(Y=>{let G=U(JSON.parse(JSON.stringify(Y)));return G.updated=Date.now(),O(G),G})},[O]),K=U=>{let Y=d5();U.days.includes(Y)||U.days.push(Y),U.days.length>800&&(U.days=U.days.slice(-800))},B=(0,Ze.useMemo)(()=>({toggleSolvedT:(U,Y)=>q(G=>(Y??!G.solvedT[U]?(G.solvedT[U]=Date.now(),K(G)):delete G.solvedT[U],G)),toggleSolvedC:(U,Y)=>q(G=>(Y??!G.solvedC[U]?(G.solvedC[U]=Date.now(),K(G)):delete G.solvedC[U],G)),recordGame:(U,Y)=>q(G=>{let Z=G.games[U]||{plays:[]};return Z.plays.push({ts:Date.now(),...Y}),Z.plays.length>200&&(Z.plays=Z.plays.slice(-200)),G.games[U]=Z,K(G),G}),deletePlays:(U,Y)=>q(G=>{let Z=G.games[U]||{plays:[]},S=Y==null?Z.plays.map(m=>m.ts):Y,T=new Set(S);G.gdel=G.gdel||{},G.gdel[U]=[...new Set([...(G.gdel[U]||[]),...S])].slice(-2000);if(U==="fermi"&&G.fermi){let srt=[...Z.plays].sort((x,y)=>x.ts-y.ts),rm=new Set;for(let j=0;j<srt.length;j++)if(T.has(srt[j].ts)){let lo=j?srt[j-1].ts:0,hi=srt[j].ts+5e3;for(let F of G.fermi)F.ts>lo&&F.ts<=hi&&rm.add(F)}G.gdel.__fermi=[...new Set([...(G.gdel.__fermi||[]),...[...rm].map(F=>F.ts+":"+F.qid)])].slice(-4000),G.fermi=G.fermi.filter(F=>!rm.has(F))}return Z.plays=Z.plays.filter(m=>!T.has(m.ts)),G.games[U]=Z,K(G),G}),recordFermi:U=>q(Y=>(Y.fermi.push(...U),Y.fermi.length>500&&(Y.fermi=Y.fermi.slice(-500)),K(Y),Y)),tipUpdate:U=>q(G=>(U(G),K(G),G)),setSetting:(U,Y)=>q(G=>(G.settings[U]=Y,G)),setDraft:(U,Y)=>b(G=>{let Z={...G,[U]:Y},ne=Object.keys(Z);return ne.length>60&&delete Z[ne[0]],E(Z),Z}),clearDraft:U=>b(Y=>{let G={...Y};return delete G[U],E(G),G}),importPack:U=>{let Y=o5(U);if(Y.fatal)return{error:Y.fatal};let G=dr([...s,...d],Y.trading),Z=dr([...f,...p],Y.coding),ne=[...d,...G],H=[...p,...Z];return v(ne),k(H),(G.length||Z.length)&&C.current&&C.current.savePacks(ne,H).catch(()=>{}),{addedT:G.length,addedC:Z.length,dupT:Y.trading.length-G.length,dupC:Y.coding.length-Z.length,rejected:Y.rejected}},removeCustom:(U,Y)=>{let G=U==="t"?d.filter(ne=>ne.id!==Y):d,Z=U==="c"?p.filter(ne=>ne.id!==Y):p;v(G),k(Z),C.current&&C.current.savePacks(G,Z).catch(()=>{})},buildBackup:()=>JSON.stringify({app:"tradermath",kind:"backup",version:1,exported:new Date().toISOString(),progress:D.current,drafts:g,tradingQuestions:d,codingQuestions:p},null,2),importBackup:U=>{if(!U||U.kind!=="backup"&&!U.progress)return{error:"This file is not a OrbiTrading backup."};let Y=i5(D.current,U.progress);Y.settings={...Y.settings,theme:U.progress&&U.progress.settings&&U.progress.settings.theme||D.current.settings.theme},w(Y),O(Y);let G=(U.tradingQuestions||[]).map(W=>Hc(W).q).filter(Boolean),Z=(U.codingQuestions||[]).map(W=>Lc(W).q).filter(Boolean),ne=dr([...s,...d],G),H=dr([...f,...p],Z);if(ne.length||H.length){let W=[...d,...ne],fe=[...p,...H];v(W),k(fe),C.current&&C.current.savePacks(W,fe).catch(()=>{})}return U.drafts&&typeof U.drafts=="object"&&b(W=>{let fe={...U.drafts,...W};return E(fe),fe}),{ok:!0,addedT:ne.length,addedC:H.length}}}),[q,s,f,d,p,g,E,O]),Q=(0,Ze.useMemo)(()=>[...s,...d],[s,d]),J=(0,Ze.useMemo)(()=>[...f,...p],[f,p]),I={ready:t,status:l,mode:i,loadErr:x,trading:Q,coding:J,customT:d,customC:p,progress:M,drafts:g,...B};(0,Ze.useEffect)(()=>{const receive=event=>w(current=>{
+  cpp: { starter (include a main() that prints PASS/FAIL), solution }`;var c5=(e,t,a)=>Math.max(t,Math.min(a,e)),ze=(e,t=2)=>Math.round(e*10**t)/10**t,bv=e=>e.reduce((t,a)=>t+a,0),mo=e=>e.length?bv(e)/e.length:0;function Be(e,t=2){if(e==null||Number.isNaN(e))return"\u2014";let a=Math.abs(e).toLocaleString("en-GB",{minimumFractionDigits:t,maximumFractionDigits:t});return(e<0?"\u2212$":e>0?"+$":"$")+a}function ie(e,t=2){return e==null||Number.isNaN(e)?"\u2014":Number(e).toLocaleString("en-GB",{minimumFractionDigits:t,maximumFractionDigits:t})}function gr(e){if(e==null||!isFinite(e))return"\u2014";let t=Math.abs(e);return t>=1e12?(e/1e12).toPrecision(3)+"T":t>=1e9?(e/1e9).toPrecision(3)+"B":t>=1e6?(e/1e6).toPrecision(3)+"M":t>=1e4?(e/1e3).toPrecision(3)+"k":String(ze(e,2))}var Xe=e=>e>1e-4?"pos":e<-1e-4?"neg":"";function jt(e=Date.now()%2**31){let t=e>>>0,a=()=>{t|=0,t=t+1831565813|0;let l=Math.imul(t^t>>>15,1|t);return l=l+Math.imul(l^l>>>7,61|l)^l,((l^l>>>14)>>>0)/4294967296};return a.int=(l,n)=>l+Math.floor(a()*(n-l+1)),a.pick=l=>l[Math.floor(a()*l.length)],a.normal=()=>{let l=0,n=0;for(;!l;)l=a();for(;!n;)n=a();return Math.sqrt(-2*Math.log(l))*Math.cos(2*Math.PI*n)},a.shuffle=l=>{let n=l.slice();for(let i=n.length-1;i>0;i--){let r=Math.floor(a()*(i+1));[n[i],n[r]]=[n[r],n[i]]}return n},a}function xl(e=1,t=13){let a=[];for(let l=e;l<=t;l++)for(let n=0;n<4;n++)a.push({v:l,s:n});return a}var f5=["\u2660","\u2665","\u2666","\u2663"];function Zn(e,t=!1){return t?{11:"J",12:"Q",13:"K",14:"A"}[e]||String(e):{1:"A",11:"J",12:"Q",13:"K"}[e]||String(e)}function yv(e){if(e==null)return NaN;let t=String(e).trim().toLowerCase().replace(/[−–]/g,"-").replace(/×/g,"*").replace(/÷/g,"/").replace(/π/g,"pi").replace(/√/g,"sqrt").replace(/\\frac\{([^}]*)\}\{([^}]*)\}/g,"($1)/($2)").replace(/\\pi/g,"pi").replace(/[$\\{}]/g,"").replace(/,/g,"").replace(/\s+/g,"");if(!t)return NaN;let a=!1;t.endsWith("%")&&(a=!0,t=t.slice(0,-1));let l=0,n=()=>t[l],i=d=>t[l]===d?(l++,!0):!1,r={sqrt:Math.sqrt,ln:Math.log,log:Math.log10,exp:Math.exp};function s(){if(i("(")){let v=m();if(!i(")"))throw 0;return v}if(i("-"))return-o();if(i("+"))return o();let d=/^(\d+\.?\d*(?:e[+-]?\d+)?|\.\d+(?:e[+-]?\d+)?)/.exec(t.slice(l));if(d)return l+=d[0].length,parseFloat(d[0]);for(let v of["sqrt","ln","log","exp"])if(t.startsWith(v,l))return l+=v.length,r[v](s());if(t.startsWith("pi",l))return l+=2,Math.PI;if(t[l]==="e")return l++,Math.E;throw 0}function x(){let d=s();for(;i("!");){if(!(d>=0&&d<=170&&Number.isInteger(d)))throw 0;let v=1;for(let k=2;k<=d;k++)v*=k;d=v}return d}function o(){let d=x();return i("^")&&(d=Math.pow(d,o())),d}function f(){let d=o();for(;;)if(i("*"))d*=o();else if(i("/"))d/=o();else if(n()&&/[(\dpsel]/.test(n())&&!/[+\-*/^)]/.test(n()))d*=o();else return d}function m(){let d=f();for(;;)if(i("+"))d+=f();else if(i("-"))d-=f();else return d}try{let d=m();return l!==t.length?NaN:a?d/100:d}catch{return NaN}}function m5(e,t){if(!t||typeof t.value!="number")return null;let a=yv(e);if(!isFinite(a))return{ok:!1,parsed:NaN};let l=t.tolerance??Math.max(1e-6,Math.abs(t.value)*.001);let ok=Math.abs(a-t.value)<=l;!ok&&/%\s*$/.test(String(e))&&Math.abs(a*100-t.value)<=l&&(ok=!0,a*=100);return{ok,parsed:a}}var d5=()=>{let e=new Date;return e.getFullYear()+"-"+String(e.getMonth()+1).padStart(2,"0")+"-"+String(e.getDate()).padStart(2,"0")};function h5(e){let t=new Set(e||[]);if(!t.size)return 0;let a=new Date,l=i=>i.getFullYear()+"-"+String(i.getMonth()+1).padStart(2,"0")+"-"+String(i.getDate()).padStart(2,"0");t.has(l(a))||a.setDate(a.getDate()-1);let n=0;for(;t.has(l(a));)n++,a.setDate(a.getDate()-1);return n}function Kc(e,t){let a,l=(...n)=>{clearTimeout(a),a=setTimeout(()=>e(...n),t)};return l.flush=(...n)=>{clearTimeout(a),e(...n)},l}var x5=oe(Ne()),b5=(0,Ze.createContext)(null),Lt=()=>(0,Ze.useContext)(b5);function y5({children:e}){let[t,a]=(0,Ze.useState)(!1),[l,n]=(0,Ze.useState)("pending"),[i,r]=(0,Ze.useState)(null),[s,o]=(0,Ze.useState)([]),[f,m]=(0,Ze.useState)([]),[d,v]=(0,Ze.useState)([]),[p,k]=(0,Ze.useState)([]),[M,w]=(0,Ze.useState)(Il()),[g,b]=(0,Ze.useState)({}),[x,A]=(0,Ze.useState)(null),C=(0,Ze.useRef)(null),O=(0,Ze.useMemo)(()=>Kc(U=>C.current&&C.current.saveProgress(U).catch(()=>{}),700),[]),E=(0,Ze.useMemo)(()=>Kc(U=>C.current&&C.current.saveDrafts(U).catch(()=>{}),1500),[]);(0,Ze.useEffect)(()=>{let U=!1;(async()=>{let G=async H=>{let W=await fetch(H);if(!W.ok)throw new Error(H+" "+W.status);return W.json()};try{let[H,W]=await Promise.all([G("data/trading.json"),G("data/coding.json")]);U||(o(H.tradingQuestions||[]),m(W.codingQuestions||[]))}catch(H){U||A("Could not load the built-in question banks ("+H.message+").")}let Z=await n5(H=>!U&&n(H));if(U)return;C.current=Z,r(Z.mode);let ne={...Il(),...Z.data.progress};ne.settings={...Il().settings,...ne.settings||{}},w(ne),b(Z.data.drafts||{}),v(Z.data.customT||[]),k(Z.data.customC||[]),a(!0)})();let Y=()=>{O.flush&&C.current&&D.current&&O.flush(D.current)};return window.addEventListener("pagehide",Y),()=>{U=!0,window.removeEventListener("pagehide",Y)}},[]);let D=(0,Ze.useRef)(M);D.current=M;let q=(0,Ze.useCallback)(U=>{w(Y=>{let G=U(JSON.parse(JSON.stringify(Y)));return G.updated=Date.now(),O(G),G})},[O]),K=U=>{let Y=d5();U.days.includes(Y)||U.days.push(Y),U.days.length>800&&(U.days=U.days.slice(-800))},B=(0,Ze.useMemo)(()=>({toggleSolvedT:(U,Y)=>q(G=>(Y??!G.solvedT[U]?(G.solvedT[U]=Date.now(),K(G)):delete G.solvedT[U],G)),toggleSolvedC:(U,Y)=>q(G=>(Y??!G.solvedC[U]?(G.solvedC[U]=Date.now(),K(G)):delete G.solvedC[U],G)),recordGame:(U,Y)=>q(G=>{let Z=G.games[U]||{plays:[]};return Z.plays.push({ts:Date.now(),...Y}),Z.plays.length>200&&(Z.plays=Z.plays.slice(-200)),G.games[U]=Z,K(G),G}),deletePlays:(U,Y)=>q(G=>{let Z=G.games[U]||{plays:[]},S=Y==null?Z.plays.map(m=>m.ts):Y,T=new Set(S);G.gdel=G.gdel||{},G.gdel[U]=[...new Set([...(G.gdel[U]||[]),...S])].slice(-2000);if(U==="fermi"&&G.fermi){let srt=[...Z.plays].sort((x,y)=>x.ts-y.ts),rm=new Set;for(let j=0;j<srt.length;j++)if(T.has(srt[j].ts)){let lo=j?srt[j-1].ts:0,hi=srt[j].ts+5e3;for(let F of G.fermi)F.ts>lo&&F.ts<=hi&&rm.add(F)}G.gdel.__fermi=[...new Set([...(G.gdel.__fermi||[]),...[...rm].map(F=>F.ts+":"+F.qid)])].slice(-4000),G.fermi=G.fermi.filter(F=>!rm.has(F))}return Z.plays=Z.plays.filter(m=>!T.has(m.ts)),G.games[U]=Z,K(G),G}),recordFermi:U=>q(Y=>(Y.fermi.push(...U),Y.fermi.length>500&&(Y.fermi=Y.fermi.slice(-500)),K(Y),Y)),tipUpdate:U=>q(G=>(U(G),K(G),G)),setSetting:(U,Y)=>q(G=>(G.settings[U]=Y,G)),setDraft:(U,Y)=>b(G=>{let Z={...G,[U]:Y},ne=Object.keys(Z);return ne.length>60&&delete Z[ne[0]],E(Z),Z}),clearDraft:U=>b(Y=>{let G={...Y};return delete G[U],E(G),G}),importPack:U=>{let Y=o5(U);if(Y.fatal)return{error:Y.fatal};let G=dr([...s,...d],Y.trading),Z=dr([...f,...p],Y.coding),ne=[...d,...G],H=[...p,...Z];return v(ne),k(H),(G.length||Z.length)&&C.current&&C.current.savePacks(ne,H).catch(()=>{}),{addedT:G.length,addedC:Z.length,dupT:Y.trading.length-G.length,dupC:Y.coding.length-Z.length,rejected:Y.rejected}},removeCustom:(U,Y)=>{let G=U==="t"?d.filter(ne=>ne.id!==Y):d,Z=U==="c"?p.filter(ne=>ne.id!==Y):p;v(G),k(Z),C.current&&C.current.savePacks(G,Z).catch(()=>{})},buildBackup:()=>JSON.stringify({app:"tradermath",kind:"backup",version:1,exported:new Date().toISOString(),progress:D.current,drafts:g,tradingQuestions:d,codingQuestions:p},null,2),importBackup:U=>{if(!U||U.kind!=="backup"&&!U.progress)return{error:"This file is not a OrbiTrading backup."};let Y=i5(D.current,U.progress);Y.settings={...Y.settings,theme:U.progress&&U.progress.settings&&U.progress.settings.theme||D.current.settings.theme},w(Y),O(Y);let G=(U.tradingQuestions||[]).map(W=>Hc(W).q).filter(Boolean),Z=(U.codingQuestions||[]).map(W=>Lc(W).q).filter(Boolean),ne=dr([...s,...d],G),H=dr([...f,...p],Z);if(ne.length||H.length){let W=[...d,...ne],fe=[...p,...H];v(W),k(fe),C.current&&C.current.savePacks(W,fe).catch(()=>{})}return U.drafts&&typeof U.drafts=="object"&&b(W=>{let fe={...U.drafts,...W};return E(fe),fe}),{ok:!0,addedT:ne.length,addedC:H.length}}}),[q,s,f,d,p,g,E,O]),Q=(0,Ze.useMemo)(()=>[...s,...d],[s,d]),J=(0,Ze.useMemo)(()=>[...f,...p],[f,p]),I={ready:t,status:l,mode:i,loadErr:x,trading:Q,coding:J,customT:d,customC:p,progress:M,drafts:g,...B};(0,Ze.useEffect)(()=>{const receive=event=>w(current=>{
   const apps=tipMergeApplications(current.apps,event.detail);
   if(JSON.stringify(apps)===JSON.stringify(current.apps||{}))return current;
   const updated={...current,apps};
@@ -7301,7 +7301,7 @@ var TIP_MMT = (function() {
       { key: "topics", label: "Topics", type: "sel", choices: [{ value: "core", label: "Core: dice, coins, cards" }, { value: "interview", label: "Interview: core plus conditioning, waiting times, games" }, { value: "stretch", label: "Stretch: waiting times, continuous, Poisson, normal, walks" }, { value: "all", label: "Everything" }] }
     ],
     presets: { Easy: { count: 10, time: 90, format: "mc", pen: 0, topics: "core" }, Medium: { count: 20, time: 45, format: "mc", pen: 0.5, topics: "interview" }, Hard: { count: 25, time: 40, format: "typed", pen: 1, topics: "all" } },
-    note: "Typed answers accept fractions (5/36), decimals or percentages, to about 0.5%."
+    note: "Typed answers accept fractions (5/36), decimals, percentages or expressions with factorials (6!/6^6), to about 0.5%."
   }, { gen, count: (s) => s.count, perQSecs: (s) => s.time, penalty: (s) => s.pen, variety: true, always: true }));
 })();
 
@@ -8842,115 +8842,301 @@ var TIP_MMT = (function() {
     return a >= 100 ? Number.isInteger(Math.round(v * 2) / 2) ? String(Math.round(v)) : (Math.round(v * 2) / 2).toFixed(1) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toFixed(3);
   };
   const pct = (v) => +(v * 100).toFixed(v < 0.01 ? 2 : 1) + "%";
+  const fact = (n) => n <= 1 ? 1 : n * fact(n - 1);
+  const ordN = (n) => n + (n % 10 === 1 && n % 100 !== 11 ? "st" : n % 10 === 2 && n % 100 !== 12 ? "nd" : n % 10 === 3 && n % 100 !== 13 ? "rd" : "th");
+  // Ways to roll a total of t with n fair d-sided dice.
+  const diceWays = (n, d, t) => {
+    let w = [1];
+    for (let i = 0; i < n; i++) {
+      const nx = new Array(w.length + d).fill(0);
+      w.forEach((c, s) => { for (let f = 1; f <= d; f++) nx[s + f] += c; });
+      w = nx;
+    }
+    return w[t] || 0;
+  };
+  // Conway: correlation of coin patterns a and b as a sum of 2^k over overlaps.
+  const corr = (a, b) => {
+    let v = 0;
+    for (let k = 1; k <= Math.min(a.length, b.length); k++) if (a.slice(a.length - k) === b.slice(0, k)) v += Math.pow(2, k);
+    return v;
+  };
+  // Expected value of a d-sided die when you may reroll up to m times (keep the last roll).
+  const reroll = (d, m) => {
+    let e = (d + 1) / 2;
+    for (let i = 0; i < m; i++) {
+      let s = 0;
+      for (let f = 1; f <= d; f++) s += Math.max(f, e);
+      e = s / d;
+    }
+    return e;
+  };
+  const COIN = ["HH", "HT", "TH", "HHH", "HHT", "HTH", "HTT", "THH", "THT", "TTH", "HHHH", "HHTT", "HTHT", "HTTH", "HHHT", "THHT", "HTHH"];
   const FAM = [
     (r) => {
-      const n = r.int(2, 6);
-      return { k: "atleast6", q: `You roll a fair die ${n} times. What is the probability of at least one six?`, a: 1 - Math.pow(5 / 6, n), p: 1, why: `1 − (5/6)^${n}.` };
+      const v = r.int(0, 2), n = r.int(2, 10);
+      if (v === 0) return { k: "sixes", q: `You roll a fair die ${n} times. What is the probability of at least one six?`, a: 1 - Math.pow(5 / 6, n), p: 1, why: `1 − (5/6)^${n}.` };
+      if (v === 1) return { k: "sixes", q: `You roll a fair die ${n} times. What is the probability of exactly one six?`, a: n * Math.pow(5, n - 1) / Math.pow(6, n), p: 1, why: `${n} · (1/6) · (5/6)^${n - 1}.` };
+      const m = r.int(2, 6);
+      return { k: "sixes", q: `You roll a fair die ${m} times. What is the probability that no face appears twice?`, a: fact(6) / fact(6 - m) / Math.pow(6, m), p: 1, why: `6·5·…·${7 - m} / 6^${m}.` };
     },
     (r) => {
-      const t = r.pick([4, 5, 6, 8, 9, 10]);
-      const w = 6 - Math.abs(7 - t);
-      return { k: "sum2", q: `Two fair dice are rolled. What is the probability that they sum to ${t}?`, a: w / 36, p: 1, why: `${w} of the 36 outcomes sum to ${t}.` };
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const t = r.int(2, 12), w = diceWays(2, 6, t);
+        return { k: "sums", q: `Two fair dice are rolled. What is the probability that they sum to ${t}?`, a: w / 36, p: 1, why: `${w} of the 36 outcomes sum to ${t}.` };
+      }
+      if (v === 1) {
+        const t = r.int(4, 11);
+        let w = 0;
+        for (let s = t; s <= 12; s++) w += diceWays(2, 6, s);
+        return { k: "sums", q: `Two fair dice are rolled. What is the probability that the sum is at least ${t}?`, a: w / 36, p: 1, why: `Count the outcomes summing to ${t} or more: ${w} of 36.` };
+      }
+      const t = r.int(4, 17), w = diceWays(3, 6, t);
+      return { k: "sums", q: `Three fair dice are rolled. What is the probability that they sum to ${t}?`, a: w / 216, p: 1, why: `${w} of the 216 outcomes sum to ${t}.` };
     },
     (r) => {
-      const n = r.int(4, 10), k = r.int(1, n - 1);
-      return { k: "binom", q: `A fair coin is flipped ${n} times. What is the probability of exactly ${k} heads?`, a: C(n, k) / Math.pow(2, n), p: 1, why: `C(${n},${k}) / 2^${n} = ${C(n, k)}/${Math.pow(2, n)}.` };
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const n = r.int(4, 12), k = r.int(1, n - 1);
+        return { k: "binom", q: `A fair coin is flipped ${n} times. What is the probability of exactly ${k} heads?`, a: C(n, k) / Math.pow(2, n), p: 1, why: `C(${n},${k}) / 2^${n} = ${C(n, k)}/${Math.pow(2, n)}.` };
+      }
+      if (v === 1) {
+        const n = r.int(4, 10), k = r.int(2, n - 1);
+        let w = 0;
+        for (let j = k; j <= n; j++) w += C(n, j);
+        return { k: "binom", q: `A fair coin is flipped ${n} times. What is the probability of at least ${k} heads?`, a: w / Math.pow(2, n), p: 1, why: `Add C(${n},j) for j = ${k} to ${n}: ${w}/${Math.pow(2, n)}.` };
+      }
+      const p = r.pick([0.2, 0.3, 0.4, 0.6, 0.7, 0.8]), n = r.int(3, 6), k = r.int(1, n - 1);
+      return { k: "binom", q: `A biased coin lands heads with probability ${p}. It is flipped ${n} times. What is the probability of exactly ${k} heads?`, a: C(n, k) * Math.pow(p, k) * Math.pow(1 - p, n - k), p: 1, why: `C(${n},${k}) · ${p}^${k} · ${r3(1 - p)}^${n - k}.` };
     },
     (r) => {
-      const pat = r.pick(["HH", "HT", "HHH", "HTH"]);
-      const a = { HH: 6, HT: 4, HHH: 14, HTH: 10 }[pat];
-      return { k: "pattern", q: `How many flips of a fair coin do you expect to need until you first see ${pat}?`, a, why: `Set up first-step equations on the prefix you have matched; ${pat} needs ${a} flips on average.` };
+      if (r() < 0.6) {
+        const pat = r.pick(COIN), a = corr(pat, pat);
+        return { k: "pattern", q: `How many flips of a fair coin do you expect to need until you first see ${pat}?`, a, why: `Add 2^k for every k where the first k letters of ${pat} equal the last k: ${a}.` };
+      }
+      const A = r.pick(COIN.filter((x) => x.length === 3));
+      const B = r.pick(COIN.filter((x) => x.length === 3 && x !== A));
+      const oa = corr(B, B) - corr(B, A), ob = corr(A, A) - corr(A, B);
+      return { k: "pattern", q: `A fair coin is flipped until either ${A} or ${B} appears. What is the probability that ${A} comes first?`, a: oa / (oa + ob), p: 1, why: `Conway's odds for ${A} against ${B} are (BB − BA) : (AA − AB) = ${oa} : ${ob}.` };
     },
     (r) => {
-      const n = r.int(4, 9);
-      return { k: "cycle", q: `A token walks on a cycle of ${n} nodes, moving to either neighbour with probability 1/2 each step. Starting from node A, what is the expected number of steps until it first returns to A?`, a: n, why: `The stationary distribution is uniform (1/${n} each), and the expected return time is 1/π(A) = ${n}.` };
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const n = r.int(3, 12);
+        return { k: "walk", q: `A token walks on a cycle of ${n} nodes, moving to either neighbour with probability 1/2 each step. Starting from node A, what is the expected number of steps until it first returns to A?`, a: n, why: `The stationary distribution is uniform (1/${n} each), and the expected return time is 1/π(A) = ${n}.` };
+      }
+      if (v === 1) {
+        const N = r.int(4, 12), k = r.int(1, N - 1);
+        return { k: "walk", q: `A frog starts on step ${k} of a ladder with steps 0 to ${N}. Each second it moves up or down one step with probability 1/2. What is the expected time until it first reaches step 0 or step ${N}?`, a: k * (N - k), why: `For a symmetric walk the expected exit time from k is k(N − k) = ${k}·${N - k}.` };
+      }
+      const p = r.pick([0.6, 0.7, 0.75, 0.8]), a = r.int(2, 10);
+      return { k: "walk", q: `A walk starts at 0 and each step moves +1 with probability ${p} and −1 otherwise. What is the expected number of steps to first reach +${a}?`, a: a / (2 * p - 1), why: `Each step gains ${r3(2 * p - 1)} on average, so by Wald the time is ${a} / ${r3(2 * p - 1)}.` };
     },
     (r) => {
-      const k = r.int(1, 6), N = k + r.int(2, 8);
-      return { k: "ruin", q: `You start with \\$${k} and bet \\$1 on fair coin flips until you reach \\$${N} or go broke. What is the probability you reach \\$${N}?`, a: k / N, p: 1, why: `For a fair game the chance of reaching N from k is k/N = ${k}/${N}.` };
+      if (r() < 0.5) {
+        const k = r.int(1, 9), N = k + r.int(2, 10);
+        return { k: "ruin", q: `You start with \\$${k} and bet \\$1 on fair coin flips until you reach \\$${N} or go broke. What is the probability you reach \\$${N}?`, a: k / N, p: 1, why: `For a fair game the chance of reaching N from k is k/N = ${k}/${N}.` };
+      }
+      const p = r.pick([0.4, 0.45, 0.55, 0.6]), k = r.int(2, 6), N = k + r.int(2, 6), q = 1 - p, x = q / p;
+      return { k: "ruin", q: `You start with \\$${k} and bet \\$1 at a time, winning each bet with probability ${p}. You stop at \\$${N} or when broke. What is the probability you reach \\$${N}?`, a: (1 - Math.pow(x, k)) / (1 - Math.pow(x, N)), p: 1, why: `With r = q/p = ${r3(x)}, the chance is (1 − r^${k}) / (1 − r^${N}).` };
     },
     (r) => {
-      const prev = r.pick([0.01, 0.02, 0.05, 0.1]), sens = r.pick([0.9, 0.95, 0.99]), fp = r.pick([0.05, 0.1, 0.02]);
-      const a = prev * sens / (prev * sens + (1 - prev) * fp);
-      return { k: "bayes", q: `A condition affects ${pct(prev)} of people. A test detects it ${pct(sens)} of the time and gives a false positive ${pct(fp)} of the time. Given a positive test, what is the probability of having the condition?`, a, p: 1, why: `${prev}·${sens} / (${prev}·${sens} + ${r3(1 - prev)}·${fp}).` };
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const prev = r.pick([0.005, 0.01, 0.02, 0.05, 0.1, 0.2]), sens = r.pick([0.8, 0.9, 0.95, 0.99]), fp = r.pick([0.01, 0.02, 0.05, 0.1]);
+        const a = prev * sens / (prev * sens + (1 - prev) * fp);
+        return { k: "bayes", q: `A condition affects ${pct(prev)} of people. A test detects it ${pct(sens)} of the time and gives a false positive ${pct(fp)} of the time. Given a positive test, what is the probability of having the condition?`, a, p: 1, why: `${prev}·${sens} / (${prev}·${sens} + ${r3(1 - prev)}·${fp}).` };
+      }
+      if (v === 1) {
+        const n = r.int(2, 10), k = r.int(1, 5), b = Math.pow(2, k);
+        return { k: "bayes", q: `A bag holds ${n} coins: one has two heads and the rest are fair. You pick one at random and flip it ${k} time${k > 1 ? "s" : ""}, getting ${k > 1 ? "all heads" : "heads"}. What is the probability you picked the two-headed coin?`, a: b / (b + n - 1), p: 1, why: `Odds are 1 : ${n - 1} before, times a likelihood ratio of 2^${k} = ${b}, giving ${b} : ${n - 1}.` };
+      }
+      const ra = r.int(1, 5), ba = r.int(1, 5), rb = r.int(1, 5), bb = r.int(1, 5);
+      const pa = ra / (ra + ba), pb = rb / (rb + bb);
+      return { k: "bayes", q: `Urn A holds ${ra} red and ${ba} blue balls; urn B holds ${rb} red and ${bb} blue. You pick an urn at random and draw a red ball. What is the probability it came from urn A?`, a: pa / (pa + pb), p: 1, why: `P(A | red) = P(red | A) / (P(red | A) + P(red | B)) = ${r3(pa)} / (${r3(pa)} + ${r3(pb)}).` };
     },
     (r) => {
-      const n = r.int(2, 8);
-      return { k: "distinct", q: `You roll a fair die ${n} times. What is the expected number of different faces you see?`, a: 6 * (1 - Math.pow(5 / 6, n)), why: `By linearity, each face is seen with probability 1 − (5/6)^${n}; multiply by 6.` };
+      const d = r.pick([4, 6, 8, 10, 12, 20]), n = r.int(2, 12);
+      return { k: "distinct", q: `You roll a fair ${d}-sided die ${n} times. What is the expected number of different faces you see?`, a: d * (1 - Math.pow((d - 1) / d, n)), why: `By linearity, each face is seen with probability 1 − (${d - 1}/${d})^${n}; multiply by ${d}.` };
     },
     (r) => {
-      const mx = r() < 0.5;
-      return { k: "maxmin", q: `Two fair dice are rolled. What is the expected value of the ${mx ? "larger" : "smaller"} number?`, a: mx ? 161 / 36 : 91 / 36, why: mx ? `Σ k·(2k−1)/36 = 161/36.` : `7 − 161/36 = 91/36.` };
+      const mx = r() < 0.5, n = r.int(2, 4), d = r.pick([4, 6, 8, 10]);
+      let a = 0;
+      for (let m = 1; m <= d; m++) a += mx ? 1 - Math.pow((m - 1) / d, n) : Math.pow((d - m + 1) / d, n);
+      return { k: "maxmin", q: `${n === 2 ? "Two" : n === 3 ? "Three" : "Four"} fair ${d}-sided dice are rolled. What is the expected value of the ${mx ? "largest" : "smallest"} number?`, a, why: mx ? `E[max] = Σ P(max ≥ m) = Σ (1 − ((m−1)/${d})^${n}) for m = 1 to ${d}.` : `E[min] = Σ P(min ≥ m) = Σ ((${d}−m+1)/${d})^${n} for m = 1 to ${d}.` };
     },
     (r) => {
-      const v = r.pick([["same suit", 12 / 51, "12 of the 51 remaining cards match the first card's suit."], ["a pair", 3 / 51, "3 of the 51 remaining cards match the first card's rank."], ["both red", 25 / 102, "26/52 · 25/51."], ["both aces", 1 / 221, "4/52 · 3/51."]]);
-      return { k: "cards2", q: `Two cards are drawn from a shuffled 52-card deck. What is the probability they are ${v[0]}?`, a: v[1], p: 1, why: v[2] };
+      const v = r.pick([
+        ["are the same suit", 12 / 51, "12 of the 51 remaining cards match the first card's suit."],
+        ["are a pair", 3 / 51, "3 of the 51 remaining cards match the first card's rank."],
+        ["are both red", 25 / 102, "26/52 · 25/51."],
+        ["are both aces", 1 / 221, "4/52 · 3/51."],
+        ["are both hearts", 1 / 17, "13/52 · 12/51."],
+        ["are both face cards (J, Q, K)", 11 / 221, "12/52 · 11/51."],
+        ["are one red and one black", 26 / 51, "Whatever the first card, 26 of the 51 left are the other colour."],
+        ["include at least one ace", 1 - 48 * 47 / (52 * 51), "1 − (48/52)(47/51)."],
+        ["are the same colour", 25 / 51, "25 of the 51 remaining cards match the first card's colour."],
+        ["are an ace and a king (in either order)", 32 / 2652, "2 · (4/52)(4/51)."]
+      ]);
+      if (r() < 0.7) return { k: "cards", q: `Two cards are drawn from a shuffled 52-card deck. What is the probability that they ${v[0]}?`, a: v[1], p: 1, why: v[2] };
+      const w = r.int(0, 2);
+      if (w === 0) return { k: "cards", q: `A shuffled 52-card deck is turned over one card at a time. What is the expected position of the first ace?`, a: 53 / 5, why: `The 48 non-aces split evenly across 5 gaps around the aces, so 48/5 + 1 = 53/5.` };
+      if (w === 1) {
+        const n = r.int(3, 20);
+        return { k: "cards", q: `You deal ${n} cards from a shuffled deck. What is the expected number of hearts?`, a: n / 4, why: `Each card is a heart with probability 1/4, so ${n}/4.` };
+      }
+      const n = r.int(2, 5);
+      return { k: "cards", q: `You draw ${n} cards from a shuffled deck. What is the probability they are all the same suit?`, a: 4 * C(13, n) / C(52, n), p: 1, why: `4 · C(13,${n}) / C(52,${n}).` };
     },
     (r) => {
-      const n = r.int(10, 40);
-      let p = 1;
-      for (let i = 0; i < n; i++) p *= (365 - i) / 365;
-      return { k: "bday", q: `In a room of ${n} people, what is the probability that at least two share a birthday (365 equally likely days)?`, a: 1 - p, p: 1, why: `1 − Π (365−i)/365 for i < ${n}.` };
+      if (r() < 0.6) {
+        const n = r.int(5, 60);
+        let p = 1;
+        for (let i = 0; i < n; i++) p *= (365 - i) / 365;
+        return { k: "bday", q: `In a room of ${n} people, what is the probability that at least two share a birthday (365 equally likely days)?`, a: 1 - p, p: 1, why: `1 − Π (365−i)/365 for i < ${n}.` };
+      }
+      const n = r.int(10, 500);
+      return { k: "bday", q: `There are ${n} other people in a room. What is the probability that at least one shares your birthday (365 equally likely days)?`, a: 1 - Math.pow(364 / 365, n), p: 1, why: `1 − (364/365)^${n}.` };
     },
     (r) => {
-      const p = r.pick([0.2, 0.25, 0.3, 0.4, 0.6]);
-      return { k: "geom", q: `Each attempt succeeds independently with probability ${p}. What is the expected number of attempts up to and including the first success?`, a: 1 / p, why: `Geometric: 1/p = ${sig(1 / p)}.` };
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const p = r.pick([0.1, 0.15, 0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.6, 0.7]);
+        return { k: "wait", q: `Each attempt succeeds independently with probability ${p}. What is the expected number of attempts up to and including the first success?`, a: 1 / p, why: `Geometric: 1/p = ${sig(1 / p)}.` };
+      }
+      if (v === 1) {
+        const d = r.pick([4, 6, 8, 10, 12, 20]), k = r.int(2, 3);
+        return { k: "wait", q: `You roll a fair ${d}-sided die until you get ${k === 2 ? "two" : "three"} ${d === 6 ? "sixes" : d + "s"} in a row. What is the expected number of rolls?`, a: (Math.pow(d, k + 1) - d) / (d - 1), why: `For a run of k with chance p = 1/${d}: (1/p)^1 + … + (1/p)^k = ${sig((Math.pow(d, k + 1) - d) / (d - 1))}.` };
+      }
+      const d = r.pick([4, 6, 8, 10, 12, 20]);
+      return { k: "wait", q: `You roll a fair ${d}-sided die until the same number comes up twice in a row. What is the expected number of rolls?`, a: d + 1, why: `After the first roll each roll matches with chance 1/${d}, so 1 + ${d}.` };
     },
     (r) => {
-      const n = r.int(2, 6);
-      return { k: "var", q: `What is the variance of the sum of ${n} fair dice?`, a: 35 * n / 12, why: `Each die has variance 35/12; independent variances add.` };
+      const v = r.int(0, 1);
+      if (v === 0) {
+        const n = r.int(2, 10), d = r.pick([4, 6, 8, 12, 20]), vd = (d * d - 1) / 12;
+        return { k: "var", q: `What is the variance of the sum of ${n} fair ${d}-sided dice?`, a: n * vd, why: `Each die has variance (${d}² − 1)/12 = ${sig(vd)}; independent variances add.` };
+      }
+      const n = r.int(10, 400), p = r.pick([0.1, 0.2, 0.25, 0.5, 0.75, 0.8]);
+      return { k: "var", q: `A coin with P(heads) = ${p} is flipped ${n} times. What is the standard deviation of the number of heads?`, a: Math.sqrt(n * p * (1 - p)), why: `√(np(1−p)) = √(${n}·${p}·${r3(1 - p)}).` };
     },
     (r) => {
-      const v = r.pick([["all different", 120 / 216, "6·5·4 / 216."], ["strictly increasing in the order rolled", 20 / 216, "C(6,3) = 20 increasing triples out of 216."], ["all the same", 6 / 216, "6 of 216."]]);
+      const v = r.pick([
+        ["all different", 120 / 216, "6·5·4 / 216."],
+        ["strictly increasing in the order rolled", 20 / 216, "C(6,3) = 20 increasing triples out of 216."],
+        ["all the same", 6 / 216, "6 of 216."],
+        ["exactly two the same", 90 / 216, "6 values for the pair, 5 for the odd one out, 3 positions: 90 of 216."],
+        ["such that the largest is a 6", 91 / 216, "1 − (5/6)^3 = 91/216."],
+        ["such that their product is even", 189 / 216, "1 − (1/2)^3."],
+        ["non-decreasing in the order rolled", 56 / 216, "C(8,3) = 56 non-decreasing triples."],
+        ["such that the smallest is at least 3", 64 / 216, "(4/6)^3 = 64/216."]
+      ]);
       return { k: "dice3", q: `Three fair dice are rolled. What is the probability that the numbers are ${v[0]}?`, a: v[1], p: 1, why: v[2] };
     },
     (r) => {
-      const cost = r.int(2, 5), pay = r.int(6, 15);
-      const a = (pay - cost * 6) / 6;
-      return { k: "game", q: `A game costs \\$${cost} to play. A die is rolled and you win \\$${pay} if it shows a six, nothing otherwise. What is your expected profit per game?`, a, why: `${pay}/6 − ${cost} = ${sig(a)}.` };
+      const v = r.int(0, 1);
+      if (v === 0) {
+        const cost = r.int(1, 6), pay = r.int(4, 30), d = r.pick([6, 8, 10, 12]);
+        const a = pay / d - cost;
+        return { k: "game", q: `A game costs \\$${cost} to play. A fair ${d}-sided die is rolled and you win \\$${pay} if it shows ${d}, nothing otherwise. What is your expected profit per game?`, a, why: `${pay}/${d} − ${cost} = ${sig(a)}.` };
+      }
+      const d = r.pick([4, 6, 8, 10, 12, 20]), m = r.int(1, 3), a = reroll(d, m);
+      return { k: "game", q: `You roll a fair ${d}-sided die and are paid its face value in dollars. You may reroll up to ${m} time${m > 1 ? "s" : ""}, but you must keep the last roll. Playing optimally, what is the game worth?`, a, why: `Work backwards: keep a roll only if it beats the value of continuing, starting from ${sig((d + 1) / 2)}.` };
     },
     (r) => {
-      const n = r.int(3, 6);
+      const n = r.int(2, 12);
       return { k: "allfaces", q: `How many rolls of a fair ${n}-sided die do you expect to need to see every face at least once?`, a: n * Array.from({ length: n }, (_, i) => 1 / (i + 1)).reduce((x, y) => x + y, 0), why: `Coupon collector: ${n}·(1 + 1/2 + … + 1/${n}).` };
     },
     (r) => {
-      const k = r.int(2, 5);
-      return { k: "bag", q: `A bag holds ${k} red and ${k + 2} blue balls. You draw two without replacement. What is the probability both are red?`, a: k / (2 * k + 2) * ((k - 1) / (2 * k + 1)), p: 1, why: `${k}/${2 * k + 2} · ${k - 1}/${2 * k + 1}.` };
+      const R = r.int(2, 8), B = r.int(2, 8), T = R + B, v = r.int(0, 2);
+      if (v === 0) return { k: "bag", q: `A bag holds ${R} red and ${B} blue balls. You draw two without replacement. What is the probability both are red?`, a: R * (R - 1) / (T * (T - 1)), p: 1, why: `${R}/${T} · ${R - 1}/${T - 1}.` };
+      if (v === 1) return { k: "bag", q: `A bag holds ${R} red and ${B} blue balls. You draw two without replacement. What is the probability you get one of each colour?`, a: 2 * R * B / (T * (T - 1)), p: 1, why: `2 · ${R}/${T} · ${B}/${T - 1}.` };
+      return { k: "bag", q: `A bag holds ${R} red and ${B} blue balls. You draw them one at a time without replacement. What is the probability the last ball is red?`, a: R / T, p: 1, why: `By symmetry every position is equally likely to hold any ball: ${R}/${T}.` };
     },
     (r) => {
-      const n = r.int(3, 7);
-      return { k: "derange", q: `${n} people put their hats in a box and each takes one at random. What is the expected number who get their own hat back?`, a: 1, why: `By linearity each person has a 1/${n} chance, so the expectation is ${n} · 1/${n} = 1.` };
+      const n = r.int(3, 10);
+      if (r() < 0.3) return { k: "hats", q: `${n} people put their hats in a box and each takes one at random. What is the expected number who get their own hat back?`, a: 1, why: `By linearity each person has a 1/${n} chance, so the expectation is ${n} · 1/${n} = 1.` };
+      let D = [1, 0];
+      for (let i = 2; i <= n; i++) D[i] = (i - 1) * (D[i - 1] + D[i - 2]);
+      return { k: "hats", q: `${n} people put their hats in a box and each takes one at random. What is the probability that nobody gets their own hat?`, a: D[n] / fact(n), p: 1, why: `Derangements: D(${n}) / ${n}! = ${D[n]}/${fact(n)}, close to 1/e.` };
+    },
+    (r) => {
+      const v = r.int(0, 2), k = r.int(3, 8);
+      if (v === 0) return { k: "martingale", q: `You bet \\$1 on a fair coin. After each loss you double your stake, and you stop at the first win or after ${k} losses in a row. What is your expected profit?`, a: 0, why: `Every bet is fair and the number of bets is bounded, so by optional stopping the expected profit is 0: +1 with chance ${1 - Math.pow(0.5, k)}, −${Math.pow(2, k) - 1} with chance 1/${Math.pow(2, k)}.` };
+      if (v === 1) return { k: "martingale", q: `You bet \\$1 on a fair coin. After each loss you double your stake, and you stop at the first win or after ${k} losses in a row. What is the probability you finish ahead?`, a: 1 - Math.pow(0.5, k), p: 1, why: `You finish ahead unless you lose all ${k} bets: 1 − (1/2)^${k}.` };
+      const g = r.pick([[18 / 37, "a European roulette wheel (18/37)"], [18 / 38, "an American roulette wheel (18/38)"], [0.45, "a game you win 45% of the time"]]), q = 1 - g[0];
+      const a = (1 - Math.pow(q, k)) - Math.pow(q, k) * (Math.pow(2, k) - 1);
+      return { k: "martingale", q: `You bet \\$1 on red at ${g[1]}, doubling after each loss and stopping at the first win or after ${k} losses in a row. What is your expected profit?`, a, why: `+1 with chance 1 − q^${k}, −${Math.pow(2, k) - 1} with chance q^${k}, where q = ${r3(q)}.` };
+    },
+    (r) => {
+      const v = r.int(0, 2);
+      if (v === 0) {
+        const pa = r.pick([0.2, 0.25, 0.3, 0.4, 0.5, 0.6]), pb = r.pick([0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]);
+        const a = pa / (1 - (1 - pa) * (1 - pb));
+        return { k: "duel", q: `In a duel, A and B shoot in turn, A first, until someone hits. A hits with probability ${pa} and B with probability ${pb}. What is the probability A wins?`, a, p: 1, why: `A wins this round with ${pa}, or both miss (${r3((1 - pa) * (1 - pb))}) and it restarts: ${pa} / (1 − ${r3((1 - pa) * (1 - pb))}).` };
+      }
+      if (v === 1) {
+        const d = r.pick([4, 6, 8, 10, 12, 20]);
+        return { k: "duel", q: `Two players take turns rolling a fair ${d}-sided die. The first to roll a ${d} wins. What is the probability the first player wins?`, a: d / (2 * d - 1), p: 1, why: `p / (1 − (1−p)²) with p = 1/${d} gives ${d}/${2 * d - 1}.` };
+      }
+      const n = r.int(3, 6), j = r.int(1, n);
+      return { k: "duel", q: `${n} players take turns flipping a fair coin, in a fixed order. The first to flip heads wins. What is the probability the ${ordN(j)} player wins?`, a: Math.pow(2, n - j) / (Math.pow(2, n) - 1), p: 1, why: `Player j wins with chance proportional to (1/2)^j, so the ${ordN(j)} gets 2^${n - j} / (2^${n} − 1).` };
+    },
+    (r) => {
+      const v = r.int(0, 6);
+      const base = { k: "infinite", inf: 1 };
+      if (v === 0) return { ...base, q: `A couple keeps having children until they have the same number of boys and girls. Each child is equally likely to be a boy or a girl. What is the expected number of children?`, a: Infinity, why: `This is the return time of a symmetric random walk to 0. It returns with probability 1 but the expected return time is infinite.` };
+      if (v === 1) return { ...base, q: `A couple keeps having children until they have a girl. Each child is equally likely to be a boy or a girl. What is the expected number of children?`, a: 2, why: `Geometric with p = 1/2: 1/p = 2.` };
+      if (v === 2) return { ...base, q: `A couple keeps having children until they have at least one boy and at least one girl. What is the expected number of children?`, a: 3, why: `One child, then wait for the other sex with p = 1/2: 1 + 2 = 3.` };
+      if (v === 3) return { ...base, q: `A fair coin is flipped until the first head. If that happens on flip n you are paid \\$2^n. What is the expected payout?`, a: Infinity, why: `Each n contributes 2^n · (1/2)^n = 1, and there are infinitely many terms: the St Petersburg paradox.` };
+      if (v === 4) {
+        const m = r.int(5, 30);
+        return { ...base, q: `A fair coin is flipped until the first head. If that happens on flip n you are paid \\$2^n, but the casino can pay at most \\$2^${m}. What is the expected payout?`, a: m + 1, why: `Flips 1 to ${m} each add 1, and the capped tail adds 2^${m} · (1/2)^${m} = 1: ${m} + 1.` };
+      }
+      if (v === 5) {
+        const a = r.int(1, 5);
+        return { ...base, q: `A symmetric random walk starts at 0 and moves ±1 with equal probability. What is the expected number of steps until it first reaches +${a}?`, a: Infinity, why: `It reaches +${a} with probability 1, but if the time were finite then by Wald E[position] = ${a} = 0 · E[T], a contradiction. The expectation is infinite.` };
+      }
+      const p = r.pick([0.55, 0.6, 0.75]), a = r.int(1, 5);
+      return { ...base, q: `A walk starts at 0 and moves +1 with probability ${p} and −1 otherwise. What is the expected number of steps until it first reaches +${a}?`, a: a / (2 * p - 1), why: `The drift is ${r3(2 * p - 1)} per step, so ${a} / ${r3(2 * p - 1)}.` };
     }
   ];
-  const draw = (r, avoidKind) => {
+  // Intervals shares these families; it needs a finite answer to bound, so it skips the last (infinite-expectation) family.
+  const draw = (r, avoidKind, seen, finiteOnly) => {
+    const pool = finiteOnly ? FAM.slice(0, -1) : FAM;
     let f;
-    for (let t = 0; t < 8; t++) {
-      f = r.pick(FAM)(r);
-      if (f.k !== avoidKind) break;
+    for (let t = 0; t < 40; t++) {
+      f = r.pick(pool)(r);
+      if (f.k !== avoidKind && !(seen && seen.has(f.q))) break;
     }
     return f;
   };
-  function closest(r, a, isP) {
+  function closest(r, a, isP, inf, base) {
     const fs = r.shuffle([0.45, 0.6, 0.75, 1.3, 1.55, 1.9, 2.4]);
     const out = [a];
+    if (inf && isFinite(a)) out.push(Infinity);
+    const b = isFinite(a) ? a : base;
     // A zero answer (e.g. a fair game) has no scale for multiplicative decoys:
     // every product would also be 0, giving five identical "correct" choices.
-    if (Math.abs(a) < 1e-9) for (const d of r.shuffle([-1.5, -1, -0.5, 0.5, 1, 1.5, 2])) {
+    if (Math.abs(b) < 1e-9) for (const d of r.shuffle([-1.5, -1, -0.5, 0.5, 1, 1.5, 2])) {
       if (out.length === 5) break;
       if (!isP || d > 0 && d < 1) out.push(d);
     }
     else for (const f of fs) {
-      let v = a * f;
+      let v = b * f;
       if (isP && v >= 1) continue;
-      if (out.every((x) => Math.abs(Math.log(Math.abs(v) / Math.abs(x || 1e-9))) > 0.18)) out.push(v);
+      if (out.every((x) => !isFinite(x) || Math.abs(Math.log(Math.abs(v) / Math.abs(x || 1e-9))) > 0.18)) out.push(v);
       if (out.length === 5) break;
     }
-    while (out.length < 5) out.push(a + out.length * (Math.abs(a) || 1) * 0.5);
-    return r.shuffle(out).map((v) => ({ value: String(v), label: isP ? pct(v) : sig(v) }));
+    while (out.length < 5) out.push(b + out.length * (Math.abs(b) || 1) * 0.5);
+    return r.shuffle(out).map((v) => ({ value: String(v), label: !isFinite(v) ? "Infinite" : isP ? pct(v) : sig(v) }));
   }
+  const btoSeen = new Set();
   function genBto(r, s, i, hist) {
-    const f = draw(r, hist.length ? String(hist[hist.length - 1].kind) : null);
-    const ch = closest(r, f.a, f.p);
+    if (i === 0) btoSeen.clear();
+    const f = draw(r, hist.length ? String(hist[hist.length - 1].kind) : null, btoSeen);
+    btoSeen.add(f.q);
+    const ch = closest(r, f.a, f.p, f.inf, r.pick([2, 3, 4, 6, 8]));
     const ans = ch.find((c) => Number(c.value) === f.a);
     return {
       text: f.q,
@@ -8973,7 +9159,7 @@ var TIP_MMT = (function() {
       { key: "time", label: "Time per question", type: "num", min: 20, max: 180, unit: "s" },
       { key: "pen", label: "Wrong answers", type: "sel", choices: [{ value: 0, label: "No penalty" }, { value: 1, label: "−1 each" }] }
     ],
-    presets: { Easy: { count: 10, time: 120, pen: 0 }, Medium: { count: 20, time: 90, pen: 0 }, Hard: { count: 30, time: 60, pen: 1 } },
+    presets: { Easy: { count: 10, time: 120, pen: 0 }, Medium: { count: 20, time: 105, pen: 1 }, Hard: { count: 30, time: 90, pen: 1 } },
     note: "The real module is about 25 minutes. Estimate first, then compute only if two options are close."
   }, { gen: genBto, count: (s) => s.count, perQSecs: (s) => s.time, penalty: (s) => s.pen, skipChoice: true }));
   const SCEN = [
@@ -9063,7 +9249,7 @@ var TIP_MMT = (function() {
     return Math.max(1, Math.min(10, Math.round(10 * (1 - (hi - lo) / scale))));
   };
   function genInt(r, s, i, hist) {
-    const f = draw(r, hist.length ? String(hist[hist.length - 1].kind) : null);
+    const f = draw(r, hist.length ? String(hist[hist.length - 1].kind) : null, null, true);
     const unit = f.p ? "as a decimal between 0 and 1" : "";
     return {
       text: f.q,
@@ -16012,7 +16198,7 @@ function OrbQuestionShell({onClose,title,children}){
   H("div",{className:"orb-qdetail-header"},title),
   H("div",{className:"orb-qdetail-scroll"},children));
 }
-function Dg({q:e,onClose:t,onPrev:a,onNext:l}){let{progress:n,toggleSolvedT:i,removeCustom:r}=Lt(),s=Wl(),[o,f]=(0,Et.useState)(0),[m,d]=(0,Et.useState)(!1),[v,p]=(0,Et.useState)(""),[k,M]=(0,Et.useState)(null);(0,Et.useEffect)(()=>{f(0),d(!1),p(""),M(null)},[e.id]);let w=!!n.solvedT[e.id],g=e.answer&&typeof e.answer.value=="number",TA=TIP_LEARN.useAttempt(e,g);function b(){let x=m5(v,e.answer);x&&(M(x),TA.check(x.ok,x.parsed),x.ok&&!w&&(i(e.id,!0),s("Correct \u2014 marked as solved")))}return(0,P.jsxs)(OrbQuestionShell,{onClose:t,title:(0,P.jsxs)("div",{className:"col",style:{gap:6},children:[(0,P.jsx)("h3",{style:{margin:0,fontSize:18},children:e.title}),(0,P.jsxs)("div",{className:"row",style:{gap:6},children:[(0,P.jsx)(In,{d:e.difficulty}),(0,P.jsx)("span",{className:"chip",children:r5[e.source]||e.source}),w&&(0,P.jsx)("span",{className:"chip solved",children:"Solved"}),TIP.TH(TIP_LEARN.Badges,{id:e.id})]})]}),children:[(0,P.jsx)(Zo,{className:"prob",text:e.prompt}),g&&(0,P.jsxs)("div",{className:"box",children:[(0,P.jsxs)("div",{className:"small muted",style:{marginBottom:6},children:["Check your answer. Fractions, decimals, % and expressions like ",(0,P.jsx)("code",{className:"ic",children:"27/35"}),", ",(0,P.jsx)("code",{className:"ic",children:"2/pi"}),", ",(0,P.jsx)("code",{className:"ic",children:"1/e"})," all work."]}),(0,P.jsxs)("div",{className:"row nowrap",children:[(0,P.jsx)("input",{className:"inp num grow",value:v,onChange:x=>{p(x.target.value),M(null)},onKeyDown:x=>x.key==="Enter"&&b(),placeholder:"Your answer",inputMode:"text",autoCapitalize:"off",autoCorrect:"off",spellCheck:!1}),(0,P.jsx)("button",{className:"btn primary",onClick:b,disabled:!v.trim(),children:"Check"})]}),k&&(0,P.jsx)("div",{className:"small "+(k.ok?"pos":"neg"),style:{marginTop:6,fontWeight:600},children:isNaN(k.parsed)?"Couldn't read that. Try a number or fraction.":k.ok?`Correct (${tipAns(k.parsed)})`:`Not quite: you entered ${tipAns(k.parsed)}`})]}),e.hints&&e.hints.length>0&&(0,P.jsxs)("div",{className:"col",style:{gap:8},children:[e.hints.slice(0,o).map((x,A)=>(0,P.jsxs)("div",{className:"box hint",children:[(0,P.jsxs)("b",{className:"small",children:["Hint ",A+1]}),(0,P.jsx)("div",{children:(0,P.jsx)(Rt,{text:x})})]},A)),o<e.hints.length&&(0,P.jsx)("div",{children:(0,P.jsxs)("button",{className:"btn",onClick:()=>{TA.hint();f(x=>x+1)},children:[(0,P.jsx)(se,{name:"bulb"}),"Show Hint ",o+1," of ",e.hints.length]})})]}),(0,P.jsx)("div",{children:(0,P.jsxs)("button",{className:"btn",onClick:()=>{m||TA.reveal();d(x=>!x)},children:[(0,P.jsx)(se,{name:"book"}),m?"Hide":"Reveal"," Step-by-Step Solution"]})}),m&&(0,P.jsxs)("div",{className:"box sol",children:[(0,P.jsxs)("div",{style:{marginBottom:8},children:[(0,P.jsx)("b",{children:"Answer: "}),(0,P.jsx)(Rt,{text:e.answer.display})]}),(0,P.jsx)("ol",{className:"steps",children:e.solution.map((x,A)=>(0,P.jsx)("li",{children:(0,P.jsx)(Rt,{text:x})},A))})]}),!g&&m&&TIP.TH(TIP_LEARN.SelfRate,{ta:TA}),(0,P.jsx)("div",{className:"divider"}),(0,P.jsxs)("div",{className:"row",children:[(0,P.jsxs)("button",{className:"btn "+(w?"":"okb"),onClick:()=>i(e.id),children:[(0,P.jsx)(se,{name:w?"x":"check"}),w?"Mark as Unsolved":"Mark as Solved"]}),e.custom&&(0,P.jsx)("button",{className:"btn ghost small",onClick:()=>{r("t",e.id),t(),s("Removed imported question")},children:"Remove"}),(0,P.jsx)("span",{className:"sp"}),(0,P.jsxs)("button",{className:"btn sm",disabled:!a,onClick:a,children:[(0,P.jsx)(se,{name:"left"}),"Prev"]}),(0,P.jsxs)("button",{className:"btn sm",disabled:!l,onClick:l,children:["Next",(0,P.jsx)(se,{name:"right"})]})]})]})}var lt=oe(vt());var s6=`import json, sys, io, time, copy, traceback, contextlib
+function Dg({q:e,onClose:t,onPrev:a,onNext:l}){let{progress:n,toggleSolvedT:i,removeCustom:r}=Lt(),s=Wl(),[o,f]=(0,Et.useState)(0),[m,d]=(0,Et.useState)(!1),[v,p]=(0,Et.useState)(""),[k,M]=(0,Et.useState)(null);(0,Et.useEffect)(()=>{f(0),d(!1),p(""),M(null)},[e.id]);let w=!!n.solvedT[e.id],g=e.answer&&typeof e.answer.value=="number",TA=TIP_LEARN.useAttempt(e,g);function b(){let x=m5(v,e.answer);x&&(M(x),TA.check(x.ok,x.parsed),x.ok&&!w&&(i(e.id,!0),s("Correct \u2014 marked as solved")))}return(0,P.jsxs)(OrbQuestionShell,{onClose:t,title:(0,P.jsxs)("div",{className:"col",style:{gap:6},children:[(0,P.jsx)("h3",{style:{margin:0,fontSize:18},children:e.title}),(0,P.jsxs)("div",{className:"row",style:{gap:6},children:[(0,P.jsx)(In,{d:e.difficulty}),(0,P.jsx)("span",{className:"chip",children:r5[e.source]||e.source}),w&&(0,P.jsx)("span",{className:"chip solved",children:"Solved"}),TIP.TH(TIP_LEARN.Badges,{id:e.id})]})]}),children:[(0,P.jsx)(Zo,{className:"prob",text:e.prompt}),g&&(0,P.jsxs)("div",{className:"box",children:[(0,P.jsxs)("div",{className:"small muted",style:{marginBottom:6},children:["Check your answer. Fractions, decimals, % and expressions like ",(0,P.jsx)("code",{className:"ic",children:"27/35"}),", ",(0,P.jsx)("code",{className:"ic",children:"2/pi"}),", ",(0,P.jsx)("code",{className:"ic",children:"1/e"}),", ",(0,P.jsx)("code",{className:"ic",children:"5!/6^5"})," all work."]}),(0,P.jsxs)("div",{className:"row nowrap",children:[(0,P.jsx)("input",{className:"inp num grow",value:v,onChange:x=>{p(x.target.value),M(null)},onKeyDown:x=>x.key==="Enter"&&b(),placeholder:"Your answer",inputMode:"text",autoCapitalize:"off",autoCorrect:"off",spellCheck:!1}),(0,P.jsx)("button",{className:"btn primary",onClick:b,disabled:!v.trim(),children:"Check"})]}),k&&(0,P.jsx)("div",{className:"small "+(k.ok?"pos":"neg"),style:{marginTop:6,fontWeight:600},children:isNaN(k.parsed)?"Couldn't read that. Try a number or fraction.":k.ok?`Correct (${tipAns(k.parsed)})`:`Not quite: you entered ${tipAns(k.parsed)}`})]}),e.hints&&e.hints.length>0&&(0,P.jsxs)("div",{className:"col",style:{gap:8},children:[e.hints.slice(0,o).map((x,A)=>(0,P.jsxs)("div",{className:"box hint",children:[(0,P.jsxs)("b",{className:"small",children:["Hint ",A+1]}),(0,P.jsx)("div",{children:(0,P.jsx)(Rt,{text:x})})]},A)),o<e.hints.length&&(0,P.jsx)("div",{children:(0,P.jsxs)("button",{className:"btn",onClick:()=>{TA.hint();f(x=>x+1)},children:[(0,P.jsx)(se,{name:"bulb"}),"Show Hint ",o+1," of ",e.hints.length]})})]}),(0,P.jsx)("div",{children:(0,P.jsxs)("button",{className:"btn",onClick:()=>{m||TA.reveal();d(x=>!x)},children:[(0,P.jsx)(se,{name:"book"}),m?"Hide":"Reveal"," Step-by-Step Solution"]})}),m&&(0,P.jsxs)("div",{className:"box sol",children:[(0,P.jsxs)("div",{style:{marginBottom:8},children:[(0,P.jsx)("b",{children:"Answer: "}),(0,P.jsx)(Rt,{text:e.answer.display})]}),(0,P.jsx)("ol",{className:"steps",children:e.solution.map((x,A)=>(0,P.jsx)("li",{children:(0,P.jsx)(Rt,{text:x})},A))})]}),!g&&m&&TIP.TH(TIP_LEARN.SelfRate,{ta:TA}),(0,P.jsx)("div",{className:"divider"}),(0,P.jsxs)("div",{className:"row",children:[(0,P.jsxs)("button",{className:"btn "+(w?"":"okb"),onClick:()=>i(e.id),children:[(0,P.jsx)(se,{name:w?"x":"check"}),w?"Mark as Unsolved":"Mark as Solved"]}),e.custom&&(0,P.jsx)("button",{className:"btn ghost small",onClick:()=>{r("t",e.id),t(),s("Removed imported question")},children:"Remove"}),(0,P.jsx)("span",{className:"sp"}),(0,P.jsxs)("button",{className:"btn sm",disabled:!a,onClick:a,children:[(0,P.jsx)(se,{name:"left"}),"Prev"]}),(0,P.jsxs)("button",{className:"btn sm",disabled:!l,onClick:l,children:["Next",(0,P.jsx)(se,{name:"right"})]})]})]})}var lt=oe(vt());var s6=`import json, sys, io, time, copy, traceback, contextlib
 
 
 class _TMLimit(Exception):
