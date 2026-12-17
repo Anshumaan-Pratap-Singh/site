@@ -93,9 +93,11 @@
     "strategy",
     "protocol"
    ],
-   "prompt": "$100$ prisoners are kept in separate cells. Each day the warden picks one prisoner uniformly at random (with replacement) and takes them to a room with a single light bulb, which starts off. The visitor may toggle the bulb or leave it. At any time any prisoner may declare \"everyone has now visited the room\". If they are right, all go free; if wrong, all are executed.\n\nThe prisoners may agree on a strategy beforehand but never communicate again. Find a strategy that is guaranteed to be correct whenever someone declares.",
+   "prompt": "$100$ prisoners are kept in separate cells. Each day the warden picks one prisoner uniformly at random (with replacement) and takes them to a room with a single light bulb, which starts off. The visitor may toggle the bulb or leave it. At any time any prisoner may declare \"everyone has now visited the room\". If they are right, all go free; if wrong, all are executed.\n\nThe prisoners may agree on a strategy beforehand but never communicate again. They agree that one prisoner is the **counter** and is the only one who ever turns the bulb off. Every other prisoner turns the bulb on the first time they find it off, and never again. How many times must the counter find the bulb on before they can safely declare?",
    "answer": {
-    "display": "Elect one counter. Everyone else turns the bulb **on** the first time they find it off (once only); the counter turns it off and counts. When the count reaches $99$, the counter declares."
+    "value": 99,
+    "display": "$99$",
+    "tolerance": 1e-06
    },
    "hints": [
     "The bulb can carry one bit of information. You need someone to collect those bits.",
@@ -120,10 +122,10 @@
     "conditional probability",
     "bayes"
    ],
-   "prompt": "There are $n$ doors: one hides a car, the rest are empty. You pick a door. The host, who knows where the car is, then opens $k$ of the **other** doors, all empty ($k \\le n-2$). You switch to one of the remaining unopened doors, chosen uniformly at random.\n\nFind the probability of winning the car by switching, in general and for $n = 5,\\ k = 2$.\n\n**In the answer box, enter the probability for $n = 5,\\ k = 2$.**",
+   "prompt": "There are $n$ doors: one hides a car, the rest are empty. You pick a door. The host, who knows where the car is, then opens $k$ of the **other** doors, all empty ($k \\le n-2$). You switch to one of the remaining unopened doors, chosen uniformly at random.\n\nWith $n = 5$ doors and $k = 2$ opened, what is the probability of winning the car by switching?",
    "answer": {
     "value": 0.4,
-    "display": "$\\frac{n-1}{n(n-k-1)}$; for $n=5,k=2$: $\\frac{2}{5}$",
+    "display": "$\\frac{2}{5}$ (in general $\\frac{n-1}{n(n-k-1)}$)",
     "tolerance": 0.001
    },
    "hints": [
@@ -285,10 +287,10 @@
     "geometric probability",
     "integration"
    ],
-   "prompt": "A floor is ruled with parallel lines a distance $d$ apart. A needle of length $L \\le d$ is dropped at random. Find the probability that it crosses a line, and evaluate it when $L = d$.\n\n**In the answer box, enter the probability when $L = d$.**",
+   "prompt": "A floor is ruled with parallel lines a distance $d$ apart. A needle of length $d$ is dropped at random. What is the probability that it crosses a line?",
    "answer": {
     "value": 0.6366197723675814,
-    "display": "$\\frac{2L}{\\pi d}$; for $L=d$: $\\frac{2}{\\pi} \\approx 0.6366$",
+    "display": "$\\frac{2}{\\pi} \\approx 0.6366$ (in general $\\frac{2L}{\\pi d}$ for $L \\le d$)",
     "tolerance": 0.001
    },
    "hints": [
@@ -394,7 +396,7 @@
     "variance",
     "discrete uniform"
    ],
-   "prompt": "Let $X$ be the result of one roll of a fair six-sided die. Find $\\text{Var}(X)$. Then find the variance of the **sum** of $10$ independent rolls.\n\n**In the answer box, enter $\\text{Var}(X)$ for a single roll.**",
+   "prompt": "Let $X$ be the result of one roll of a fair six-sided die. Find $\\text{Var}(X)$.",
    "answer": {
     "value": 2.9166666666666665,
     "display": "$\\text{Var}(X) = \\frac{35}{12} \\approx 2.917$; sum of $10$: $\\frac{175}{6}$",
@@ -422,9 +424,11 @@
     "paradox",
     "conditional expectation"
    ],
-   "prompt": "Two envelopes contain money; one holds twice as much as the other. You pick one at random and see nothing. A friend argues: \"Your envelope has $x$. The other has $2x$ or $x/2$ with equal probability, so its expected value is $\\frac12(2x) + \\frac12\\cdot\\frac{x}{2} = 1.25x > x$. Always switch.\"\n\nIs switching advantageous? Find the flaw.",
+   "prompt": "Two envelopes contain money; one holds twice as much as the other. You pick one at random and see nothing. A friend argues: \"Your envelope has $x$. The other has $2x$ or $x/2$ with equal probability, so its expected value is $\\frac12(2x) + \\frac12\\cdot\\frac{x}{2} = 1.25x > x$. Always switch.\"\n\nSuppose the envelopes actually hold $\\$100$ and $\\$200$. If you always switch, what is your expected gain in dollars?",
    "answer": {
-    "display": "No. By symmetry $\\mathbb{E}[\\text{yours}] = \\mathbb{E}[\\text{other}]$. The flaw is treating $x$ as a fixed constant while also assuming $\\mathbb{P}(\\text{other} = 2x \\mid x) = \\frac12$ for every $x$, which no proper prior allows."
+    "value": 0,
+    "display": "$\\$0$: switching never helps on average, so the friend's argument is flawed",
+    "tolerance": 0.001
    },
    "hints": [
     "Write the amounts as $m$ and $2m$. What is the expected gain from switching?",
@@ -434,7 +438,8 @@
     "Let the envelopes contain $m$ and $2m$. You hold $m$ or $2m$ with probability $\\frac12$ each. Switching gains $+m$ or $-m$ with probability $\\frac12$ each, so $\\mathbb{E}[\\text{gain}] = 0$.",
     "The argument uses the same symbol $x$ for two different situations: in the \"other is $2x$\" branch you hold the smaller amount, and in the \"$x/2$\" branch you hold the larger one. Then $x$ is not one fixed number across the two branches.",
     "Conditioning on the observed amount $x$ would need $\\mathbb{P}(\\text{you have the smaller} \\mid X = x) = \\frac12$ for **all** $x$. That forces a \"uniform prior over all amounts\", which cannot be normalised (it is not a probability distribution).",
-    "With any real prior, e.g. $m \\sim$ a proper distribution, $\\mathbb{P}(\\text{smaller} \\mid x)$ depends on $x$. Switching helps for small $x$ and hurts for large $x$, and averages to zero gain."
+    "With any real prior, e.g. $m \\sim$ a proper distribution, $\\mathbb{P}(\\text{smaller} \\mid x)$ depends on $x$. Switching helps for small $x$ and hurts for large $x$, and averages to zero gain.",
+    "With $m = 100$: you gain $\\$100$ or lose $\\$100$ with probability $\\frac12$ each, so the expected gain is $\\$0$."
    ]
   },
   {
@@ -477,10 +482,10 @@
     "generating functions",
     "induction"
    ],
-   "prompt": "You have coins $C_1, \\dots, C_n$, where coin $C_k$ lands heads with probability $\\frac{1}{2k+1}$. All $n$ coins are tossed. Find the probability that the number of heads is odd, as a function of $n$, and evaluate it at $n = 10$.\n\n**In the answer box, enter the probability at $n = 10$.**",
+   "prompt": "You have coins $C_1, \\dots, C_n$, where coin $C_k$ lands heads with probability $\\frac{1}{2k+1}$. All the coins are tossed. When $n = 10$, what is the probability that the number of heads is odd?",
    "answer": {
     "value": 0.47619047619047616,
-    "display": "$\\frac{n}{2n+1}$; at $n=10$: $\\frac{10}{21} \\approx 0.4762$",
+    "display": "$\\frac{10}{21} \\approx 0.4762$ (in general $\\frac{n}{2n+1}$)",
     "tolerance": 0.001
    },
    "hints": [
@@ -610,7 +615,7 @@
     "stars and bars",
     "combinatorics"
    ],
-   "prompt": "In how many ways can $10$ identical lots be allocated to $4$ trading desks, if a desk may receive zero lots? Equivalently, how many solutions are there to $a + b + c + d = 10$ in non-negative integers?",
+   "prompt": "In how many ways can $10$ identical lots be allocated to $4$ trading desks, if a desk may receive zero lots? (This is the number of solutions of $a + b + c + d = 10$ in non-negative integers.)",
    "answer": {
     "value": 286,
     "display": "$\\binom{13}{3} = 286$",
@@ -691,7 +696,7 @@
     "log utility",
     "bet sizing"
    ],
-   "prompt": "A coin lands heads with probability $p = 0.6$. You may bet any fraction $f$ of your wealth on heads at even money, repeatedly. What fraction maximises the long-run growth rate of your wealth, and what is that growth rate per bet?\n\n**In the answer box, enter the optimal fraction $f^*$.**",
+   "prompt": "A coin lands heads with probability $p = 0.6$. You may bet any fraction $f$ of your wealth on heads at even money, repeatedly. What fraction $f$ maximises the long-run growth rate of your wealth?",
    "answer": {
     "value": 0.2,
     "display": "$f^* = 2p - 1 = 0.2$; growth $g \\approx 0.0201$ per bet",
@@ -745,7 +750,7 @@
     "markov chain",
     "first-step analysis"
    ],
-   "prompt": "A fair coin is flipped until two heads appear in a row. What is the expected number of flips? How does it compare with waiting for $HT$?\n\n**In the answer box, enter the expected number of flips for $HH$.**",
+   "prompt": "A fair coin is flipped until two heads appear in a row. What is the expected number of flips?",
    "answer": {
     "value": 6,
     "display": "$6$ for $HH$ (and $4$ for $HT$)",
@@ -799,9 +804,11 @@
     "von neumann",
     "geometric"
    ],
-   "prompt": "You have a coin that lands heads with unknown probability $p \\in (0,1)$. How can you simulate a fair coin flip? If $p = 0.3$, what is the expected number of tosses your method uses per fair flip?",
+   "prompt": "You have a coin that lands heads with unknown probability $p \\in (0,1)$. To simulate a fair flip you toss it twice: $HT$ means heads, $TH$ means tails, and $HH$ or $TT$ means start again. If $p = 0.3$, what is the expected number of tosses per fair flip? Give $2$ decimal places.",
    "answer": {
-    "display": "Toss twice: $HT \\to$ heads, $TH \\to$ tails, otherwise repeat. Expected tosses $\\frac{1}{p(1-p)} \\approx 4.76$"
+    "value": 4.761904761904762,
+    "display": "$\\frac{1}{p(1-p)} = \\frac{1}{0.21} \\approx 4.76$",
+    "tolerance": 0.005
    },
    "hints": [
     "$\\mathbb{P}(HT) = \\mathbb{P}(TH)$ whatever $p$ is.",
@@ -811,31 +818,6 @@
     "Toss the coin twice. $\\mathbb{P}(HT) = p(1-p) = \\mathbb{P}(TH)$, so output heads on $HT$, tails on $TH$, and discard $HH$/$TT$ and start again.",
     "A round succeeds with probability $s = 2p(1-p)$, so the number of rounds is geometric with mean $\\frac{1}{s}$, and each round uses $2$ tosses.",
     "$$\\mathbb{E}[\\text{tosses}] = \\frac{2}{2p(1-p)} = \\frac{1}{p(1-p)} = \\frac{1}{0.21} \\approx 4.76.$$"
-   ]
-  },
-  {
-   "id": "gb-chameleons",
-   "title": "Chameleon Colours",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Medium",
-   "tags": [
-    "invariant",
-    "modular arithmetic"
-   ],
-   "prompt": "An island has $13$ red, $15$ green and $17$ blue chameleons. When two chameleons of different colours meet, both change to the third colour. Can all chameleons eventually be the same colour?",
-   "answer": {
-    "display": "No: the pairwise differences of the counts mod $3$ never change, and $13, 15, 17$ are all different mod $3$."
-   },
-   "hints": [
-    "Look at what one meeting does to the differences between counts, e.g. $R - G$.",
-    "Work modulo $3$."
-   ],
-   "solution": [
-    "A meeting of red and green changes $(R, G, B) \\to (R-1, G-1, B+2)$. Every difference $R - G$, $G - B$, $R - B$ changes by $0$ or $\\pm 3$.",
-    "So each difference is **invariant mod 3**.",
-    "For all chameleons to be one colour, e.g. all blue, we need $R = G = 0$, so $R - G \\equiv 0 \\pmod 3$. But initially $R - G = -2$, $G - B = -2$, $R - B = -4$, and none is $\\equiv 0 \\pmod 3$.",
-    "Hence it is impossible. (With counts $13, 16, 16$, say, it would be possible.)"
    ]
   },
   {
@@ -980,10 +962,10 @@
     "order statistics",
     "uniform"
    ],
-   "prompt": "Let $U_1, \\dots, U_n$ be independent $\\text{Uniform}(0,1)$. Find $\\mathbb{E}[\\min_i U_i]$ in general and for $n = 3$.\n\n**In the answer box, enter the value for $n = 3$.**",
+   "prompt": "Let $U_1, U_2, U_3$ be independent $\\text{Uniform}(0,1)$. Find $\\mathbb{E}[\\min(U_1, U_2, U_3)]$.",
    "answer": {
     "value": 0.25,
-    "display": "$\\frac{1}{n+1}$; for $n=3$: $\\frac14$",
+    "display": "$\\frac14$ (in general $\\frac{1}{n+1}$ for $n$ uniforms)",
     "tolerance": 1e-06
    },
    "hints": [
@@ -1083,7 +1065,7 @@
    "tags": [
     "bayes"
    ],
-   "prompt": "A jar holds $1000$ coins: $999$ fair and $1$ double-headed. You pick a coin at random and flip it $10$ times, getting $10$ heads. What is the probability that you picked the double-headed coin? And the probability that the next flip is heads?\n\n**In the answer box, enter the probability that you picked the double-headed coin.**",
+   "prompt": "A jar holds $1000$ coins: $999$ fair and $1$ double-headed. You pick a coin at random and flip it $10$ times, getting $10$ heads. What is the probability that you picked the double-headed coin?",
    "answer": {
     "value": 0.5061789421651013,
     "display": "$\\frac{1024}{2023} \\approx 0.506$; next heads $\\approx 0.753$",
@@ -1160,9 +1142,11 @@
    "tags": [
     "invariant"
    ],
-   "prompt": "A deck of $52$ cards has exactly $10$ cards face up, at unknown positions. Blindfolded, you must split the deck into two piles that contain the **same** number of face-up cards. You may flip any cards you like. How?",
+   "prompt": "A deck of $52$ cards has exactly $10$ cards face up, at unknown positions. Blindfolded, you must split the deck into two piles that contain the **same** number of face-up cards. You may flip any cards you like. Your plan is to take some number $n$ of cards as one pile and flip every card in it. What $n$ always works?",
    "answer": {
-    "display": "Take any $10$ cards as pile A and flip them all. Pile A then has as many face-up cards as pile B."
+    "value": 10,
+    "display": "$10$: take any $10$ cards and flip them all",
+    "tolerance": 1e-06
    },
    "hints": [
     "Suppose pile A has $10$ cards, of which $k$ are face up. How many face-up cards are in pile B?",
@@ -1210,9 +1194,11 @@
     "expectation",
     "variance"
    ],
-   "prompt": "An interviewer asks you to make a two-sided market on the sum of two fair dice. Where do you centre the market, and roughly how wide is one standard deviation?",
+   "prompt": "An interviewer asks you to make a two-sided market on the sum of two fair dice. To size the width, what is the standard deviation of the sum? Give $2$ decimal places.",
    "answer": {
-    "display": "Centre at $7$; $\\sigma = \\sqrt{35/6} \\approx 2.42$"
+    "value": 2.41522945769824,
+    "display": "$\\sigma = \\sqrt{35/6} \\approx 2.42$ (and you centre the market at $7$)",
+    "tolerance": 0.005
    },
    "hints": [
     "$\\mathbb{E}[X_1 + X_2] = 2\\cdot 3.5$.",
@@ -1286,7 +1272,7 @@
     "poisson process",
     "inspection paradox"
    ],
-   "prompt": "Buses arrive as a Poisson process averaging one every $10$ minutes. You turn up at a random time. What is your expected wait? What would it be if buses ran exactly every $10$ minutes?\n\n**In the answer box, enter the expected wait for Poisson buses, in minutes.**",
+   "prompt": "Buses arrive as a Poisson process averaging one every $10$ minutes. You turn up at a random time. What is your expected wait, in minutes?",
    "answer": {
     "value": 10,
     "display": "$10$ minutes (Poisson) vs $5$ minutes (scheduled)",
@@ -1362,7 +1348,7 @@
    "tags": [
     "conditional probability"
    ],
-   "prompt": "A six-chamber revolver has $2$ bullets in **adjacent** chambers. The cylinder is spun and the trigger pulled at you: click, empty. You must pull once more. Should you spin the cylinder first? What is your survival probability with the better choice?\n\n**In the answer box, enter your survival probability with the better choice.**",
+   "prompt": "A six-chamber revolver has $2$ bullets in **adjacent** chambers. The cylinder is spun and the trigger pulled at you: click, empty. You must pull once more, and you may choose whether to spin the cylinder first. If you make the better choice, what is your probability of surviving?",
    "answer": {
     "value": 0.75,
     "display": "Don't spin: survive with $\\frac34$ (vs $\\frac23$ if you spin)",
@@ -1433,28 +1419,6 @@
    ]
   },
   {
-   "id": "hots-burning-ropes",
-   "title": "Burning Ropes",
-   "source": "Heard on the Street",
-   "topic": "Brainteasers",
-   "difficulty": "Easy",
-   "tags": [
-    "lateral thinking"
-   ],
-   "prompt": "You have two ropes, each of which takes exactly $60$ minutes to burn, but they burn unevenly. Using only a lighter, how do you measure $45$ minutes?",
-   "answer": {
-    "display": "Light rope A at both ends and rope B at one end. When A finishes ($30$ min), light B's other end; B finishes $15$ min later."
-   },
-   "hints": [
-    "Lighting a rope at both ends halves its remaining time, however unevenly it burns."
-   ],
-   "solution": [
-    "At $t = 0$, light rope A at **both** ends and rope B at **one** end.",
-    "A burns out after $30$ minutes. At that moment B has $30$ minutes of burn left.",
-    "Light B's other end: it now burns out in $15$ minutes, at $t = 45$."
-   ]
-  },
-  {
    "id": "hots-obtuse-triangle",
    "title": "Random Triangle on a Circle",
    "source": "Heard on the Street",
@@ -1508,28 +1472,6 @@
    ]
   },
   {
-   "id": "hots-light-switches",
-   "title": "Three Switches, One Bulb",
-   "source": "Heard on the Street",
-   "topic": "Brainteasers",
-   "difficulty": "Easy",
-   "tags": [
-    "lateral thinking"
-   ],
-   "prompt": "Three switches outside a closed room control one light bulb inside. You may flip switches as you like, but may enter the room only once. How do you tell which switch controls the bulb?",
-   "answer": {
-    "display": "Turn switch 1 on for a few minutes, turn it off, turn switch 2 on, then enter. On means switch 2; off and warm means switch 1; off and cold means switch 3."
-   },
-   "hints": [
-    "A bulb carries more than one bit of information: on/off, and something else."
-   ],
-   "solution": [
-    "Turn switch 1 on and wait several minutes, so the bulb heats up if it is the one.",
-    "Turn switch 1 off, turn switch 2 on, and enter the room.",
-    "Bulb on: switch 2. Bulb off but warm: switch 1. Bulb off and cold: switch 3."
-   ]
-  },
-  {
    "id": "hots-better-of-two",
    "title": "Paid the Better of Two Dice",
    "source": "Heard on the Street",
@@ -1565,7 +1507,7 @@
     "strategy",
     "conditional probability"
    ],
-   "prompt": "To win a prize you must win **two games in a row** out of three, alternating between your father and the club champion. You may choose the order father–champion–father or champion–father–champion. You beat your father with probability $f = 0.8$ and the champion with probability $c = 0.4$. Which order is better, and what is its win probability?\n\n**In the answer box, enter the win probability of the better order.**",
+   "prompt": "To win a prize you must win **two games in a row** out of three, alternating between your father and the club champion. You may choose the order father–champion–father or champion–father–champion. You beat your father with probability $f = 0.8$ and the champion with probability $c = 0.4$. If you choose the better order, what is your probability of winning the prize?",
    "answer": {
     "value": 0.512,
     "display": "Champion–father–champion: $f\\,c(2 - c) = 0.512$ (vs $0.384$)",
@@ -1591,9 +1533,11 @@
    "tags": [
     "majority vote"
    ],
-   "prompt": "A three-person jury has two members who each independently reach the correct verdict with probability $p$, and a third who flips a fair coin. The jury decides by majority. A one-person jury reaches the correct verdict with probability $p$. Which is more likely to be right? Evaluate for $p = 0.8$.",
+   "prompt": "A three-person jury has two members who each independently reach the correct verdict with probability $p$, and a third who flips a fair coin. The jury decides by majority. A one-person jury reaches the correct verdict with probability $p$. When $p = 0.8$, what is the probability that the three-person jury reaches the correct verdict?",
    "answer": {
-    "display": "They are equal: both $p = 0.8$"
+    "value": 0.8,
+    "display": "$0.8$: exactly the same as the one-person jury",
+    "tolerance": 0.001
    },
    "hints": [
     "If the two serious jurors agree, the coin is irrelevant. If they disagree, the coin decides."
@@ -1691,7 +1635,7 @@
     "binomial",
     "complement"
    ],
-   "prompt": "Which is most likely: at least one six in $6$ dice, at least two sixes in $12$ dice, or at least three sixes in $18$ dice? Give the probability of the most likely event to $3$ decimal places.",
+   "prompt": "Consider three events: at least one six in $6$ dice, at least two sixes in $12$ dice, and at least three sixes in $18$ dice. What is the probability of the most likely of the three, to $3$ decimal places?",
    "answer": {
     "value": 0.6651020233196159,
     "display": "At least one six in $6$ dice: $1 - (5/6)^6 \\approx 0.665$",
@@ -1716,9 +1660,11 @@
     "game theory",
     "strategy"
    ],
-   "prompt": "A, B and C fight a truel, firing in turn A, B, C, A, … until one survives. A hits with probability $0.3$, C with $0.5$, and B never misses. Each shoots at whoever is best for them, or may fire into the air. What should A do on the first shot, and what is A's survival probability then?",
+   "prompt": "A, B and C fight a truel, firing in turn A, B, C, A, … until one survives. A hits with probability $0.3$, C with $0.5$, and B never misses. Each shoots at whoever is best for them, or may fire into the air. If A plays the best first shot, what is A's probability of surviving?",
    "answer": {
-    "display": "Fire into the air; then A wins with probability $0.3$ (as the dynamics below show)"
+    "value": 0.3,
+    "display": "$0.3$, by firing into the air on the first shot",
+    "tolerance": 0.001
    },
    "hints": [
     "If A kills C, B kills A immediately. If A kills B, C gets the first shot at A.",
@@ -1741,10 +1687,10 @@
     "uniform",
     "expectation"
    ],
-   "prompt": "A unit stick is broken at a uniformly random point. Find the expected length of the smaller piece, and the expected ratio of the smaller piece to the larger. (Give the expected ratio as the answer.)",
+   "prompt": "A unit stick is broken at a uniformly random point. What is the expected ratio of the smaller piece to the larger?",
    "answer": {
     "value": 0.3862943611198906,
-    "display": "Smaller piece: $\\frac14$; ratio: $2\\ln 2 - 1 \\approx 0.386$",
+    "display": "$2\\ln 2 - 1 \\approx 0.386$ (the smaller piece itself averages $\\frac14$)",
     "tolerance": 0.001
    },
    "hints": [
@@ -1869,9 +1815,11 @@
     "timetable",
     "uniform"
    ],
-   "prompt": "Uptown and downtown trains each come every $10$ minutes, yet a man who arrives at random times takes the first train to arrive and ends up downtown $90\\%$ of the time. How? Give his probability of going uptown.",
+   "prompt": "Uptown and downtown trains each come every $10$ minutes, yet a man who arrives at random times takes the first train to arrive and ends up downtown $90\\%$ of the time. Each uptown train arrives a fixed number of minutes after a downtown train. How many minutes is that gap?",
    "answer": {
-    "display": "$0.1$: uptown trains arrive $1$ minute after downtown trains"
+    "value": 1,
+    "display": "$1$ minute",
+    "tolerance": 1e-06
    },
    "hints": [
     "Equal frequencies don't mean equally spaced relative to each other."
@@ -1892,7 +1840,7 @@
     "gambler's ruin",
     "strategy"
    ],
-   "prompt": "You have \\$20 and need \\$40. You can bet on red at roulette, which wins with probability $p = \\frac{18}{38}$ at even money. Compare one \\$20 bet (\"bold\") with repeated \\$1 bets (\"cautious\"). Which is better, and what is its success probability?\n\n**In the answer box, enter the success probability of the better plan.**",
+   "prompt": "You have \\$20 and need \\$40. You can bet on red at roulette, which wins with probability $p = \\frac{18}{38}$ at even money. You can make one \\$20 bet (\"bold\"), or keep making \\$1 bets until you reach \\$40 or go broke (\"cautious\"). With the better plan, what is your probability of reaching \\$40?",
    "answer": {
     "value": 0.47368421052631576,
     "display": "Bold: $\\frac{18}{38} \\approx 0.474$ (cautious: $\\approx 0.108$)",
@@ -1994,7 +1942,7 @@
     "indicators",
     "poisson approximation"
    ],
-   "prompt": "In a room of $30$ people (birthdays uniform over $365$ days), what is the expected number of **pairs** of people who share a birthday? Use this to estimate $\\mathbb{P}(\\text{no shared birthday})$.\n\n**In the answer box, enter the expected number of pairs.**",
+   "prompt": "In a room of $30$ people (birthdays uniform over $365$ days), what is the expected number of **pairs** of people who share a birthday?",
    "answer": {
     "value": 1.1917808219178083,
     "display": "$\\binom{30}{2}/365 \\approx 1.19$; $\\mathbb{P}(\\text{none}) \\approx e^{-1.19} \\approx 0.30$",
@@ -2144,10 +2092,10 @@
     "law of total variance",
     "eve"
    ],
-   "prompt": "Roll a fair die to get $N$, then flip $N$ fair coins. Let $H$ be the number of heads. Find $\\mathbb{E}[H]$ and $\\text{Var}(H)$. (Give $\\text{Var}(H)$ as the answer.)",
+   "prompt": "Roll a fair die to get $N$, then flip $N$ fair coins. Let $H$ be the number of heads. Find $\\text{Var}(H)$.",
    "answer": {
     "value": 1.6041666666666667,
-    "display": "$\\mathbb{E}[H] = \\frac74$, $\\text{Var}(H) = \\frac{77}{48} \\approx 1.604$",
+    "display": "$\\text{Var}(H) = \\frac{77}{48} \\approx 1.604$ (with $\\mathbb{E}[H] = \\frac74$)",
     "tolerance": 0.001
    },
    "hints": [
@@ -2352,7 +2300,7 @@
     "integration",
     "polynomial division"
    ],
-   "prompt": "Evaluate $$\\int_0^1 \\frac{x^4(1-x)^4}{1 + x^2}\\,dx,$$ and deduce which is larger, $\\frac{22}{7}$ or $\\pi$.\n\n**In the answer box, enter the value of the integral.**",
+   "prompt": "Evaluate $$\\int_0^1 \\frac{x^4(1-x)^4}{1 + x^2}\\,dx,$$ to $5$ decimal places.",
    "answer": {
     "value": 0.0012644892673496777,
     "display": "$\\frac{22}{7} - \\pi \\approx 0.00126 > 0$",
@@ -2379,9 +2327,11 @@
     "glasser",
     "substitution"
    ],
-   "prompt": "Evaluate $$\\int_0^\\infty t^{-1/2}\\, e^{-1985\\left(t + t^{-1}\\right)}\\,dt,$$ given $\\int_{-\\infty}^{\\infty} e^{-x^2}dx = \\sqrt\\pi$.",
+   "prompt": "Let $$I = \\int_0^\\infty t^{-1/2}\\, e^{-1985\\left(t + t^{-1}\\right)}\\,dt.$$ Given $\\int_{-\\infty}^{\\infty} e^{-x^2}dx = \\sqrt\\pi$, find $\\ln I$ to $2$ decimal places.",
    "answer": {
-    "display": "$\\sqrt{\\dfrac{\\pi}{1985}}\\;e^{-3970}$"
+    "value": -3973.224322153636,
+    "display": "$\\ln I = \\frac12\\ln\\frac{\\pi}{1985} - 3970 \\approx -3973.22$ (as $I = \\sqrt{\\frac{\\pi}{1985}}\\,e^{-3970}$)",
+    "tolerance": 0.006
    },
    "hints": [
     "Substitute $t = x^2$ and write $x^2 + x^{-2} = (x - x^{-1})^2 + 2$.",
@@ -2391,7 +2341,8 @@
     "Let $a = 1985$ and $t = x^2$: $I = 2\\int_0^\\infty e^{-a(x^2 + x^{-2})}dx = 2e^{-2a}J$, where $J = \\int_0^\\infty e^{-a(x - 1/x)^2}dx$.",
     "Substituting $x \\mapsto 1/x$ gives $J = \\int_0^\\infty e^{-a(x-1/x)^2}x^{-2}\\,dx$. Adding: $2J = \\int_0^\\infty e^{-a(x - 1/x)^2}\\left(1 + x^{-2}\\right)dx$.",
     "With $u = x - \\frac1x$ (a bijection $(0,\\infty)\\to\\mathbb{R}$, $du = (1 + x^{-2})dx$): $2J = \\int_{-\\infty}^\\infty e^{-au^2}du = \\sqrt{\\pi/a}$.",
-    "So $I = 2e^{-2a}\\cdot\\frac12\\sqrt{\\pi/a} = \\sqrt{\\frac{\\pi}{1985}}\\,e^{-3970}$."
+    "So $I = 2e^{-2a}\\cdot\\frac12\\sqrt{\\pi/a} = \\sqrt{\\frac{\\pi}{1985}}\\,e^{-3970}$.",
+    "Taking logs: $\\ln I = \\frac12\\ln\\frac{\\pi}{1985} - 3970 \\approx -3.22 - 3970 = -3973.22$."
    ]
   },
   {
@@ -2611,7 +2562,7 @@
     "number theory",
     "divisors"
    ],
-   "prompt": "How many positive divisors does $720$ have? What is their sum?\n\n**In the answer box, enter the number of divisors.**",
+   "prompt": "How many positive divisors does $720$ have?",
    "answer": {
     "value": 30,
     "display": "$30$ divisors, summing to $2418$",
@@ -2661,7 +2612,7 @@
     "counting",
     "overcounting"
    ],
-   "prompt": "How many $5$-card hands are \"two pair\" (two cards of one rank, two of another, and a fifth card of a third rank)? What is the probability?\n\n**In the answer box, enter the number of two-pair hands.**",
+   "prompt": "How many $5$-card hands are \"two pair\" (two cards of one rank, two of another, and a fifth card of a third rank)?",
    "answer": {
     "value": 123552,
     "display": "$123{,}552$ hands; probability $\\approx 0.0475$",
@@ -2686,7 +2637,7 @@
     "combinatorics",
     "lattice paths"
    ],
-   "prompt": "How many shortest lattice paths (unit steps right or up) go from $(0,0)$ to $(4,4)$ **through** $(2,2)$? What fraction of all shortest paths is this?\n\n**In the answer box, enter the number of paths through $(2,2)$.**",
+   "prompt": "How many shortest lattice paths (unit steps right or up) go from $(0,0)$ to $(4,4)$ **through** $(2,2)$?",
    "answer": {
     "value": 36,
     "display": "$\\binom42^2 = 36$ of $\\binom84 = 70$ paths ($\\frac{18}{35}$)",
@@ -2758,7 +2709,7 @@
    "tags": [
     "pigeonhole"
    ],
-   "prompt": "A drawer has socks of $4$ colours ($10$ of each). In the dark, how many socks must you take to be **sure** of a matching pair? And to be sure of two pairs (possibly the same colour)?\n\n**In the answer box, enter the number of socks for one pair.**",
+   "prompt": "A drawer has socks of $4$ colours ($10$ of each). In the dark, how many socks must you take to be **sure** of a matching pair?",
    "answer": {
     "value": 5,
     "display": "$5$ for one pair; $7$ for two pairs",
@@ -2933,9 +2884,11 @@
     "binomial",
     "normal approximation"
    ],
-   "prompt": "Make a market on the number of heads in $100$ fair coin flips. Where is fair value, what is the standard deviation, and what range covers about $95\\%$ of outcomes?",
+   "prompt": "Make a market on the number of heads in $100$ fair coin flips. What is the standard deviation of the number of heads?",
    "answer": {
-    "display": "Fair value $50$, $\\sigma = 5$, $95\\%$ range $\\approx 40$–$60$"
+    "value": 5,
+    "display": "$\\sigma = 5$ (fair value $50$, so about $95\\%$ of outcomes lie in $40$–$60$)",
+    "tolerance": 1e-06
    },
    "hints": [
     "$\\text{Binomial}(n, p)$ has mean $np$ and variance $np(1-p)$."
@@ -2956,7 +2909,7 @@
     "independence",
     "expectation"
    ],
-   "prompt": "A contract pays the **product** of two fair dice in dollars. What is its fair value? Is the distribution symmetric about it?\n\n**In the answer box, enter the fair value.**",
+   "prompt": "A contract pays the **product** of two fair dice in dollars. What is its fair value?",
    "answer": {
     "value": 12.25,
     "display": "$3.5^2 = 12.25$, right-skewed (the median is $10$)",
@@ -2981,7 +2934,7 @@
     "options",
     "payoff"
    ],
-   "prompt": "A contract pays $\\max(X - 3, 0)$ dollars, where $X$ is one roll of a fair die. What is it worth? What is the matching put, $\\max(3 - X, 0)$, worth, and how do they relate?\n\n**In the answer box, enter the value of the call.**",
+   "prompt": "A contract pays $\\max(X - 3, 0)$ dollars, where $X$ is one roll of a fair die. What is it worth?",
    "answer": {
     "value": 1,
     "display": "Call $= \\$1$, put $= \\$0.50$; call $-$ put $= \\mathbb{E}[X] - 3 = 0.5$",
@@ -3058,7 +3011,7 @@
     "expectancy",
     "risk-reward"
    ],
-   "prompt": "A strategy's winners make $2$R on average and its losers lose $1$R. What win rate is needed to break even? What is the expectancy per trade at a $40\\%$ hit rate?\n\n**In the answer box, enter the breakeven win rate.**",
+   "prompt": "A strategy's winners make $2$R on average and its losers lose $1$R. What win rate is needed to break even?",
    "answer": {
     "value": 0.3333333333333333,
     "display": "Breakeven $p = \\frac13$; at $40\\%$: $+0.2$R per trade",
@@ -3185,7 +3138,7 @@
     "replication",
     "risk-neutral"
    ],
-   "prompt": "A stock at \\$100 will be worth either \\$120 or \\$80 in one period. Rates are zero. Price a call struck at \\$100, and give the hedge ratio (delta).\n\n**In the answer box, enter the call price.**",
+   "prompt": "A stock at \\$100 will be worth either \\$120 or \\$80 in one period. Rates are zero. What is a call struck at \\$100 worth today?",
    "answer": {
     "value": 10,
     "display": "Price $\\$10$, $\\Delta = 0.5$",
@@ -3313,9 +3266,11 @@
     "induction",
     "game theory"
    ],
-   "prompt": "$100$ hungry tigers share an island with one sheep. A tiger can eat the sheep, but in doing so it turns into a sheep itself, which the remaining tigers may then eat. Every tiger is perfectly rational and would rather stay a hungry tiger than be eaten. Will the sheep be eaten?",
+   "prompt": "A number of hungry tigers share an island with one sheep. A tiger can eat the sheep, but in doing so it turns into a sheep itself, which the remaining tigers may then eat. Every tiger is perfectly rational and would rather stay a hungry tiger than be eaten. For how many of the tiger counts $1, 2, \\dots, 100$ is the sheep eaten?",
    "answer": {
-    "display": "No. The sheep is eaten if and only if the number of tigers is odd; with $100$ tigers it survives."
+    "value": 50,
+    "display": "$50$: the sheep is eaten exactly when the number of tigers is odd",
+    "tolerance": 1e-06
    },
    "hints": [
     "Start with $1$ tiger, then $2$, then $3$.",
@@ -3325,7 +3280,8 @@
     "With $1$ tiger: it eats the sheep, since nobody can eat it afterwards.",
     "With $2$ tigers: if one eats, it becomes a sheep facing $1$ tiger and gets eaten. So neither eats.",
     "With $3$ tigers: a tiger that eats leaves a sheep facing $2$ tigers, which is safe. So it eats.",
-    "By induction the sheep is eaten exactly when the number of tigers is odd. $100$ is even, so the sheep survives."
+    "By induction the sheep is eaten exactly when the number of tigers is odd. $100$ is even, so the sheep survives.",
+    "Among $1, \\dots, 100$ there are $50$ odd numbers, so the answer is $50$."
    ]
   },
   {
@@ -3380,76 +3336,6 @@
    ]
   },
   {
-   "id": "gb-box-packing",
-   "title": "Bricks in a Box",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Hard",
-   "tags": [
-    "colouring",
-    "invariant"
-   ],
-   "prompt": "Can you pack $53$ bricks of size $1\\times1\\times4$ into a $6\\times6\\times6$ box? (Bricks must be axis-aligned.)",
-   "answer": {
-    "display": "No. A colouring argument shows at most $52$ bricks fit."
-   },
-   "hints": [
-    "$6^3/4 = 54$, so volume alone does not rule it out.",
-    "Split the box into $27$ cubes of size $2\\times2\\times2$ and colour them like a 3D chessboard."
-   ],
-   "solution": [
-    "Split the box into $27$ blocks of $2\\times2\\times2$ and colour them alternately black and white: $14$ black and $13$ white blocks, i.e. $112$ black and $104$ white unit cells.",
-    "A $1\\times1\\times4$ brick always passes through two adjacent blocks along its length, covering exactly $2$ black and $2$ white cells.",
-    "So the number of bricks is at most $104/2 = 52 < 53$. It cannot be done."
-   ]
-  },
-  {
-   "id": "gb-calendar-cubes",
-   "title": "Calendar Cubes",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Medium",
-   "tags": [
-    "digits",
-    "construction"
-   ],
-   "prompt": "You have two cubes and must write one digit on each of their $12$ faces so that, by arranging them side by side, you can display every day of the month from $01$ to $31$. How do you label them?",
-   "answer": {
-    "display": "Cube 1: $0,1,2,3,4,5$. Cube 2: $0,1,2,6,7,8$ (the $6$ doubles as $9$)."
-   },
-   "hints": [
-    "$11$ and $22$ force $1$ and $2$ onto both cubes.",
-    "$01$–$09$ need $0$ on both cubes too. How many faces does that leave for $3$–$9$?"
-   ],
-   "solution": [
-    "$11$ and $22$ need $1$ and $2$ on both cubes. Since $01,\\dots,09$ must be shown, $0$ must be on both cubes as well (otherwise $0$ would sit on one cube with all of $1$–$9$ on the other, which has only $6$ faces).",
-    "That uses $6$ faces, leaving $6$ faces for the $7$ digits $3$–$9$.",
-    "Turn the $6$ upside down to make a $9$. Cube 1: $0,1,2,3,4,5$; cube 2: $0,1,2,6,7,8$."
-   ]
-  },
-  {
-   "id": "gb-door-to-offer",
-   "title": "Two Guards, Two Doors",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Easy",
-   "tags": [
-    "logic"
-   ],
-   "prompt": "Two doors lead out of a room: one to a job offer, one to the exit. Each door has a guard. One guard always lies and the other always tells the truth, but you don't know which is which. You may ask one guard one yes/no question. What do you ask?",
-   "answer": {
-    "display": "Ask either guard: \\\"Would the other guard say your door leads to the offer?\\\" Then choose the opposite of the answer."
-   },
-   "hints": [
-    "Make the question pass through both guards, so exactly one lie is always involved."
-   ],
-   "solution": [
-    "Ask guard A: \\\"If I asked the other guard whether your door leads to the offer, would he say yes?\\\"",
-    "If A is truthful, he faithfully reports the liar's false answer. If A is the liar, he lies about the truthful guard's true answer. Either way the reply is false.",
-    "So pick A's door if the answer is \\\"no\\\" and the other door if it is \\\"yes\\\"."
-   ]
-  },
-  {
    "id": "gb-message-delivery",
    "title": "Sending a Locked Box",
    "source": "Green Book",
@@ -3459,9 +3345,11 @@
     "protocol",
     "cryptography"
    ],
-   "prompt": "You need to send a secret document to a colleague by courier. You can put it in a box that takes padlocks. You and your colleague each own padlocks with your own keys, but you have no shared key, and any unlocked box will be read by the courier. How do you deliver it securely?",
+   "prompt": "You need to send a secret document to a colleague by courier. You can put it in a box that takes padlocks. You and your colleague each own padlocks with your own keys, but you have no shared key, and any unlocked box will be read by the courier. What is the smallest number of one-way courier trips needed to deliver it securely?",
    "answer": {
-    "display": "Send it with your lock; they add theirs and send it back; you remove yours and send it again; they remove theirs."
+    "value": 3,
+    "display": "$3$ trips: you lock it, they add their lock, you remove yours",
+    "tolerance": 1e-06
    },
    "hints": [
     "The box can carry more than one lock at a time."
@@ -3470,7 +3358,8 @@
     "Lock the box with your padlock and send it.",
     "Your colleague adds their own padlock and sends it back.",
     "You remove your padlock and send it again, now locked only with theirs.",
-    "They open it with their key. The box was never unlocked in transit. (This is the idea behind three-pass protocols.)"
+    "They open it with their key. The box was never unlocked in transit. (This is the idea behind three-pass protocols.)",
+    "Fewer is impossible: the box starts with you and must end with your colleague, so it makes an odd number of trips. One trip fails, since the box would carry only your lock, which your colleague cannot open. So $3$ is the minimum."
    ]
   },
   {
@@ -3525,29 +3414,6 @@
    ]
   },
   {
-   "id": "gb-quant-salary",
-   "title": "Averaging Salaries in Secret",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Medium",
-   "tags": [
-    "protocol",
-    "privacy"
-   ],
-   "prompt": "Eight quants want to know their average salary, but none will tell anyone else their own salary. How can they compute the average?",
-   "answer": {
-    "display": "The first adds a secret random number to their salary and passes the total on; each adds their salary; the first subtracts the random number at the end and divides by $8$."
-   },
-   "hints": [
-    "Hide the first salary behind a number only the first person knows."
-   ],
-   "solution": [
-    "Quant 1 picks a large random number $R$, adds their salary, and whispers $R + s_1$ to quant 2.",
-    "Each quant adds their own salary and passes the running total on. Nobody can recover any individual salary, because $R$ masks everything.",
-    "The total returns to quant 1, who subtracts $R$ and divides by $8$."
-   ]
-  },
-  {
    "id": "gb-mislabeled-bags",
    "title": "Three Mislabelled Bags",
    "source": "Green Book",
@@ -3569,31 +3435,6 @@
     "Draw one fruit from the bag labelled \\\"apples and oranges\\\". Since its label is wrong, the bag is pure; say the fruit is an apple, so this is the apple bag.",
     "The bag labelled \\\"oranges\\\" is not oranges and not apples, so it is the mixed bag.",
     "The bag labelled \\\"apples\\\" must be the oranges. One draw suffices."
-   ]
-  },
-  {
-   "id": "gb-clock-pieces",
-   "title": "Breaking a Clock Face",
-   "source": "Green Book",
-   "topic": "Brainteasers",
-   "difficulty": "Easy",
-   "tags": [
-    "series",
-    "partition"
-   ],
-   "prompt": "Using two straight cuts, break a clock face (numbers $1$ to $12$) into $3$ pieces so that the numbers on each piece have the same sum. What is that sum, and where do the cuts go?",
-   "answer": {
-    "display": "$26$: pieces $\\{11,12,1,2\\}$, $\\{3,4,9,10\\}$, $\\{5,6,7,8\\}$"
-   },
-   "hints": [
-    "$1 + 2 + \\dots + 12 = 78$.",
-    "Numbers opposite each other across the vertical axis ($12$ and $1$, $11$ and $2$, …) sum to $13$."
-   ],
-   "solution": [
-    "The numbers sum to $78$, so each piece must sum to $78/3 = 26$.",
-    "Numbers mirrored across the $12$–$6$ axis sum to $13$, so each piece should hold two mirrored pairs.",
-    "Cut once from between $10$ and $11$ to between $2$ and $3$, and once from between $8$ and $9$ to between $4$ and $5$ (two parallel cuts).",
-    "The pieces are $\\{11,12,1,2\\}$, $\\{3,4,9,10\\}$ and $\\{5,6,7,8\\}$, each summing to $26$."
    ]
   },
   {
@@ -3838,7 +3679,7 @@
    "tags": [
     "inequalities"
    ],
-   "prompt": "Without a calculator, which is larger: $e^\\pi$ or $\\pi^e$? Give the difference $e^\\pi - \\pi^e$ to three decimals.",
+   "prompt": "What is $e^\\pi - \\pi^e$, to three decimal places? (Its sign tells you which is larger.)",
    "answer": {
     "value": 0.6815349144182221,
     "display": "$e^\\pi$ is larger; $e^\\pi - \\pi^e \\approx 0.681$",
@@ -3963,7 +3804,7 @@
     "combinatorics",
     "threshold"
    ],
-   "prompt": "$11$ pirates lock their treasure with padlocks and share out the keys so that any $6$ of them together can open every lock, but no group of $5$ can. What is the minimum number of locks, and how many keys does each pirate carry?\n\n**In the answer box, enter the minimum number of locks.**",
+   "prompt": "$11$ pirates lock their treasure with padlocks and share out the keys so that any $6$ of them together can open every lock, but no group of $5$ can. What is the minimum number of locks?",
    "answer": {
     "value": 462,
     "display": "$\\binom{11}{5} = 462$ locks; each pirate carries $\\binom{10}{5} = 252$ keys",
@@ -4549,7 +4390,7 @@
     "options",
     "Greeks"
    ],
-   "prompt": "With zero interest rates, what is the delta of a $1$-year at-the-money call on a stock with $20\\%$ volatility? Is it above or below $0.5$?\n\n**In the answer box, enter the delta.**",
+   "prompt": "With zero interest rates, what is the delta of a $1$-year at-the-money call on a stock with $20\\%$ volatility? Give it to $3$ decimal places.",
    "answer": {
     "value": 0.539827837277029,
     "display": "$N(0.1) \\approx 0.540$: slightly above $0.5$",
@@ -4599,9 +4440,11 @@
     "options",
     "arbitrage"
    ],
-   "prompt": "Should you ever exercise an American call option early on a stock that pays no dividends (with non-negative interest rates)?",
+   "prompt": "A stock pays no dividends and interest rates are non-negative. An American call and a European call have the same strike and expiry. By how many dollars does the American call's price exceed the European call's?",
    "answer": {
-    "display": "No. It is never optimal; the American call is worth the same as the European call."
+    "value": 0,
+    "display": "$\\$0$: early exercise is never optimal, so the two are worth the same",
+    "tolerance": 0.001
    },
    "hints": [
     "Compare the exercise value $S - K$ with a lower bound for the European call."
@@ -4623,9 +4466,11 @@
     "arbitrage",
     "convexity"
    ],
-   "prompt": "Calls on the same stock and expiry trade at: strike $90$: $\\$14$, strike $100$: $\\$8$, strike $110$: $\\$1$. Find a risk-free trade and its minimum profit per unit.",
+   "prompt": "Calls on the same stock and expiry trade at: strike $90$: $\\$14$, strike $100$: $\\$8$, strike $110$: $\\$1$. Using these calls you can build a trade that never loses money. Per unit of that trade, what is the smallest profit you are guaranteed, in dollars?",
    "answer": {
-    "display": "Buy the $90$ and $110$ calls, sell two $100$ calls: receive $\\$1$ now, never pay later"
+    "value": 1,
+    "display": "$\\$1$: buy the $90$ and $110$ calls and sell two $100$ calls, receiving $\\$1$ now and never paying later",
+    "tolerance": 0.001
    },
    "hints": [
     "Call prices must be convex in the strike.",
@@ -4854,7 +4699,7 @@
   },
   {
    "id": "hots-p-squared-24",
-   "title": "p² − 1 Is Divisible by 24",
+   "title": "The Largest Divisor of p² − 1",
    "source": "Heard on the Street",
    "topic": "Math",
    "difficulty": "Easy",
@@ -4863,9 +4708,11 @@
     "modular arithmetic",
     "proof"
    ],
-   "prompt": "Show that if $p$ is a prime greater than $3$, then $p^2 - 1$ is divisible by $24$.",
+   "prompt": "What is the largest integer that divides $p^2 - 1$ for every prime $p > 3$?",
    "answer": {
-    "display": "$p^2 - 1 = (p-1)(p+1)$: two consecutive even numbers (one a multiple of $4$) give $8$, and one of $p-1, p, p+1$ is a multiple of $3$."
+    "value": 24,
+    "display": "$24$",
+    "tolerance": 1e-06
    },
    "hints": [
     "Factor $p^2 - 1$ and look at the three consecutive numbers $p - 1, p, p + 1$."
@@ -4873,29 +4720,8 @@
    "solution": [
     "$p^2 - 1 = (p - 1)(p + 1)$. Since $p$ is odd, $p - 1$ and $p + 1$ are consecutive even numbers, so one is divisible by $4$: the product is divisible by $8$.",
     "Among $p - 1, p, p + 1$ one is divisible by $3$, and it is not $p$. So $3 \\mid (p-1)(p+1)$.",
-    "Hence $24 \\mid p^2 - 1$."
-   ]
-  },
-  {
-   "id": "hots-consecutive-primes-mean",
-   "title": "The Average of Two Consecutive Primes",
-   "source": "Heard on the Street",
-   "topic": "Math",
-   "difficulty": "Easy",
-   "tags": [
-    "primes",
-    "proof"
-   ],
-   "prompt": "Can the average of two consecutive odd primes ever be prime?",
-   "answer": {
-    "display": "No: the average lies strictly between two consecutive primes, so it cannot itself be prime."
-   },
-   "hints": [
-    "Where does the average sit relative to the two primes?"
-   ],
-   "solution": [
-    "If $p < q$ are consecutive primes, their average $\\frac{p+q}{2}$ is an integer (both are odd) with $p < \\frac{p+q}{2} < q$.",
-    "There are no primes strictly between consecutive primes, so the average is never prime."
+    "Hence $24 \\mid p^2 - 1$.",
+    "It is the largest: $p = 5$ gives $p^2 - 1 = 24$, so no larger number divides every case."
    ]
   },
   {
@@ -4908,9 +4734,11 @@
     "colouring",
     "invariant"
    ],
-   "prompt": "Two diagonally opposite corner squares are removed from an $8 \\times 8$ chessboard. Can the remaining $62$ squares be covered exactly by $31$ dominoes, each covering two adjacent squares?",
+   "prompt": "Two diagonally opposite corner squares are removed from an $8 \\times 8$ chessboard. What is the largest number of non-overlapping dominoes, each covering two adjacent squares, that you can place on the remaining $62$ squares?",
    "answer": {
-    "display": "No: the removed corners have the same colour, leaving $32$ squares of one colour and $30$ of the other."
+    "value": 30,
+    "display": "$30$: $31$ dominoes are impossible",
+    "tolerance": 1e-06
    },
    "hints": [
     "What colours does a domino always cover?"
@@ -4918,7 +4746,8 @@
    "solution": [
     "Every domino covers one black and one white square.",
     "Opposite corners have the same colour, so the board is left with $30$ squares of that colour and $32$ of the other.",
-    "$31$ dominoes would cover $31$ of each colour, so a tiling is impossible."
+    "$31$ dominoes would cover $31$ of each colour, so a tiling is impossible.",
+    "$30$ is achievable: leave uncovered the two squares next to the removed corners in the same row. Then the first and last rows each take $3$ horizontal dominoes, and the $6 \\times 8$ block in between takes $24$."
    ]
   },
   {
@@ -4931,9 +4760,11 @@
     "game theory",
     "backward induction"
    ],
-   "prompt": "Two players take turns adding a whole number from $1$ to $10$ to a running total that starts at $0$. Whoever makes the total exactly $50$ wins. Should you go first or second, and how do you win?",
+   "prompt": "Two players take turns adding a whole number from $1$ to $10$ to a running total that starts at $0$. Whoever makes the total exactly $50$ wins. You go first. What number should you say to make sure you win?",
    "answer": {
-    "display": "Go first and say $6$; then always bring the total to $17, 28, 39, 50$."
+    "value": 6,
+    "display": "$6$; then always bring the total to $17, 28, 39, 50$",
+    "tolerance": 1e-06
    },
    "hints": [
     "Work backwards: which totals guarantee you can reach $50$ next turn whatever the opponent does?"
@@ -4966,30 +4797,6 @@
    "solution": [
     "Any path must cross from one face to an adjacent one. Unfolding the two faces it uses gives a $1 \\times 2$ rectangle with the start and end at opposite corners.",
     "The straight line on this net has length $\\sqrt{1^2 + 2^2} = \\sqrt5$, which beats the $1 + \\sqrt2 \\approx 2.41$ of going straight up a wall edge first."
-   ]
-  },
-  {
-   "id": "hots-dog-field",
-   "title": "Escaping the Dog",
-   "source": "Heard on the Street",
-   "topic": "Brainteasers",
-   "difficulty": "Hard",
-   "tags": [
-    "pursuit",
-    "geometry"
-   ],
-   "prompt": "You are at the centre of a circular field surrounded by a fence. A dog runs around the outside of the fence, always trying to be at the point nearest you, at $4$ times your top speed. If you reach the fence at a point where the dog is not, you escape. Can you escape?",
-   "answer": {
-    "display": "Yes. Circle at radius just under $R/4$ until the dog is diametrically opposite, then run straight out: you need $\\frac34 R$, the dog needs $\\pi R / 4 \\approx 0.785R$ (in your time units)."
-   },
-   "hints": [
-    "Near the centre you can circle faster (in angle) than the dog.",
-    "At what radius do your angular speed and the dog's match?"
-   ],
-   "solution": [
-    "At radius $r < R/4$, your angular speed $v/r$ exceeds the dog's $4v/R$. So you can circle until the dog is directly opposite you, at radius $r \\approx R/4$.",
-    "Now run straight to the fence: distance $R - R/4 = \\frac34R$, taking time $\\frac{0.75R}{v}$.",
-    "The dog must run half the circumference, $\\pi R$, taking $\\frac{\\pi R}{4v} \\approx \\frac{0.785R}{v}$. You arrive first and escape."
    ]
   },
   {
@@ -5423,7 +5230,7 @@
     "Simpson's paradox",
     "conditioning"
    ],
-   "prompt": "Dr. Hibbert performs $90$ heart surgeries ($70$ succeed) and $10$ band-aid removals (all $10$ succeed). Dr. Nick performs $10$ heart surgeries ($2$ succeed) and $90$ band-aid removals ($81$ succeed). Hibbert has the higher success rate for each type of operation. What is Dr. Nick's overall success rate, and how does it compare with Hibbert's?\n\n**In the answer box, enter Dr. Nick's overall success rate.**",
+   "prompt": "Dr. Hibbert performs $90$ heart surgeries ($70$ succeed) and $10$ band-aid removals (all $10$ succeed). Dr. Nick performs $10$ heart surgeries ($2$ succeed) and $90$ band-aid removals ($81$ succeed). Hibbert has the higher success rate for each type of operation. What is Dr. Nick's overall success rate?",
    "answer": {
     "value": 0.83,
     "display": "Nick $83\\%$ vs Hibbert $80\\%$: Nick is better overall but worse at each operation",
@@ -5745,9 +5552,11 @@
     "covariance",
     "independence"
    ],
-   "prompt": "Let $Z \\sim N(0,1)$. Find $\\operatorname{Cov}(Z, Z^2)$. Are $Z$ and $Z^2$ independent?",
+   "prompt": "Let $Z \\sim N(0,1)$. Find $\\operatorname{Cov}(Z, Z^2)$.",
    "answer": {
-    "display": "$0$, but they are not independent ($Z^2$ is determined by $|Z|$)"
+    "value": 0,
+    "display": "$0$, yet $Z$ and $Z^2$ are not independent ($Z^2$ is determined by $|Z|$)",
+    "tolerance": 0.001
    },
    "hints": [
     "$\\mathbb{E}[Z^3] = 0$ by symmetry."
@@ -5955,30 +5764,6 @@
     "Each hop increases $x + y$ by at most $7$, and we need $4042$, so at least $\\lceil 4042/7 \\rceil = 578$ hops.",
     "$578$ hops suffice: $288$ hops of $(3,4)$, $288$ of $(4,3)$, one $(5,0)$ and one $(0,5)$ give $x = y = 7 \\cdot 288 + 5 = 2021$.",
     "So the minimum is $578$."
-   ]
-  },
-  {
-   "id": "putnam-2004-a1",
-   "title": "Crossing 80% Exactly (Putnam 2004 A1)",
-   "source": "Putnam",
-   "topic": "Math",
-   "difficulty": "Hard",
-   "tags": [
-    "discrete continuity",
-    "proof"
-   ],
-   "prompt": "A basketball player's free-throw success rate starts below $80\\%$ and ends above $80\\%$. Must there have been a moment when it was exactly $80\\%$?",
-   "answer": {
-    "display": "Yes. (The same holds for any rate $\\frac{k-1}{k}$, but not for other values such as $\\frac23$.)"
-   },
-   "hints": [
-    "Suppose the rate jumps from below $\\frac45$ to above it with a single made shot.",
-    "Write $\\frac{a}{b} < \\frac45 < \\frac{a+1}{b+1}$ and clear denominators."
-   ],
-   "solution": [
-    "The rate only increases on a made shot, from $\\frac ab$ to $\\frac{a+1}{b+1}$. Suppose $\\frac ab < \\frac45 < \\frac{a+1}{b+1}$.",
-    "Then $5a < 4b$ and $4b < 5a + 1$, i.e. $4b - 5a$ is an integer strictly between $0$ and $1$. Contradiction.",
-    "So the rate must equal exactly $80\\%$ at some point."
    ]
   },
   {
@@ -7501,9 +7286,11 @@
     "strategy",
     "lateral thinking"
    ],
-   "prompt": "A worker will work for you for $7$ days and must be paid exactly $\\frac{1}{7}$ of a gold bar at the end of each day. The bar is marked into $7$ equal segments. You can give the worker pieces and take pieces back as change. What is the smallest number of cuts that lets you pay him correctly every day, and where do you cut?",
+   "prompt": "A worker will work for you for $7$ days and must be paid exactly $\\frac{1}{7}$ of a gold bar at the end of each day. The bar is marked into $7$ equal segments. You can give the worker pieces and take pieces back as change. What is the smallest number of cuts that lets you pay them correctly every day?",
    "answer": {
-    "display": "$2$ cuts, making pieces of $1$, $2$ and $4$ segments"
+    "value": 2,
+    "display": "$2$ cuts, making pieces of $1$, $2$ and $4$ segments",
+    "tolerance": 1e-06
    },
    "hints": [
     "With $k$ cuts you have $k+1$ pieces. On day $d$ the worker must be holding pieces worth exactly $d$ segments.",
@@ -7527,9 +7314,11 @@
     "complement",
     "proof"
    ],
-   "prompt": "A best-of-three-sets tennis match is played between two players. Player A wins each set independently with probability $p$. Would you bet on the match finishing in two sets or in three? Show that your choice is right for every $p$, and give the probability that it ends in two sets when $p = 0.6$.",
+   "prompt": "A best-of-three-sets tennis match is played between two players. Player A wins each set independently with probability $p$. When $p = 0.6$, what is the probability that the match ends in two sets?",
    "answer": {
-    "display": "Two sets; $p^2 + (1-p)^2 = 0.52$ when $p = 0.6$"
+    "value": 0.52,
+    "display": "$p^2 + (1-p)^2 = 0.52$ (two sets is always at least as likely as three)",
+    "tolerance": 0.001
    },
    "hints": [
     "The match ends in two sets exactly when the first two sets have the same winner.",
@@ -7578,7 +7367,7 @@
     "cards",
     "conditional probability"
    ],
-   "prompt": "You win if you draw two red cards in a row, without replacement, from one deck. You may choose a standard $52$-card deck or a $104$-card deck made of two standard decks shuffled together. Which deck should you choose, and what is your probability of winning with it?\n\n**In the answer box, enter your winning probability with the better deck.**",
+   "prompt": "You win if you draw two red cards in a row, without replacement, from one deck. You may choose a standard $52$-card deck or a $104$-card deck made of two standard decks shuffled together. If you choose the better deck, what is your probability of winning?",
    "answer": {
     "value": 0.24757281553398058,
     "display": "The $104$-card deck: $\\frac{52}{104}\\cdot\\frac{51}{103} = \\frac{51}{206} \\approx 0.2476$",
@@ -7990,7 +7779,7 @@
     "compounding",
     "risk-reward"
    ],
-   "prompt": "You start with $\\$10$. A fair coin is flipped; if you call it right your money goes up by $10\\%$, and if you call it wrong it goes down by $10\\%$. You play two flips. What is your expected final amount, and what is the probability that you finish with **less** than $\\$10$? (Give the probability as the answer.)",
+   "prompt": "You start with $\\$10$. A fair coin is flipped; if you call it right your money goes up by $10\\%$, and if you call it wrong it goes down by $10\\%$. You play two flips. What is the probability that you finish with **less** than $\\$10$?",
    "answer": {
     "value": 0.75,
     "display": "$\\frac34$ (expected value stays $\\$10$)",
@@ -8042,7 +7831,7 @@
     "expectation",
     "mental math"
    ],
-   "prompt": "You are asked to make a market $2$ wide on a quantity, and the only information you have is this sample of ten values: $70, 32, 39, 83, 27, 50, 54, 65, 66, 34$. Where do you centre your market? (Give the mid.)",
+   "prompt": "You are asked to make a market $2$ wide on a quantity, and the only information you have is this sample of ten values: $70, 32, 39, 83, 27, 50, 54, 65, 66, 34$. What mid price do you centre your market on?",
    "answer": {
     "value": 52,
     "display": "Mid $52$, so a market of $51$ – $53$",
@@ -8150,7 +7939,7 @@
     "optimisation",
     "strategy"
    ],
-   "prompt": "You have $50$ white balls, $50$ black balls and two buckets. You must put every ball into one of the buckets (neither bucket may be empty). Then a bucket is chosen at random and a ball is drawn at random from it. How should you split the balls to make drawing a white ball as likely as possible, and what is that probability?\n\n**In the answer box, enter the best achievable probability.**",
+   "prompt": "You have $50$ white balls, $50$ black balls and two buckets. You must put every ball into one of the buckets (neither bucket may be empty). Then a bucket is chosen at random and a ball is drawn at random from it. If you split the balls in the best possible way, what is the probability of drawing a white ball?",
    "answer": {
     "value": 0.7474747474747475,
     "display": "One white ball alone in one bucket, the other $99$ balls in the other: $\\frac{74}{99} \\approx 0.747$",
