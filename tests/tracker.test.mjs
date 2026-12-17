@@ -1644,6 +1644,11 @@ test("listing links drop job-site referral tags but keep the posting", async () 
   assert.equal(cleanLink("https://careers.smartrecruiters.com/SWGroup?search=x&trid=Trackr&dcr_ci=Trackr"), "https://careers.smartrecruiters.com/SWGroup?search=x");
   assert.equal(cleanLink("https://example.com/job?id=5&source=trackr&utm_medium=x"), "https://example.com/job?id=5");
   assert.equal(cleanLink("https://example.com/job?ref=12345"), "https://example.com/job?ref=12345");
+  assert.equal(cleanLink("https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210780555/?iis=Trackr&sType=Trackr"),
+    "https://jpmc.fa.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/job/210780555/");
+  assert.equal(cleanLink("https://jobs.aon.com/jobs/107790?lang=en-us&previousLocale=en-US%3Futm_source%3Dtargetjobs"), "https://jobs.aon.com/jobs/107790?lang=en-us");
+  const { aggregatorLink } = await import("../tracker/worker.mjs");
+  assert.ok(aggregatorLink("https://ad.doubleclick.net/ddm/trackclk/N284201.140092TARGETJOBS/B36918713"));
 });
 
 test("seed listings no board covers are re-checked against their own posting", async () => {

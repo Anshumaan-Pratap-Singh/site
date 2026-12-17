@@ -7,7 +7,7 @@ import { archiveCandidates } from "./archive-search.mjs";
 import { CATEGORY_LABELS, KINDS, categoryOf, legacyKind } from "./taxonomy.mjs";
 
 // Job aggregators and listing sites. Their pages are not the employer's posting.
-const aggregatorHosts = /(?:^|\.)(?:jorb\.ai|brightnetwork\.co\.uk|targetjobs\.co\.uk|gradcracker\.com|efinancialcareers\.[a-z.]+|grb\.uk\.com|nablacareers\.com|the-trackr\.com|ratemyplacement\.co\.uk|prospects\.ac\.uk|glassdoor\.[a-z.]+|indeed\.[a-z.]+|linkedin\.com|freehire\.me|outforundergrad\.org)$/i;
+const aggregatorHosts = /(?:^|\.)(?:jorb\.ai|brightnetwork\.co\.uk|targetjobs\.co\.uk|gradcracker\.com|efinancialcareers\.[a-z.]+|grb\.uk\.com|nablacareers\.com|the-trackr\.com|ratemyplacement\.co\.uk|prospects\.ac\.uk|glassdoor\.[a-z.]+|indeed\.[a-z.]+|linkedin\.com|freehire\.me|outforundergrad\.org|doubleclick\.net)$/i;
 export function aggregatorLink(value) {
   try { const u = new URL(value); return aggregatorHosts.test(u.hostname) || (u.hostname.endsWith("greenhouse.io") && u.pathname.startsWith("/embed/job_board")); } catch { return false; }
 }
@@ -20,7 +20,7 @@ export function cleanLink(value) {
   if (!value) return value;
   try {
     const u = new URL(value);
-    for (const key of [...u.searchParams.keys()]) if (trackingParams.test(key) || /^(?:source|src|ref)$/i.test(key) && referralValue.test(u.searchParams.get(key))) u.searchParams.delete(key);
+    for (const key of [...u.searchParams.keys()]) if (trackingParams.test(key) || /^(?:source|src|ref|iis|stype|previouslocale)$/i.test(key) && referralValue.test(u.searchParams.get(key))) u.searchParams.delete(key);
     return u.href;
   } catch { return value; }
 }
