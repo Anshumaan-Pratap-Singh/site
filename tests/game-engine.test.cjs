@@ -154,3 +154,17 @@ test("Sequence Trainer number types: integer, decimal and fraction series are va
   assert.ok(Math.max(...on)-Math.min(...on)<=1,types+"/"+preset+" split "+JSON.stringify(count));
  }
 });
+test("Beat the Odds presets match Optiver timing and penalty; Intervals never gets an infinite answer",()=>{
+ const block=raw.slice(raw.lastIndexOf("(function() {",raw.indexOf('id: "bto"')),raw.indexOf("})();",raw.indexOf('id: "bto"'))+5);
+ const defs={};const identity=(x,y)=>({...x,spec:y});
+ const rng=new Function(raw.slice(raw.indexOf("function jt("),raw.indexOf("function xl("))+"return jt")();
+ new Function("TIP","TIP_DRILL","TIP_KIT","TIP_TRAINERS","window",block)({TH:()=>null,TF:null,R:{useState:x=>[x,()=>{}]}},{trainer:identity,options:()=>[]},{},{register:x=>defs[x.id]=x},{});
+ assert.deepEqual(defs.bto.presets,{Easy:{count:10,time:120,pen:0},Medium:{count:20,time:105,pen:1},Hard:{count:30,time:90,pen:1}});
+ for(let s=0;s<200;s++){const r=rng(s+1),hist=[];for(let i=0;i<30;i++){const q=defs.intervals.spec.gen(r,{},i,hist);hist.push({kind:q.kind});assert.ok(!/until they have the same number of boys|paid \\\$2\^n\. What|symmetric random walk starts/.test(q.text),q.text);}}
+ const texts=new Set();const r=rng(3),hist=[];for(let i=0;i<30;i++){const q=defs.bto.spec.gen(r,defs.bto.presets.Hard,i,hist);hist.push({kind:q.kind});assert.ok(!texts.has(q.text),"repeat: "+q.text);texts.add(q.text);}
+});
+test("Typed answers accept factorials (trading questions and typed probability)",()=>{
+ const yv=new Function(raw.slice(raw.indexOf("function yv("),raw.indexOf("function m5("))+"return yv")();
+ assert.equal(yv("5!"),120);assert.equal(yv("5!/(2!3!)"),10);assert.equal(yv("2^3!"),64);assert.equal(yv("-3!"),-6);assert.equal(yv("0!"),1);
+ assert.ok(Math.abs(yv("6!/6^6")-720/46656)<1e-12);assert.ok(Number.isNaN(yv("2.5!")));assert.ok(Number.isNaN(yv("171!")));assert.ok(Number.isNaN(yv("!3")));
+});
