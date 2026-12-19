@@ -22,24 +22,37 @@ Android automation reuses an existing signed production APK only when its publis
 
 Production Cloudflare Worker **orbitrading** follows the protected `production-release` branch. The web workflow advances it only after the selected checks pass on the current `main` commit. The Workers Builds deploy command is `node scripts/checked-deploy.cjs`. It probes the live Worker, uploads a version, checks the production preview, and then verifies the promoted version on both serving hostnames. The sandbox Worker follows `main` separately and declares an empty route list. Keep billing mode, keys, prices, and D1 bindings isolated. GitHub publishes production Android builds for validated commits on `production-release`.
 
-The billing rollout notes below record earlier configurations. Use `wrangler.json` and the active workflows for current commands and flags.
+`wrangler.json` and the active workflows are authoritative for billing flags, prices and commands if they ever differ from the notes below.
 
-The page entries are not an authorization boundary: shared JS and data still contain premium content. Do not launch paid access until server-side content isolation and Stripe entitlement checks are implemented. Public Git history and existing APKs may contain prior copies.
+The static page entries are not an authorization boundary: the built JS and data contain premium content, and only the Worker restricts access to them. Never publish `_site` on a host without the gateway. Git history and older APKs may contain prior copies.
 
 
-## Subscription gateway (staged, not activated)
+## Subscription gateway (live)
 
-Cloudflare Worker serves an allowlisted public authentication shell in enforced mode. All other assets are denied unless a valid short-lived HttpOnly cookie matches an active D1 entitlement. The Firebase ID token is verified against Google's public keys and project ID. Stripe is the authoritative subscription source; signed webhooks reconcile D1 against the current subscription and revoke access. All protected responses are no-store. Never add payment secrets to this repository.
+Cloudflare Worker serves allowlisted public pages and an authentication shell in enforced mode. Premium assets are denied unless a valid HttpOnly session cookie (at most 5 minutes, renewed by the app) matches an active, recently checked D1 entitlement or an administrative grant. The Firebase ID token is verified against Google's public keys and project ID. Stripe is the authoritative subscription source; signed webhooks reconcile D1 against the current subscription and revoke access. All protected responses are no-store. Never add payment secrets to this repository.
 
-Deployment is deliberately PAYWALL_MODE=off until the owner has configured and tested billing. To configure the sandbox: create a GBP recurring Stripe price, enable the Stripe customer portal, add Worker secrets STRIPE_SECRET_KEY (test key), STRIPE_WEBHOOK_SECRET, and STRIPE_PRICE_ID (price ID can be a variable); create an endpoint for /api/billing/webhook and select checkout.session.completed, checkout.session.async_payment_succeeded, checkout.session.async_payment_failed, customer.subscription.created/updated/deleted/paused/resumed, invoice.paid/payment_failed. Use an isolated test Worker/database before enforcing on the production host. Stripe mode and DB must not be shared between sandbox and live. Before live activation make the source repository private, stop public GitHub Pages, remove downloadable APKs containing premium data and rotate/migrate premium content where necessary. Existing downloads cannot be recalled. The APK currently uses bundled assets and is not yet paywall-compliant; migrate it to remote authenticated delivery and verify account/progress migration before releasing a paid version. Paywall requires internet; do not enable offline service workers for premium assets. No paid launch until live end-to-end payment/cancellation tests and content-access checks pass.
+Committed configuration in `wrangler.json`:
 
-Test: node --test tests/billing.test.mjs (Node 22). Apply migrations/0001_billing.sql via Wrangler or D1 API. Set PAYWALL_MODE=enforced only after verifying all required settings. Existing users without subscriptions will see a subscribe screen. Change the mode in source configuration as well as deployment settings to avoid accidental reversion.
+| Setting | Production (`orbitrading`) | Sandbox (`orbitrading-paywall-test`) |
+| --- | --- | --- |
+| `PAYWALL_MODE` | `enforced` | `enforced` |
+| `STRIPE_MODE` | `live` | `test` |
+| `LIVE_CHECKOUT_ENABLED` | `true` | `false` (test-mode checkout does not need it) |
+| `BILLING_MARKETS_ENABLED` | `true` | not set |
+| D1 database (`BILLING_DB`) | `orbitrading-billing-live` | `orbitrading-billing` |
 
-### Isolated sandbox and Android migration
+- **Credentials:** each Worker needs its own `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` secrets and a `STRIPE_PUBLISHABLE_KEY` variable. Key prefixes must match `STRIPE_MODE`; restricted keys (`rk_live_` / `rk_test_`) are accepted. Never share keys, prices, webhook secrets or databases between environments.
+- **Webhook:** point the Stripe endpoint at `/api/billing/webhook` and select `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `customer.subscription.created/updated/deleted/paused/resumed` and `invoice.paid/payment_failed`.
+- **Paywall mode:** the production hostnames return 503 unless the environment is `production` and the paywall is enforced, so do not turn the paywall off to work around a billing fault. Unrecognised values, including the former `off`, also fail closed.
+- **Pausing sales:** see "Owner-requested live checkout activation" below. Existing subscribers keep access and billing management.
+- **Schema:** billing migrations are in `migrations/`. Apply any outstanding files to the matching database before deploying code that needs them.
+- **Offline use:** the paywall requires internet; do not enable offline service workers for premium assets.
 
-The sandbox environment uses its own D1 database, the existing test-mode GBP 9.99/month Stripe price, and enforced access by default. Deploy with `npx wrangler deploy --env sandbox`; add test credentials to this Worker only. Authorize its hostname in Firebase Authentication before testing sign-in. Production has a different D1 database and stays off until owner approval and live credentials. The sandbox test price is not a live pricing decision.
+Tests: `node --test tests/billing*.test.mjs tests/access-matrix.test.mjs` (Node 22).
 
-For an Android paywall release, set GitHub repository variable ORBI_REMOTE_ANDROID=true only after production enforcement is ready and cloud sync/backup recovery is tested. The build omits premium assets and opens the trusted production Worker. Signed-in users should recover their synced progress; export backups before updating if there is any unsynced local progress. Checkout opens in the browser; refresh the app after purchase. A remote-mode build needs sign-in, billing, backup/restore, native bridge and migration testing before customer distribution. Do not distribute the legacy bundled APK as a paid product.
+### Isolated sandbox
+
+The sandbox uses its own D1 database, test-mode Stripe price and enforced access. Deploy with `npx wrangler deploy --env sandbox`; add test credentials to this Worker only. Its hostname must be authorised in Firebase Authentication for sign-in. The sandbox test price does not reflect live pricing.
 
 ### Mobile Google sign-in
 
@@ -47,7 +60,7 @@ The login screen now reports popup errors. Sandbox offers an explicit full-page 
 
 ### Inline Stripe Payment Element
 
-Checkout uses custom UI mode on the Clover API for Checkout Sessions, with Stripe.js loaded directly from js.stripe.com. The authenticated checkout endpoint returns only its own customer session's client secret and the matching publishable key. Add STRIPE_PUBLISHABLE_KEY to the sandbox Worker's Variables and Secrets (pk_test_ for the Mercurial sandbox); do not put a secret key in this variable. No live payment setup is changed. Existing hosted sessions for this user's subscription are expired before creating a new inline checkout, and open custom sessions are reused. Only card payment is enabled for initial sandbox verification; additional methods can be enabled once tested. The server still checks Stripe's actual subscription status before granting access. Test the real Stripe iframe with an actual sandbox purchase, declined card and 3DS challenge before enabling production. Customer Portal remains Stripe-hosted.
+Checkout uses custom UI mode on the Clover API for Checkout Sessions, with Stripe.js loaded directly from js.stripe.com. The authenticated checkout endpoint returns only its own customer session's client secret and the matching publishable key. Each Worker needs a `STRIPE_PUBLISHABLE_KEY` matching its mode (`pk_live_` in production, `pk_test_` in the sandbox); do not put a secret key in this variable. Existing hosted sessions for this user's subscription are expired before creating a new inline checkout, and open custom sessions are reused. This checkout uses the card payment method, plus PayPal when `STRIPE_PAYPAL_ENABLED=true`. The server still checks Stripe's actual subscription status before granting access. Test checkout changes in the sandbox with a purchase, a declined card and a 3DS challenge before promoting them.
 
 ## Free trial (3 days, one per account and card)
 
@@ -88,7 +101,7 @@ The server creates the Stripe Customer with the verified Firebase email. Do not 
 
 ### Native subscription management
 
-The account menu opens an in-site billing dialog. It shows the configured plan, status, period end, masked card details and recent invoices. Cancellation is at period end, with explicit confirmation; resuming removes that scheduled cancellation. New card setup uses a Stripe Card Element and off-session SetupIntent, then the authenticated server verifies the succeeded SetupIntent, customer, subscription metadata, payment method ownership, mode and age before changing the subscription default. Only the signed-in user's configured subscription is mutable. Invoice links may open Stripe-hosted documents; bank authentication may still require an external verification step. The legacy portal endpoint remains available as a backend fallback, but the account menu no longer redirects to it. No real payments are enabled. Verify live sandbox cancellation, renewal and card replacement before production enforcement.
+The account menu opens an in-site billing dialog. It shows the configured plan, status, period end, masked card details and recent invoices. Cancellation is at period end, with explicit confirmation; resuming removes that scheduled cancellation. New card setup uses a Stripe Card Element and off-session SetupIntent, then the authenticated server verifies the succeeded SetupIntent, customer, subscription metadata, payment method ownership, mode and age before changing the subscription default. Only the signed-in user's configured subscription is mutable. Invoice links may open Stripe-hosted documents; bank authentication may still require an external verification step. The legacy portal endpoint remains available as a backend fallback, but the account menu no longer redirects to it. In production these actions affect real subscriptions; test changes to cancellation, renewal and card replacement in the sandbox first.
 
 ### Loading and screen transitions
 
@@ -98,17 +111,19 @@ Authentication, entitlement checks and protected workspace initialization use on
 
 The canonical launcher and web icon is the static orbital loading-screen mark: three ascending lavender bars with two concentric rings on the shared dark background. The source is `icons/icon-source.svg`; PNG exports include web, Apple touch and Android adaptive launcher icons, with vector fallback icons for older supported Android versions. Keep the mark within the adaptive safe zone, with no text inside the icon.
 
-### Android subscription rollout (sandbox first)
+### Android subscription delivery
 
-All newly distributed APKs now use remote delivery and contain no website assets. CI verifies that the APK has no files under assets/site/. The default Android channel is sandbox, published as a prerelease, pointing to the existing test Worker; it does not change production billing. The same signed package can upgrade the old app, but WebView storage is origin-specific: export a backup and sync progress before installing, then sign into the same Firebase account. No automatic local-storage migration is claimed. Use the origin-scoped AndroidX WebView message bridge (main frame and trusted HTTPS host only), rather than exposing a JavaScript interface to Stripe or bank frames. Native Google account selection remains supported. The inline payment flow requires on-device verification; if a bank or WebView has trouble, open the same site in the system browser and refresh access after returning. The production Android channel is selected only by setting the GitHub variable ORBI_ANDROID_CHANNEL=production after production enforcement, credential setup, sign-in, data migration and on-device acceptance testing. Existing legacy releases and public repository copies remain accessible until separately restricted. Do not enable live payments before selecting a live Stripe price and confirming account readiness.
+All newly distributed APKs use remote delivery (`ORBI_REMOTE_ANDROID` is set to `true` in the Android workflow) and contain no website assets. CI verifies that the APK has no files under assets/site/. See "Android production channel" below for channel selection. Do not distribute legacy bundled APKs. The same signed package can upgrade the old app, but WebView storage is origin-specific: export a backup and sync progress before installing, then sign into the same Firebase account. No automatic local-storage migration is claimed. Use the origin-scoped AndroidX WebView message bridge (main frame and trusted HTTPS host only), rather than exposing a JavaScript interface to Stripe or bank frames. Native Google account selection remains supported. The inline payment flow requires on-device verification; if a bank or WebView has trouble, open the same site in the system browser and refresh access after returning. Legacy releases and earlier repository copies remain accessible unless separately restricted.
 
-### Live billing configuration (staged)
+### Live billing configuration
 
-Live Stripe product `orbitrading_premium`, monthly GBP 9.99 price `price_1UhPxF3q0YxabAGfNx6OWRFr`, and production subscription webhook are configured. `STRIPE_WEBHOOK_SECRET` is stored only in Cloudflare. Production remains `PAYWALL_MODE=off`. Add the matching live `STRIPE_SECRET_KEY` (secret) and `STRIPE_PUBLISHABLE_KEY` (public variable) before testing or activation. Confirm identity verification and Stripe account readiness, legal disclosures, tax obligations and secure delivery before changing the mode. The webhook is registered but cannot process events while the production gateway remains off.
+The live UK base price is GBP 6.99 per month, set by `STRIPE_PRICE_ID` in `wrangler.json`. India has a separate default price (`STRIPE_INDIA_PRICE_ID`). With `BILLING_MARKETS_ENABLED=true`, administrators can enable countries and set 1, 3 and 12 month plans, stored in D1. Retired live prices, including the original GBP 9.99 price, stay in `LEGACY_LIVE_PRICES` in `worker/billing.mjs` so existing subscribers keep access and billing management; add the old price there whenever the base price changes. `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are stored as Cloudflare secrets, never in source.
 
 ### Production host rename
 
-The production Worker and future production Android builds use `orbitrading.amsmzk07.workers.dev`. The live Stripe webhook has been updated to the new URL; its signing secret is unchanged. Add the new hostname to Firebase Authentication's authorised domains before launch. With `PAYWALL_MODE=off`, GET `/api/billing/preflight` only validates the live price, key configuration and database read access and reports a boolean readiness result. It never creates a customer, charge or subscription, does not verify Stripe identity or all write permissions, and cannot enable payments. The endpoint is disabled when the paywall is enforced.
+The production Worker and production Android builds use `orbitrading.amsmzk07.workers.dev`; the website also uses `orbitrading.org` (see "Production custom domain"). Keep both hostnames in Firebase Authentication's authorised domains.
+
+In live mode, GET `/api/billing/preflight` validates the live price, key configuration and database read access. It returns 200 with `ready: true`, or 503 with a `reason`, and reports whether checkout is enabled in configuration as `paymentsEnabled`. The deploy script and the scheduled health workflow both use it. It never creates a customer, charge or subscription, and does not verify Stripe identity or all write permissions.
 
 ### Legal pages and UK subscription rules (final, 9 December 2026)
 
